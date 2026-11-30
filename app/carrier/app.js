@@ -867,8 +867,15 @@ function authScreen() {
         } catch (_) { /* SMS provider not configured yet — phone saved in profile, verification skipped */ }
         boot(); return;
       }
-      const { error } = await signInWithPassword(em, pw); if (error) throw error; boot(); return;
-    } catch (e) { err.textContent = (e && e.message) || 'Something went wrong.'; btn.disabled = false; btn.textContent = signup ? 'Create account' : 'Sign in'; }
+      // bl_ux_0606: never hang on "Signing in…" — 30s ceiling, then a plain sentence.
+      const { error } = await Promise.race([signInWithPassword(em, pw), new Promise((_, rej) => setTimeout(() => rej(new Error('__lb_slow__')), 30000))]); if (error) throw error; boot(); return;
+    } catch (e) {
+      // bl_ux_0606: a slow or unreachable server used to leave a blank error ("{}", "Failed to fetch", empty).
+      const raw9 = String((e && e.message) || '').trim();
+      const net9 = !raw9 || raw9 === '{}' || raw9 === '__lb_slow__' || /failed to fetch|networkerror|load failed|fetch|timeout|timed out|50[234]|gateway/i.test(raw9);
+      err.textContent = net9 ? 'We could not reach LoadBoot just now. Your password was not rejected — please wait a minute and try again.' : raw9;
+      btn.disabled = false; btn.textContent = signup ? 'Create account' : 'Sign in';
+    }
   };
   const AGENT_BRAND = '<svg viewBox="0 0 300 74" style="width:100%;max-width:300px;overflow:visible" aria-hidden="true">'
     + '<line x1="30" y1="37" x2="270" y2="37" stroke="rgba(148,163,184,.3)" stroke-width="2.5" stroke-dasharray="1 8" stroke-linecap="round"/>'
@@ -9585,5 +9592,23 @@ async function boot() {
   if (window.__LB_AGENT) { agentPortal(user); import('../agent/portal-hold.js').then((m) => m.checkPortalHold()).catch(() => {}); return; }   // bl_disp_0604 portal hold
   appView(user);
 }
+
+// bl_ux_0606: boot watchdog. The static splash from index.html stayed up forever when the server was slow or
+// unreachable (a skills-test candidate was locked out on 12 Nov 2026). Still on the splash after 20s → say so
+// and offer Retry. If boot finishes later it simply replaces this card.
+setTimeout(() => {
+  try {
+    const sp9 = root && root.querySelector('.lb-loading');
+    if (!sp9 || sp9.parentNode !== root || sp9.style.zIndex !== '9999') return;
+    const box9 = document.createElement('div');
+    box9.setAttribute('role', 'alert');
+    box9.style.cssText = 'position:fixed;left:16px;right:16px;bottom:calc(28px + env(safe-area-inset-bottom,0px));z-index:10000;max-width:420px;margin:0 auto;padding:16px 18px;border-radius:14px;background:#10223B;border:1px solid rgba(255,255,255,.16);color:#e2e8f0;font:500 14px/1.5 Manrope,system-ui,sans-serif;text-align:center;box-shadow:0 18px 40px rgba(0,0,0,.45)';
+    const t9 = document.createElement('div'); t9.textContent = 'This is taking longer than usual. Our server may be busy — your account is fine.';
+    const b9 = document.createElement('button'); b9.type = 'button'; b9.textContent = 'Try again';
+    b9.style.cssText = 'margin-top:12px;padding:10px 22px;border:0;border-radius:10px;background:#FC5305;color:#fff;font:700 14px Manrope,system-ui,sans-serif;cursor:pointer';
+    b9.onclick = () => { try { location.reload(); } catch (_) {} };
+    box9.appendChild(t9); box9.appendChild(b9); sp9.appendChild(box9);
+  } catch (_) {}
+}, 20000);
 
 boot();
