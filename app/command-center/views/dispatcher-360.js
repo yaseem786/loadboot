@@ -25,6 +25,7 @@ import { fieldSourcesPanel } from './fieldSources.js';   // bl_disp_0459 — who
 import { ccDispDeskConfig, ccDispDeskConfigSet, ccDispCallReasons, ccDispCallReasonSet } from '../../shared/api.js';   // bl_disp_0555 — availability gate + call rule
 import { STANDING_RULES, introLastText } from '../../shared/dispatcher-rules.js';
 import { ccDispatcherIdentity, ccDispatcherDuplicateResolve } from '../../shared/api.js';   // bl_disp_0602 — duplicate applications
+import { ccDispatcherPhone, ccDispatcherPhoneVerify, ccDispatcherPhoneConfig } from '../../shared/api.js';   // bl_disp_0610 — WhatsApp phone verification
 import { ccDispatcherReports, ccDispatcherReportDecide } from '../../shared/api.js';   // bl_disp_0443 — carrier reports → permanent block
 import { ccDispatcherTrialReports, ccDispatcherTrialAck } from '../../shared/api.js';   // bl_disp_0485 — trial daily report history + feedback
 import { REASONS, BOARD_RULE, noteContradictsBoardRule } from '../../agent/dispatcher-gaps.js';
@@ -438,13 +439,14 @@ export async function renderDispatcher360(host, query) {
   const root = el('div', { class: 'd3' }, el('div', { class: 'd3-empty' }, 'Loading dispatcher…'));
   mount(host, root);
 
-  const state = { dd: null, test: null, kpi: null, kpiDays: 30, bookings: null, comm: null, activity: null, carriers: [], choices: [], reports: [], trial: null, identity: null };
+  const state = { dd: null, test: null, kpi: null, kpiDays: 30, bookings: null, comm: null, activity: null, carriers: [], choices: [], reports: [], trial: null, identity: null, phone: null };
   const load = async (what) => {
     const all = !what;
     const jobs = [];
     if (all || what === 'dd') jobs.push(ccDispatcher360(id).then((r) => { state.dd = r; }));
     if (all || what === 'dd') jobs.push(ccDispatcherChoices('all', id).then((r) => { state.choices = Array.isArray(r) ? r : []; }).catch(() => { state.choices = []; }));   // bl_disp_0442
     if (all || what === 'dd') jobs.push(ccDispatcherReports('all', id).then((r) => { state.reports = Array.isArray(r) ? r : []; }).catch(() => { state.reports = []; }));   // bl_disp_0443
+    if (all || what === 'dd') jobs.push(ccDispatcherPhone(id).then((r) => { state.phone = r && !r.error ? r : null; }).catch(() => { state.phone = null; }));   // bl_disp_0610
     if (all || what === 'dd') jobs.push(ccDispatcherIdentity(id).then((r) => { state.identity = r && !r.error ? r : null; }).catch(() => { state.identity = null; }));   // bl_disp_0602
     if (all || what === 'trial') jobs.push(ccDispatcherTrialReports(id, 30).then((r) => { state.trial = r; }).catch((e) => { state.trial = { error: humanizeError(e) }; }));   // bl_disp_0485
     if (all || what === 'test') jobs.push(ccDispatcherTestReview(id).then((r) => { state.test = r; }).catch((e) => { state.test = { error: humanizeError(e) }; }));
@@ -1067,6 +1069,53 @@ export async function renderDispatcher360(host, query) {
     return card('Activity', 'Bookings, events, messages, test, money', 'activity', el('div', { class: 'd3-pad' }, [activityList(7), btn('Full timeline', () => go('timeline'), 'g', 'arrow', { style: 'width:100%;justify-content:center' })]), [pill('Live', 'green', 'dot')], 'timeline');
   }
   // ---- bl_disp_0602: who is this, really — earlier applications sharing the phone / e-mail, and the decision on a held duplicate
+  // bl_disp_0610 — is the phone on file a WhatsApp number the dispatcher proved he holds?
+  function phoneCard() {
+    const ph = state.phone; if (!ph) return [];
+    const cfg = ph.config || {}; const rec = ph.record;
+    const rows = [];
+    rows.push(el('div', { style: 'font-size:12.8px;line-height:1.6;margin-bottom:6px' }, [
+      'Number on file: ', el('b', { style: 'color:var(--ink)' }, ph.phone_on_file || 'none'), ' · ',
+      ph.verified ? el('b', { style: 'color:#15803d' }, '✓ verified') : el('b', { style: 'color:#b45309' }, ph.stale ? 'changed since it was verified' : 'not verified')]));
+    if (rec) rows.push(el('div', { class: 'd3-mut', style: 'font-size:12.3px;margin-bottom:6px' },
+      (rec.method === 'staff' ? 'Marked verified by ' + (rec.by || 'staff') : 'Verified by WhatsApp code') + ' · ' + rec.phone + ' · ' + dShort(rec.verified_at) + (rec.note ? ' — “' + rec.note + '”' : '')));
+    (ph.codes || []).slice(0, 4).forEach((c) => rows.push(el('div', { class: 'd3-mut', style: 'font-size:12px' },
+      dShort(c.at) + ' · code to ' + c.to + ' · ' + (c.used ? 'used ✓' : c.send === 'failed' ? 'send failed' + (c.error ? ' (' + c.error + ')' : '') : c.send) + (c.attempts ? ' · ' + c.attempts + ' wrong' : ''))));
+    if (!cfg.enabled) rows.push(el('div', { class: 'd3-mut', style: 'font-size:12.2px;margin-top:6px' }, 'Code sending is switched off (template ' + (cfg.template || '') + ': ' + (cfg.template_status || 'missing') + ').'));
+    const manual = async () => {
+      const note = await askReason('Mark this number as verified', { placeholder: 'How did you confirm it is his number? e.g. spoke to him on a WhatsApp call on this number' });
+      if (note === null) return;
+      const r = await ccDispatcherPhoneVerify(id, typeof note === 'string' ? note : (note && note.note) || '').catch((e) => ({ error: humanizeError(e) }));
+      if (r && r.error) { toast(r.error); return; }
+      toast('✓ number marked verified'); rerender('dd');
+    };
+    const settings = async () => {
+      const c = await ccDispatcherPhoneConfig({}).catch((e) => ({ error: humanizeError(e) }));
+      if (!c || c.error) { toast((c && c.error) || 'Could not load'); return; }
+      const set = async (p, okMsg) => {
+        const r = await ccDispatcherPhoneConfig(p).catch((e) => ({ error: humanizeError(e) }));
+        if (r && r.error) { toast(r.error); return; }
+        toast(okMsg); dr.close(); rerender('dd');
+      };
+      const line = (k, v) => el('div', { style: 'display:flex;justify-content:space-between;gap:12px;font-size:13px;padding:5px 0;border-bottom:1px solid rgba(148,163,184,.25)' }, [el('span', null, k), el('b', null, v)]);
+      const dr = openDrawer('WhatsApp phone verification — all dispatchers', el('div', { style: 'display:flex;flex-direction:column;gap:8px' }, [
+        line('Template ' + c.template, c.template_status || 'missing'),
+        line('Code sending', c.enabled ? 'ON' : 'off'),
+        line('Mandatory (apply + portal)', c.enforce_apply ? 'ON' : 'off'),
+        line('Grace for existing dispatchers', c.grace_days + ' days' + (c.existing_deadline ? ' · until ' + dShort(c.existing_deadline) : '')),
+        line('Verified dispatchers', String(c.verified_count)),
+        line('Existing dispatchers not verified yet', String(c.unverified_existing)),
+        el('div', { class: 'd3-mut', style: 'font-size:12.3px;line-height:1.6' }, 'Order: 1) submit the template in WhatsApp templates and wait for Meta to approve it, 2) switch sending on and test with your own number, 3) make it mandatory — new applications then cannot be submitted without a verified number, and existing dispatchers get the grace period before the portal asks at sign-in.'),
+        !c.enabled ? btn('Switch code sending ON', () => set({ enabled: true }, '✓ sending is on'), 'o') : null,
+        c.enabled && !c.enforce_apply ? btn('Make verification mandatory (' + c.grace_days + '-day grace)', async () => { if (await askConfirm('Make WhatsApp verification mandatory?', { body: 'New applications will need a verified number at once. ' + c.unverified_existing + ' existing dispatchers get ' + c.grace_days + ' days.', confirmLabel: 'Yes, make it mandatory' })) set({ enforce_apply: true }, '✓ mandatory — grace clock started'); }, 'o') : null,
+        c.enforce_apply ? btn('Stop requiring it', () => set({ enforce_apply: false }, 'verification is optional again'), '') : null,
+        c.enabled && !c.enforce_apply ? btn('Switch code sending off', () => set({ enabled: false }, 'sending is off'), '') : null,
+      ].filter(Boolean)), { size: 'sm' });
+    };
+    return [card('Phone verification', 'WhatsApp one-time code', 'phone', el('div', null, rows),
+      [!ph.verified && ph.phone_on_file ? btn('Mark verified…', manual, '') : null, btn('Settings', settings, '')].filter(Boolean))];
+  }
+
   function identityCards() {
     const idn = state.identity; if (!idn) return [];
     const hold = idn.hold; const ms = idn.matches || [];
@@ -1258,7 +1307,7 @@ export async function renderDispatcher360(host, query) {
   // ---- compose
   function body() {
     const left = []; const right = [];
-    if (tab === 'overview') { left.push(...identityCards(), ...reportCards(), ...choiceCards(), ...(trialOpen() ? [trialReportsCard()] : []), nbaCard(), readinessCard(), carriersCard(false), scorecardCard(false)); right.push(termsCard(), rulesCard(), documentsCard(false), signalsCard(), activityCard(), noteCard()); }   // bl_disp_0555: rulesCard   // bl_disp_0442: a waiting carrier choice comes first
+    if (tab === 'overview') { left.push(...identityCards(), ...phoneCard(), ...reportCards(), ...choiceCards(), ...(trialOpen() ? [trialReportsCard()] : []), nbaCard(), readinessCard(), carriersCard(false), scorecardCard(false)); right.push(termsCard(), rulesCard(), documentsCard(false), signalsCard(), activityCard(), noteCard()); }   // bl_disp_0555: rulesCard   // bl_disp_0442: a waiting carrier choice comes first
     else if (tab === 'test') { const h = el('div'); renderTestPanel(h, { userId: id, name: state.dd.profile.full_name, onChange: () => rerender('test') }); left.push(h); right.push(signalsCard(), applicationCard()); }
     else if (tab === 'carriers') { left.push(...reportCards(), ...choiceCards(), carriersCard(true)); right.push(termsCard(), signalsCard(), activityCard()); }
     else if (tab === 'performance') { left.push(scorecardCard(true), trialReportsCard(), readinessCard()); right.push(termsCard(), signalsCard()); }
@@ -1266,7 +1315,7 @@ export async function renderDispatcher360(host, query) {
     else if (tab === 'money') { left.push(moneyCard()); right.push(termsCard(), activityCard()); }
     else if (tab === 'messages') { left.push(messagesCard()); right.push(carriersCard(false), activityCard()); }
     else if (tab === 'timeline') { left.push(card('Timeline', 'Everything the system recorded, newest first', 'activity', el('div', { class: 'd3-pad' }, activityList()), [], 'timeline')); right.push(termsCard(), noteCard()); }
-    else if (tab === 'documents') { left.push(...identityCards(), documentsCard(true), applicationCard()); right.push(signalsCard(), noteCard()); }
+    else if (tab === 'documents') { left.push(...identityCards(), ...phoneCard(), documentsCard(true), applicationCard()); right.push(signalsCard(), noteCard()); }
     return el('div', { class: 'd3-body' }, el('div', { class: 'd3-grid' }, [el('div', { class: 'd3-col' }, left), el('div', { class: 'd3-col' }, right)]));
   }
   function top() {

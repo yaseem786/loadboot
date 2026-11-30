@@ -50,6 +50,7 @@ import { setTrainingBanner } from '../shared/training-banner.js';
 // dispatcher can text a carrier who already agreed without logging anything by hand. Idempotent.
 import { smsConsentSelfSync } from '../shared/api.js';
 import { phoneVerifyCard } from './phone-verify.js';   // bl_onb_0490
+import { phoneVerifyBox } from '../shared/ui/dispatcherPhoneVerify.js';   // bl_disp_0610
 import { payInstructions, payMarkSent, payConfirmReceived, payMyTransfers, payDueItems, payDispute, payRequestReminder, ccLoadStops } from '../shared/api.js';
 import { enablePush, isPushEnabled, pushSupported, ensurePushHealthy } from '../shared/push.js';
 import { imagesToPdf, downloadBlob } from '../shared/ui/scanner.js';
@@ -852,19 +853,8 @@ function authScreen() {
           return;
         }
         if (!data || !data.session) { setMode(false); err.className = 'cp-err ok'; err.textContent = '✓ Account created! We emailed a confirmation link to ' + em + '. Click it (check spam too), then sign in here.'; btn.disabled = false; return; }
-        // Phone OTP verification — active the moment an SMS provider (Twilio) is configured; graceful otherwise.
-        try {
-          const phv = joinPhone();
-          if (smsOk.checked && phv && phv.replace(/\D/g, '').length >= 7) {
-            const { getClient } = await import('../shared/supabaseClient.js');
-            const sb = await getClient();
-            const { error: pErr } = await sb.auth.updateUser({ phone: phv });
-            if (!pErr) {
-              const code = window.prompt('We texted a 6-digit code to ' + phv + '.\n\nEnter it to verify your mobile number:');
-              if (code && code.trim()) { try { await sb.auth.verifyOtp({ phone: phv, token: code.trim(), type: 'phone_change' }); } catch (_) {} }
-            }
-          }
-        } catch (_) { /* SMS provider not configured yet — phone saved in profile, verification skipped */ }
+        // bl_disp_0610: the old Supabase-Auth SMS code (window.prompt) is gone - it never had a provider. Dispatchers
+        // verify their number by a WhatsApp code in the application form; carriers by the voice-code card (bl_onb_0490).
         boot(); return;
       }
       const { error } = await signInWithPassword(em, pw); if (error) throw error; boot(); return;
@@ -1405,6 +1395,7 @@ async function agentPortal(user) {
         const focus9 = (el9, text9) => { msg.textContent = text9; try { const d9 = el9 && el9.closest ? el9.closest('details') : null; if (d9) d9.open = true; if (el9 && el9.scrollIntoView) el9.scrollIntoView({ block: 'center' }); if (el9 && el9.focus) el9.focus({ preventScroll: true }); } catch (_) {} };
         const req9 = [[f.full_name, !f.full_name.value.trim(), 'your full name'], [f.country, !f.country.value.trim(), 'your country'],
           [f.phone, f.phone.value.replace(/\D/g, '').length < 8, 'your phone / WhatsApp number with country code'],
+          [f.phone, pv9.required() && !pv9.isVerified(), 'the WhatsApp code for your number (tap “Verify on WhatsApp” under the phone field)'],   // bl_disp_0610
           [f.id_type, !f.id_type.value, 'the type of your government ID'], [f.id_number, f.id_number.value.replace(/[^A-Za-z0-9]/g, '').length < 5, 'your government ID number'], [f.hours, !f.hours.value, 'hours available per week'],
           [f.english, !f.english.value, 'your English level'], [f.can_source, !f.can_source.value, 'how you get load-board access today'], [f.payout, !f.payout.value, 'how you want to be paid']];
         const miss9 = req9.find((x9) => x9[1]);
@@ -1423,12 +1414,14 @@ async function agentPortal(user) {
         if (r && r.error) { msg.textContent = r.error; b9.disabled = false; b9.textContent = 'Submit application'; return; }
         go('dashboard');
       } }, reapplying9 ? 'Submit my re-application' : 'Submit application');
+      const pv9 = phoneVerifyBox(() => f.phone.value);   // bl_disp_0610: WhatsApp code under the phone field
+      f.phone.addEventListener('change', () => pv9.phoneChanged());
       const card9 = agCard(reapplying9 ? '🧑‍✈️ Your re-application' : '🧑‍✈️ Apply to become a LoadBoot Dispatcher', [
           h('div', { class: 'cp-row-s', style: 'line-height:1.8;margin-bottom:4px' }, reapplying9
             ? 'Your previous answers are already filled in below — update what has changed, close the points at the top, then submit. Re-application ' + (Number(prof.reapply_count || 1)) + ' of 3.'
             : 'This is a SALARIED role dispatching for assigned US carriers — base + per-active-truck + performance bonus, starting when a carrier is assigned. Strict screening (skills test + paid trial) before hiring. Fill each section below.'),
           fsec('1 · About you', true, [
-            grp('Full name *', f.full_name), h('div', { style: 'display:flex;gap:8px' }, [grp('Country *', f.country), grp('City', f.city)]), grp('Phone / WhatsApp * (with country code)', f.phone),
+            grp('Full name *', f.full_name), h('div', { style: 'display:flex;gap:8px' }, [grp('Country *', f.country), grp('City', f.city)]), grp('Phone / WhatsApp * (with country code)', f.phone), pv9.el,
             h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, [grp('Government ID *', f.id_type), grp('ID number *', f.id_number)]),
             h('div', { class: 'cp-row-s', style: 'margin:-2px 0 6px;line-height:1.6' }, 'One application per person. Your ID number and phone are checked against earlier applications — a new e-mail address does not start a new record. The number is kept private and never shown to carriers.'),
             grp('Timezone', f.timezone), grp('Hours available per week *', f.hours),
@@ -9514,7 +9507,7 @@ async function boot() {
   let user = null; try { user = await getUser(); } catch (_) {}
   // /app/agent/ is the AGENT product — never render the carrier portal here,
   // even if this login also owns a carrier org (agents are a separate persona).
-  if (window.__LB_AGENT) { agentPortal(user); import('../agent/portal-hold.js').then((m) => m.checkPortalHold()).catch(() => {}); return; }   // bl_disp_0604 portal hold
+  if (window.__LB_AGENT) { agentPortal(user); import('../agent/portal-hold.js').then((m) => m.checkPortalHold()).then((held) => held ? null : import('../shared/ui/dispatcherPhoneVerify.js').then((m) => m.checkPhoneGate())).catch(() => {}); return; }   // bl_disp_0604 portal hold
   appView(user);
 }
 
