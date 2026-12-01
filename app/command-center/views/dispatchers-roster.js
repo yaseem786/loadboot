@@ -18,7 +18,8 @@
 //   ctx.queueNodes            { presence, queue, feed } — detached nodes for the Work queue tab
 //   ctx.refreshQueue()        repaints those nodes
 import { el, mount } from '../../shared/ui/dom.js';
-import { fmtDate, fmtDateTime, money, askConfirm } from '../../shared/ui/components.js';
+import { fmtDate, fmtDateTime, money, askConfirm, openDrawer } from '../../shared/ui/components.js';
+import { ccDispatchersOnsiteLahore } from '../../shared/api.js';   // bl_disp_0615
 import { ccDispatchersPage, ccDispatchersStats, ccDispatchersBoard, ccDispatcherPayouts,
          ccDispatcherTestInvite, ccDispatcherCommissionStatus } from '../../shared/api.js';
 import { humanizeError, toast } from '../../shared/errors.js';
@@ -238,6 +239,37 @@ export function renderRoster(host, ctx) {
   const input = el('input', { placeholder: 'Search dispatchers by name, e-mail or country', value: '' });
   const bulkBtn = el('button', { class: 'dv-btn o', disabled: true, onClick: sendTests }, 'Send skills test');
   const csvBtn = el('button', { class: 'dv-btn', onClick: exportCsv }, 'Export CSV');
+  // bl_disp_0615 — the candidates who answered "can work on-site at the Lahore office" (or "would relocate").
+  const lahoreBtn = el('button', { class: 'dv-btn', onClick: async () => {
+    const body = el('div', null, el('p', { style: 'color:var(--mut)' }, 'Loading…'));
+    const dlg = openDrawer('🏢 Lahore on-site candidates', body, { size: 'lg' });
+    const r = await ccDispatchersOnsiteLahore().catch((e) => ({ error: humanizeError(e) }));
+    if (!r || r.error) { mount(body, el('p', { style: 'color:#b91c1c' }, (r && r.error) || 'Could not load the list.')); return; }
+    const rows = r.rows || [];
+    const cell = (t, st) => el('td', { style: 'padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top;' + (st || '') }, t);
+    const head = (t) => el('th', { style: 'padding:8px 10px;text-align:left;font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);border-bottom:1px solid var(--line)' }, t);
+    const testTxt = (t) => !t ? '—' : t.score != null ? t.score + ' / ' + (t.max ?? '?') + (t.decision ? ' · ' + t.decision : '') : (t.status || '—');
+    mount(body, [
+      el('p', { style: 'margin:0 0 12px;color:var(--mut);line-height:1.55' },
+        num(rows.length) + ' said yes or would relocate · ' + num(r.said_no || 0) + ' said remote only · '
+        + num(r.not_asked_pk || 0) + ' Pakistan dispatchers applied before this question existed and have not been asked.'),
+      rows.length ? el('div', { style: 'overflow-x:auto' }, el('table', { style: 'width:100%;border-collapse:collapse;font-size:.88rem' }, [
+        el('thead', null, el('tr', null, ['Name', 'Answer', 'City', 'Stage', 'Phone', 'Test', 'English · yrs', 'Applied', ''].map(head))),
+        el('tbody', null, rows.map((x) => el('tr', null, [
+          cell([el('b', null, x.full_name || '—'), el('div', { style: 'color:var(--mut);font-size:.8rem' }, x.email || '')]),
+          cell(x.answer === 'yes' ? 'Yes — on-site' : 'Would relocate', 'font-weight:600;color:' + (x.answer === 'yes' ? '#15803d' : '#b45309')),
+          cell([x.city, x.country].filter(Boolean).join(', ') || '—'),
+          cell((x.status || '—') + (x.blocked ? ' · blocked' : '')),
+          cell([el('div', null, x.phone || '—'), el('div', { style: 'font-size:.8rem;color:' + (x.phone_verified ? '#15803d' : 'var(--mut)') }, x.phone_verified ? '✓ verified' : 'not verified')]),
+          cell(testTxt(x.test)),
+          cell((x.english || '—') + ' · ' + (x.years_exp ?? 0)),
+          cell(x.applied_at ? fmtDate(x.applied_at) : '—'),
+          cell(el('button', { class: 'dv-btn sm', onClick: () => { try { dlg && dlg.close && dlg.close(); } catch (_) {} ctx.open360(x); } }, 'Open')),
+        ]))),
+      ])) : el('p', { style: 'padding:18px;border:1px dashed var(--line);border-radius:12px;text-align:center;color:var(--mut)' },
+        'Nobody has answered “on-site in Lahore” yet. The question is asked on new Pakistan applications only.'),
+    ]);
+  } }, '🏢 Lahore on-site');
   const panel = el('div');
   const tabBar = el('div', { class: 'dv-tabs' });
   let tmr = null;
@@ -248,7 +280,7 @@ export function renderRoster(host, ctx) {
       el('div', { class: 'dv-search' }, [el('span', { html: SEARCH }), input]),
       el('span', { class: 'dv-kbd' }, '/'),
       el('span', { style: 'flex:1' }),
-      csvBtn, bulkBtn,
+      lahoreBtn, csvBtn, bulkBtn,
     ]),
     el('div', { class: 'dv-hdr' }, [
       el('div', null, [

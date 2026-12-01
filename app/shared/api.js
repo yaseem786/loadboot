@@ -544,6 +544,8 @@ export const ccDispatchersList = () => rpc('cc_dispatchers_list', {});
 // bl_disp_0313 — roster at scale: server-side search / stage / keyset paging + one stats call.
 export const ccDispatchersPage = (o = {}) => rpc('cc_dispatchers_page', { p_q: o.q || null, p_status: o.status || null, p_before: o.before || null, p_before_id: o.beforeId || null, p_limit: o.limit || 50, p_user: o.user || null });
 export const ccDispatchersStats = () => rpc('cc_dispatchers_stats', {});
+// bl_disp_0615 — who said they can work on-site at the Lahore office (read-only list)
+export const ccDispatchersOnsiteLahore = () => rpc('cc_dispatchers_onsite_lahore', {});
 // dispatchers-roster.js (15 Sep) needs these two; RPCs exist on staging + prod.
 export const ccDispatchersBoard = (perStage) => rpc('cc_dispatchers_board', { p_per_stage: perStage || 14 });
 export const ccDispatcherPayouts = (status, limit) => rpc('cc_dispatcher_payouts', { p_status: status ?? null, p_limit: limit || 200 });
