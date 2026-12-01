@@ -531,7 +531,9 @@ export async function renderDispatcher360(host, query) {
   function primaryAction() {
     const pp = state.dd.profile; const st = pp.status; const ts = state.test && state.test.state;
     // bl_disp_0602: a held duplicate is decided on its Identity card, not pushed into screening
-    if (state.identity && state.identity.hold && state.identity.hold.open) return btn('Duplicate — review', () => go('documents'), 'o', 'alert');
+    if (state.identity && state.identity.hold && state.identity.hold.open) return btn(state.identity.hold.via === 'device' ? 'Shared device — review' : 'Duplicate — review', () => go('documents'), 'o', 'alert');
+    // bl_disp_0620: closed by the reject list (same ID / verified phone / e-mail / payout as a blocked dispatcher) — the reason is the review note
+    if (st === 'rejected' && pp.blocked_at) return pill('Closed — on the reject list', 'red', 'alert');
     if (st === 'applied') return btn('Start screening', () => act('screening'), 'o', 'eye');
     // bl_disp_0602: management's second chance — the SAME application reopens, history intact
     if (st === 'rejected' && !pp.blocked_at) return btn('Reactivate application', () => act('screening', 'Reactivate ' + (pp.full_name || 'this application') + '?', 'Management decision: the rejected application goes back to Screening. Nothing is lost — earlier test scores, trial record and notes stay on file (the old reject note is archived). You can then send the skills test again or move it forward.'), 'o', 'play');
@@ -1143,7 +1145,13 @@ export async function renderDispatcher360(host, query) {
       rerender();
     };
     const rows = [];
-    if (hold && hold.open) rows.push(el('div', { style: 'border:1px solid #fecaca;background:#fef2f2;color:#991b1b;border-radius:11px;padding:10px 12px;font-size:12.6px;line-height:1.6;margin-bottom:8px' }, [
+    // bl_disp_0620: a device hold is not proof of the same person — staff decide (allow, or keep it closed)
+    const devHold = hold && hold.via === 'device';
+    if (hold && hold.open && devHold) rows.push(el('div', { style: 'border:1px solid #fde68a;background:#fffbeb;color:#92400e;border-radius:11px;padding:10px 12px;font-size:12.6px;line-height:1.6;margin-bottom:8px' }, [
+      el('b', null, 'On hold — not in screening. '),
+      'This person signed in from a computer or phone that a blocked dispatcher also used' + (Number(hold.attempts) > 1 ? ' (submitted ' + hold.attempts + ' times)' : '') + '. Nothing else matches (ID, phone, e-mail and payout account are different). A shared device can be a family or office computer — check the details, then allow the application or keep it closed. ',
+      hold.dup_of ? el('a', { class: 'd3-lnk', href: '#/dispatcher?id=' + hold.dup_of }, 'Open the blocked dispatcher →') : '']));
+    else if (hold && hold.open) rows.push(el('div', { style: 'border:1px solid #fecaca;background:#fef2f2;color:#991b1b;border-radius:11px;padding:10px 12px;font-size:12.6px;line-height:1.6;margin-bottom:8px' }, [
       el('b', null, 'Held as a duplicate — not in screening. '),
       'This application has the ' + (hold.via === 'id' ? 'same government ID number' : hold.via === 'phone' ? 'same phone number' : 'same e-mail (dots / +tags ignored)') + ' as an earlier one' + (Number(hold.attempts) > 1 ? ' (submitted ' + hold.attempts + ' times)' : '') + '. It moves only on a management decision below.']));
     else if (hold) rows.push(el('div', { class: 'd3-mut', style: 'font-size:12.3px;margin-bottom:8px' },
@@ -1171,14 +1179,17 @@ export async function renderDispatcher360(host, query) {
         m.review_note ? el('div', { style: 'margin-top:5px;border:1px solid var(--line);border-radius:9px;padding:7px 10px;font-size:12px;background:#fcfdff;white-space:pre-wrap' }, m.review_note) : ''])]));
     });
     const acts = [];
-    if (hold && hold.open && !viewOnly) {
+    if (hold && hold.open && !viewOnly && devHold) {
+      acts.push(btn('Allow — different person', () => resolve('allow', 'Allow this application — why?', 'On the record, never shown to the candidate. e.g. "brother, same home computer — ID and phone checked". The application goes to Screening.'), 'o', 'check'));
+      acts.push(btn('Keep it closed', () => resolve('close_duplicate', 'Keep this application closed — note', 'On the record, never shown to the candidate. The application stays out of screening.'), '', 'x'));
+    } else if (hold && hold.open && !viewOnly) {
       if (orig && orig.status === 'rejected' && !orig.blocked) acts.push(btn('Reactivate the original', () => resolve('reactivate_original', 'Reactivate ' + (orig.name || 'the original application') + ' — why the second chance?', 'On the record, never shown to the candidate. The original application returns to Screening with its history; this duplicate stays closed. Tell the candidate to sign in with the first e-mail.'), 'o', 'play'));
       // bl_disp_0618 (owner, 1 Dec 2026): one person, one account — "allow" only when the earlier record no longer exists
       if (orig) acts.push(btn('Close this duplicate', () => resolve('close_duplicate', 'Close this duplicate — note', 'On the record, never shown to the candidate. This application stays closed; ' + (orig.name || 'the earlier record') + ' is the only one that counts.'), '', 'x'));
       else acts.push(btn('Allow this application', () => resolve('allow', 'Allow this new application — why?', 'On the record, never shown to the candidate. The earlier application no longer exists, so this one goes to Screening.'), '', 'check'));
     }
-    return [card(hold && hold.open ? 'Duplicate application' : 'Identity & previous record',
-      hold && hold.open ? 'One person, one application — a new e-mail does not start a clean record' : 'Other applications sharing this ID number, phone, e-mail or name', 'id',
+    return [card(hold && hold.open ? (devHold ? 'Shared device — needs a decision' : 'Duplicate application') : 'Identity & previous record',
+      hold && hold.open && devHold ? 'Same device as a blocked dispatcher; nothing else matches' : hold && hold.open ? 'One person, one application — a new e-mail does not start a clean record' : 'Other applications sharing this ID number, phone, e-mail or name', 'id',
       el('div', { class: 'd3-pad' }, [...rows, acts.length ? el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;margin-top:10px' }, acts) : '']),
       [hold && hold.open ? pill('Needs a decision', 'red', 'alert') : ms.length ? pill(ms.length + ' on file', 'amber') : pill('No earlier record', 'green', 'check')], 'documents')];
   }
