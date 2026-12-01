@@ -326,7 +326,7 @@ export function renderRoster(host, ctx) {
               cell(el('button', { class: 'dv-btn sm', onClick: async () => { if (!(await askConfirm('Remove this device from the safe list?', { body: 'It will count as evidence again from now on.' }))) return; if (await say(ccDeviceSafelistSet(x.device_key, null, true), '✓ Removed from the safe list')) load(); } }, 'Remove'))]))) : empty('No safe devices yet.'),
             el('div', { style: 'margin-top:10px' }, myKey
               ? (mySafe ? el('span', { style: 'color:#15803d;font-size:.85rem' }, '✓ The device you are using now is on the safe list.')
-                        : el('button', { class: 'dv-btn o', onClick: () => addSafe(myKey, 'Mark the device you are using now as safe') }, 'Mark this device as safe'))
+                        : el('button', { class: 'dv-btn', style: 'background:#f97316;border-color:#f97316;color:#fff', onClick: () => addSafe(myKey, 'Mark the device you are using now as safe') }, 'Mark this device as safe'))
               : el('span', { style: 'color:var(--mut);font-size:.85rem' }, 'This browser has never opened the carrier or dispatcher app, so it has no device key to add.'))])),
         cleared.length ? sect('Cleared by management (' + num(cleared.length) + ')', 'A reject-list match on these people was judged wrong. The list ignores them from now on.',
           table(['Person', 'Stage', 'Note', 'Cleared', ''], cleared.map((x) => el('tr', null, [
