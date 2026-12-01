@@ -1078,9 +1078,9 @@ export async function renderDispatcher360(host, query) {
       'Number on file: ', el('b', { style: 'color:var(--ink)' }, ph.phone_on_file || 'none'), ' · ',
       ph.verified ? el('b', { style: 'color:#15803d' }, '✓ verified') : el('b', { style: 'color:#b45309' }, ph.stale ? 'changed since it was verified' : 'not verified')]));
     if (rec) rows.push(el('div', { class: 'd3-mut', style: 'font-size:12.3px;margin-bottom:6px' },
-      (rec.method === 'staff' ? 'Marked verified by ' + (rec.by || 'staff') : 'Verified by WhatsApp code') + ' · ' + rec.phone + ' · ' + dShort(rec.verified_at) + (rec.note ? ' — “' + rec.note + '”' : '')));
+      (rec.method === 'staff' ? 'Marked verified by ' + (rec.by || 'staff') : rec.method === 'voice_code' ? 'Verified by voice-call code' : 'Verified by WhatsApp code') + ' · ' + rec.phone + ' · ' + dShort(rec.verified_at) + (rec.note ? ' — “' + rec.note + '”' : '')));
     (ph.codes || []).slice(0, 4).forEach((c) => rows.push(el('div', { class: 'd3-mut', style: 'font-size:12px' },
-      dShort(c.at) + ' · code to ' + c.to + ' · ' + (c.used ? 'used ✓' : c.send === 'failed' ? 'send failed' + (c.error ? ' (' + c.error + ')' : '') : c.send) + (c.attempts ? ' · ' + c.attempts + ' wrong' : ''))));
+      dShort(c.at) + ' · ' + (c.channel === 'call' ? 'call' : 'WhatsApp') + ' code to ' + c.to + ' · ' + (c.used ? 'used ✓' : c.send === 'failed' ? 'send failed' + (c.error ? ' (' + c.error + ')' : '') : c.send) + (c.attempts ? ' · ' + c.attempts + ' wrong' : ''))));
     if (!cfg.enabled) rows.push(el('div', { class: 'd3-mut', style: 'font-size:12.2px;margin-top:6px' }, 'Code sending is switched off (template ' + (cfg.template || '') + ': ' + (cfg.template_status || 'missing') + ').'));
     const manual = async () => {
       const note = await askReason('Mark this number as verified', { placeholder: 'How did you confirm it is his number? e.g. spoke to him on a WhatsApp call on this number' });
@@ -1101,6 +1101,7 @@ export async function renderDispatcher360(host, query) {
       const dr = openDrawer('WhatsApp phone verification — all dispatchers', el('div', { style: 'display:flex;flex-direction:column;gap:8px' }, [
         line('Template ' + c.template, c.template_status || 'missing'),
         line('Code sending', c.enabled ? 'ON' : 'off'),
+        line('“Call me instead” (voice call fallback)', c.call_enabled ? 'ON' : 'off'),
         line('Mandatory (apply + portal)', c.enforce_apply ? 'ON' : 'off'),
         line('Grace for existing dispatchers', c.grace_days + ' days' + (c.existing_deadline ? ' · until ' + dShort(c.existing_deadline) : '')),
         line('Verified dispatchers', String(c.verified_count)),
@@ -1108,6 +1109,8 @@ export async function renderDispatcher360(host, query) {
         el('div', { class: 'd3-mut', style: 'font-size:12.3px;line-height:1.6' }, 'Order: 1) submit the template in WhatsApp templates and wait for Meta to approve it, 2) switch sending on and test with your own number, 3) make it mandatory — new applications then cannot be submitted without a verified number, and existing dispatchers get the grace period before the portal asks at sign-in.'),
         !c.enabled ? btn('Switch code sending ON', () => set({ enabled: true }, '✓ sending is on'), 'o') : null,
         c.enabled && !c.enforce_apply ? btn('Make verification mandatory (' + c.grace_days + '-day grace)', async () => { if (await askConfirm('Make WhatsApp verification mandatory?', { body: 'New applications will need a verified number at once. ' + c.unverified_existing + ' existing dispatchers get ' + c.grace_days + ' days.', confirmLabel: 'Yes, make it mandatory' })) set({ enforce_apply: true }, '✓ mandatory — grace clock started'); }, 'o') : null,
+        c.enabled && !c.call_enabled ? btn('Switch “Call me instead” ON', async () => { if (await askConfirm('Switch the voice-call fallback on?', { body: 'Riley will call dispatchers in any country to read the code. Check first in Retell that international calling is allowed on the line and what it costs per minute.', confirmLabel: 'Yes, switch it on' })) set({ call_enabled: true }, '✓ call fallback is on'); }, '') : null,
+        c.call_enabled ? btn('Switch “Call me instead” off', () => set({ call_enabled: false }, 'call fallback is off'), '') : null,
         c.enforce_apply ? btn('Stop requiring it', () => set({ enforce_apply: false }, 'verification is optional again'), '') : null,
         c.enabled && !c.enforce_apply ? btn('Switch code sending off', () => set({ enabled: false }, 'sending is off'), '') : null,
       ].filter(Boolean)), { size: 'sm' });

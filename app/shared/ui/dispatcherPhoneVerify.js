@@ -5,7 +5,7 @@
 // All rules live in Postgres (svc_dispatcher_phone_start / dispatcher_phone_code / dispatcher_phone_status) and the
 // code is sent by the `dispatcher-phone-otp` edge function. This file only draws the steps; it never sees a code
 // the person did not type himself.
-import { dispatcherPhoneStatus, dispatcherPhoneSend, dispatcherPhoneCode } from '../api.js';
+import { dispatcherPhoneStatus, dispatcherPhoneSend, dispatcherPhoneCode, dispatcherPhoneCall } from '../api.js';
 
 const mk = (tag, style, text) => { const n = document.createElement(tag); if (style) n.setAttribute('style', style); if (text != null) n.textContent = text; return n; };
 const S = {
@@ -24,7 +24,7 @@ const S = {
  */
 export function phoneVerifyBox(getPhone, opts = {}) {
   const el = mk('div', S.box); el.id = 'lb-disp-phone-verify';
-  let st = null, step = 'idle', err = '', busy = false, sentTo = '', nextAt = 0, tick = null, lastPhone = null;
+  let st = null, step = 'idle', err = '', busy = false, sentTo = '', nextAt = 0, tick = null, lastPhone = null, via = 'whatsapp';
   const phone = () => { const p = (getPhone && getPhone()) || ''; return String(p).trim() || null; };
 
   async function refresh() {
@@ -38,10 +38,11 @@ export function phoneVerifyBox(getPhone, opts = {}) {
     clearInterval(tick);
     tick = setInterval(() => { if (Date.now() >= nextAt) { clearInterval(tick); } draw(); }, 1000);
   }
-  async function send() {
-    if (busy) return; busy = true; err = ''; draw();
+  // how = 'whatsapp' (the main route) or 'call' (bl_disp_0611: a voice call reads the code, when WhatsApp did not arrive)
+  async function send(how) {
+    if (busy) return; busy = true; err = ''; via = how === 'call' ? 'call' : 'whatsapp'; draw();
     let r = null;
-    try { r = await dispatcherPhoneSend(phone()); } catch (_) { r = { ok: false, why: 'Could not reach LoadBoot. Check your connection and try again.' }; }
+    try { r = await (via === 'call' ? dispatcherPhoneCall(phone()) : dispatcherPhoneSend(phone())); } catch (_) { r = { ok: false, why: 'Could not reach LoadBoot. Check your connection and try again.' }; }
     busy = false;
     if (r && r.next_send_at) { nextAt = new Date(r.next_send_at).getTime(); cooldown(); }
     if (!r || !r.ok) { err = (r && r.why) || 'Could not send the code.'; draw(); return; }
@@ -76,19 +77,26 @@ export function phoneVerifyBox(getPhone, opts = {}) {
         : 'We send a 6-digit code to this number on WhatsApp. It must be YOUR number, with the country code, starting with + (example: +63 917 123 4567).'));
       const wait = Math.max(0, Math.ceil((nextAt - Date.now()) / 1000));
       const b = mk('button', S.btn + (busy || wait ? ';opacity:.6;cursor:default' : ''), busy ? 'Sending…' : wait ? 'Send again in ' + wait + ' s' : '💬 Verify on WhatsApp');
-      b.type = 'button'; b.disabled = busy || wait > 0; b.addEventListener('click', send);
+      b.type = 'button'; b.disabled = busy || wait > 0; b.addEventListener('click', () => send('whatsapp'));
       el.appendChild(b);
     } else {
-      el.appendChild(mk('div', null, 'We sent a 6-digit code on WhatsApp to ' + (sentTo || 'your number') + '. Enter it here (it lasts 10 minutes).'));
+      el.appendChild(mk('div', null, via === 'call'
+        ? 'We are calling ' + (sentTo || 'your number') + ' now. A voice reads a 6-digit code — enter it here (it lasts 10 minutes).'
+        : 'We sent a 6-digit code on WhatsApp to ' + (sentTo || 'your number') + '. Enter it here (it lasts 10 minutes).'));
       const i = mk('input', S.input); i.type = 'text'; i.inputMode = 'numeric'; i.autocomplete = 'one-time-code'; i.maxLength = 6; i.placeholder = '••••••';
-      i.setAttribute('aria-label', '6-digit code from WhatsApp');
+      i.setAttribute('aria-label', '6-digit verification code');
       i.addEventListener('input', () => { i.value = i.value.replace(/\D/g, '').slice(0, 6); if (i.value.length === 6) check(i.value); });
       el.appendChild(i);
       if (busy) el.appendChild(mk('div', S.mut, 'Checking…'));
       const wait = Math.max(0, Math.ceil((nextAt - Date.now()) / 1000));
       const again = mk('button', S.ghost, wait ? 'No message? You can send a new code in ' + wait + ' s' : 'No message? Send a new code');
-      again.type = 'button'; again.disabled = wait > 0 || busy; again.addEventListener('click', () => { step = 'idle'; send(); });
+      again.type = 'button'; again.disabled = wait > 0 || busy; again.addEventListener('click', () => { step = 'idle'; send('whatsapp'); });
       el.appendChild(again);
+      if (st.call_enabled) {
+        const call = mk('button', S.ghost, wait ? '📞 Call me instead (in ' + wait + ' s)' : '📞 Call me instead — a voice reads the code');
+        call.type = 'button'; call.disabled = wait > 0 || busy; call.addEventListener('click', () => { step = 'idle'; send('call'); });
+        el.appendChild(call);
+      }
       const back = mk('button', S.ghost, 'Wrong number? Change it above, then verify again');
       back.type = 'button'; back.addEventListener('click', () => { step = 'idle'; err = ''; draw(); });
       el.appendChild(back);

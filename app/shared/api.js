@@ -529,6 +529,7 @@ export const dispatcherMyStatus = () => rpc('dispatcher_my_status', {});
 // dispatcher-phone-otp edge function (it never reaches the browser); the person types it back through the RPC.
 export const dispatcherPhoneStatus = (phone) => rpc('dispatcher_phone_status', { p_phone: phone || null });
 export const dispatcherPhoneCode = (code) => rpc('dispatcher_phone_code', { p_code: String(code || '') });
+export const dispatcherPhoneCall = (phone) => rpc('dispatcher_phone_call', { p_phone: phone || null });   // bl_disp_0611 — voice-call fallback
 export async function dispatcherPhoneSend(phone) {
   const sb = await getClient();
   const { data, error } = await sb.functions.invoke('dispatcher-phone-otp', { body: { phone: phone || null } });
