@@ -1304,6 +1304,8 @@ export async function renderDispatcher360(host, query) {
       kv('Load boards', (pp.load_boards || []).join(', ')), kv('Board access', (s.own_board_access || []).join(', ') || 'none stated \u2014 ask how they source loads (any route counts)'),
       kv('Freight network', s.network_desc), kv('Equipment', (s.equipment || []).join(', ')),
       kv('Skills', 'negotiation ' + (s.negotiation || '—') + ' · FMCSA/HOS ' + (s.fmcsa_hos || '—') + ' · geography ' + (s.us_geography || '—')),
+      s.onsite_lahore ? kv('On-site Lahore', s.onsite_lahore === 'yes' ? '🏢 Yes — can work on-site at the Lahore office' : s.onsite_lahore === 'relocate' ? '🏢 Would relocate to Lahore' : 'No — remote only') : '',
+      kv('Location', [pp.city, pp.country].filter(Boolean).join(', ')),
       kv('Tools', s.tools), kv('Payout pref', s.payout_pref), kv('LinkedIn', s.linkedin), kv('References', (pp.refs || []).join('  |  ')), s.note ? kv('Why hire', s.note) : '',
     ]));
   }
