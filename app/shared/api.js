@@ -434,7 +434,13 @@ export const agentChainStatus = () => rpc('agent_chain_status', {});
 export const agentFeed = () => rpc('agent_feed', {});
 export const agentReferralActivity = (limit) => rpc('agent_referral_activity', { p_limit: limit || 40 });  // bl_agent_0403
 export const agentOnboardingStatus = () => rpc('agent_onboarding_status', {});
-export const agentSaveOnboarding = (p, submit) => rpc('agent_save_onboarding', { p, p_submit: !!submit });
+// bl_agent_0617: a refused save comes back as {ok:false,error} (not an exception, so the server can log the
+// attempt). Turn it into the same thrown Error every caller already shows.
+export const agentSaveOnboarding = async (p, submit) => {
+  const r = await rpc('agent_save_onboarding', { p, p_submit: !!submit });
+  if (r && r.ok === false) { const e = new Error(r.error || 'Could not save.'); e.code = r.code; e.rpc = 'agent_save_onboarding'; throw e; }
+  return r;
+};
 export const ccAgentsQueue = () => rpc('cc_agents_queue', {});
 export const ccAgentDecide = (user, action, note) => rpc('cc_agent_decide', { p_user: user, p_action: action, p_note: note ?? null });
 export const isMyOrgAgent = () => rpc('is_my_org_agent', {});
