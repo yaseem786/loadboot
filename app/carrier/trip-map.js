@@ -162,7 +162,7 @@ export async function openTripMap(t, opts = {}) {
   const sim = { on: false, timer: null, path: [], i: 0, pauseUntil: 0, pausedOnce: false };
   // bl_train_0548: training carriers get the test-drive simulator too — a trainee is never physically at the pickup.
   const DEV_HOST = /^(\d+\.|localhost$|192\.|172\.|10\.)/.test(location.hostname) || !!window.__LB_TRAINING;
-  const gmapBtn = chipBtn('🗺'); gmapBtn.title = 'Navigate in Google Maps — LoadBoot keeps tracking in the background';
+  const gmapBtn = chipBtn('🗺'); gmapBtn.title = 'Navigate in Google Maps — switch back to LoadBoot at each stop so your check-in is recorded';
   const simBtn = DEV_HOST ? chipBtn('🧪') : null;
   const x = chipBtn('✕');
   const btns = el('div', 'display:flex;gap:7px;align-items:center');
@@ -171,7 +171,7 @@ export async function openTripMap(t, opts = {}) {
     const tg9 = (typeof target === 'function' ? target() : null) || D || P;
     if (!tg9) { flash('Stops not pinned yet — wait a moment.'); return; }
     try { window.open('https://www.google.com/maps/dir/?api=1&destination=' + tg9.lat + ',' + tg9.lng + '&travelmode=driving', '_blank', 'noopener'); } catch (_) {}
-    flash('🗺 Google Maps opened for navigation — DO NOT close the LoadBoot tab: tracking, geofence check-ins and detention proof keep running in the background, and update the moment you switch back.');
+    flash('🗺 Google Maps opened for navigation. Tracking pauses while LoadBoot is not on your screen — switch back when you reach each stop so your check-in and detention time are recorded.');
   };
   top.append(topSpacer, btns);
   ui.appendChild(top);
