@@ -1138,7 +1138,7 @@ export async function renderDispatcher360(host, query) {
       if (note === null) return;
       const r = await ccDispatcherDuplicateResolve(id, action, typeof note === 'string' ? note : (note && note.note) || null).catch((e) => ({ error: humanizeError(e) }));
       if (r && r.error) { toast(r.error); return; }
-      toast(action === 'allow' ? '✓ allowed — now in screening' : '✓ original application reactivated');
+      toast(action === 'allow' ? '✓ allowed — now in screening' : action === 'close_duplicate' ? '✓ duplicate closed' : '✓ original application reactivated');
       if (action === 'reactivate_original' && r.original) { location.hash = '#/dispatcher?id=' + r.original; return; }
       rerender();
     };
@@ -1173,7 +1173,9 @@ export async function renderDispatcher360(host, query) {
     const acts = [];
     if (hold && hold.open && !viewOnly) {
       if (orig && orig.status === 'rejected' && !orig.blocked) acts.push(btn('Reactivate the original', () => resolve('reactivate_original', 'Reactivate ' + (orig.name || 'the original application') + ' — why the second chance?', 'On the record, never shown to the candidate. The original application returns to Screening with its history; this duplicate stays closed. Tell the candidate to sign in with the first e-mail.'), 'o', 'play'));
-      acts.push(btn('Allow this application', () => resolve('allow', 'Allow this new application — why?', 'On the record, never shown to the candidate. This application goes to Screening; the earlier record stays linked here.'), '', 'check'));
+      // bl_disp_0618 (owner, 1 Dec 2026): one person, one account — "allow" only when the earlier record no longer exists
+      if (orig) acts.push(btn('Close this duplicate', () => resolve('close_duplicate', 'Close this duplicate — note', 'On the record, never shown to the candidate. This application stays closed; ' + (orig.name || 'the earlier record') + ' is the only one that counts.'), '', 'x'));
+      else acts.push(btn('Allow this application', () => resolve('allow', 'Allow this new application — why?', 'On the record, never shown to the candidate. The earlier application no longer exists, so this one goes to Screening.'), '', 'check'));
     }
     return [card(hold && hold.open ? 'Duplicate application' : 'Identity & previous record',
       hold && hold.open ? 'One person, one application — a new e-mail does not start a clean record' : 'Other applications sharing this ID number, phone, e-mail or name', 'id',
