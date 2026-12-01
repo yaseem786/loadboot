@@ -140,8 +140,14 @@ Deno.serve(async (req: Request) => {
       const t = prep?.template;
       if (!t) return refuse("That template is not a draft.");
       const ex: string[] = Array.isArray(t.example_vars) ? t.example_vars.map((x: unknown) => String(x)) : [];
-      const comp: Record<string, unknown> = { type: "BODY", text: String(t.body || "") };
-      if (Number(t.variables || 0) > 0) {
+      // An AUTHENTICATION template's body is written by Meta, not by us: sending `text` (or an example) is refused
+      // ("component of type BODY has unexpected field(s) (text)", first real submit, 1 Dec 2026). The only thing we
+      // may say is whether Meta adds "For your security, do not share this code." - which is the body we drafted.
+      const isAuth = String(t.category || "").toUpperCase() === "AUTHENTICATION";
+      const comp: Record<string, unknown> = isAuth
+        ? { type: "BODY", add_security_recommendation: true }
+        : { type: "BODY", text: String(t.body || "") };
+      if (!isAuth && Number(t.variables || 0) > 0) {
         if (ex.length < Number(t.variables)) {
           return refuse("Meta needs one example value for every {{n}} in the template.");
         }
@@ -150,7 +156,7 @@ Deno.serve(async (req: Request) => {
       // bl_disp_0610: an AUTHENTICATION template (one-time code) must carry a copy-code button - Meta refuses it
       // without one. Shape per Telnyx's manage-templates guide (read 15 Nov 2026).
       const components: unknown[] = [comp];
-      if (String(t.category || "").toUpperCase() === "AUTHENTICATION") {
+      if (isAuth) {
         components.push({ type: "BUTTONS", buttons: [{ type: "OTP", otp_type: "COPY_CODE", text: "Copy Code" }] });
       }
       const r = await fetch(`${TX}/whatsapp/message_templates`, {
