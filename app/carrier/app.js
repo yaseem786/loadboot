@@ -1356,10 +1356,37 @@ async function agentPortal(user) {
       // back — the form opened blank. bl_disp_0378 fills it from the profile the server returns.
       const ph9 = dialPicker(f.phone, { selClass: 'cp-in' });   // country code chosen from a list, never typed
       f.phone.type = 'tel'; f.phone.placeholder = 'Number without the country code';
+      // Pakistan (owner, 1 Dec 2026): LoadBoot hires on-site dispatchers for its Lahore office, and the application is the
+      // candidate pool. So for Pakistan the city is required and chosen from a list, and we ask about on-site work.
+      const PK_CITIES9 = ['Lahore', 'Karachi', 'Islamabad', 'Rawalpindi', 'Faisalabad', 'Multan', 'Gujranwala', 'Sialkot', 'Peshawar', 'Quetta', 'Hyderabad', 'Bahawalpur', 'Sargodha', 'Sukkur', 'Abbottabad', 'Gujrat', 'Sheikhupura', 'Kasur', 'Sahiwal', 'Okara', 'Jhang', 'Rahim Yar Khan', 'Mardan', 'Larkana', 'Mirpur (AJK)', 'Muzaffarabad', 'Dera Ghazi Khan', 'Mingora (Swat)', 'Wah Cantt', 'Jhelum', 'Chiniot', 'Nawabshah', 'Kohat', 'Dera Ismail Khan', 'Attock', 'Mianwali', 'Hafizabad', 'Mandi Bahauddin', 'Vehari', 'Burewala', 'Khanewal', 'Muzaffargarh', 'Bahawalnagar', 'Pakpattan', 'Toba Tek Singh', 'Narowal', 'Chakwal', 'Khushab', 'Layyah', 'Lodhran', 'Gilgit', 'Skardu', 'Turbat', 'Gwadar', 'Mirpur Khas', 'Jacobabad', 'Shikarpur', 'Khairpur', 'Nowshera', 'Swabi', 'Charsadda', 'Mansehra', 'Haripur', 'Bannu'];
+      const isPk9 = () => /pakistan/i.test(f.country.value);
+      const citySel9 = h('select', { class: 'cp-in', style: 'display:none' }, [h('option', { value: '' }, 'Choose your city *')].concat(PK_CITIES9.map((c9) => h('option', { value: c9 }, c9))).concat([h('option', { value: '__other' }, 'Other city (type it)')]));
+      const cityLbl9 = h('label', { class: 'cp-row-s', style: 'display:block;margin:8px 0 2px' }, 'City');
+      const cityGrp9 = h('div', { style: 'margin-bottom:2px' }, [cityLbl9, citySel9, f.city]);
+      const onsite9 = sel([['', 'Choose one *'], ['yes', 'Yes — I can work on-site at the Lahore office'], ['relocate', 'Yes — I would relocate to Lahore for it'], ['no', 'No — remote only']]);
+      const onsiteCard9 = h('div', { style: 'display:none;margin:12px 0 6px;padding:16px 18px;border-radius:16px;border:1.5px solid rgba(8,131,247,.35);background:linear-gradient(135deg,rgba(8,131,247,.10),rgba(255,122,26,.09));box-shadow:0 6px 20px rgba(8,131,247,.08)' }, [
+        h('div', { style: 'font-weight:800;font-size:15.5px;line-height:1.35' }, '🏢 LoadBoot Lahore office — on-site dispatcher roles'),
+        h('div', { class: 'cp-row-s', style: 'margin:5px 0 10px;line-height:1.65' }, 'We are building an on-site dispatch team in Lahore: you work from our office, with the team lead beside you. Would you be available to work on-site? Your answer does not affect a remote application.'),
+        onsite9]);
+      const syncPk9 = () => {
+        const pk9 = isPk9();
+        cityLbl9.textContent = pk9 ? 'City *' : 'City'; citySel9.style.display = pk9 ? '' : 'none'; onsiteCard9.style.display = pk9 ? '' : 'none';
+        if (!pk9) { f.city.style.display = ''; f.city.placeholder = 'City'; return; }
+        const typed9 = f.city.value.trim(); const known9 = PK_CITIES9.find((c9) => c9.toLowerCase() === typed9.toLowerCase());
+        if (known9) f.city.value = known9;
+        citySel9.value = known9 || (typed9 ? '__other' : '');
+        f.city.placeholder = 'Type your city'; f.city.style.display = citySel9.value === '__other' ? '' : 'none';
+      };
+      citySel9.addEventListener('change', () => {
+        if (citySel9.value === '__other') { f.city.value = ''; f.city.style.display = ''; f.city.focus(); }
+        else { f.city.value = citySel9.value; f.city.style.display = 'none'; }
+      });
+      f.country.addEventListener('input', syncPk9); f.country.addEventListener('change', syncPk9);
+      setTimeout(syncPk9, 0);   // after the prefill below
       (function prefill9() {
         if (!prof) return;
         const set9 = (el9, v9) => { if (el9 && v9 !== null && v9 !== undefined && v9 !== '') el9.value = String(v9); };
-        set9(f.full_name, prof.full_name); if (prof.phone) ph9.set(prof.phone); set9(f.country, prof.country); ph9.suggest(f.country.value); set9(f.city, prof.city);
+        set9(f.full_name, prof.full_name); if (prof.phone) ph9.set(prof.phone); set9(f.country, prof.country); ph9.suggest(f.country.value); set9(onsite9, ps9.onsite_lahore); set9(f.city, prof.city);
         set9(f.english, prof.english_level); set9(f.years, prof.years_exp); set9(f.trucks, ps9.trucks_handled);
         set9(f.timezone, ps9.timezone); set9(f.hours, ps9.availability_hours); set9(f.negotiation, ps9.negotiation);
         set9(f.fmcsa, ps9.fmcsa_hos); set9(f.geography, ps9.us_geography); set9(f.tools, ps9.tools);
@@ -1400,6 +1427,8 @@ async function agentPortal(user) {
         // single line listed six fields and returned without scrolling, so a hidden Section-2 field looked like a dead button.
         const focus9 = (el9, text9) => { msg.textContent = text9; try { const d9 = el9 && el9.closest ? el9.closest('details') : null; if (d9) d9.open = true; if (el9 && el9.scrollIntoView) el9.scrollIntoView({ block: 'center' }); if (el9 && el9.focus) el9.focus({ preventScroll: true }); } catch (_) {} };
         const req9 = [[f.full_name, !f.full_name.value.trim(), 'your full name'], [f.country, !f.country.value.trim(), 'your country'],
+          [isPk9() && citySel9.value !== '__other' ? citySel9 : f.city, isPk9() && !f.city.value.trim(), 'your city (required for applicants in Pakistan)'],
+          [onsite9, isPk9() && !onsite9.value, 'whether you can work on-site at our Lahore office'],
           [f.phone, f.phone.value.replace(/\D/g, '').length < 6, 'your phone / WhatsApp number'],
           [ph9.sel, !ph9.hasCode(), 'your country code (choose it from the list next to your number)'],
           [f.phone, pv9.required() && !pv9.isVerified(), 'the WhatsApp code for your number (tap “Verify on WhatsApp” under the phone field)'],   // bl_disp_0610
@@ -1413,7 +1442,7 @@ async function agentPortal(user) {
         if (!boardWarn.hidden && !boardAck.checked) { focus9(boardWarn, 'Please confirm the load-board notice (section 2) before submitting.'); return; }
         if (!docState.cv) { msg.textContent = 'Please upload your CV / résumé before submitting.'; return; }
         b9.disabled = true; b9.textContent = 'Submitting…';
-        const skills = { availability_hours: f.hours.value, timezone: f.timezone.value.trim(), us_hours_overlap: f.us_overlap.checked, trucks_handled: f.trucks.value || null, equipment: equip.values(), negotiation: f.negotiation.value, fmcsa_hos: f.fmcsa.value, us_geography: f.geography.value, tools: f.tools.value.trim(), can_source_loads: boardLegacy().can, own_board_access: boardLegacy().own, board_status: f.can_source.value, board_ack: boardAck.checked, sourcing_channels: sources.values(), network_desc: f.network.value.trim(), payout_pref: f.payout.value, note: f.note.value.trim(), linkedin: f.linkedin.value.trim(), cv_doc: docState.cv, cv_name: docState.cvName, id_doc: docState.idd, id_name: docState.iddName };
+        const skills = { onsite_lahore: isPk9() ? (onsite9.value || null) : null, availability_hours: f.hours.value, timezone: f.timezone.value.trim(), us_hours_overlap: f.us_overlap.checked, trucks_handled: f.trucks.value || null, equipment: equip.values(), negotiation: f.negotiation.value, fmcsa_hos: f.fmcsa.value, us_geography: f.geography.value, tools: f.tools.value.trim(), can_source_loads: boardLegacy().can, own_board_access: boardLegacy().own, board_status: f.can_source.value, board_ack: boardAck.checked, sourcing_channels: sources.values(), network_desc: f.network.value.trim(), payout_pref: f.payout.value, note: f.note.value.trim(), linkedin: f.linkedin.value.trim(), cv_doc: docState.cv, cv_name: docState.cvName, id_doc: docState.idd, id_name: docState.iddName };
         if (gate9) skills.reapply_gap = gate9.answers();
         const refs = f.refs.value.split('\n').map((x9) => x9.trim()).filter(Boolean);
         const payload = { full_name: f.full_name.value.trim(), phone: ph9.value(), country: f.country.value.trim(), city: f.city.value.trim(), english_level: f.english.value, years_exp: f.years.value || null, load_boards: boards.values(), skills: skills, refs: refs, id_type: f.id_type.value, id_number: f.id_number.value.trim() };
@@ -1430,7 +1459,7 @@ async function agentPortal(user) {
             ? 'Your previous answers are already filled in below — update what has changed, close the points at the top, then submit. Re-application ' + (Number(prof.reapply_count || 1)) + ' of 3.'
             : 'This is a SALARIED role dispatching for assigned US carriers — base + per-active-truck + performance bonus, starting when a carrier is assigned. Strict screening (skills test + paid trial) before hiring. Fill each section below.'),
           fsec('1 · About you', true, [
-            grp('Full name *', f.full_name), h('div', { style: 'display:flex;gap:8px' }, [grp('Country *', f.country), grp('City', f.city)]), grp('Phone / WhatsApp * (choose your country code, then type the number)', ph9.el), pv9.el,
+            grp('Full name *', f.full_name), h('div', { style: 'display:flex;gap:8px' }, [grp('Country *', f.country), cityGrp9]), onsiteCard9, grp('Phone / WhatsApp * (choose your country code, then type the number)', ph9.el), pv9.el,
             h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, [grp('Government ID *', f.id_type), grp('ID number *', f.id_number)]),
             h('div', { class: 'cp-row-s', style: 'margin:-2px 0 6px;line-height:1.6' }, 'One application per person. Your ID number and phone are checked against earlier applications — a new e-mail address does not start a new record. The number is kept private and never shown to carriers.'),
             grp('Timezone', f.timezone), grp('Hours available per week *', f.hours),

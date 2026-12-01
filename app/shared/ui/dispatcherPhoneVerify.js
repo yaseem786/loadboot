@@ -62,6 +62,9 @@ export function phoneVerifyBox(getPhone, opts = {}) {
   }
 
   function draw() {
+    // The cooldown redraws this box every second. Keep what the person has typed (and the caret) across a redraw -
+    // otherwise the code box wipes itself while "send a new code in N s" is counting (seen on the first real test).
+    const old = el.querySelector('input'); const kept = old ? old.value : ''; const focused = !!old && document.activeElement === old;
     el.textContent = ''; el.setAttribute('style', S.box);
     if (!st || !st.enabled) { el.style.display = 'none'; return; }   // feature off: the box does not exist
     el.style.display = 'grid';
@@ -88,6 +91,8 @@ export function phoneVerifyBox(getPhone, opts = {}) {
       i.setAttribute('aria-label', '6-digit verification code');
       i.addEventListener('input', () => { i.value = i.value.replace(/\D/g, '').slice(0, 6); if (i.value.length === 6) check(i.value); });
       el.appendChild(i);
+      if (kept) i.value = kept;
+      if (focused) i.focus();
       if (busy) el.appendChild(mk('div', S.mut, 'Checking…'));
       const wait = Math.max(0, Math.ceil((nextAt - Date.now()) / 1000));
       const again = mk('button', S.ghost, wait ? 'No message? You can send a new code in ' + wait + ' s' : 'No message? Send a new code');
