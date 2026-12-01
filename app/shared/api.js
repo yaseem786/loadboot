@@ -556,6 +556,9 @@ export const ccDispatchersOnsiteLahore = () => rpc('cc_dispatchers_onsite_lahore
 export const ccDispatcherRejectList = () => rpc('cc_dispatcher_reject_list', {});
 export const ccDeviceSafelistSet = (key, note, remove) => rpc('cc_device_safelist_set', { p_key: key, p_note: note ?? null, p_remove: !!remove });
 export const ccDispatcherUnblock = (user, note) => rpc('cc_dispatcher_unblock', { p_user: user, p_note: note });
+// bl_disp_0622 — reject list: add / remove an ID number, phone or e-mail by hand
+export const ccDispatcherBlocklistAdd = (kind, value, reason) => rpc('cc_dispatcher_blocklist_add', { p_kind: kind, p_value: value, p_reason: reason });
+export const ccDispatcherBlocklistRemove = (id) => rpc('cc_dispatcher_blocklist_remove', { p_id: id });
 // dispatchers-roster.js (15 Sep) needs these two; RPCs exist on staging + prod.
 export const ccDispatchersBoard = (perStage) => rpc('cc_dispatchers_board', { p_per_stage: perStage || 14 });
 export const ccDispatcherPayouts = (status, limit) => rpc('cc_dispatcher_payouts', { p_status: status ?? null, p_limit: limit || 200 });

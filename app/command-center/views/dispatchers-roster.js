@@ -21,6 +21,7 @@ import { el, mount } from '../../shared/ui/dom.js';
 import { fmtDate, fmtDateTime, money, askConfirm, askReason, openDrawer } from '../../shared/ui/components.js';
 import { ccDispatchersOnsiteLahore } from '../../shared/api.js';   // bl_disp_0615
 import { ccDispatcherRejectList, ccDeviceSafelistSet, ccDispatcherUnblock } from '../../shared/api.js';   // bl_disp_0621
+import { ccDispatcherBlocklistAdd, ccDispatcherBlocklistRemove } from '../../shared/api.js';   // bl_disp_0622
 import { ccDispatchersPage, ccDispatchersStats, ccDispatchersBoard, ccDispatcherPayouts,
          ccDispatcherTestInvite, ccDispatcherCommissionStatus } from '../../shared/api.js';
 import { humanizeError, toast } from '../../shared/errors.js';
@@ -292,6 +293,21 @@ export function renderRoster(host, ctx) {
       const r = await ccDispatcherRejectList().catch((e) => ({ error: humanizeError(e) }));
       if (!r || r.error) { mount(body, el('p', { style: 'color:#b91c1c' }, (r && r.error) || 'Could not load the reject list.')); return; }
       const people = r.people || [], holds = r.holds || [], safe = r.safelist || [], cleared = r.cleared || [];
+      // bl_disp_0622 — add an ID number, phone or e-mail by hand (someone with no account yet)
+      const manual = r.manual || [];
+      const inp9 = 'border:1px solid var(--line);border-radius:9px;padding:8px 10px;font:inherit;background:#fff;color:var(--ink);min-width:0';
+      const mKind = el('select', { style: inp9 }, [el('option', { value: 'id' }, 'ID number'), el('option', { value: 'phone' }, 'Phone'), el('option', { value: 'email' }, 'E-mail')]);
+      const mVal = el('input', { style: inp9 + ';flex:1 1 180px', placeholder: 'ID number' });
+      const mWhy = el('input', { style: inp9 + ';flex:2 1 240px', placeholder: 'Why? (on the record, never shown to the person)' });
+      mKind.onchange = () => { mVal.placeholder = mKind.value === 'id' ? 'ID number' : mKind.value === 'phone' ? 'Phone with country code, e.g. +92 300 1234567' : 'E-mail address'; };
+      const mAdd = el('button', { class: 'dv-btn', style: 'background:#f97316;border-color:#f97316;color:#fff', onClick: async () => {
+        if (!mVal.value.trim()) { toast('Type the ' + (mKind.value === 'id' ? 'ID number' : mKind.value === 'phone' ? 'phone number' : 'e-mail address') + ' first.'); mVal.focus(); return; }
+        if (mWhy.value.trim().length < 5) { toast('Please write why — it goes on the record.'); mWhy.focus(); return; }
+        mAdd.disabled = true;
+        const ok = await say(ccDispatcherBlocklistAdd(mKind.value, mVal.value.trim(), mWhy.value.trim()), '✓ Added to the reject list');
+        mAdd.disabled = false;
+        if (ok) load();
+      } }, 'Add to reject list');
       let myKey = null; try { myKey = localStorage.getItem('lb_device_key'); } catch (_) {}
       const mySafe = myKey && safe.some((s9) => s9.device_key === myKey);
       const lift = async (x) => {
@@ -307,9 +323,9 @@ export function renderRoster(host, ctx) {
       mount(body, [
         el('p', { style: 'margin:0;color:var(--mut);line-height:1.55' },
           'When a dispatcher is blocked, their ID number, phone, e-mail, payout account and devices go on this list by themselves. A new sign-up with the same ID, verified phone, e-mail or payout account is closed automatically; the same device alone only puts it on hold for you.'),
-        sect('Waiting for your decision (' + num(holds.length) + ')', 'Same computer or phone as a blocked dispatcher, nothing else matches. Open the person and allow or keep closed.',
-          holds.length ? table(['Sign-up', 'Stage', 'Same device as', 'Held', ''], holds.map((x) => el('tr', null, [
-            cell(who(x)), cell(x.status || '—'), cell(x.source_name || 'a blocked dispatcher'),
+        sect('Waiting for your decision (' + num(holds.length) + ')', 'Same device as a blocked dispatcher, or a listed phone that was typed but not verified. Nothing else matches. Open the person and allow or keep closed.',
+          holds.length ? table(['Sign-up', 'Stage', 'Why', 'Held', ''], holds.map((x) => el('tr', null, [
+            cell(who(x)), cell(x.status || '—'), cell(x.via === 'device' ? 'Same device as ' + (x.source_name || 'a blocked dispatcher') : 'Typed a phone that is on the list'),
             cell((x.held_at ? fmtDate(x.held_at) : '—') + (Number(x.attempts) > 1 ? ' · tried ' + x.attempts + '×' : '')), cell(openBtn(x.user_id))]))) : empty('Nothing is waiting.')),
         sect('Blocked people (' + num(people.length) + ')', '“Closed by the list” = the system matched them to an earlier blocked person; if that match was wrong you can lift it. A block from a carrier report is permanent.',
           people.length ? table(['Person', 'Why', 'On the list', 'Since', ''], people.map((x) => el('tr', null, [
@@ -318,6 +334,12 @@ export function renderRoster(host, ctx) {
             cell((x.keys || []).map(chip), 'max-width:320px'),
             cell(x.blocked_at ? fmtDate(x.blocked_at) : '—'),
             cell(el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap' }, [x.exists ? openBtn(x.user_id) : '', x.auto ? el('button', { class: 'dv-btn sm', onClick: () => lift(x) }, 'Lift block') : '']))]))) : empty('Nobody is blocked, so the list is empty.')),
+        sect('Added by hand (' + num(manual.length) + ')', 'For someone who has no account yet and must never be taken on. A sign-up with this ID number or e-mail is closed automatically; a phone closes it once it is verified (typed only = on hold for you). If it belongs to a dispatcher already on file, it is refused and you are told who.',
+          el('div', null, [
+            manual.length ? table(['What', 'Why', 'Added', ''], manual.map((x) => el('tr', null, [
+              cell(chip(x)), cell(x.reason || '—', 'max-width:340px'), cell((x.added_at ? fmtDate(x.added_at) : '—') + (x.added_by ? ' · ' + x.added_by : '')),
+              cell(el('button', { class: 'dv-btn sm', onClick: async () => { if (!(await askConfirm('Remove this entry from the reject list?', { body: 'A sign-up with this ' + (KIND[x.kind] || x.kind).toLowerCase() + ' will no longer be stopped.' }))) return; if (await say(ccDispatcherBlocklistRemove(x.id), '✓ Removed from the reject list')) load(); } }, 'Remove'))]))) : empty('Nothing has been added by hand.'),
+            el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center' }, [mKind, mVal, mWhy, mAdd])])),
         sect('Safe devices (' + num(safe.length) + ')', 'Your own and office computers / phones. A safe device is never treated as a sign of the same person. Devices used on an admin login are skipped already.',
           el('div', null, [
             safe.length ? table(['Device', 'Whose', 'Added', ''], safe.map((x) => el('tr', null, [
