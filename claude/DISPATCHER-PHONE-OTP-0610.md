@@ -68,7 +68,7 @@ agent rings the number and reads a 6-digit code — the same mechanism as a carr
 
 ## What the rollout taught us (1 Dec 2026)
 - **Meta business verification comes first.** Meta refused the AUTHENTICATION template (code 10 / subcode 2388185)
-  while the business was unverified; utility templates had been accepted on the same WABA, so nothing pointed at it.
+  while the business was unverified, and the refusal does not say so.
   Once the business was verified the same submit was approved. `telnyx-wa-templates` logged the WABA's state on every
   sync while this was being found (commit 40683d5); that block is removed again.
 - **An AUTHENTICATION template's body carries no text.** Meta writes it; we send
