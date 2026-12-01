@@ -18,8 +18,9 @@
 //   ctx.queueNodes            { presence, queue, feed } — detached nodes for the Work queue tab
 //   ctx.refreshQueue()        repaints those nodes
 import { el, mount } from '../../shared/ui/dom.js';
-import { fmtDate, fmtDateTime, money, askConfirm, openDrawer } from '../../shared/ui/components.js';
+import { fmtDate, fmtDateTime, money, askConfirm, askReason, openDrawer } from '../../shared/ui/components.js';
 import { ccDispatchersOnsiteLahore } from '../../shared/api.js';   // bl_disp_0615
+import { ccDispatcherRejectList, ccDeviceSafelistSet, ccDispatcherUnblock } from '../../shared/api.js';   // bl_disp_0621
 import { ccDispatchersPage, ccDispatchersStats, ccDispatchersBoard, ccDispatcherPayouts,
          ccDispatcherTestInvite, ccDispatcherCommissionStatus } from '../../shared/api.js';
 import { humanizeError, toast } from '../../shared/errors.js';
@@ -270,6 +271,70 @@ export function renderRoster(host, ctx) {
         'Nobody has answered “on-site in Lahore” yet. The question is asked on new Pakistan applications only.'),
     ]);
   } }, '🏢 Lahore on-site');
+  // bl_disp_0621 — the reject list: who is blocked, what of theirs is on the list, shared-device sign-ups waiting on a
+  // decision, safe devices (owner / office machines) and people management cleared after a wrong match.
+  const rejectBtn = el('button', { class: 'dv-btn', onClick: () => {
+    const body = el('div', null, el('p', { style: 'color:var(--mut)' }, 'Loading…'));
+    const dlg = openDrawer('⛔ Reject list — one person, one account', body, { size: 'lg' });
+    const close = () => { try { dlg && dlg.close && dlg.close(); } catch (_) {} };
+    const cell = (t, s9) => el('td', { style: 'padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top;' + (s9 || '') }, t);
+    const head = (t) => el('th', { style: 'padding:8px 10px;text-align:left;font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);border-bottom:1px solid var(--line)' }, t);
+    const table = (cols, rows) => el('div', { style: 'overflow-x:auto' }, el('table', { style: 'width:100%;border-collapse:collapse;font-size:.88rem' }, [el('thead', null, el('tr', null, cols.map(head))), el('tbody', null, rows)]));
+    const empty = (t) => el('p', { style: 'padding:14px;border:1px dashed var(--line);border-radius:12px;text-align:center;color:var(--mut);margin:0' }, t);
+    const sect = (title, sub, node) => el('div', { style: 'margin-top:20px' }, [
+      el('h3', { style: 'margin:0 0 2px;font-size:1rem' }, title), el('p', { style: 'margin:0 0 10px;color:var(--mut);font-size:.84rem;line-height:1.5' }, sub), node]);
+    const who = (x) => [el('b', null, x.name || (x.exists === false ? 'Account deleted' : '—')), el('div', { style: 'color:var(--mut);font-size:.8rem' }, x.email || '')];
+    const KIND = { id: 'ID number', phone: 'Phone', email: 'E-mail', device: 'Device', payout: 'Payout account' };
+    const chip = (k) => el('span', { style: 'display:inline-block;margin:0 5px 5px 0;padding:2px 8px;border-radius:999px;border:1px solid var(--line);font-size:.78rem;white-space:nowrap' }, (KIND[k.kind] || k.kind) + ' ' + k.label);
+    const openBtn = (uid) => el('button', { class: 'dv-btn sm', onClick: () => { close(); location.hash = '#/dispatcher?id=' + uid; } }, 'Open');
+    const say = async (p, okMsg) => { const r = await p.catch((e) => ({ error: humanizeError(e) })); if (!r || r.error) { toast((r && r.error) || 'That did not work.'); return false; } toast(okMsg); return true; };
+    const load = async () => {
+      const r = await ccDispatcherRejectList().catch((e) => ({ error: humanizeError(e) }));
+      if (!r || r.error) { mount(body, el('p', { style: 'color:#b91c1c' }, (r && r.error) || 'Could not load the reject list.')); return; }
+      const people = r.people || [], holds = r.holds || [], safe = r.safelist || [], cleared = r.cleared || [];
+      let myKey = null; try { myKey = localStorage.getItem('lb_device_key'); } catch (_) {}
+      const mySafe = myKey && safe.some((s9) => s9.device_key === myKey);
+      const lift = async (x) => {
+        const note = await askReason('Lift the block on ' + (x.name || 'this person') + ' — why is this a different person?', { placeholder: 'On the record, never shown to the candidate. e.g. "checked CNIC photo — different person, the phone number was recycled".' });
+        if (note === null) return;
+        if (await say(ccDispatcherUnblock(x.user_id, typeof note === 'string' ? note : (note && note.note) || ''), '✓ Block lifted — reactivate the application from their page')) load();
+      };
+      const addSafe = async (key, title) => {
+        const note = await askReason(title, { placeholder: 'Whose device is it? e.g. "Yaseen — office laptop"' });
+        if (note === null) return;
+        if (await say(ccDeviceSafelistSet(key, typeof note === 'string' ? note : (note && note.note) || '', false), '✓ Device marked safe')) load();
+      };
+      mount(body, [
+        el('p', { style: 'margin:0;color:var(--mut);line-height:1.55' },
+          'When a dispatcher is blocked, their ID number, phone, e-mail, payout account and devices go on this list by themselves. A new sign-up with the same ID, verified phone, e-mail or payout account is closed automatically; the same device alone only puts it on hold for you.'),
+        sect('Waiting for your decision (' + num(holds.length) + ')', 'Same computer or phone as a blocked dispatcher, nothing else matches. Open the person and allow or keep closed.',
+          holds.length ? table(['Sign-up', 'Stage', 'Same device as', 'Held', ''], holds.map((x) => el('tr', null, [
+            cell(who(x)), cell(x.status || '—'), cell(x.source_name || 'a blocked dispatcher'),
+            cell((x.held_at ? fmtDate(x.held_at) : '—') + (Number(x.attempts) > 1 ? ' · tried ' + x.attempts + '×' : '')), cell(openBtn(x.user_id))]))) : empty('Nothing is waiting.')),
+        sect('Blocked people (' + num(people.length) + ')', '“Closed by the list” = the system matched them to an earlier blocked person; if that match was wrong you can lift it. A block from a carrier report is permanent.',
+          people.length ? table(['Person', 'Why', 'On the list', 'Since', ''], people.map((x) => el('tr', null, [
+            cell(who(x)),
+            cell([el('div', { style: 'font-weight:600;color:' + (x.auto ? '#b45309' : '#b91c1c') }, x.auto ? 'Closed by the list' : 'Carrier report / staff block'), el('div', { style: 'color:var(--mut);font-size:.8rem;max-width:300px' }, x.reason || '')]),
+            cell((x.keys || []).map(chip), 'max-width:320px'),
+            cell(x.blocked_at ? fmtDate(x.blocked_at) : '—'),
+            cell(el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap' }, [x.exists ? openBtn(x.user_id) : '', x.auto ? el('button', { class: 'dv-btn sm', onClick: () => lift(x) }, 'Lift block') : '']))]))) : empty('Nobody is blocked, so the list is empty.')),
+        sect('Safe devices (' + num(safe.length) + ')', 'Your own and office computers / phones. A safe device is never treated as a sign of the same person. Devices used on an admin login are skipped already.',
+          el('div', null, [
+            safe.length ? table(['Device', 'Whose', 'Added', ''], safe.map((x) => el('tr', null, [
+              cell(String(x.device_key || '').slice(0, 14) + '…' + (x.device_key === myKey ? ' (this one)' : '')), cell(x.note || '—'),
+              cell((x.added_at ? fmtDate(x.added_at) : '—') + (x.added_by ? ' · ' + x.added_by : '')),
+              cell(el('button', { class: 'dv-btn sm', onClick: async () => { if (!(await askConfirm('Remove this device from the safe list?', { body: 'It will count as evidence again from now on.' }))) return; if (await say(ccDeviceSafelistSet(x.device_key, null, true), '✓ Removed from the safe list')) load(); } }, 'Remove'))]))) : empty('No safe devices yet.'),
+            el('div', { style: 'margin-top:10px' }, myKey
+              ? (mySafe ? el('span', { style: 'color:#15803d;font-size:.85rem' }, '✓ The device you are using now is on the safe list.')
+                        : el('button', { class: 'dv-btn o', onClick: () => addSafe(myKey, 'Mark the device you are using now as safe') }, 'Mark this device as safe'))
+              : el('span', { style: 'color:var(--mut);font-size:.85rem' }, 'This browser has never opened the carrier or dispatcher app, so it has no device key to add.'))])),
+        cleared.length ? sect('Cleared by management (' + num(cleared.length) + ')', 'A reject-list match on these people was judged wrong. The list ignores them from now on.',
+          table(['Person', 'Stage', 'Note', 'Cleared', ''], cleared.map((x) => el('tr', null, [
+            cell(who(x)), cell(x.status || '—'), cell(x.note || '—', 'max-width:320px'), cell(x.cleared_at ? fmtDate(x.cleared_at) : '—'), cell(openBtn(x.user_id))])))) : '',
+      ]);
+    };
+    load();
+  } }, '⛔ Reject list');
   const panel = el('div');
   const tabBar = el('div', { class: 'dv-tabs' });
   let tmr = null;
@@ -280,7 +345,7 @@ export function renderRoster(host, ctx) {
       el('div', { class: 'dv-search' }, [el('span', { html: SEARCH }), input]),
       el('span', { class: 'dv-kbd' }, '/'),
       el('span', { style: 'flex:1' }),
-      lahoreBtn, csvBtn, bulkBtn,
+      rejectBtn, lahoreBtn, csvBtn, bulkBtn,
     ]),
     el('div', { class: 'dv-hdr' }, [
       el('div', null, [
