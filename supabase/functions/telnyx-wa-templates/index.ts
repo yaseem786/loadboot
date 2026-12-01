@@ -175,6 +175,21 @@ Deno.serve(async (req: Request) => {
       return json({ ok: true, submitted: String(t.name), status: (row?.status || "PENDING"), probe });
     }
 
+    // ---------------------------------------------------------------- diagnostic (1 Dec 2026): what Telnyx knows about the account
+    // Meta refuses AUTHENTICATION templates for this WABA (code 10 / 2388185). These read-only GETs put the account's
+    // real state (verification, review status, messaging limit, quality) in the function log, so nobody has to guess.
+    for (const path of [
+      "/whatsapp/business_accounts?page[size]=100",
+      txWaba ? `/whatsapp/business_accounts/${encodeURIComponent(txWaba)}` : "",
+      txWaba ? `/whatsapp/business_accounts/${encodeURIComponent(txWaba)}/phone_numbers` : "",
+      "/whatsapp/phone_numbers?page[size]=100",
+      "/whatsapp_phone_numbers?page[size]=100",
+    ]) {
+      if (!path) continue;
+      const d = await tx(path);
+      console.log("telnyx-wa-templates DIAG", path, "HTTP", d.status, d.raw.slice(0, 3500));
+    }
+
     // ---------------------------------------------------------------- read everything Meta has
     // Telnyx's id first (most likely what the filter means), then Meta's, then no filter at all.
     let rows: any[] = [];
