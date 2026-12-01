@@ -552,6 +552,10 @@ export const ccDispatchersPage = (o = {}) => rpc('cc_dispatchers_page', { p_q: o
 export const ccDispatchersStats = () => rpc('cc_dispatchers_stats', {});
 // bl_disp_0615 — who said they can work on-site at the Lahore office (read-only list)
 export const ccDispatchersOnsiteLahore = () => rpc('cc_dispatchers_onsite_lahore', {});
+// bl_disp_0621 — reject list in CC: the read, safe devices, lifting a wrong reject-list block
+export const ccDispatcherRejectList = () => rpc('cc_dispatcher_reject_list', {});
+export const ccDeviceSafelistSet = (key, note, remove) => rpc('cc_device_safelist_set', { p_key: key, p_note: note ?? null, p_remove: !!remove });
+export const ccDispatcherUnblock = (user, note) => rpc('cc_dispatcher_unblock', { p_user: user, p_note: note });
 // dispatchers-roster.js (15 Sep) needs these two; RPCs exist on staging + prod.
 export const ccDispatchersBoard = (perStage) => rpc('cc_dispatchers_board', { p_per_stage: perStage || 14 });
 export const ccDispatcherPayouts = (status, limit) => rpc('cc_dispatcher_payouts', { p_status: status ?? null, p_limit: limit || 200 });

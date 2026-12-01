@@ -24,7 +24,7 @@ import { ccDispatcherSetRejectReasons, ccDispatcherChoices, ccDispatcherChoiceDe
 import { fieldSourcesPanel } from './fieldSources.js';   // bl_disp_0459 — who set each carrier field
 import { ccDispDeskConfig, ccDispDeskConfigSet, ccDispCallReasons, ccDispCallReasonSet } from '../../shared/api.js';   // bl_disp_0555 — availability gate + call rule
 import { STANDING_RULES, introLastText } from '../../shared/dispatcher-rules.js';
-import { ccDispatcherIdentity, ccDispatcherDuplicateResolve } from '../../shared/api.js';   // bl_disp_0602 — duplicate applications
+import { ccDispatcherIdentity, ccDispatcherDuplicateResolve, ccDispatcherUnblock } from '../../shared/api.js';   // bl_disp_0602 — duplicate applications
 import { ccDispatcherPhone, ccDispatcherPhoneVerify, ccDispatcherPhoneConfig } from '../../shared/api.js';   // bl_disp_0610 — WhatsApp phone verification
 import { ccDispatcherReports, ccDispatcherReportDecide } from '../../shared/api.js';   // bl_disp_0443 — carrier reports → permanent block
 import { ccDispatcherTrialReports, ccDispatcherTrialAck } from '../../shared/api.js';   // bl_disp_0485 — trial daily report history + feedback
@@ -1188,6 +1188,15 @@ export async function renderDispatcher360(host, query) {
       if (orig) acts.push(btn('Close this duplicate', () => resolve('close_duplicate', 'Close this duplicate — note', 'On the record, never shown to the candidate. This application stays closed; ' + (orig.name || 'the earlier record') + ' is the only one that counts.'), '', 'x'));
       else acts.push(btn('Allow this application', () => resolve('allow', 'Allow this new application — why?', 'On the record, never shown to the candidate. The earlier application no longer exists, so this one goes to Screening.'), '', 'check'));
     }
+    // bl_disp_0621: a reject-list close that was a wrong match can be lifted here (a carrier-report block cannot — the server refuses)
+    const pp9 = (state.dd && state.dd.profile) || {};
+    if (!viewOnly && pp9.blocked_at && pp9.status === 'rejected') acts.push(btn('Lift the reject-list block', async () => {
+      const note = await askReason('Lift the block — why is this a different person?', { placeholder: 'On the record, never shown to the candidate. e.g. "checked the ID photo — different person".' });
+      if (note === null) return;
+      const r = await ccDispatcherUnblock(id, typeof note === 'string' ? note : (note && note.note) || '').catch((e) => ({ error: humanizeError(e) }));
+      if (r && r.error) { toast(r.error); return; }
+      toast('✓ Block lifted — you can reactivate the application now'); rerender();
+    }, '', 'check'));
     return [card(hold && hold.open ? (devHold ? 'Shared device — needs a decision' : 'Duplicate application') : 'Identity & previous record',
       hold && hold.open && devHold ? 'Same device as a blocked dispatcher; nothing else matches' : hold && hold.open ? 'One person, one application — a new e-mail does not start a clean record' : 'Other applications sharing this ID number, phone, e-mail or name', 'id',
       el('div', { class: 'd3-pad' }, [...rows, acts.length ? el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;margin-top:10px' }, acts) : '']),
