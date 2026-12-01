@@ -147,12 +147,18 @@ Deno.serve(async (req: Request) => {
         }
         comp.example = { body_text: [ex.slice(0, Number(t.variables))] };
       }
+      // bl_disp_0610: an AUTHENTICATION template (one-time code) must carry a copy-code button - Meta refuses it
+      // without one. Shape per Telnyx's manage-templates guide (read 15 Nov 2026).
+      const components: unknown[] = [comp];
+      if (String(t.category || "").toUpperCase() === "AUTHENTICATION") {
+        components.push({ type: "BUTTONS", buttons: [{ type: "OTP", otp_type: "COPY_CODE", text: "Copy Code" }] });
+      }
       const r = await fetch(`${TX}/whatsapp/message_templates`, {
         method: "POST",
         headers: { Authorization: `Bearer ${TELNYX_KEY}`, "Content-Type": "application/json" },
         body: JSON.stringify({
           waba_id: txWaba || metaWaba, name: String(t.name), category: String(t.category || "UTILITY"),
-          language: String(t.language || "en_US"), components: [comp],
+          language: String(t.language || "en_US"), components,
         }),
       });
       const raw = await r.text();

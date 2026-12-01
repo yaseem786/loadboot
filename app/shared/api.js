@@ -525,6 +525,20 @@ export const ccDispatcherTestReview = (user) => rpc('cc_dispatcher_test_review',
 export const ccDispatcherTestScore = (attempt, scores, decision, note) => rpc('cc_dispatcher_test_score', { p_attempt: attempt, p_scores: scores || {}, p_decision: decision || null, p_note: note || null });
 export const ccDispatcherTestSendScore = (attempt) => rpc('cc_dispatcher_test_send_score', { p_attempt: attempt });
 export const dispatcherMyStatus = () => rpc('dispatcher_my_status', {});
+// bl_disp_0610 — dispatcher phone verification by a WhatsApp one-time code. The code is sent by the
+// dispatcher-phone-otp edge function (it never reaches the browser); the person types it back through the RPC.
+export const dispatcherPhoneStatus = (phone) => rpc('dispatcher_phone_status', { p_phone: phone || null });
+export const dispatcherPhoneCode = (code) => rpc('dispatcher_phone_code', { p_code: String(code || '') });
+export const dispatcherPhoneCall = (phone) => rpc('dispatcher_phone_call', { p_phone: phone || null });   // bl_disp_0611 — voice-call fallback
+export async function dispatcherPhoneSend(phone) {
+  const sb = await getClient();
+  const { data, error } = await sb.functions.invoke('dispatcher-phone-otp', { body: { phone: phone || null } });
+  if (error) return { ok: false, why: 'Could not send the code right now. Please try again in a minute.' };
+  return data || { ok: false, why: 'Could not send the code right now. Please try again in a minute.' };
+}
+export const ccDispatcherPhone = (user) => rpc('cc_dispatcher_phone', { p_user: user });
+export const ccDispatcherPhoneVerify = (user, note) => rpc('cc_dispatcher_phone_verify', { p_user: user, p_note: note || '' });
+export const ccDispatcherPhoneConfig = (p) => rpc('cc_dispatcher_phone_config', { p: p || {} });
 export const dispatcherReapply = (check) => rpc('dispatcher_reapply', { p_check: !!check }); // bl_disp_0318
 export const ccDispatchersList = () => rpc('cc_dispatchers_list', {});
 // bl_disp_0313 — roster at scale: server-side search / stage / keyset paging + one stats call.
