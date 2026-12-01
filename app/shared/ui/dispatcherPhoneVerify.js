@@ -6,6 +6,7 @@
 // code is sent by the `dispatcher-phone-otp` edge function. This file only draws the steps; it never sees a code
 // the person did not type himself.
 import { dispatcherPhoneStatus, dispatcherPhoneSend, dispatcherPhoneCode, dispatcherPhoneCall } from '../api.js';
+import { dialPicker } from './dialCodes.js';
 
 const mk = (tag, style, text) => { const n = document.createElement(tag); if (style) n.setAttribute('style', style); if (text != null) n.textContent = text; return n; };
 const S = {
@@ -74,7 +75,7 @@ export function phoneVerifyBox(getPhone, opts = {}) {
     if (step !== 'code') {
       el.appendChild(mk('div', S.mut, st.verified_phone
         ? 'You verified ' + st.verified_phone + ' before. The number above is different, so it needs its own code.'
-        : 'We send a 6-digit code to this number on WhatsApp. It must be YOUR number, with the country code, starting with + (example: +63 917 123 4567).'));
+        : 'We send a 6-digit code to this number on WhatsApp. It must be YOUR number: choose your country code from the list, then type the number.'));
       const wait = Math.max(0, Math.ceil((nextAt - Date.now()) / 1000));
       const b = mk('button', S.btn + (busy || wait ? ';opacity:.6;cursor:default' : ''), busy ? 'Sending…' : wait ? 'Send again in ' + wait + ' s' : '💬 Verify on WhatsApp');
       b.type = 'button'; b.disabled = busy || wait > 0; b.addEventListener('click', () => send('whatsapp'));
@@ -138,12 +139,15 @@ export async function checkPhoneGate() {
     ? 'LoadBoot now requires every dispatcher to verify the WhatsApp number on their profile. It takes one minute. Your carriers, line and mailbox are not affected.'
     : 'LoadBoot now requires every dispatcher to verify the WhatsApp number on their profile.' + (days != null ? ' You have ' + days + (days === 1 ? ' day' : ' days') + ' left before the portal asks for it at sign-in.' : '')));
   card.appendChild(mk('div', 'font-size:14px;margin:0 0 4px;color:#94a3b8', 'Number on your profile: ' + (st.phone_on_file || 'none')));
-  if (st.needs_plus) card.appendChild(mk('div', 'font-size:13px;margin:0 0 6px;color:#fbbf24', 'This number has no country code. Type it below starting with + (example: +63 917 123 4567).'));
+  if (st.needs_plus) card.appendChild(mk('div', 'font-size:13px;margin:0 0 6px;color:#fbbf24', 'This number has no country code. Choose your country code below, then check the number.'));
   const inp = mk('input', 'width:100%;box-sizing:border-box;padding:11px 12px;border-radius:10px;border:1px solid rgba(148,163,184,.45);background:rgba(255,255,255,.06);color:#fff;font:inherit;margin:4px 0 8px');
   inp.type = 'tel'; inp.value = st.phone_on_file || ''; inp.setAttribute('aria-label', 'Your WhatsApp number with country code');
-  card.appendChild(inp);
-  const box = phoneVerifyBox(() => inp.value, { onVerified: () => { ov.remove(); } });
+  const pick = dialPicker(inp, { selStyle: 'padding:11px 8px;border-radius:10px;border:1px solid rgba(148,163,184,.45);background:#0c1b30;color:#fff;font:inherit;margin:4px 0 8px', selWidth: '140px' });
+  pick.set(st.phone_on_file || '');
+  card.appendChild(pick.el);
+  const box = phoneVerifyBox(() => pick.value(), { onVerified: () => { ov.remove(); } });
   inp.addEventListener('change', () => box.phoneChanged());
+  pick.sel.addEventListener('change', () => box.phoneChanged());
   card.appendChild(box.el);
   card.appendChild(mk('div', 'font-size:12.5px;color:#94a3b8;line-height:1.5', 'A different number than the one on your profile? Verify it here, then tell LoadBoot on WhatsApp so your profile is updated.'));
   if (!locked) {

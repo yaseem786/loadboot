@@ -51,6 +51,7 @@ import { setTrainingBanner } from '../shared/training-banner.js';
 import { smsConsentSelfSync } from '../shared/api.js';
 import { phoneVerifyCard } from './phone-verify.js';   // bl_onb_0490
 import { phoneVerifyBox } from '../shared/ui/dispatcherPhoneVerify.js';   // bl_disp_0610
+import { CC_LIST, dialPicker } from '../shared/ui/dialCodes.js';   // one dial-code list for signup + dispatcher phone
 import { payInstructions, payMarkSent, payConfirmReceived, payMyTransfers, payDueItems, payDispute, payRequestReminder, ccLoadStops } from '../shared/api.js';
 import { enablePush, isPushEnabled, pushSupported, ensurePushHealthy } from '../shared/push.js';
 import { imagesToPdf, downloadBlob } from '../shared/ui/scanner.js';
@@ -709,14 +710,6 @@ function authScreen() {
   const passWrap = h('div', { style: 'position:relative' }, [pass, eye]);
   const company = h('input', { class: 'cp-in', type: 'text', placeholder: 'Company / carrier name', autocomplete: 'organization' });
   const name = h('input', { class: 'cp-in', type: 'text', placeholder: 'Your full name', autocomplete: 'name' });
-  const CC_LIST = [
-    ['🇺🇸/🇨🇦 United States / Canada', '+1'], ['🇲🇽 Mexico', '+52'], ['🇧🇷 Brazil', '+55'], ['🇦🇷 Argentina', '+54'], ['🇨🇴 Colombia', '+57'], ['🇨🇱 Chile', '+56'], ['🇵🇪 Peru', '+51'], ['🇻🇪 Venezuela', '+58'], ['🇪🇨 Ecuador', '+593'], ['🇬🇹 Guatemala', '+502'], ['🇨🇺 Cuba', '+53'], ['🇩🇴 Dominican Rep.', '+1809'], ['🇵🇷 Puerto Rico', '+1787'], ['🇯🇲 Jamaica', '+1876'],
-    ['🇬🇧 United Kingdom', '+44'], ['🇮🇪 Ireland', '+353'], ['🇫🇷 France', '+33'], ['🇩🇪 Germany', '+49'], ['🇪🇸 Spain', '+34'], ['🇵🇹 Portugal', '+351'], ['🇮🇹 Italy', '+39'], ['🇳🇱 Netherlands', '+31'], ['🇧🇪 Belgium', '+32'], ['🇨🇭 Switzerland', '+41'], ['🇦🇹 Austria', '+43'], ['🇸🇪 Sweden', '+46'], ['🇳🇴 Norway', '+47'], ['🇩🇰 Denmark', '+45'], ['🇫🇮 Finland', '+358'], ['🇵🇱 Poland', '+48'], ['🇨🇿 Czechia', '+420'], ['🇸🇰 Slovakia', '+421'], ['🇭🇺 Hungary', '+36'], ['🇷🇴 Romania', '+40'], ['🇧🇬 Bulgaria', '+359'], ['🇬🇷 Greece', '+30'], ['🇺🇦 Ukraine', '+380'], ['🇷🇺 Russia', '+7'], ['🇹🇷 Türkiye', '+90'], ['🇷🇸 Serbia', '+381'], ['🇭🇷 Croatia', '+385'], ['🇧🇦 Bosnia', '+387'], ['🇦🇱 Albania', '+355'], ['🇱🇹 Lithuania', '+370'], ['🇱🇻 Latvia', '+371'], ['🇪🇪 Estonia', '+372'], ['🇬🇪 Georgia', '+995'], ['🇦🇲 Armenia', '+374'], ['🇦🇿 Azerbaijan', '+994'],
-    ['🇵🇰 Pakistan', '+92'], ['🇮🇳 India', '+91'], ['🇧🇩 Bangladesh', '+880'], ['🇱🇰 Sri Lanka', '+94'], ['🇳🇵 Nepal', '+977'], ['🇦🇫 Afghanistan', '+93'], ['🇨🇳 China', '+86'], ['🇯🇵 Japan', '+81'], ['🇰🇷 South Korea', '+82'], ['🇵🇭 Philippines', '+63'], ['🇮🇩 Indonesia', '+62'], ['🇲🇾 Malaysia', '+60'], ['🇸🇬 Singapore', '+65'], ['🇹🇭 Thailand', '+66'], ['🇻🇳 Vietnam', '+84'], ['🇲🇲 Myanmar', '+95'], ['🇰🇭 Cambodia', '+855'], ['🇰🇿 Kazakhstan', '+7'], ['🇺🇿 Uzbekistan', '+998'], ['🇰🇬 Kyrgyzstan', '+996'], ['🇹🇯 Tajikistan', '+992'], ['🇹🇲 Turkmenistan', '+993'], ['🇲🇳 Mongolia', '+976'], ['🇭🇰 Hong Kong', '+852'], ['🇹🇼 Taiwan', '+886'],
-    ['🇦🇪 UAE', '+971'], ['🇸🇦 Saudi Arabia', '+966'], ['🇶🇦 Qatar', '+974'], ['🇰🇼 Kuwait', '+965'], ['🇧🇭 Bahrain', '+973'], ['🇴🇲 Oman', '+968'], ['🇯🇴 Jordan', '+962'], ['🇱🇧 Lebanon', '+961'], ['🇮🇶 Iraq', '+964'], ['🇮🇷 Iran', '+98'], ['🇮🇱 Israel', '+972'], ['🇾🇪 Yemen', '+967'], ['🇸🇾 Syria', '+963'],
-    ['🇪🇬 Egypt', '+20'], ['🇲🇦 Morocco', '+212'], ['🇩🇿 Algeria', '+213'], ['🇹🇳 Tunisia', '+216'], ['🇱🇾 Libya', '+218'], ['🇳🇬 Nigeria', '+234'], ['🇬🇭 Ghana', '+233'], ['🇰🇪 Kenya', '+254'], ['🇪🇹 Ethiopia', '+251'], ['🇹🇿 Tanzania', '+255'], ['🇺🇬 Uganda', '+256'], ['🇿🇦 South Africa', '+27'], ['🇿🇼 Zimbabwe', '+263'], ['🇿🇲 Zambia', '+260'], ['🇸🇳 Senegal', '+221'], ['🇨🇮 Ivory Coast', '+225'], ['🇨🇲 Cameroon', '+237'], ['🇸🇩 Sudan', '+249'], ['🇸🇴 Somalia', '+252'],
-    ['🇦🇺 Australia', '+61'], ['🇳🇿 New Zealand', '+64'], ['🇫🇯 Fiji', '+679'],
-  ];
   const ccSel = h('select', { class: 'cp-in', style: 'width:112px;flex:none' }, CC_LIST.map(([n9, c9]) => h('option', { value: c9, title: n9 }, c9 + '  ' + n9.split(' ')[0])));
   ccSel.value = '+1';
   // bl_dial_0581: join the country select + typed number WITHOUT doubling the code.
@@ -1361,10 +1354,12 @@ async function agentPortal(user) {
       const idUp = mkUpload('dispatcher_id', 'idd', 'iddName');
       // bl_disp_0318 told re-applicants "your previous answers are kept", but nothing ever read them
       // back — the form opened blank. bl_disp_0378 fills it from the profile the server returns.
+      const ph9 = dialPicker(f.phone, { selClass: 'cp-in' });   // country code chosen from a list, never typed
+      f.phone.type = 'tel'; f.phone.placeholder = 'Number without the country code';
       (function prefill9() {
         if (!prof) return;
         const set9 = (el9, v9) => { if (el9 && v9 !== null && v9 !== undefined && v9 !== '') el9.value = String(v9); };
-        set9(f.full_name, prof.full_name); set9(f.phone, prof.phone); set9(f.country, prof.country); set9(f.city, prof.city);
+        set9(f.full_name, prof.full_name); if (prof.phone) ph9.set(prof.phone); set9(f.country, prof.country); ph9.suggest(f.country.value); set9(f.city, prof.city);
         set9(f.english, prof.english_level); set9(f.years, prof.years_exp); set9(f.trucks, ps9.trucks_handled);
         set9(f.timezone, ps9.timezone); set9(f.hours, ps9.availability_hours); set9(f.negotiation, ps9.negotiation);
         set9(f.fmcsa, ps9.fmcsa_hos); set9(f.geography, ps9.us_geography); set9(f.tools, ps9.tools);
@@ -1405,7 +1400,8 @@ async function agentPortal(user) {
         // single line listed six fields and returned without scrolling, so a hidden Section-2 field looked like a dead button.
         const focus9 = (el9, text9) => { msg.textContent = text9; try { const d9 = el9 && el9.closest ? el9.closest('details') : null; if (d9) d9.open = true; if (el9 && el9.scrollIntoView) el9.scrollIntoView({ block: 'center' }); if (el9 && el9.focus) el9.focus({ preventScroll: true }); } catch (_) {} };
         const req9 = [[f.full_name, !f.full_name.value.trim(), 'your full name'], [f.country, !f.country.value.trim(), 'your country'],
-          [f.phone, f.phone.value.replace(/\D/g, '').length < 8, 'your phone / WhatsApp number with country code'],
+          [f.phone, f.phone.value.replace(/\D/g, '').length < 6, 'your phone / WhatsApp number'],
+          [ph9.sel, !ph9.hasCode(), 'your country code (choose it from the list next to your number)'],
           [f.phone, pv9.required() && !pv9.isVerified(), 'the WhatsApp code for your number (tap “Verify on WhatsApp” under the phone field)'],   // bl_disp_0610
           [f.id_type, !f.id_type.value, 'the type of your government ID'], [f.id_number, f.id_number.value.replace(/[^A-Za-z0-9]/g, '').length < 5, 'your government ID number'], [f.hours, !f.hours.value, 'hours available per week'],
           [f.english, !f.english.value, 'your English level'], [f.can_source, !f.can_source.value, 'how you get load-board access today'], [f.payout, !f.payout.value, 'how you want to be paid']];
@@ -1420,19 +1416,21 @@ async function agentPortal(user) {
         const skills = { availability_hours: f.hours.value, timezone: f.timezone.value.trim(), us_hours_overlap: f.us_overlap.checked, trucks_handled: f.trucks.value || null, equipment: equip.values(), negotiation: f.negotiation.value, fmcsa_hos: f.fmcsa.value, us_geography: f.geography.value, tools: f.tools.value.trim(), can_source_loads: boardLegacy().can, own_board_access: boardLegacy().own, board_status: f.can_source.value, board_ack: boardAck.checked, sourcing_channels: sources.values(), network_desc: f.network.value.trim(), payout_pref: f.payout.value, note: f.note.value.trim(), linkedin: f.linkedin.value.trim(), cv_doc: docState.cv, cv_name: docState.cvName, id_doc: docState.idd, id_name: docState.iddName };
         if (gate9) skills.reapply_gap = gate9.answers();
         const refs = f.refs.value.split('\n').map((x9) => x9.trim()).filter(Boolean);
-        const payload = { full_name: f.full_name.value.trim(), phone: f.phone.value.trim(), country: f.country.value.trim(), city: f.city.value.trim(), english_level: f.english.value, years_exp: f.years.value || null, load_boards: boards.values(), skills: skills, refs: refs, id_type: f.id_type.value, id_number: f.id_number.value.trim() };
+        const payload = { full_name: f.full_name.value.trim(), phone: ph9.value(), country: f.country.value.trim(), city: f.city.value.trim(), english_level: f.english.value, years_exp: f.years.value || null, load_boards: boards.values(), skills: skills, refs: refs, id_type: f.id_type.value, id_number: f.id_number.value.trim() };
         const r = await dispatcherApply(payload, true).catch((e9) => ({ error: (e9 && e9.message) || 'error' }));
         if (r && r.error) { msg.textContent = r.error; b9.disabled = false; b9.textContent = 'Submit application'; return; }
         go('dashboard');
       } }, reapplying9 ? 'Submit my re-application' : 'Submit application');
-      const pv9 = phoneVerifyBox(() => f.phone.value);   // bl_disp_0610: WhatsApp code under the phone field
+      const pv9 = phoneVerifyBox(() => ph9.value());   // bl_disp_0610: WhatsApp code under the phone field
       f.phone.addEventListener('change', () => pv9.phoneChanged());
+      ph9.sel.addEventListener('change', () => pv9.phoneChanged());
+      f.country.addEventListener('change', () => { if (ph9.suggest(f.country.value)) pv9.phoneChanged(); });
       const card9 = agCard(reapplying9 ? '🧑‍✈️ Your re-application' : '🧑‍✈️ Apply to become a LoadBoot Dispatcher', [
           h('div', { class: 'cp-row-s', style: 'line-height:1.8;margin-bottom:4px' }, reapplying9
             ? 'Your previous answers are already filled in below — update what has changed, close the points at the top, then submit. Re-application ' + (Number(prof.reapply_count || 1)) + ' of 3.'
             : 'This is a SALARIED role dispatching for assigned US carriers — base + per-active-truck + performance bonus, starting when a carrier is assigned. Strict screening (skills test + paid trial) before hiring. Fill each section below.'),
           fsec('1 · About you', true, [
-            grp('Full name *', f.full_name), h('div', { style: 'display:flex;gap:8px' }, [grp('Country *', f.country), grp('City', f.city)]), grp('Phone / WhatsApp * (with country code)', f.phone), pv9.el,
+            grp('Full name *', f.full_name), h('div', { style: 'display:flex;gap:8px' }, [grp('Country *', f.country), grp('City', f.city)]), grp('Phone / WhatsApp * (choose your country code, then type the number)', ph9.el), pv9.el,
             h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, [grp('Government ID *', f.id_type), grp('ID number *', f.id_number)]),
             h('div', { class: 'cp-row-s', style: 'margin:-2px 0 6px;line-height:1.6' }, 'One application per person. Your ID number and phone are checked against earlier applications — a new e-mail address does not start a new record. The number is kept private and never shown to carriers.'),
             grp('Timezone', f.timezone), grp('Hours available per week *', f.hours),
