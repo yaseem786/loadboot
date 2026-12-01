@@ -32,8 +32,37 @@ are outside the US.
 ## Switching it on (in this order)
 1. CC → WhatsApp templates → submit `dispatcher_phone_code`; wait for Meta to approve.
 2. Dispatcher 360 → Phone verification → Settings → "Switch code sending ON". Test with your own number.
-3. Settings → "Make verification mandatory". New applications need a verified number at once; existing dispatchers
+3. (Optional) Settings → "Call me instead" ON — only after the Retell international-calling check (see 0611 below).
+4. Settings → "Make verification mandatory". New applications need a verified number at once; existing dispatchers
    get 7 days (banner), then the portal asks at sign-in.
+
+## "Call me instead" — bl_disp_0611 (owner decision, 1 Dec 2026)
+WhatsApp stays the main route. When the message does not arrive, the person can ask for a call: Riley's verification
+agent rings the number and reads a 6-digit code — the same mechanism as a carrier's phone check
+(`carrier_phone_call`), but for any country.
+
+- **One set of rules for both routes.** The rules that lived in `svc_dispatcher_phone_start` moved to
+  `app_private.dispatcher_phone_prepare(user, phone, channel)` (no grant to anon/authenticated). The limits are shared:
+  a call counts against the same 60 s gap, 3 per hour, 6 per day, and there is still only one live code.
+- `public.dispatcher_phone_call(phone)` — the signed-in person. The code never leaves Postgres on this route: it goes
+  from `dispatcher_phone_prepare` straight into `app_private.retell_dial_verify`; the browser gets the masked number only.
+  The call is filed in `lc_calls` (`topic = verification`, `contact_role = dispatcher`, `source = verify`).
+- Own switch: `dispatcher_phone_config.call_enabled` (OFF). It only counts while `enabled` is on, and the call also
+  needs `retell_config.api_key` + `verify_agent_id`. CC → Dispatcher 360 → Phone verification → Settings.
+- Columns: `dispatcher_phone_codes.channel` (`whatsapp` | `call`) and `call_id`; `dispatcher_phone_verified.method`
+  gains `voice_code`. CC shows the route of each code; the audit line says which route verified the number.
+- UI: the "Call me instead" link appears in the verify box only when `dispatcher_phone_status.call_enabled` is true.
+- **Before switching it on:** confirm in Retell that the line may call internationally and what it costs per minute —
+  most dispatchers are outside the US, and every call is paid.
+
+## Production status (1 Dec 2026)
+- Edge functions deployed on staging and prod: `dispatcher-phone-otp` v1 (new, verify_jwt = true) and
+  `telnyx-wa-templates` (copy-code button for AUTHENTICATION templates). Both boot and refuse a call without a token.
+- `bl_disp_0610` then `bl_disp_0611` applied on prod. Every function is byte-identical to staging except a trailing
+  comment in `svc_dispatcher_phone_sent`. Anon-executable SECURITY DEFINER surface unchanged: 36, same names.
+- Prod state: `enabled = false`, `enforce_apply = false`, `call_enabled = false`; template `dispatcher_phone_code` is a
+  **draft** (not yet submitted to Meta). Nothing reaches a dispatcher until the owner works through "Switching it on".
+- Still to prove on the first real send: the copy-code button shape Telnyx accepts (see Known limits).
 
 ## Known limits
 - The lock for existing dispatchers is a portal screen, not a server-side block on every dispatcher RPC.
