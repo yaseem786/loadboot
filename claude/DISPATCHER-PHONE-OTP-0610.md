@@ -55,18 +55,37 @@ agent rings the number and reads a 6-digit code — the same mechanism as a carr
 - **Before switching it on:** confirm in Retell that the line may call internationally and what it costs per minute —
   most dispatchers are outside the US, and every call is paid.
 
-## Production status (1 Dec 2026)
-- Edge functions deployed on staging and prod: `dispatcher-phone-otp` v1 (new, verify_jwt = true) and
-  `telnyx-wa-templates` (copy-code button for AUTHENTICATION templates). Both boot and refuse a call without a token.
+## Production status (1 Dec 2026, after the first real send)
 - `bl_disp_0610` then `bl_disp_0611` applied on prod. Every function is byte-identical to staging except a trailing
   comment in `svc_dispatcher_phone_sent`. Anon-executable SECURITY DEFINER surface unchanged: 36, same names.
-- Prod state: `enabled = false`, `enforce_apply = false`, `call_enabled = false`; template `dispatcher_phone_code` is a
-  **draft** (not yet submitted to Meta). Nothing reaches a dispatcher until the owner works through "Switching it on".
-- Still to prove on the first real send: the copy-code button shape Telnyx accepts (see Known limits).
+- Edge functions, same source on staging and prod: `dispatcher-phone-otp` **v2** (prod v2, staging v2) and
+  `telnyx-wa-templates` without the diagnostic block (prod v11, staging v7). The version numbers differ between the
+  two projects, and so does `ezbr_sha256` even for identical source - compare the source, not the hash.
+- Prod state: `enabled = true` (sending ON), `enforce_apply = false`, `call_enabled = false`. Template
+  `dispatcher_phone_code` is **approved** by Meta.
+- **Owner steps left:** Retell international-calling check -> "Call me instead" ON -> "Make verification mandatory".
+  55 existing dispatchers have a number without a country code; they will have to re-enter it to verify.
+
+## What the rollout taught us (1 Dec 2026)
+- **Meta business verification comes first.** Meta refused the AUTHENTICATION template (code 10 / subcode 2388185)
+  while the business was unverified; utility templates had been accepted on the same WABA, so nothing pointed at it.
+  Once the business was verified the same submit was approved. `telnyx-wa-templates` logged the WABA's state on every
+  sync while this was being found (commit 40683d5); that block is removed again.
+- **An AUTHENTICATION template's body carries no text.** Meta writes it; we send
+  `{ type: "BODY", add_security_recommendation: true }` plus the copy-code button. Sending `text` is refused.
+- **CORS.** The first real send died at the preflight: OPTIONS 200, then no POST. supabase-js asks for more headers
+  than the fixed allow-list had. v2 answers the preflight with the headers the browser asked for.
+- **The test.** One real code to a real WhatsApp number on prod: `send_status = sent`, `send_error` empty - Telnyx
+  accepted the copy-code **button** shape on the first request, so the body-only fallback did not run. Code typed in
+  about 70 seconds later, `dispatcher_phone_verified.method = whatsapp_code`, zero wrong tries.
+- **Form.** The number is entered as a country-code list (`app/shared/ui/dialCodes.js`) plus the local number, so the
+  person never types `+`. The application also asks the city (Pakistan list) and "Lahore on-site"
+  (`skills.onsite_lahore`); both show in CC -> Dispatcher 360.
 
 ## Known limits
 - The lock for existing dispatchers is a portal screen, not a server-side block on every dispatcher RPC.
 - Delivery receipts are not tracked for the code message; a number without WhatsApp simply never gets it
   (the person can resend or staff can mark it verified).
 - Telnyx documents no copy-code button example for sending. The function sends Meta's shape and, if Telnyx refuses
-  it, sends once more with the body only. Confirm on the first real send (CC card shows `send failed` + the error).
+  it, sends once more with the body only. The first real send (1 Dec 2026) went through with the button, so the
+  fallback is untested in production - it stays as a guard.
