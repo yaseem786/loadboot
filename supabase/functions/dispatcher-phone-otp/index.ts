@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 
-// dispatcher-phone-otp v1 (bl_disp_0610) — sends ONE WhatsApp one-time code to the signed-in person's own number,
+// dispatcher-phone-otp v2 (bl_disp_0610) — sends ONE WhatsApp one-time code to the signed-in person's own number,
 // from LoadBoot's single WhatsApp number, with the AUTHENTICATION template `dispatcher_phone_code`.
 // verify_jwt = true. Body: { phone } (optional; falls back to the number on the dispatcher profile).
 //
@@ -65,7 +65,12 @@ async function send(from: string, to: string, template: string, language: string
 }
 
 Deno.serve(async (req: Request) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method === "OPTIONS") {
+    // Echo whatever headers the browser asks for: supabase-js sends more than the fixed list (the first real send,
+    // 1 Dec 2026, died at the preflight - OPTIONS 200, then no POST at all).
+    const asked = req.headers.get("access-control-request-headers");
+    return new Response("ok", { headers: asked ? { ...cors, "Access-Control-Allow-Headers": asked } : cors });
+  }
   if (req.method !== "POST") return json({ ok: false, why: "POST only" }, 405);
   try {
     const auth = req.headers.get("Authorization") || "";
