@@ -36,6 +36,12 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "owner": "loadboot-app",
+    "extra": {
+      "eas": {
+        "projectId": "6a4e3749-e89c-4c3a-b0db-9a1fa9513cd1"
+      }
     }
   }
 }
