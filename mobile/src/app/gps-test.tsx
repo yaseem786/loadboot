@@ -74,8 +74,10 @@ export default function GpsTest() {
         <Row label="Started at" value={clock(report?.startedAt ?? null)} />
         <Row label="Last fix at" value={clock(report?.lastAt ?? null)} />
         <Row label="Fixes in total" value={String(report?.total ?? 0)} />
-        <Row label="Fixes while the app was closed" value={String(report?.whileClosed ?? 0)} />
+        <Row label="Fixes while the app was not on screen" value={String(report?.whileClosed ?? 0)} />
         <Row label="Longest gap between two fixes" value={`${report?.longestGapSec ?? 0} sec`} />
+        <Row label="Longest delivery delay" value={`${report?.maxDelaySec ?? 0} sec`} />
+        <Row label="App starts that delivered fixes" value={String(report?.engines ?? 0)} />
         <Button title="Clear result" kind="ghost" onPress={() => { clearLog(); refresh(); }} />
       </Card>
 
