@@ -26,9 +26,14 @@ const clean = (v: string) =>
     .trim();
 
 async function mfaOwed() {
-  const { data, error } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-  if (error || !data) return false;
-  return data.nextLevel === 'aal2' && data.currentLevel !== 'aal2';
+  try {
+    const { data, error } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (error || !data) return false;
+    return data.nextLevel === 'aal2' && data.currentLevel !== 'aal2';
+  } catch (e) {
+    console.warn('[auth] could not read the sign-in level', e);
+    return false;
+  }
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -45,13 +50,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setNeedsMfa(owed);
       setLoading(false);
     };
-    supabase.auth.getSession().then(({ data }) => apply(data.session));
+    supabase.auth
+      .getSession()
+      .then(({ data }) => apply(data.session))
+      .catch((e) => {
+        console.warn('[auth] could not read the stored session', e);
+        apply(null);
+      });
+    // Never leave the app on a blank screen: if the phone's storage does not answer,
+    // show the sign-in screen and say so in the log.
+    const giveUp = setTimeout(() => {
+      if (!alive) return;
+      setLoading((still) => {
+        if (still) console.warn('[auth] stored session did not load in 8s — showing sign-in');
+        return false;
+      });
+    }, 8000);
     // The callback must not await Supabase calls directly (it holds the auth lock).
     const { data: sub } = supabase.auth.onAuthStateChange((_event, s) => {
       setTimeout(() => apply(s), 0);
     });
     return () => {
       alive = false;
+      clearTimeout(giveUp);
       sub.subscription.unsubscribe();
     };
   }, []);

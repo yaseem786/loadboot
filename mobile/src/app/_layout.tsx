@@ -9,10 +9,11 @@ import {
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Text, View } from 'react-native';
 
 import { AuthProvider, useAuth } from '@/lib/auth';
-import { useTheme } from '@/theme/tokens';
+import { brand, useTheme } from '@/theme/tokens';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -21,11 +22,31 @@ function Routes({ fontsReady }: { fontsReady: boolean }) {
   const { c } = useTheme();
   const ready = fontsReady && !loading;
 
+  // The native splash is taken down as soon as React can draw, so a slow start shows a
+  // spinner (and, after a few seconds, what it is waiting for) instead of a blank screen.
   useEffect(() => {
-    if (ready) SplashScreen.hideAsync();
+    SplashScreen.hideAsync();
+  }, []);
+
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (ready) return;
+    const t = setTimeout(() => setSlow(true), 4000);
+    return () => clearTimeout(t);
   }, [ready]);
 
-  if (!ready) return null;
+  if (!ready) {
+    return (
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16, backgroundColor: c.bg }}>
+        <ActivityIndicator size="large" color={brand.blue} />
+        {slow ? (
+          <Text style={{ color: c.text2, fontSize: 14, textAlign: 'center', paddingHorizontal: 32 }}>
+            {`Starting…  fonts: ${fontsReady ? 'ok' : 'waiting'} · session: ${loading ? 'waiting' : 'ok'}`}
+          </Text>
+        ) : null}
+      </View>
+    );
+  }
 
   const signedIn = !!session && !needsMfa;
   return (
@@ -51,10 +72,18 @@ export default function RootLayout() {
     Manrope_700Bold,
     Manrope_800ExtraBold,
   });
+  // If the font files do not arrive, carry on with the phone's own font.
+  const [fontsTimedOut, setFontsTimedOut] = useState(false);
+  useEffect(() => {
+    if (error) console.warn('[fonts] Manrope failed to load', error);
+    const t = setTimeout(() => setFontsTimedOut(true), 6000);
+    return () => clearTimeout(t);
+  }, [error]);
+
   return (
     <AuthProvider>
       <StatusBar style="auto" />
-      <Routes fontsReady={loaded || !!error} />
+      <Routes fontsReady={loaded || !!error || fontsTimedOut} />
     </AuthProvider>
   );
 }
