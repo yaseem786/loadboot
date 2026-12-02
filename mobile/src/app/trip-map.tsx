@@ -103,11 +103,26 @@ export default function TripMap() {
   }, []);
 
   // Loads with extra stops between A and B are not handled by the phone app yet.
-  const [extraStops, setExtraStops] = useState(false);
+  // null = the server has not answered yet: no start button until it has, or a slow
+  // network would offer "Start" on a load the phone cannot run.
+  const [extraStops, setExtraStops] = useState<boolean | null>(null);
   const loadId = trip?.load_id ?? null;
   useEffect(() => {
     if (!loadId) return;
-    supabase.rpc('cc_load_stops', { p_load: loadId }).then(({ data }) => setExtraStops(!!(data as { count?: number } | null)?.count));
+    let alive = true;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    setExtraStops(null);
+    const ask = () =>
+      supabase.rpc('cc_load_stops', { p_load: loadId }).then(({ data, error }) => {
+        if (!alive) return;
+        if (error) timer = setTimeout(ask, 5000);
+        else setExtraStops(!!(data as { count?: number } | null)?.count);
+      });
+    ask();
+    return () => {
+      alive = false;
+      if (timer) clearTimeout(timer);
+    };
   }, [loadId]);
 
   const mine = active && active.id === id ? active : null;
@@ -371,6 +386,10 @@ export default function TripMap() {
                 ) : null}
                 {sim ? <Button title="Stop test drive" kind="secondary" onPress={stopSim} /> : null}
               </>
+            ) : isLive(trip) && !noPins && extraStops == null ? (
+              <T v="small" tone="muted">
+                Checking this load…
+              </T>
             ) : isLive(trip) && !noPins && extraStops ? (
               <T v="small" tone="danger">
                 This load has extra stops between A and B. The phone app cannot check you in on those yet — run this trip from the LoadBoot website.
