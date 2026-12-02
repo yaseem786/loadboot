@@ -2,6 +2,7 @@ import type { Session } from '@supabase/supabase-js';
 import { createContext, use, useEffect, useState, type ReactNode } from 'react';
 
 import { supabase } from './supabase';
+import { endTrip } from './trip-task';
 
 /** who is signed in, as the rest of LoadBoot knows them (public.profiles, own row only) */
 export type Me = { name: string; company: string };
@@ -134,6 +135,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return null;
     },
     async signOut() {
+      // The running trip belongs to this account: stop its GPS before the session goes.
+      await endTrip().catch(() => {});
       await supabase.auth.signOut({ scope: 'local' });
     },
   };

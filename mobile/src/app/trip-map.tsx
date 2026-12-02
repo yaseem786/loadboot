@@ -1,20 +1,24 @@
-// Step 2.2 — one trip on a native map: pickup (A), delivery (B), their 800 m check-in
-// circles, the road route, and where the driver is now. It only shows; checking in is
-// step 3. Map engine: MapLibre with OpenStreetMap vector tiles (no API key, no billing).
+// One trip on a native map: pickup (A), delivery (B), their 800 m check-in circles, the
+// road route, and where the driver is now. "I am on my way" starts the trip: from then on
+// lib/trip-task.ts checks the driver in and out by GPS, with the app open or closed.
+// Map engine: MapLibre with OpenStreetMap vector tiles (no API key, no billing).
 
 import { Camera, GeoJSONSource, Layer, Map, Marker, type CameraRef } from '@maplibre/maplibre-react-native';
 import * as Location from 'expo-location';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Badge, T } from '@/components/ui';
+import { Badge, Button, T } from '@/components/ui';
+import { ENV } from '@/lib/env';
+import { beginTrip, endTrip, getActive, gpsRunning, markDelivered, simPosition, simRunning, startGps, startSim, stopSim, subscribe, syncWith, type Active, type Phase } from '@/lib/trip-task';
 import {
   boundsOf,
   cachedTrip,
   deliveryOf,
   fetchTrips,
+  isLive,
   fmtMiles,
   fmtMins,
   metres,
@@ -35,6 +39,16 @@ const STYLE = {
 const USA: [number, number, number, number] = [-124.8, 24.5, -66.9, 49.4];
 
 type Me = { at: LngLat; acc: number | null };
+
+// What the driver reads under the addresses, for each part of a running trip.
+const PHASE: Record<Phase, { badge: string; tone: 'info' | 'warn' | 'ok'; text: string }> = {
+  to_pickup: { badge: 'GOING TO PICKUP', tone: 'info', text: 'Just drive. Inside the blue circle at A, LoadBoot checks you in by itself.' },
+  at_pickup: { badge: 'AT PICKUP', tone: 'warn', text: 'Checked in at A. Load up — when you drive out of the circle, your departure is recorded by itself.' },
+  to_delivery: { badge: 'ON THE ROAD', tone: 'warn', text: 'Drive to B. Inside the orange circle, LoadBoot checks you in by itself.' },
+  at_delivery: { badge: 'AT DELIVERY', tone: 'warn', text: 'Checked in at B. Press "Mark delivered" only after you are unloaded and released.' },
+  delivered: { badge: 'DELIVERED', tone: 'ok', text: 'Delivered. Tracking stays on until you leave the receiver, so your dock time is proven.' },
+  done: { badge: 'TRIP COMPLETE', tone: 'ok', text: 'Trip complete. Tracking is off.' },
+};
 
 function Pin({ letter, color }: { letter: string; color: string }) {
   return (
@@ -70,6 +84,38 @@ export default function TripMap() {
   const [follow, setFollow] = useState(false);
   // The first open downloads the map over the phone's data, which can take a while.
   const [mapReady, setMapReady] = useState(false);
+  // The trip this phone is running (lib/trip-task.ts) — maybe this one, maybe another.
+  const [active, setActive] = useState<Active | null>(null);
+  const [running, setRunning] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [simAt, setSimAt] = useState<LngLat | null>(null);
+
+  useEffect(() => {
+    const see = (a: Active | null) => {
+      setActive(a);
+      setSimAt(simPosition());
+      gpsRunning().then(setRunning);
+    };
+    getActive().then(see);
+    return subscribe(see);
+  }, []);
+
+  const mine = active && active.id === id ? active : null;
+  const phase = mine?.phase ?? null;
+  // A check-in changes the trip on the server: read it again so this screen and the list agree.
+  useEffect(() => {
+    if (!phase) return;
+    fetchTrips()
+      .then(() => {
+        const t = cachedTrip(id);
+        if (t) {
+          setTrip(t);
+          syncWith(t);
+        }
+      })
+      .catch(() => {});
+  }, [id, phase]);
 
   // Opened straight from a link or after a restart: the list was never loaded.
   useEffect(() => {
@@ -86,7 +132,8 @@ export default function TripMap() {
   const A = useMemo(() => (trip ? pickupOf(trip) : null), [trip]);
   const B = useMemo(() => (trip ? deliveryOf(trip) : null), [trip]);
   const st = trip ? stage(trip) : null;
-  const target = st?.target === 'pickup' ? A : st?.target === 'delivery' ? B : null;
+  const heading: 'pickup' | 'delivery' | null = phase ? (phase === 'to_pickup' || phase === 'at_pickup' ? 'pickup' : phase === 'done' ? null : 'delivery') : (st?.target ?? null);
+  const target = heading === 'pickup' ? A : heading === 'delivery' ? B : null;
 
   useEffect(() => {
     if (!A || !B) return;
@@ -119,7 +166,7 @@ export default function TripMap() {
     };
   }, []);
 
-  const pad = useMemo(() => ({ top: insets.top + 80, bottom: 230, left: 50, right: 50 }), [insets.top]);
+  const pad = useMemo(() => ({ top: insets.top + 80, bottom: 330, left: 50, right: 50 }), [insets.top]);
 
   const showAll = useCallback(() => {
     setFollow(false);
@@ -156,16 +203,59 @@ export default function TripMap() {
     }),
     [route],
   );
+  // On a staging test drive the dot is the made-up truck, not the phone.
+  const sim = simRunning();
+  const dot = sim && simAt ? simAt : me?.at;
   const meDot = useMemo(
     () => ({
       type: 'FeatureCollection' as const,
-      features: me ? [{ type: 'Feature' as const, properties: {}, geometry: { type: 'Point' as const, coordinates: me.at } }] : [],
+      features: dot ? [{ type: 'Feature' as const, properties: {}, geometry: { type: 'Point' as const, coordinates: dot } }] : [],
     }),
-    [me],
+    [dot],
   );
 
-  const toGo = me && target ? metres(me.at, target) : null;
+  const toGo = dot && target ? metres(dot, target) : null;
   const noPins = !!trip && !A && !B;
+
+  const guard = async (job: () => Promise<void>) => {
+    setBusy(true);
+    setErr(null);
+    try {
+      await job();
+    } catch (e) {
+      setErr((e as Error)?.message || 'Something went wrong. Try again.');
+    } finally {
+      setRunning(await gpsRunning());
+      setBusy(false);
+    }
+  };
+
+  const begin = (testDrive: boolean) =>
+    guard(async () => {
+      if (!trip) return;
+      if (!testDrive) {
+        const p = await Location.requestForegroundPermissionsAsync();
+        if (!p.granted) throw new Error('LoadBoot needs your location to check you in. Allow it in the phone settings, then press again.');
+      }
+      if (active && active.id !== trip.id) await endTrip();
+      await beginTrip(trip, me ? { lat: me.at[1], lng: me.at[0], acc: me.acc } : null, { gps: !testDrive });
+      if (testDrive) startSim(route?.line ?? null);
+    });
+
+  const start = (testDrive: boolean) => {
+    if (active && active.id !== id && active.phase !== 'done')
+      Alert.alert('Another trip is running', 'This phone is tracking a different trip. Stop that one and start this trip?', [
+        { text: 'No', style: 'cancel' },
+        { text: 'Yes, start this trip', onPress: () => begin(testDrive) },
+      ]);
+    else begin(testDrive);
+  };
+
+  const delivered = () =>
+    Alert.alert('Has the receiver released you?', 'Mark delivered only after the truck is unloaded and you are released. Your dock time is measured until then.', [
+      { text: 'Not yet', style: 'cancel' },
+      { text: 'Yes, delivered', onPress: () => guard(markDelivered) },
+    ]);
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
@@ -222,7 +312,7 @@ export default function TripMap() {
         ) : (
           <>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm }}>
-              <Badge label={st.label.toUpperCase()} tone={st.tone} />
+              {phase ? <Badge label={PHASE[phase].badge} tone={PHASE[phase].tone} /> : <Badge label={st.label.toUpperCase()} tone={st.tone} />}
               {route ? (
                 <T v="small" tone="muted">
                   {fmtMiles(route.km * 1000)} · {fmtMins(route.min)}
@@ -249,9 +339,43 @@ export default function TripMap() {
                   : !me
                     ? 'Finding your location…'
                     : toGo != null
-                      ? `${fmtMiles(toGo)} in a straight line to ${st.target === 'pickup' ? 'pickup (A)' : 'delivery (B)'}${me.acc != null ? ` · GPS ±${Math.round(me.acc)} m` : ''}`
+                      ? `${fmtMiles(toGo)} in a straight line to ${heading === 'pickup' ? 'pickup (A)' : 'delivery (B)'}${sim ? ' · test drive' : me.acc != null ? ` · GPS ±${Math.round(me.acc)} m` : ''}`
                       : `Your location is on the map${me.acc != null ? ` · GPS ±${Math.round(me.acc)} m` : ''}`}
             </T>
+
+            {mine && phase ? (
+              <>
+                <T v="small">{PHASE[phase].text}</T>
+                {mine.note ? (
+                  <T v="small" tone={mine.bad ? 'danger' : 'muted'}>
+                    {mine.log[0] ?? mine.note}
+                  </T>
+                ) : null}
+                {phase === 'at_delivery' ? <Button title="Mark delivered" kind="action" loading={busy} onPress={delivered} /> : null}
+                {phase !== 'done' && !mine.left && !running && !sim ? (
+                  <>
+                    <T v="small" tone="danger">
+                      Tracking is off on this phone, so check-in cannot happen.
+                    </T>
+                    <Button title="Turn tracking back on" loading={busy} onPress={() => guard(startGps)} />
+                  </>
+                ) : null}
+                {sim ? <Button title="Stop test drive" kind="secondary" onPress={stopSim} /> : null}
+              </>
+            ) : isLive(trip) && !noPins ? (
+              <>
+                <T v="small" tone="muted">
+                  Starting shares your location with your dispatcher and the broker until you leave the delivery, even with the app closed. Check-in at A and B then happens by itself.
+                </T>
+                <Button title="I am on my way" kind="action" loading={busy} onPress={() => start(false)} />
+                {ENV.isProduction ? null : <Button title="Test drive (staging only)" kind="secondary" disabled={busy} onPress={() => start(true)} />}
+              </>
+            ) : null}
+            {err ? (
+              <T v="small" tone="danger">
+                {err}
+              </T>
+            ) : null}
           </>
         )}
       </View>
