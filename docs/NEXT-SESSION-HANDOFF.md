@@ -28,8 +28,8 @@
   never anchor a prod patch on `\nbegin` alone; prod function bodies may be one-liners.
 - Prod's `cc_trip_notify_parties` routes through `notify_org` (staging has an explicit member loop). A second DO block
   adds the assigned driver back via `notify_user`. Both shapes handled, idempotent.
-- `app_private.trip_geofence_tick` does NOT exist on prod (staging-only). The call is exception-wrapped → harmless,
-  but port it or drop it in 0345b.
+- `app_private.trip_geofence_tick`: RESOLVED 2 Dec 2026 by `bl_drv_0623` — a safe version is on prod AND staging
+  (byte-identical). It never marks a trip delivered, keeps the rate-con HOLD, departs at 950 m. See the migration header.
 - Migration files carry `begin;`/`commit;` — strip them before `apply_migration` (MCP wraps its own txn).
 
 ### 📦 FRONTEND — on disk, NOT yet pushed (owner: build → check → commit → push)
