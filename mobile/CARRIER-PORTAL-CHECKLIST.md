@@ -1,0 +1,229 @@
+# Carrier / driver portal — copy checklist for the native app
+
+Made 2 Dec 2026 from the code in `app/carrier/` (main file `app.js`, plus its sibling modules).
+This is the list the native app (`mobile/`) is copied against: every screen, every button.
+Line numbers are `app/carrier/app.js` unless a file is named. Items marked **(unsure)** were not
+read line by line and must be checked when that screen is copied. `app.js` 936-2468 is the agent
+portal (served at `/app/agent/`) and is not in this list.
+
+Native status today: **done** = launch page (portal chooser), app icon. **partly** = sign-in, MFA,
+bottom tabs, My Loads list, trip map + auto check-in. Everything else: not started.
+
+## 0. Before the portal (in order of what a person sees)
+
+| # | Screen | Web source | Native |
+|---|---|---|---|
+| 0.1 | Portal chooser (Carrier / Partner / Agent, Create an account, footer) | `app/index.html`, `app/launch.js` | done |
+| 0.2 | Role chooser: **Carrier owner / Driver / I own & drive** (remembered in `lb_role_hint`), "‹ Change role", "All portals", "Staff member? Open the Command Center →" | `authScreen` :705, roles :795 | no |
+| 0.3 | Sign in: Email, Password (eye), "Sign in", "Forgot password?", 30 s timeout message | :705 | partly (plain form) |
+| 0.4 | Sign up (not for Driver): Company, Your name, country code + Mobile, SMS-consent checkbox, "Create account" | :705 | no |
+| 0.5 | Set a new password (recovery link) | `recoveryScreen` :685 | no |
+| 0.6 | Two-factor check (6-digit code, "Verify", "Use a different account") | `renderMfaGate` :9558 | partly |
+| 0.7 | Unlinked driver / not a carrier account (incl. Referral Partner variant) | :2469, :2484 | no |
+| 0.8 | Driver blocked; Android install wall | driver-mode.js :43, :67 | no (install wall not needed in native) |
+| 0.9 | Driver invite page (`?t=token`): name, email, password, "Create driver account & join" | driver-invite.html/.js | no |
+
+Boot order after sign-in (:9579): SMS consent sync → SMS opt-in sheet ("Yes, text me" / "No, email
+only") → offline banner → push health → device ping (2 min) → ticket outbox flush → What's-new
+sheet → MFA gate → the app. Role is decided by `cc_my_driver_context()` (:2591): `driver` → driver
+mode, `unlinked` → 0.7, otherwise owner via `cc_pocket_overview`.
+
+## 1. Shell and navigation
+
+- **Owner menu, in order:** Dashboard, Ratings, Load Board, My Loads, Dispatcher, My Profile, Fleet,
+  Finance, Documents, Market Rates, Alerts, Support, Safety, Account (+ Settings, Onboarding,
+  Account reinstatement, which are not in the menu). `NAV` :2568.
+- **Driver menu** (driver-mode.js :28, by permission): Today, My loads, Alerts, Safety, Support, Me
+  always; Load board, Fleet, Documents, Earnings, Market rates only with the matching permission.
+- **Phone bottom bar** (:2640): owner = 4 shortcuts he can change (default Dashboard, Load Board,
+  My Loads, Fleet) + raised centre **Post** button (opens quick post). Driver = 5 tabs, no Post.
+  Badges: unread on Alerts, offers (refreshed every 120 s).
+- **Drawer** (:2712): avatar + availability dot, carrier name, rating line, email; stat strip (Active
+  trips, Delivered · week, Revenue · week); all menu items ("Action needed" pill on Documents);
+  Notifications; Settings; Sign out; "Go online — start receiving loads" / "● Online — receiving
+  load offers".
+- **Top bar** (:2783): burger, title, Online/Offline pill, theme toggle, "Compliant" / "Action
+  needed" chip, bell, avatar menu (Account & settings, Documents, Sign out). Driver mode hides the
+  pill and chip.
+- Deep links `#tab/<id>` and the `LB_DEEP` map (:231); Android back = any tab → Dashboard → exit.
+
+## 2. Screens
+
+### 2.1 Dashboard (`loadDashboard` :3729)
+1. Active-trip hero ("ON THE ROAD — tracking live" / "At pickup" / "Booked — ready to start"),
+   pickup countdown, "🗺 Open trip map", "▶ Start your trip" / "Continue trip".
+2. "⭐ Rate this broker": stars, comment, "Submit rating", "Not now".
+3. Status hero — one of: "Submit your profile to get loads" (Start/Resume onboarding), "Profile
+   submitted — under review", "Approved — booking is unlocked", "N document(s) need your action"
+   (Fix now), "Documents verified ✓", "Account paused" (Request reinstatement), "Plan of action
+   required", "Reviewer replied", "Account access revoked".
+4. Factoring NOA banner ("Upload NOA", "Open Documents").
+5. COI-trucks banner (coi-trucks-banner.js): 5 actions + "Dismiss".
+6. Banners: verify compliance documents ("Hide for 2 days"), dispatch fees due, money owed,
+   phone-verify card (phone-verify.js: "Verify now", "Call me now", code, "Call again").
+7. "N loads from your dispatcher … waiting" → "Open the board →".
+8. Tiles: Active trips, Offers for you, Delivered this week, Revenue this week.
+9. Availability card (availability.js): "+ Post availability", "✓ Still available today", "Truck
+   moved — update", "Available again", "Booked — post backhaul", "+ Post another truck", "+ Add
+   truck", "+ Add driver".
+10. Account status strip; "Complete your setup" card.
+11. "Your dispatcher suggests" ("Accept" / "Keep mine").
+12. Profile-strength card (prefs-strength.js), break-even card (economics.js), dispatcher card
+    (dispatcher-card.js: "Open Dispatcher tab", "Message", "WhatsApp").
+13. "Turn on notifications" ("Enable"), "Share your location" ("Allow"), announcements.
+14. Grid: Notifications, Active trips, Dispatch fees.
+
+### 2.2 Post your truck (:4203-4524)
+- Quick post: truck, state → city, Today / Tomorrow, "More details", "Post availability",
+  "Booked? Post a backhaul →".
+- Full form: EMPTY / BOOKED, truck, where it is, where I want to end up, from → until, pickup
+  miles, equipment, min $/mi, drive hours left, notes, "Auto-request matching loads", VIN / COI
+  gates, "Post availability" / "Save changes" / "Post backhaul".
+- "🏢 Broker packet — what YOU get" preview.
+
+### 2.3 Load Board (`loadLoads` :4525)
+- Gate cards: turn on location, set dispatch preferences, all trucks booked, complete your setup,
+  "You can't see loads until you post your availability".
+- Tabs "📨 Requests" / "🌐 Available loads".
+- Request cards: countdown, protections, "🏢 Broker packet 🔒", "🔍 View full load details…",
+  "Accept · $rate", "Decline" (reason).
+- My truck postings: status, matches with "Request", "Repost" / "✓ Today", "+3 days", edit,
+  "Available" / "Not available", delete.
+- Filters: origin + radius, destination + radius, equipment, trailer length, min $/mi, FTL / LTL,
+  sort (5 choices), "Apply", "Clear".
+- Chips: "🔗 Trip Builder" (2-leg tours), "🔔 Alert me", "★ Saved", "📋 From my dispatcher (N)".
+- Load card: save star, badges (HAZMAT, TEAM, DRIVER ASSIST, OVERSIZE, DIRECT REQUEST, EXPIRED,
+  VIA), deadhead, feasibility chips, "Pays ~N days", rate card, profit; "Request to book",
+  "Propose rate", "Details"; decision engine (score, net profit, per day, editable costs, "My usual
+  expenses").
+- Booking modals: location required, verify account, hazmat certificate, equipment required, not
+  bookable, expired, can't deliver on time, shipper-terms signature, "🎯 Request to book",
+  "Propose your rate".
+- "Load overview" modal (`showLoadDetail` :5587), stops modal.
+
+### 2.4 My Loads (`loadTrips` :5747)
+- "⏳ Booked — waiting for approval"; trip list; empty state.
+- Per trip: stepper (Booked → Dispatched → In transit → Delivered), countdowns, late / cancelled /
+  TONU cards; "▶ Start your trip" / "🗺 Live trip" (chooser: LoadBoot live map, Google Maps, Other
+  map apps); "Confirm"; "Share location"; "🧭 Navigate"; "🛰 Live tracking"; "Report issue";
+  "🚨 Emergency"; "Reloads"; "⭐ Rate"; "Proof of delivery"; "Assign driver/truck"; "✕ Cancel
+  load" (reason, penalty preview); "✓ Mark delivered"; arrive / depart panel; pay claims panel
+  (Detention, Layover, Lumper, Driver assist, Extra stop, TONU; "File claim"; proof upload);
+  "🔍 Load details"; "📦 Dispatch pack"; "📞 Contact"; "📁 Documents & tools ▾" (Dispatch sheet,
+  Rate con + "Acknowledge RC", Delivery docs, History, Settlement — each with PDF download).
+- Modals: "🚨 Report an emergency" (8 categories, photo, new delivery time); "Assign driver /
+  truck"; POD upload (file or "📷 Scan paper POD with camera", multi-page → PDF).
+- **Trip map** (trip-map.js, full screen): route, turn steps, 800 m auto check-in; "🚛 I am on my
+  way", "🚛 Loaded — leaving pickup", "🚛 Done here — leaving stop", "✓ Mark delivered", "📄 Upload
+  POD", "🧭 Google Maps", "📱 Other apps", "⛶ Full map", "▲ Re-center", "🗂 Trip details"; confirm
+  gates; dock-proof capture; test drive for training accounts.
+
+### 2.5 Fleet (`loadFleet` :6539)
+- Capacity line, compliance alerts, "🎯 Fleet plan — optimized" (assign-optimizer.js), fleet
+  optimization (90 days), ELD card (eld-connect.js: Samsara / Motive / Other, "Test & connect",
+  webhook, token copy / rotate, "Disconnect").
+- Drivers: "+ Add driver", "Edit", "Invite & set permissions"; driver-access.js panel (stats,
+  "Invite all … by email", "Require the app on Android", "Manage access", "Documents (N to
+  review)", copy link, WhatsApp, resend, revoke). Modals: invite, manage access, driver documents
+  (approve / reject), add / edit driver **(exact phone/email labels unsure)**.
+- Trucks: "+ Add truck", "Edit", driver-on-truck select. Add / edit truck form in 10 sections:
+  the truck **(first section fields unsure)**, VIN & insurance (live VIN check, COI verdict),
+  capacity, doors & deck, loading equipment, trailer, temperature, certifications & crew, where it
+  runs, maintenance; "Save truck".
+- "Services you offer" chips; "Service & maintenance" ("+ Log service", "Delete").
+
+### 2.6 Finance (`loadFinance` :7500) — six sub-tabs
+- 💰 Earnings: net profit, 5 KPIs, per-trip statement with "+ Add" lines, "⚙ Cost model".
+- 📥 Money in: money owed & in flight ("Request payment", "Dispute non-payment", "View their
+  receipt", "✓ I received it"), cash position, account statement (CSV / PDF), factoring (activate
+  with NOA, remit-to details, release, per-broker switch), LoadBoot fee invoices (factoring packet,
+  "Dispute", PDF, "Pay now", receipt upload).
+- 📤 Costs: fuel card import (EFS / Comdata / WEX), expenses (8 categories), fees chart.
+- 📒 Accounting: QuickBooks connect / "Sync now", "⬇ Export CSVs".
+- 🧾 Taxes: tax centre, IFTA state miles.
+- 👥 Payroll: add employee, "Mark paid", delete.
+- Monthly P&L and per-trip P&L cards (:7671-7733) **(which sub-tab: unsure)**.
+
+### 2.7 Documents (`loadDocuments` :8454)
+- Shared-file card; NOA reminder; "What LoadBoot needs from you" checklist (Upload / Resubmit /
+  Change / Download; W-9 "Start your W-9"; Dispatch agreement "Sign"; Operating authority "Verify
+  with FMCSA"); "📷 Scan to PDF"; "Upload an extra document"; "My uploads — review status"; COI
+  holder guide (copy buttons); AI pre-check modals ("Wrong slot?", "Instant check found a
+  problem").
+- W-9 wizard, 5 steps (w9-form.js). Dispatch Service Agreement, 18 clauses + typed signature
+  (dispatch-agreement.js).
+
+### 2.8 Onboarding (`loadOnboarding` :9000) — six steps
+Company & authority (FMCSA verify) → Operation & equipment → Factoring & payment → Dispatch
+preferences → Documents → Review & submit. "← Back" / "Save & continue", draft autosave.
+
+### 2.9 Account (account-view.js)
+Hero + metric strip; sections Profile, Verification, Business, Dispatch preferences (about 20
+fields), Security (change email, reset password, "Sign out everywhere"), Notifications (7 toggles),
+Payments & payouts ("Payout & bank details" form, auto-pay), Support, Legal & policies, Danger zone
+("Request pause", "Request closure").
+
+### 2.10 Settings (`loadSettings` :3507)
+Theme (Light / Dark / System), push, Online / Offline, cost per mile, bottom-bar shortcuts, 2FA
+set-up / turn off, "Sign out everywhere", "Download my data", devices, "🎁 Invite & earn", delete
+account / cancel deletion.
+
+### 2.11 Ratings (`loadHealth` :3249)
+Tier banner, account health score, performance breakdown with fix buttons, "What to fix today",
+trust profile, approved brokers, ratings summary, "Submit plan of action →", strikes list.
+
+### 2.12 Account reinstatement (`loadReinstate` :2954)
+Deadline, conversation thread, "What we need from you" with file slots, description, "Submit
+request" / "Submit plan", history.
+
+### 2.13 Dispatcher (dispatcher-desk.js)
+Progress steps, dispatcher card or wait cards, contact tiles, stats + call log, "What your
+dispatcher needs from you", rules row, thread chat, "Pause bookings" / "Resume dispatcher",
+"Request a change", "Report a contact" form.
+
+### 2.14 My Profile (profile-view.js)
+"This is how brokers see you" card, FMCSA live panel, "📂 Full FMCSA profile", "⬇ Download full
+report".
+
+### 2.15 Market Rates (:2887)
+Shared market widget + "⛽ Diesel prices" card.
+
+### 2.16 Support (`loadSupport` :8827)
+Dispatch desk contacts, help-centre FAQ, "Raise an issue" (subject, body, attachments), "Your
+tickets", "Reported trip issues".
+
+### 2.17 Safety (`loadSafety` :9346)
+"Call 911", "24/7 Dispatch support", "Report a problem on this trip" sheet (6 kinds, what you
+need, note, photo), "My reports", emergency contacts, safety centre links.
+
+### 2.18 Alerts (`loadNotifications` :9462)
+"Needs you" / "Unread", "✓ Mark all read", Today / Yesterday / Earlier, "Fix it" / "Open →", swipe
+to mark read.
+
+### 2.19 Driver-mode screens (driver-mode.js)
+Today, Me (phone, CDL + medical card upload), Earnings, Documents status (read-only), Fleet
+(read-only). The other tabs are the owner screens, narrowed by the server.
+
+## 3. Across the whole portal
+- Gates: onboarding / compliance, paused account, availability gate, location to book, hazmat,
+  equipment match, VIN on COI, shipper terms, driver permissions.
+- Guided tour (tour-content.js): owner 11 stops, driver, dispatcher; floating "?" help.
+- Notifications: in-app feed, bell badge, app-icon badge, toasts, push.
+- Live updates: only `driver_access_events` (two channels); everything else is polling.
+- Theme: Light / Dark / System, default light. Language: English only.
+- Phone features: GPS (deadhead, booking, check-ins, tracking, safety, driver heartbeat), camera
+  (emergency photo, POD scan, Scan to PDF, dock proof, driver documents), file upload (buckets
+  `documents`, `org-logos`), share, clipboard, call / WhatsApp / map-app links, PDF printing.
+- Also loaded: live-chat widget, WhatsApp support button, telemetry, form drafts.
+
+## 4. Size
+About 31 screens (17 menu/hash screens, 5 driver-mode views, 8 before-the-portal screens, the trip
+map); Finance has 6 sub-tabs, Onboarding 6 steps, Account 10 sections. About 60 popups/forms plus
+about 15 inline forms. About 220 server functions (counted by name matching — a few either way),
+8 edge functions.
+
+## 5. Not verified yet
+- Driver form phone/email labels; first section of the truck form.
+- Server calls inside `shared/market-widget.js`, `shared/thread-chat.js`, `shared/ui/chatWidget.js`,
+  `shared/ui/prefs-card.js`, `shared/ui/carrierDetail.js`.
+- Which Finance sub-tab holds the monthly P&L, per-trip P&L and factoring cards.
