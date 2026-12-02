@@ -6,15 +6,14 @@ import { ENV } from '@/lib/env';
 import { space } from '@/theme/tokens';
 
 export default function Home() {
-  const { session } = useAuth();
-  const meta = (session?.user.user_metadata ?? {}) as { name?: string; company?: string };
-  const first = (meta.name || '').trim().split(/\s+/)[0];
+  const { session, me } = useAuth();
+  const first = (me.name || '').trim().split(/\s+/)[0];
 
   return (
     <Screen>
       <View style={{ gap: space.xs }}>
         <T v="title">{first ? `Hi, ${first}` : 'Welcome'}</T>
-        <T tone="muted">{meta.company || session?.user.email}</T>
+        <T tone="muted">{me.company || session?.user.email}</T>
       </View>
 
       <Card style={{ gap: space.md }}>

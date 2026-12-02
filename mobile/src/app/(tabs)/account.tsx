@@ -8,16 +8,15 @@ import { ENV } from '@/lib/env';
 import { space } from '@/theme/tokens';
 
 export default function Account() {
-  const { session, signOut } = useAuth();
+  const { session, me, signOut } = useAuth();
   const [busy, setBusy] = useState(false);
-  const meta = (session?.user.user_metadata ?? {}) as { name?: string; company?: string };
 
   return (
     <Screen>
       <T v="title">Account</T>
       <Card style={{ gap: space.md }}>
-        <Row label="Name" value={meta.name || '—'} />
-        <Row label="Company" value={meta.company || '—'} />
+        <Row label="Name" value={me.name || '—'} />
+        <Row label="Company" value={me.company || '—'} />
         <Row label="Email" value={session?.user.email || '—'} />
       </Card>
       <Card style={{ gap: space.md }}>

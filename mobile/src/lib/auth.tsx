@@ -3,10 +3,14 @@ import { createContext, use, useEffect, useState, type ReactNode } from 'react';
 
 import { supabase } from './supabase';
 
+/** who is signed in, as the rest of LoadBoot knows them (public.profiles, own row only) */
+export type Me = { name: string; company: string };
+
 type AuthState = {
   /** true until the stored session has been read from the phone */
   loading: boolean;
   session: Session | null;
+  me: Me;
   /** signed in with a password, but the account has an authenticator app and its code is still owed */
   needsMfa: boolean;
   signIn: (email: string, password: string) => Promise<string | null>;
@@ -36,17 +40,41 @@ async function mfaOwed() {
   }
 }
 
+// The company and contact name live on the person's own profile row; accounts made by
+// the web sign-up form also carry them as sign-in metadata, which is the fallback.
+async function readMe(s: Session): Promise<Me> {
+  const meta = (s.user.user_metadata ?? {}) as { name?: string; company?: string };
+  const me: Me = { name: meta.name || '', company: meta.company || '' };
+  try {
+    const { data, error } = await supabase
+      .from('profiles')
+      .select('company, contact_name')
+      .eq('id', s.user.id)
+      .maybeSingle();
+    if (error) console.warn('[auth] could not read the profile', error.message);
+    if (data?.company) me.company = data.company;
+    if (data?.contact_name) me.name = data.contact_name;
+  } catch (e) {
+    console.warn('[auth] could not read the profile', e);
+  }
+  return me;
+}
+
+const NOBODY: Me = { name: '', company: '' };
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [session, setSession] = useState<Session | null>(null);
   const [needsMfa, setNeedsMfa] = useState(false);
+  const [me, setMe] = useState<Me>(NOBODY);
 
   useEffect(() => {
     let alive = true;
     const apply = async (s: Session | null) => {
-      const owed = s ? await mfaOwed() : false;
+      const [owed, who] = s ? await Promise.all([mfaOwed(), readMe(s)]) : [false, NOBODY];
       if (!alive) return;
       setSession(s);
+      setMe(who);
       setNeedsMfa(owed);
       setLoading(false);
     };
@@ -80,6 +108,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const value: AuthState = {
     loading,
     session,
+    me,
     needsMfa,
     async signIn(email, password) {
       const { error } = await supabase.auth.signInWithPassword({
