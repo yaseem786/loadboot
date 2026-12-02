@@ -13,8 +13,7 @@ export default function Account() {
   const [busy, setBusy] = useState(false);
 
   return (
-    <Screen>
-      <T v="title">Account</T>
+    <Screen edges={[]}>
       <Card style={{ gap: space.md }}>
         <Row label="Name" value={me.name || '—'} />
         <Row label="Company" value={me.company || '—'} />

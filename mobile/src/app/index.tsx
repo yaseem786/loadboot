@@ -1,0 +1,157 @@
+// The carrier / driver portal: one frame (top bar, drawer, bottom bar) and the page of the
+// chosen tab inside it — the native copy of appView() in app/carrier/app.js (:2576).
+import { useEffect, useState, type ReactNode } from 'react';
+import { ActivityIndicator, BackHandler, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { CpBtn } from '@/components/cp';
+import { BottomBar, Drawer, notYet, TopBar } from '@/components/shell';
+import { useAuth } from '@/lib/auth';
+import { CarrierProvider, useCarrier } from '@/lib/carrier';
+import Account from '@/screens/account';
+import Dashboard from '@/screens/dashboard';
+import Trips from '@/screens/trips';
+import { useCp, w } from '@/theme/cp';
+
+export default function Portal() {
+  return (
+    <CarrierProvider>
+      <Gate />
+    </CarrierProvider>
+  );
+}
+
+/** the full-page notices before the portal (.cp-auth-card): unlinked driver, paused driver, no carrier, could not load */
+function Notice({ title, body, children }: { title: string; body: string; children?: ReactNode }) {
+  const { p } = useCp();
+  const insets = useSafeAreaInsets();
+  const { session } = useAuth();
+  return (
+    <View style={{ flex: 1, backgroundColor: p.authCard, paddingTop: 42 + insets.top, paddingHorizontal: 22, paddingBottom: 28 }}>
+      <Text style={{ fontFamily: w[700], fontSize: 24, lineHeight: 28.32, letterSpacing: -0.48, color: p.ink, marginBottom: 2 }}>{title}</Text>
+      <Text style={{ fontFamily: w[400], fontSize: 14.72, lineHeight: 22.82, color: '#64748B', marginBottom: 10 }}>{body}</Text>
+      {children}
+      <Text style={{ fontFamily: w[400], fontSize: 12.48, color: '#64748B', marginTop: 14 }}>{session?.user.email || ''}</Text>
+    </View>
+  );
+}
+
+function Gate() {
+  const { phase, reload } = useCarrier();
+  const { p } = useCp();
+  const { session, signOut } = useAuth();
+  const [leaving, setLeaving] = useState(false);
+  const out = (
+    <CpBtn
+      size="lg"
+      ghost={phase.k === 'blocked' || (phase.k === 'unlinked' && !!phase.ctx.invite)}
+      title={leaving ? 'Signing out…' : 'Sign out'}
+      disabled={leaving}
+      onPress={() => {
+        setLeaving(true);
+        signOut();
+      }}
+      style={{ marginTop: 10 }}
+    />
+  );
+
+  if (phase.k === 'loading')
+    return (
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: p.bg }}>
+        <ActivityIndicator size="large" color="#0883F7" />
+      </View>
+    );
+  if (phase.k === 'unlinked') {
+    const inv = phase.ctx.invite;
+    const who = phase.ctx.email || session?.user.email || 'this login';
+    return inv ? (
+      <Notice title={'Join ' + (inv.carrier || 'your carrier')} body={(inv.carrier || 'Your carrier') + ' invited ' + who + ' to drive on LoadBoot. Tap below to finish joining. There is nothing else to fill in.'}>
+        <CpBtn size="lg" title="Join now" onPress={() => notYet('Join your carrier')} style={{ marginTop: 18 }} />
+        {out}
+      </Notice>
+    ) : (
+      <Notice
+        title="Your login isn’t linked to a carrier yet"
+        body={'You’re signed in as ' + who + ', but no carrier has an open invite for it. Open the newest invite email from your carrier and tap its button. Older links stop working when a new invite is sent. No email? Ask your carrier to send a new invite from their Fleet page, to this address.'}>
+        {out}
+      </Notice>
+    );
+  }
+  if (phase.k === 'blocked') {
+    const paused = phase.ctx.membership_status === 'suspended';
+    const carrier = phase.ctx.carrier;
+    return (
+      <Notice
+        title={paused ? 'Access paused' : 'Almost there'}
+        body={
+          paused
+            ? (carrier || 'Your carrier') + ' paused your app access. Nothing is lost — call the owner to resume it, and this screen updates by itself.'
+            : 'Your login is not linked to a driver record at ' + (carrier || 'your carrier') + ' yet. Ask the owner to send you a fresh invite from Fleet → Invite to app.'
+        }>
+        <CpBtn size="lg" title="Check again" onPress={reload} style={{ marginTop: 18 }} />
+        {out}
+      </Notice>
+    );
+  }
+  if (phase.k === 'notcarrier')
+    return (
+      <Notice title="No carrier account" body="This sign-in isn’t linked to a carrier. Contact your dispatcher if you think this is an error.">
+        {out}
+      </Notice>
+    );
+  if (phase.k === 'error')
+    return (
+      <Notice title="Could not load" body="Please refresh and try again.">
+        <CpBtn size="lg" title="Retry" onPress={reload} style={{ marginTop: 18 }} />
+      </Notice>
+    );
+  return <Shell />;
+}
+
+function Shell() {
+  const { p } = useCp();
+  const { tab, go, drv, title } = useCarrier();
+  const [drawer, setDrawer] = useState(false);
+
+  // Android back: from any tab → Dashboard first; only from Dashboard does it leave the app.
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (tab !== 'dashboard') {
+        go('dashboard');
+        return true;
+      }
+      return false;
+    });
+    return () => sub.remove();
+  }, [tab, go]);
+
+  let page: ReactNode;
+  if (tab === 'dashboard' && !drv) page = <Dashboard />;
+  else if (tab === 'trips') page = <Trips />;
+  else if (tab === 'account') page = <Account />;
+  else page = <Pending title={title} />;
+
+  return (
+    <View style={{ flex: 1, backgroundColor: p.bg }}>
+      <TopBar onMenu={() => setDrawer(true)} />
+      <View key={tab} style={{ flex: 1 }}>
+        {page}
+      </View>
+      <BottomBar onPost={() => notYet('Post your truck')} />
+      <Drawer open={drawer} onClose={() => setDrawer(false)} />
+    </View>
+  );
+}
+
+/** a tab whose page has not been copied from the web portal yet (temporary; never ships in a store build) */
+function Pending({ title }: { title: string }) {
+  const { p } = useCp();
+  return (
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, gap: 8 }}>
+      <Text style={{ fontFamily: w[800], fontSize: 17.6, color: p.ink }}>{title}</Text>
+      <Text style={{ fontFamily: w[400], fontSize: 14.4, lineHeight: 22.3, color: p.ink2, textAlign: 'center' }}>
+        This page is still being moved into the new app. For now, please use it at loadboot.com/app in your browser.
+      </Text>
+    </View>
+  );
+}

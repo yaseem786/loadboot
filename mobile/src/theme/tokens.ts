@@ -2,6 +2,8 @@
 // Source of truth for the values: app/shared/tokens.css and app/shared/theme.css (the
 // --lbc-* roles). Keep the two in step — a colour changed on the web changes here too.
 
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useSyncExternalStore } from 'react';
 import { useColorScheme } from 'react-native';
 
 export const brand = { navy: '#10223B', blue: '#0883F7', orange: '#FC5305' } as const;
@@ -81,7 +83,37 @@ export const type = {
   label: { fontFamily: font.bold, fontSize: 12, lineHeight: 16, letterSpacing: 0.5 },
 } as const;
 
+// Light / Dark / System — the same switch as the web portal (app/carrier/app.js, key
+// `lb_theme`): 'off' = light (the default), 'on' = dark, 'system' = follow the phone.
+export type ThemeMode = 'off' | 'on' | 'system';
+const THEME_KEY = 'lb_theme';
+let themeMode: ThemeMode = 'off';
+const listeners = new Set<() => void>();
+AsyncStorage.getItem(THEME_KEY)
+  .then((v) => {
+    if (v === 'on' || v === 'system') {
+      themeMode = v;
+      listeners.forEach((f) => f());
+    }
+  })
+  .catch(() => {});
+
+export function setThemeMode(m: ThemeMode) {
+  themeMode = m;
+  listeners.forEach((f) => f());
+  AsyncStorage.setItem(THEME_KEY, m).catch(() => {});
+}
+const subscribe = (f: () => void) => {
+  listeners.add(f);
+  return () => {
+    listeners.delete(f);
+  };
+};
+const getMode = () => themeMode;
+
 export function useTheme() {
-  const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
-  return { scheme, c: palettes[scheme] } as const;
+  const system = useColorScheme();
+  const mode = useSyncExternalStore(subscribe, getMode, getMode);
+  const scheme = mode === 'on' || (mode === 'system' && system === 'dark') ? 'dark' : 'light';
+  return { scheme, mode, c: palettes[scheme] } as const;
 }

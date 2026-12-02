@@ -1,0 +1,210 @@
+// The signed-in carrier (or driver): who they are, which menu they get, and the few live
+// numbers the shell shows everywhere. A native copy of the top of appView() in
+// app/carrier/app.js (:2576) — same server calls, same decisions.
+import { createContext, use, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Alert } from 'react-native';
+
+import { useAuth } from './auth';
+import { rememberRole } from './portal';
+import { supabase } from './supabase';
+
+export async function rpc<T = any>(name: string, args?: Record<string, unknown>): Promise<T> {
+  const { data, error } = await supabase.rpc(name, args ?? {});
+  if (error) throw new Error(error.message);
+  return data as T;
+}
+
+export type NavItem = [id: string, label: string, icon: string];
+
+// NAV in app.js :2568
+const OWNER_NAV: NavItem[] = [
+  ['dashboard', 'Dashboard', 'dash'], ['health', 'Ratings', 'shield'], ['loads', 'Load Board', 'loads'], ['trips', 'My Loads', 'trips'],
+  ['dispatcher', 'Dispatcher', 'handshake'], ['profile', 'My Profile', 'idcard'], ['fleet', 'Fleet', 'truck'], ['finance', 'Finance', 'finance'], ['documents', 'Documents', 'docs'],
+  ['rates', 'Market Rates', 'tag'],
+  ['notifications', 'Alerts', 'bell'],
+  ['support', 'Support', 'support'], ['safety', 'Safety', 'sos'], ['account', 'Account', 'user'],
+];
+const EXTRA_TITLES: Record<string, string> = { notifications: 'Notifications', onboarding: 'Onboarding', settings: 'Settings', reinstate: 'Account reinstatement' };
+
+// driverNav() in driver-mode.js :28 — built from the permissions the owner gave this driver
+function driverNav(perms: string[]): NavItem[] {
+  const p = new Set(perms);
+  const has = (...k: string[]) => k.some((x) => p.has(x));
+  const nav: NavItem[] = [['dashboard', 'Today', 'dash'], ['trips', 'My loads', 'trips']];
+  if (has('loads.view_board')) nav.push(['loads', 'Load board', 'loads']);
+  if (has('fleet.view', 'fleet.maintenance', 'fleet.edit_trucks')) nav.push(['fleet', 'Fleet', 'truck']);
+  if (has('docs.view_status')) nav.push(['documents', 'Documents', 'docs']);
+  if (has('finance.view_earnings', 'finance.add_expenses', 'finance.view_settlements')) nav.push(['finance', 'Earnings', 'finance']);
+  if (has('loads.see_rates')) nav.push(['rates', 'Market rates', 'finance']);
+  nav.push(['notifications', 'Alerts', 'bell'], ['safety', 'Safety', 'sos'], ['support', 'Support', 'support'], ['account', 'Me', 'user']);
+  return nav;
+}
+
+export type Overview = {
+  carrier?: string; compliance_ok?: boolean; org_id?: string; onboarding_stage?: string; trips_active?: number;
+  account_status?: string; pause_scope?: string; pause_reason?: string;
+  poa_required?: { factor?: string } | null;
+  appeal_open?: { status?: string; kind?: string; staff_note?: string; at?: string } | null;
+  driver_mode?: boolean;
+};
+export type DriverCtx = {
+  role: string; carrier?: string; org_id?: string; perms?: string[]; membership_status?: string; fleet_driver?: unknown; email?: string;
+  invite?: { carrier?: string; token?: string } | null;
+};
+
+type Phase =
+  | { k: 'loading' }
+  | { k: 'ready' }
+  | { k: 'unlinked'; ctx: DriverCtx }
+  | { k: 'blocked'; ctx: DriverCtx }
+  | { k: 'notcarrier' }
+  | { k: 'error' };
+
+type CarrierState = {
+  phase: Phase;
+  reload: () => void;
+  ov: Overview;
+  drv: DriverCtx | null;
+  nav: NavItem[];
+  tabbar: string[];
+  tab: string;
+  title: string;
+  go: (id: string) => void;
+  /** unread notifications (bell + Alerts badge) and open booking requests (Load Board badge) */
+  unread: number;
+  offers: number;
+  refreshUnread: () => void;
+  /** Online / Offline for new loads; null until the saved value has been read */
+  online: boolean | null;
+  toggleOnline: () => Promise<void>;
+};
+
+const Ctx = createContext<CarrierState | null>(null);
+
+export function CarrierProvider({ children }: { children: ReactNode }) {
+  const { session } = useAuth();
+  const [phase, setPhase] = useState<Phase>({ k: 'loading' });
+  const [ov, setOv] = useState<Overview>({});
+  const [drv, setDrv] = useState<DriverCtx | null>(null);
+  const [tab, setTab] = useState('dashboard');
+  const [unread, setUnread] = useState(0);
+  const [offers, setOffers] = useState(0);
+  const [online, setOnline] = useState<boolean | null>(null);
+  const prefs = useRef<Record<string, any> | null>(null);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      setPhase({ k: 'loading' });
+      // the overview request leaves together with the driver-context one (bl_perf_0415)
+      const ovP = rpc<Overview>('cc_pocket_overview').then((v) => ({ v, e: null }), (e: Error) => ({ v: null, e }));
+      let d: DriverCtx | null = null;
+      try {
+        const ctx = await rpc<DriverCtx>('cc_my_driver_context');
+        if (ctx?.role === 'unlinked') {
+          if (alive) setPhase({ k: 'unlinked', ctx });
+          return;
+        }
+        if (ctx?.role === 'driver') d = ctx;
+      } catch {
+        // an owner whose driver-context call failed still gets the owner portal, like the web
+      }
+      if (!alive) return;
+      if (d) {
+        rememberRole('driver');
+        setDrv(d);
+        if (d.membership_status === 'suspended' || !d.fleet_driver) return setPhase({ k: 'blocked', ctx: d });
+        setOv({ carrier: d.carrier, compliance_ok: true, driver_mode: true, org_id: d.org_id });
+        setOnline(true);
+        return setPhase({ k: 'ready' });
+      }
+      const r = await ovP;
+      if (!alive) return;
+      if (r.e) return setPhase(/carrier account/i.test(r.e.message) ? { k: 'notcarrier' } : { k: 'error' });
+      setDrv(null);
+      setOv(r.v || {});
+      setPhase({ k: 'ready' });
+      // Availability is stored in the dispatch preferences; if they fail to load the switch stays alive.
+      try {
+        prefs.current = (await rpc('cc_get_dispatch_prefs')) || {};
+      } catch {
+        prefs.current = { available: true };
+      }
+      if (alive) setOnline(prefs.current!.available !== false);
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [session?.user.id, attempt]);
+
+  const ready = phase.k === 'ready';
+  const isDriver = !!drv;
+
+  const refreshUnread = useCallback(() => {
+    rpc<{ read_at?: string | null }[]>('cc_pocket_notifications', { p_limit: 50 })
+      .then((ns) => setUnread((ns || []).filter((n) => !n.read_at).length))
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (!ready) return;
+    refreshUnread();
+    if (isDriver) return; // a driver never receives offers
+    const offersNow = () =>
+      rpc<{ status?: string; expiry_at?: string | null }[]>('cc_carrier_offers', { p_limit: 50 })
+        .then((os) => {
+          const now = Date.now();
+          setOffers((os || []).filter((o) => (o.status === 'sent' || o.status === 'viewed') && (!o.expiry_at || new Date(o.expiry_at).getTime() > now)).length);
+        })
+        .catch(() => {}); // leave the badge as it is — never guess a number
+    offersNow();
+    const t = setInterval(offersNow, 120000);
+    return () => clearInterval(t);
+  }, [ready, isDriver, refreshUnread]);
+
+  const toggleOnline = useCallback(async () => {
+    const dp = prefs.current || { available: true };
+    const next = !(dp.available !== false);
+    try {
+      await rpc('cc_set_dispatch_prefs', {
+        p: {
+          min_rpm: dp.min_rpm || null, preferred_equipment: dp.preferred_equipment || [], preferred_lanes: dp.preferred_lanes || [],
+          home_base: dp.home_base || null, max_deadhead_miles: dp.max_deadhead_miles || null, notes: dp.notes || null, available: next,
+        },
+      });
+      prefs.current = { ...dp, available: next };
+      setOnline(next);
+    } catch (e) {
+      Alert.alert('', (e as Error)?.message || 'Could not update availability.');
+    }
+  }, []);
+
+  const nav = drv ? driverNav(drv.perms || []) : OWNER_NAV;
+  const tabbar = drv ? ['dashboard', 'trips', 'notifications', 'safety', 'account'] : ['dashboard', 'loads', 'trips', 'fleet'];
+  const item = nav.find((n) => n[0] === tab);
+
+  const value: CarrierState = {
+    phase,
+    reload: () => setAttempt((n) => n + 1),
+    ov,
+    drv,
+    nav,
+    tabbar: tabbar.filter((id) => nav.some((n) => n[0] === id)),
+    tab,
+    title: item ? item[1] : EXTRA_TITLES[tab] || 'Dashboard',
+    go: setTab,
+    unread,
+    offers,
+    refreshUnread,
+    online,
+    toggleOnline,
+  };
+  return <Ctx value={value}>{children}</Ctx>;
+}
+
+export function useCarrier() {
+  const c = use(Ctx);
+  if (!c) throw new Error('useCarrier must be used inside <CarrierProvider>');
+  return c;
+}

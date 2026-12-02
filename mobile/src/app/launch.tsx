@@ -143,7 +143,7 @@ export default function Launch() {
     lastPortal().then((p) => {
       if (!alive) return;
       setReady(true);
-      if (p === 'carrier') router.push('/sign-in');
+      if (p === 'carrier') router.push('/auth');
     });
     return () => {
       alive = false;
@@ -153,7 +153,7 @@ export default function Launch() {
   function open(p: Portal) {
     if (p !== 'carrier') return notYet(p === 'partner' ? 'Partner Portal' : 'Agent Portal');
     rememberPortal(p);
-    router.push('/sign-in');
+    router.push('/auth');
   }
 
   return (
@@ -195,7 +195,7 @@ export default function Launch() {
               ))}
             </View>
 
-            <Pressable onPress={() => notYet('Create an account')} accessibilityRole="button" style={({ pressed }) => [s.cta, pressed && s.pressed]}>
+            <Pressable onPress={() => router.push({ pathname: '/auth', params: { signup: '1' } })} accessibilityRole="button" style={({ pressed }) => [s.cta, pressed && s.pressed]}>
               <Fill id="cta" from={['#FC5305', 1]} to={['#E34A02', 1]} diagonal />
               <Text style={s.ctaText}>Create an account</Text>
               <View>

@@ -15,6 +15,8 @@ import { ActivityIndicator, Text, View } from 'react-native';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { brand, useTheme } from '@/theme/tokens';
 
+export const unstable_settings = { initialRouteName: 'index' };
+
 SplashScreen.preventAutoHideAsync();
 
 function Routes({ fontsReady }: { fontsReady: boolean }) {
@@ -52,7 +54,7 @@ function Routes({ fontsReady }: { fontsReady: boolean }) {
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg } }}>
       <Stack.Protected guard={signedIn}>
-        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="index" />
         <Stack.Screen name="gps-test" />
         <Stack.Screen name="trip-map" />
       </Stack.Protected>
@@ -61,10 +63,16 @@ function Routes({ fontsReady }: { fontsReady: boolean }) {
       </Stack.Protected>
       <Stack.Protected guard={!session}>
         <Stack.Screen name="launch" />
-        <Stack.Screen name="sign-in" />
+        <Stack.Screen name="auth" />
       </Stack.Protected>
     </Stack>
   );
+}
+
+// The status-bar icons follow the app's own Light / Dark switch, not the phone's.
+function Bar() {
+  const { scheme } = useTheme();
+  return <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />;
 }
 
 export default function RootLayout() {
@@ -85,7 +93,7 @@ export default function RootLayout() {
 
   return (
     <AuthProvider>
-      <StatusBar style="auto" />
+      <Bar />
       <Routes fontsReady={loaded || !!error || fontsTimedOut} />
     </AuthProvider>
   );

@@ -1,5 +1,5 @@
-import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { router } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 
 import { Badge, Button, Card, Screen, T } from '@/components/ui';
@@ -47,15 +47,18 @@ export default function Trips() {
       .then(setTrips)
       .catch((e: Error) => setError(e.message));
   }, []);
-  // Reload every time the tab is opened, so a trip the dispatcher just assigned shows up.
-  useFocusEffect(load);
+  // The tab is drawn afresh every time it is opened, so a trip the dispatcher just assigned shows up.
+  useEffect(() => {
+    fetchTrips()
+      .then(setTrips)
+      .catch((e: Error) => setError(e.message));
+  }, []);
 
   const live = trips?.filter(isLive) ?? [];
   const past = trips?.filter((t) => !isLive(t)).slice(0, 10) ?? [];
 
   return (
-    <Screen>
-      <T v="title">Trips</T>
+    <Screen edges={[]}>
       {error ? (
         <Card style={{ gap: space.md }}>
           <T tone="danger">Could not load your trips. {error}</T>

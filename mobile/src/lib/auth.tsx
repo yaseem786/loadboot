@@ -15,6 +15,10 @@ type AuthState = {
   /** signed in with a password, but the account has an authenticator app and its code is still owed */
   needsMfa: boolean;
   signIn: (email: string, password: string) => Promise<string | null>;
+  /** create a carrier account (web: signUp() in app/shared/session.js); result says what happened */
+  signUp: (email: string, password: string, meta: Record<string, unknown>) => Promise<{ error?: string; exists?: boolean; confirm?: boolean }>;
+  /** email a reset link; the link opens the web portal's "Set a new password" page */
+  resetPassword: (email: string) => Promise<string | null>;
   verifyMfa: (code: string) => Promise<string | null>;
   signOut: () => Promise<void>;
 };
@@ -122,6 +126,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         email: clean(email).toLowerCase(),
         password: clean(password),
       });
+      return error ? error.message : null;
+    },
+    async signUp(email, password, meta) {
+      const { data, error } = await supabase.auth.signUp({ email: clean(email).toLowerCase(), password: clean(password), options: { data: meta } });
+      if (error) return { error: error.message };
+      // Supabase answers "ok" with no identities when the address is already registered — and sends no email.
+      if (data?.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) return { exists: true };
+      if (!data?.session) return { confirm: true };
+      return {};
+    },
+    async resetPassword(email) {
+      const { error } = await supabase.auth.resetPasswordForEmail(clean(email).toLowerCase(), { redirectTo: 'https://loadboot.com/app/carrier/' });
       return error ? error.message : null;
     },
     async verifyMfa(code) {

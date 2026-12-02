@@ -6,21 +6,29 @@ Line numbers are `app/carrier/app.js` unless a file is named. Items marked **(un
 read line by line and must be checked when that screen is copied. `app.js` 936-2468 is the agent
 portal (served at `/app/agent/`) and is not in this list.
 
-Native status today: **done** = launch page (portal chooser), app icon. **partly** = sign-in, MFA,
-bottom tabs, My Loads list, trip map + auto check-in. Everything else: not started.
+Native status (2 Dec 2026, after part 1): **done** = launch page, app icon, role chooser, sign in,
+sign up, forgot password, the shell (top bar, drawer, bottom bar + Post button, Light/Dark switch,
+Android back), the blocked/unlinked/no-carrier notices. **partly** = Dashboard (see 2.1), MFA, My Loads
+list, trip map + auto check-in. Everything else: not started — those tabs show a "still being moved"
+note. Each screen was compared side by side with the web portal at 360 px in both themes.
+
+Still open from part 1: "Set a new password" (0.5 — the reset link opens the web page for now), driver
+invite / "Join now" (0.9), the live-chat bubble in the top bar, the guided tour + "?" help button,
+demo/training strip, customizable bottom-bar shortcuts (Settings), toasts (errors use the phone's
+alert box for now), the What's-new / SMS opt-in sheets of the boot order.
 
 ## 0. Before the portal (in order of what a person sees)
 
 | # | Screen | Web source | Native |
 |---|---|---|---|
 | 0.1 | Portal chooser (Carrier / Partner / Agent, Create an account, footer) | `app/index.html`, `app/launch.js` | done |
-| 0.2 | Role chooser: **Carrier owner / Driver / I own & drive** (remembered in `lb_role_hint`), "‹ Change role", "All portals", "Staff member? Open the Command Center →" | `authScreen` :705, roles :795 | no |
-| 0.3 | Sign in: Email, Password (eye), "Sign in", "Forgot password?", 30 s timeout message | :705 | partly (plain form) |
-| 0.4 | Sign up (not for Driver): Company, Your name, country code + Mobile, SMS-consent checkbox, "Create account" | :705 | no |
+| 0.2 | Role chooser: **Carrier owner / Driver / I own & drive** (remembered in `lb_role_hint`), "‹ Change role", "All portals", "Staff member? Open the Command Center →" | `authScreen` :705, roles :795 | done (`src/app/auth.tsx`) |
+| 0.3 | Sign in: Email, Password (eye), "Sign in", "Forgot password?", 30 s timeout message | :705 | done |
+| 0.4 | Sign up (not for Driver): Company, Your name, country code + Mobile, SMS-consent checkbox, "Create account" | :705 | done |
 | 0.5 | Set a new password (recovery link) | `recoveryScreen` :685 | no |
 | 0.6 | Two-factor check (6-digit code, "Verify", "Use a different account") | `renderMfaGate` :9558 | partly |
-| 0.7 | Unlinked driver / not a carrier account (incl. Referral Partner variant) | :2469, :2484 | no |
-| 0.8 | Driver blocked; Android install wall | driver-mode.js :43, :67 | no (install wall not needed in native) |
+| 0.7 | Unlinked driver / not a carrier account (incl. Referral Partner variant) | :2469, :2484 | done, except the Referral Partner dashboard variant and "Join now" |
+| 0.8 | Driver blocked; Android install wall | driver-mode.js :43, :67 | done (install wall not needed in native) |
 | 0.9 | Driver invite page (`?t=token`): name, email, password, "Create driver account & join" | driver-invite.html/.js | no |
 
 Boot order after sign-in (:9579): SMS consent sync → SMS opt-in sheet ("Yes, text me" / "No, email
@@ -49,7 +57,10 @@ mode, `unlinked` → 0.7, otherwise owner via `cc_pocket_overview`.
 
 ## 2. Screens
 
-### 2.1 Dashboard (`loadDashboard` :3729)
+### 2.1 Dashboard (`loadDashboard` :3729) — native: `src/screens/dashboard.tsx`
+Done: 1, 2, 3, 6 (all but the phone-verify card), 7, 8, 10, 11, announcements (13), 14.
+Not yet: 4 (NOA upload), 5 (COI trucks), phone-verify card (6), 9 (availability card), 12 (profile
+strength, break-even, dispatcher card), 13 (notification + location prompts). Driver "Today" page: not yet.
 1. Active-trip hero ("ON THE ROAD — tracking live" / "At pickup" / "Booked — ready to start"),
    pickup countdown, "🗺 Open trip map", "▶ Start your trip" / "Continue trip".
 2. "⭐ Rate this broker": stars, comment, "Submit rating", "Not now".

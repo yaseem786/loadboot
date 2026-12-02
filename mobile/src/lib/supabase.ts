@@ -51,6 +51,9 @@ export const supabase = createClient(ENV.supabaseUrl, ENV.supabaseKey, {
     persistSession: true,
     detectSessionInUrl: false,
   },
+  // Same header the web portal sends (app/shared/supabaseClient.js): the server reads the
+  // portal name so a person who owns both a carrier and a broker org gets the carrier side here.
+  global: { headers: { 'x-lb-app': 'carrier/native' } },
 });
 
 // Refresh tokens only while the app is on screen.
