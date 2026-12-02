@@ -6,7 +6,7 @@ import { Camera, GeoJSONSource, Layer, Map, Marker, type CameraRef } from '@mapl
 import * as Location from 'expo-location';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Badge, T } from '@/components/ui';
@@ -68,6 +68,8 @@ export default function TripMap() {
   const [me, setMe] = useState<Me | null>(null);
   const [gps, setGps] = useState<'asking' | 'on' | 'denied'>('asking');
   const [follow, setFollow] = useState(false);
+  // The first open downloads the map over the phone's data, which can take a while.
+  const [mapReady, setMapReady] = useState(false);
 
   // Opened straight from a link or after a restart: the list was never loaded.
   useEffect(() => {
@@ -167,7 +169,7 @@ export default function TripMap() {
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
-      <Map style={StyleSheet.absoluteFill} mapStyle={STYLE[scheme]} logo={false} compass={false} touchPitch={false} onRegionWillChange={(e) => e.nativeEvent.userInteraction && setFollow(false)}>
+      <Map style={StyleSheet.absoluteFill} mapStyle={STYLE[scheme]} logo={false} compass={false} touchPitch={false} onDidFinishLoadingMap={() => setMapReady(true)} onRegionWillChange={(e) => e.nativeEvent.userInteraction && setFollow(false)}>
         <Camera ref={camera} initialViewState={{ bounds: USA }} />
 
         <GeoJSONSource id="lb-circles" data={circles}>
@@ -196,6 +198,13 @@ export default function TripMap() {
           </Marker>
         ) : null}
       </Map>
+
+      {mapReady ? null : (
+        <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.loading, { backgroundColor: c.bg }]}>
+          <ActivityIndicator size="large" color={c.accent} />
+          <T tone="muted">Loading the map…</T>
+        </View>
+      )}
 
       <View style={[styles.top, { top: insets.top + space.sm }]}>
         <RoundBtn label="‹ Back" onPress={() => router.back()} />
@@ -251,6 +260,7 @@ export default function TripMap() {
 }
 
 const styles = StyleSheet.create({
+  loading: { alignItems: 'center', justifyContent: 'center', gap: space.md, paddingBottom: 200 },
   top: { position: 'absolute', left: space.md, right: space.md, flexDirection: 'row', justifyContent: 'space-between' },
   roundBtn: { minHeight: 44, paddingHorizontal: space.lg, borderRadius: radius.pill, borderWidth: 1, alignItems: 'center', justifyContent: 'center', elevation: 3 },
   sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, borderWidth: 1, padding: space.lg, gap: space.md },
