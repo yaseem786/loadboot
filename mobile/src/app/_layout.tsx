@@ -54,6 +54,7 @@ function Routes({ fontsReady }: { fontsReady: boolean }) {
       <Stack.Protected guard={signedIn}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="gps-test" />
+        <Stack.Screen name="trip-map" />
       </Stack.Protected>
       <Stack.Protected guard={!!session && needsMfa}>
         <Stack.Screen name="mfa" />
