@@ -12,6 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Badge, Button, T } from '@/components/ui';
 import { ENV } from '@/lib/env';
+import { supabase } from '@/lib/supabase';
 import { beginTrip, endTrip, getActive, gpsRunning, markDelivered, simPosition, simRunning, startGps, startSim, stopSim, subscribe, syncWith, type Active, type Phase } from '@/lib/trip-task';
 import {
   boundsOf,
@@ -100,6 +101,14 @@ export default function TripMap() {
     getActive().then(see);
     return subscribe(see);
   }, []);
+
+  // Loads with extra stops between A and B are not handled by the phone app yet.
+  const [extraStops, setExtraStops] = useState(false);
+  const loadId = trip?.load_id ?? null;
+  useEffect(() => {
+    if (!loadId) return;
+    supabase.rpc('cc_load_stops', { p_load: loadId }).then(({ data }) => setExtraStops(!!(data as { count?: number } | null)?.count));
+  }, [loadId]);
 
   const mine = active && active.id === id ? active : null;
   const phase = mine?.phase ?? null;
@@ -362,12 +371,16 @@ export default function TripMap() {
                 ) : null}
                 {sim ? <Button title="Stop test drive" kind="secondary" onPress={stopSim} /> : null}
               </>
+            ) : isLive(trip) && !noPins && extraStops ? (
+              <T v="small" tone="danger">
+                This load has extra stops between A and B. The phone app cannot check you in on those yet — run this trip from the LoadBoot website.
+              </T>
             ) : isLive(trip) && !noPins ? (
               <>
                 <T v="small" tone="muted">
                   Starting shares your location with your dispatcher and the broker until you leave the delivery, even with the app closed. Check-in at A and B then happens by itself.
                 </T>
-                <Button title="I am on my way" kind="action" loading={busy} onPress={() => start(false)} />
+                <Button title={trip.status === 'planned' ? 'I am on my way' : 'Start tracking this trip'} kind="action" loading={busy} onPress={() => start(false)} />
                 {ENV.isProduction ? null : <Button title="Test drive (staging only)" kind="secondary" disabled={busy} onPress={() => start(true)} />}
               </>
             ) : null}
