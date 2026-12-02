@@ -1,0 +1,17 @@
+# Web ↔ native comparison tools
+
+How each native screen is checked against the web portal (used for part 1, 2 Dec 2026).
+
+- `web.mjs <auth|dash> <off|on>` — runs the REAL web carrier portal from disk in Playwright
+  (360 px phone), with canned server answers (the `RPC` table), no login needed. `steps.mjs`
+  takes screenshots into `ref/` and dumps computed CSS (`ref/css-*.txt`); `STEPS=./steps2.mjs`
+  measures pills, cards, buttons and the `--lbc-x-*` roles. `off` = light, `on` = dark.
+- `nat.mjs <auth|dash> <off|on>` — the same canned answers against the native app's browser
+  preview (`CI=1 npx expo start --web --port 8081` in `mobile/`; restart it after every file
+  change; swap `src/app/trip-map.tsx` for a stub while it runs — MapLibre has no web build —
+  and put the real file back before committing). Screenshots go to `nat/`.
+- `python3 side.py ref/x.png nat/x.png out.png [scale]` — web left, native right.
+
+Run from a folder where `playwright` resolves (e.g. a scratch folder with
+`node_modules` linked to the global install). To check a new screen, add its RPC answers
+to the table in `web.mjs` and its selectors/steps to `steps.mjs` / `nat.mjs`.

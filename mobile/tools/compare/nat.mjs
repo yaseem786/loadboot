@@ -1,0 +1,48 @@
+// Screenshots of the NATIVE app's browser preview with the same canned server answers as web.mjs.
+import { chromium } from 'playwright';
+import fs from 'fs';
+const src = fs.readFileSync('./web.mjs', 'utf8');
+const REF = 'snslhvmkjusozgjelghi';
+// reuse the canned data block from web.mjs
+const block = src.slice(src.indexOf('const b64'), src.indexOf('const mode'));
+const { RPC, user, session } = await (new Function(block.replace(/const (RPC|user|session|b64|now|jwt|soon)/g, 'var $1') + '; return { RPC, user, session };'))();
+const mode = process.argv[2] || 'auth'; const theme = process.argv[3] || 'off';
+const browser = await chromium.launch();
+const ctx = await browser.newContext({ viewport: { width: 360, height: 780 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+const page = await ctx.newPage();
+await page.route('**/*', async (route) => {
+  const u = new URL(route.request().url());
+  if (u.hostname.endsWith('supabase.co')) {
+    const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+    if (u.pathname.startsWith('/auth/v1/user')) return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify(user) });
+    if (u.pathname.startsWith('/auth/v1/factors')) return route.fulfill({ headers: cors, contentType: 'application/json', body: '[]' });
+    const m = u.pathname.match(/\/rest\/v1\/rpc\/(.+)$/);
+    if (m) return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify(m[1] in RPC ? RPC[m[1]] : null) });
+    if (u.pathname.includes('/rest/v1/profiles')) return route.fulfill({ headers: cors, contentType: 'application/json', body: 'null' });
+    return route.fulfill({ headers: cors, contentType: 'application/json', body: '[]' });
+  }
+  return route.continue();
+});
+page.on('pageerror', (e) => console.log('PAGEERR', e.message.slice(0, 300)));
+page.on('console', (m) => { if (m.type() === 'error') console.log('ERR', m.text().slice(0, 300)); });
+await page.addInitScript(({ key, session, mode, theme }) => {
+  try { localStorage.setItem('lb_theme', theme); if (mode !== 'auth') localStorage.setItem(key, JSON.stringify(session)); if (mode === 'auth') localStorage.setItem('lb_last_portal', 'carrier'); } catch (_) {}
+}, { key: 'sb-' + REF + '-auth-token', session, mode, theme });
+await page.goto('http://localhost:8081/', { waitUntil: 'load', timeout: 180000 });
+await page.waitForTimeout(mode === 'auth' ? 6000 : 7000);
+const out = (n) => `nat/${n}-${theme}.png`;
+if (mode === 'auth') {
+  await page.screenshot({ path: out('auth-roles') });
+  await page.getByText('Carrier owner').click(); await page.waitForTimeout(500);
+  await page.screenshot({ path: out('auth-signin') });
+  await page.getByText('Create an account').click(); await page.waitForTimeout(500);
+  await page.screenshot({ path: out('auth-signup'), fullPage: true });
+} else {
+  await page.screenshot({ path: out('dash-1') });
+  const sc = page.locator('div').filter({ hasText: 'Account status' }).last();
+  for (let i = 1; i <= 4; i++) { await page.mouse.move(180, 400); await page.mouse.wheel(0, 640); await page.waitForTimeout(400); await page.screenshot({ path: out('dash-' + (i + 1)) }); }
+  console.log('menu', await page.locator('[aria-label="Menu"]').count(), await page.getByRole('button').count()); await page.mouse.click(34, 34); await page.waitForTimeout(700);
+  await page.screenshot({ path: out('drawer') });
+}
+await browser.close();
