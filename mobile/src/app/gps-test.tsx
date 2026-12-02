@@ -52,7 +52,7 @@ export default function GpsTest() {
   const last = report?.fixes.slice(-25).reverse() ?? [];
 
   return (
-    <Screen>
+    <Screen edges={['top', 'bottom']}>
       <T v="title">GPS test</T>
 
       <Card style={{ gap: space.md }}>
