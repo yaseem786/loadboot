@@ -71,12 +71,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let alive = true;
     const apply = async (s: Session | null) => {
-      const [owed, who] = s ? await Promise.all([mfaOwed(), readMe(s)]) : [false, NOBODY];
+      const owed = s ? await mfaOwed() : false;
       if (!alive) return;
       setSession(s);
-      setMe(who);
       setNeedsMfa(owed);
       setLoading(false);
+      // The name and company need the network; they fill in when they arrive and never
+      // hold the person on the loading screen.
+      if (!s) return setMe(NOBODY);
+      const who = await readMe(s);
+      if (alive) setMe(who);
     };
     supabase.auth
       .getSession()
@@ -85,15 +89,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         console.warn('[auth] could not read the stored session', e);
         apply(null);
       });
-    // Never leave the app on a blank screen: if the phone's storage does not answer,
-    // show the sign-in screen and say so in the log.
+    // Never leave the app stuck: if the stored session still has not loaded, show the
+    // sign-in screen and say so in the log. The wait is long on purpose — after an hour
+    // in the background the token must be renewed over the network first, and on a slow
+    // connection a short wait flashed the sign-in screen at a person who was signed in.
     const giveUp = setTimeout(() => {
       if (!alive) return;
       setLoading((still) => {
-        if (still) console.warn('[auth] stored session did not load in 8s — showing sign-in');
+        if (still) console.warn('[auth] stored session did not load in 30s — showing sign-in');
         return false;
       });
-    }, 8000);
+    }, 30000);
     // The callback must not await Supabase calls directly (it holds the auth lock).
     const { data: sub } = supabase.auth.onAuthStateChange((_event, s) => {
       setTimeout(() => apply(s), 0);
