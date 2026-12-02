@@ -31,7 +31,19 @@
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 96
         }
-      ]
+      ],
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "LoadBoot shares your truck's location with your dispatcher while a trip is running, even when the app is closed.",
+          "locationWhenInUsePermission": "LoadBoot uses your location to show your trip on the map and check you in at pickup and delivery.",
+          "motionUsagePermission": false,
+          "isIosBackgroundLocationEnabled": true,
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true
+        }
+      ],
+      "expo-task-manager"
     ],
     "experiments": {
       "typedRoutes": true,

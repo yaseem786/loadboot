@@ -1,4 +1,5 @@
 import { nativeApplicationVersion } from 'expo-application';
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
@@ -23,6 +24,7 @@ export default function Account() {
         <Row label="App version" value={nativeApplicationVersion || '—'} />
         <Row label="Server" value={ENV.isProduction ? 'Live' : 'Staging (test data)'} />
       </Card>
+      {ENV.isProduction ? null : <Button title="GPS test (step 2)" onPress={() => router.push('/gps-test')} />}
       <Button
         title="Sign out"
         kind="secondary"
