@@ -60,6 +60,7 @@ function Routes({ fontsReady }: { fontsReady: boolean }) {
         <Stack.Screen name="mfa" />
       </Stack.Protected>
       <Stack.Protected guard={!session}>
+        <Stack.Screen name="launch" />
         <Stack.Screen name="sign-in" />
       </Stack.Protected>
     </Stack>
