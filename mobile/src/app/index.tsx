@@ -16,11 +16,13 @@ import { Tour, TourTarget } from '@/components/tour';
 import { TrainingBanner, useDemoState } from '@/components/training-banner';
 import { useAuth } from '@/lib/auth';
 import { registerPush } from '@/lib/push';
+import { startTicketOutbox } from '@/lib/support';
 import { CarrierProvider, useCarrier } from '@/lib/carrier';
 import Account from '@/screens/account';
 import Settings from '@/screens/settings';
 import Ratings from '@/screens/ratings';
 import Rates from '@/screens/rates';
+import Support from '@/screens/support';
 import Reinstate from '@/screens/reinstate';
 import Dispatcher from '@/screens/dispatcher';
 import Profile from '@/screens/profile';
@@ -65,6 +67,8 @@ function Gate() {
   useEffect(() => {
     if (uid) registerPush();
   }, [uid]);
+  // support tickets raised offline go out by themselves (app.js flushTicketOutbox9)
+  useEffect(() => (uid ? startTicketOutbox() : undefined), [uid]);
   const [leaving, setLeaving] = useState(false);
   const out = (
     <CpBtn
@@ -180,6 +184,7 @@ function Shell() {
   else if (tab === 'health') page = <Ratings />;
   else if (tab === 'reinstate') page = <Reinstate />;
   else if (tab === 'rates') page = <Rates />;
+  else if (tab === 'support') page = <Support />;
   else if (tab === 'dispatcher' && !drv) page = <Dispatcher />;
   else if (tab === 'profile' && !drv) page = <Profile />; // a driver's My Profile is driver-mode Me (2.19)
   else page = <Pending title={title} />;
