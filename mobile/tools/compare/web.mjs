@@ -302,6 +302,25 @@ const MKT = {"cc_lane_rate": {"rate": {"avg": 3.18, "low": 2.54, "high": 3.82, "
 const SUP = {"cc_pocket_my_issues": [{"id": "t1", "subject": "Detention not applied on Dallas load", "ref": "LB-T-1042", "status": "open"}, {"id": "t2", "subject": "Settlement missing lumper receipt", "ref": "LB-T-1031", "status": "resolved"}], "cc_pocket_my_exceptions": [{"id": "30f710ec", "kind": "missed_appointment", "description": "Carrier late/no-show to pickup — broker cancelled; NO TONU.", "status": "open", "created_at": "2026-07-09T19:04:17Z", "origin": "Baltimore, MD", "destination": "Nashville, TN"}, {"id": "0a340480", "kind": "detention", "description": "AUTO: still at delivery 48 min past the 0-min free window (arrived 07-07 07:25). Measured from recorded arrival — no departure logged yet.", "status": "resolved", "created_at": "2026-07-07T08:14:17Z", "origin": "Chichawatni, Punjab", "destination": "Islamabad"}, {"id": "tonu1", "kind": "tonu", "description": "", "status": "open", "created_at": "2026-07-05T10:00:00Z", "origin": null, "destination": null}]};
 // Safety (2.17): shapes of cc_my_trip_incidents / cc_emergency_contacts on staging (3 Dec 2026); the rows are made up.
 const SAFE = {"cc_my_trip_incidents": [{"id": "i1", "trip_id": "t2", "itype": "breakdown", "need": "reschedule", "note": "Blown tire, on shoulder", "status": "reschedule_approved", "created_at": "2026-11-30T15:20:00Z", "resolution_note": "New delivery Dec 1 09:00"}, {"id": "i2", "trip_id": "t2", "itype": "unsafe_facility", "need": "help", "note": null, "status": "open", "created_at": "2026-12-02T21:05:00Z", "resolution_note": null}, {"id": "i3", "trip_id": "t3", "itype": "medical", "need": "both", "note": null, "status": "acknowledged", "created_at": "2026-11-28T10:00:00Z", "resolution_note": null}], "cc_emergency_contacts": [{"id": "c1", "name": "Aisha Reed", "relation": "Wife", "phone": "+1 555 0142"}, {"id": "c2", "name": "Shop — Big Rig Repair", "relation": null, "phone": "+1 555 0199"}]};
+// Alerts (2.18): rows shaped like staging's cc_pocket_notifications for carrier-owner@lb.test (3 Dec 2026: tracking.blackout
+// repeats, trip.pickup_late, trip.delivered, rating.invite); the document / payout / onboarding rows are made up. Times are
+// relative to now so Today / Yesterday / Earlier always show.
+const ALERTS = (() => {
+  const ago = (h) => new Date(Date.now() - h * 3600e3).toISOString();
+  const n = (id, key, tone, title, body, url, h, read, extra) => ({ id, channel: 'in_app', template_key: key, status: 'sent', read_at: read ? ago(h - 0.1) : null, created_at: ago(h), payload: { tone, title, body, url, ...(extra || {}) } });
+  const blk = 'Dallas, TX → Atlanta, GA: live tracking is REQUIRED on the rate confirmation. A blackout risks your on-time score.';
+  return { cc_pocket_notifications: [
+    n('a1', 'trip.pickup_late', 'urgent', '🔴 You are LATE to pickup', 'Lahore (test point A) → Lahore (test point B)  Move now or report an emergency — the broker sees this.', '/app/carrier/#trips', 0.3),
+    n('a2', 'tracking.blackout', 'warning', '🛰 Tracking dark for 68 d 23 h — turn GPS back on', blk, '/app/carrier/#trips', 1),
+    n('a3', 'document.reviewed.rejected', 'action', '📄 Certificate of insurance needs a new copy', 'The COI you uploaded expired on Nov 30. Upload the renewed certificate to stay bookable.', '/app/carrier/#documents/insurance', 2, false, { subject: 'coi', cta: 'Upload new COI' }),
+    n('a4', 'tracking.blackout', 'warning', '🛰 Tracking dark for 68 d 20 h — turn GPS back on', blk, '/app/carrier/#trips', 4),
+    n('a5', 'tracking.blackout', 'warning', '🛰 Tracking dark for 68 d 17 h — turn GPS back on', blk, '/app/carrier/#trips', 7),
+    n('a6', 'trip.delivered', 'success', '🏁 DELIVERED — great run!', 'Mian Channu, Punjab → Lahore, Punjab · GPS-verified delivery. Your invoice was created automatically.', '/app/carrier/#trips', 30),
+    n('a7', 'rating.invite', 'info', '⭐ Rate this trip — how was the broker?', 'Mian Channu, Punjab → Lahore, Punjab · 10 seconds: tap the stars on your dashboard.', '/app/carrier/#dashboard', 30.2),
+    n('a8', 'payout.sent', 'success', '💸 Payout sent — $2,450.00', 'Settlement for Dallas, TX → Atlanta, GA is on its way to your bank ending 4421.', '/app/carrier/#finance', 76, true),
+    n('a9', 'onboarding.nudge', 'info', 'Finish your setup to start booking', 'Two steps left: W-9 and the carrier agreement.', '/app/carrier/#onboarding', 220, true),
+  ] };
+})();
 const mode = process.argv[2] || 'auth';
 const theme = process.argv[3] || 'off';
 if (mode === 'docs') { RPC.cc_pocket_compliance = DOCS_REQS; RPC.cc_pocket_get_profile = { company: 'TRUCKING ENTERPRISE INC', legal_owner_name: 'Sam Carter' }; RPC.cc_carrier_agreement_signature = null; }
@@ -311,6 +330,7 @@ if (mode === 'rate') Object.assign(RPC, RATE);
 if (mode === 'mkt') Object.assign(RPC, MKT);
 if (mode === 'sup') Object.assign(RPC, SUP);
 if (mode === 'safe') Object.assign(RPC, SAFE);
+if (mode === 'alerts') Object.assign(RPC, ALERTS);
 if (mode === 'rein') Object.assign(RPC, REIN);
 if (mode === 'disp') Object.assign(RPC, DISP);
 if (mode === 'dispw') Object.assign(RPC, DISPW);

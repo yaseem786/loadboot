@@ -45,7 +45,7 @@ const light = {
   roleSub: '#5F6B7A',
   roleChev: '#5F6B7A',
   // the --lbc-x-* roles; in dark each use falls back to its own literal (see x() below)
-  x: { ink: '#10223B', ink2: '#4B5A6E', ink3: '#5F6B7A', ok: '#166534', gold: '#92400E', danger: '#B91C1C', warn: '#B53F04', link: '#0868C9', violet: '#6D28D9', panel: '#EEF2F7', line: '#E3E8EF', field: '#FFFFFF' } as Record<string, string>,
+  x: { onfill: '#F8FAFC', ink: '#10223B', ink2: '#4B5A6E', ink3: '#5F6B7A', ok: '#166534', gold: '#92400E', danger: '#B91C1C', warn: '#B53F04', link: '#0868C9', violet: '#6D28D9', panel: '#EEF2F7', line: '#E3E8EF', field: '#FFFFFF' } as Record<string, string>,
   pill: {
     gray: ['#EEF2F7', '#475569'], blue: ['#EEF2F7', '#1D4ED8'], green: ['#EEF2F7', '#15803D'], amber: ['#EEF2F7', '#B45309'], red: ['#EEF2F7', '#B91C1C'],
   } as Record<string, [string, string]>,

@@ -14,6 +14,7 @@ import Svg, { Circle, Defs, LinearGradient, RadialGradient, Rect, Stop } from 'r
 import { BoxSvg, CardHead, CpBtn, CpCard, Grad, Icon, money, Pill, RowS, RowT, StatusPill } from '@/components/cp';
 import { TourTarget } from '@/components/tour';
 import { rpc, useCarrier } from '@/lib/carrier';
+import { notifDest } from '@/screens/alerts';
 import { hydrate, peekRpc, rpcCached, warm } from '@/lib/rcache';
 import { FadeIn, SkelCard } from '@/components/skeleton';
 import { openFinanceOn } from '@/lib/finance';
@@ -72,27 +73,6 @@ const havMi = (a: number, b: number, c: number, d: number) => {
   const x = Math.sin(((c - a) * r) / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin(((d - b) * r) / 2) ** 2;
   return 2 * R * Math.asin(Math.sqrt(x));
 };
-
-// lbNotifDest() in app.js :307 — which tab a notification is about
-function notifDest(n: any, p: any) {
-  const TABS = ['dashboard', 'health', 'loads', 'trips', 'profile', 'fleet', 'finance', 'documents', 'rates', 'notifications', 'account', 'reinstate', 'onboarding', 'support'];
-  const key = String(n?.template_key || '').toLowerCase();
-  if (/^trip\.|^tracking/.test(key)) return 'trips';
-  if (/^dispatcher\.load\./.test(key)) return 'loads';
-  if (p?.url && p.url.indexOf('#') >= 0) {
-    const t0 = (p.url.split('#')[1] || '').replace(/^\//, '').split('/')[0];
-    if (TABS.includes(t0)) return t0;
-  }
-  const txt = ((p?.title || '') + ' ' + (n?.template_key || '')).toLowerCase();
-  if (/reinstat|plan of action|poa|paused|more information/.test(txt)) return 'reinstate';
-  if (/document|coi|insurance|w-?9|agreement|authority|upload/.test(txt)) return 'documents';
-  if (/offer|load board|request to book/.test(txt)) return 'loads';
-  if (/trip|pickup|delivery|detention|pod/.test(txt)) return 'trips';
-  if (/invoice|payment|settle|payout|bank/.test(txt)) return 'finance';
-  if (/health|warning|violation|strike|score/.test(txt)) return 'health';
-  if (/approved|welcome|booking/.test(txt)) return 'dashboard';
-  return 'notifications';
-}
 
 const teamOf = (txt?: string) => {
   const m = /FROM:\s*([A-Z][A-Z &]*TEAM)/i.exec(txt || '');
