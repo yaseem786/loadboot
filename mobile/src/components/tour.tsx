@@ -11,7 +11,7 @@
 // stops with empty copy show that copy, and the card is shown docked with no spotlight.
 // Progress lives in AsyncStorage under the web's keys: lb_tour.carrier.v1 and lb_tour.carrier.seen.
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useEffect, useRef, useState, useSyncExternalStore, type ComponentRef, type ReactNode, type RefObject } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { AccessibilityInfo, Animated, BackHandler, Easing, PanResponder, Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, Line, Path, RadialGradient, Rect as SvgRect, Stop } from 'react-native-svg';
@@ -20,6 +20,7 @@ import { Grad } from '@/components/cp';
 import { useCarrier } from '@/lib/carrier';
 import { toggleLiveChat } from '@/lib/live-chat';
 import { CARRIER_TOUR, type TourRole, type TourScreen, type TourStep } from '@/lib/tour-content';
+import { registry, useTourTarget, type Entry, type TourRect, type ViewNode } from '@/lib/tour-targets';
 import { useCp, w as fw } from '@/theme/cp';
 
 // STR in tour.js :34
@@ -39,67 +40,9 @@ const SHADOW = '0px 30px 70px -24px rgba(2,6,23,0.55), 0px 2px 6px rgba(2,6,23,0
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const sleep = (ms: number) => new Promise<void>((res) => setTimeout(res, ms));
 
-// ---------- target registry (the native stand-in for document.querySelectorAll) ----------
-export type TourRect = { x: number; y: number; w: number; h: number };
-type ViewNode = ComponentRef<typeof View>;
-type Entry = { ref: RefObject<ViewNode | null>; reveal?: () => void };
+// ---------- target registry: lib/tour-targets.tsx (re-exported for the screens that import it from here) ----------
 type Found = { id: string; entry: Entry; rect: TourRect };
-const registry = new Map<string, Set<Entry>>();
-
-/**
- * Register a view as a tour target. Put the returned ref on a <View collapsable={false}>.
- * `reveal` (optional) is called just before the stop is shown, so a screen can scroll the view into sight
- * (the web calls scrollIntoView there).
- */
-export function useTourTarget(id: string, reveal?: () => void) {
-  const ref = useRef<ViewNode>(null);
-  useEffect(() => {
-    const e: Entry = { ref, reveal };
-    let set = registry.get(id);
-    if (!set) registry.set(id, (set = new Set()));
-    set.add(e);
-    return () => {
-      set.delete(e);
-      if (!set.size) registry.delete(id);
-    };
-  }, [id, reveal]);
-  return ref;
-}
-
-/**
- * The same registration as a ref callback, for places a hook cannot go (a list item, a card prop):
- * <Pressable ref={tourRefFor('tabbar-safety')}>. One mounted view per id.
- */
-const refCbs = new Map<string, (n: ViewNode | null) => void>();
-export function tourRefFor(id: string) {
-  let cb = refCbs.get(id);
-  if (!cb) {
-    const e: Entry = { ref: { current: null } };
-    cb = (n) => {
-      e.ref.current = n;
-      let set = registry.get(id);
-      if (n) {
-        if (!set) registry.set(id, (set = new Set()));
-        set.add(e);
-      } else if (set) {
-        set.delete(e);
-        if (!set.size) registry.delete(id);
-      }
-    };
-    refCbs.set(id, cb);
-  }
-  return cb;
-}
-
-/** A plain View registered as a tour target. */
-export function TourTarget({ id, reveal, style, children }: { id: string; reveal?: () => void; style?: StyleProp<ViewStyle>; children?: ReactNode }) {
-  const ref = useTourTarget(id, reveal);
-  return (
-    <View ref={ref} collapsable={false} style={style}>
-      {children}
-    </View>
-  );
-}
+export { tourRefFor, TourTarget, useTourTarget, type TourRect } from '@/lib/tour-targets';
 
 // visible() in tour.js :53 — mounted and with a size
 function measure(e: Entry): Promise<TourRect | null> {

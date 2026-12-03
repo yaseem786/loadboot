@@ -472,10 +472,18 @@ to mark read.
 Done 3 Dec 2026 (`src/screens/alerts.tsx`): Needs you / Unread / All chips (the choice is kept for the visit), ✓ Mark all read,
 repeats collapsed with ×n, Today / Yesterday / Earlier, the tone ring around the app icon + corner glyph, Fix it / Open / the
 notification's own cta → its tab (lbNotifDest, now shared with the dashboard card), swipe left past 80 px to mark read.
-Not like the web: a deep target ("#documents/insurance") opens the tab only (no per-card resolver yet); the last answer is kept
-(instant revisit). Checked in the browser preview light + dark (`node nat.mjs alerts`, web twin `steps20.mjs`; the canned
+Not like the web: the last answer is kept (instant revisit). Checked in the browser preview light + dark (`node nat.mjs alerts`, web twin `steps20.mjs`; the canned
 server now remembers mark-read, so the swipe and Mark all read are seen working) and on staging in a rolled-back call as
 carrier-owner@lb.test (60 rows → mark one → mark all → 0 unread). Not yet on a phone.
+
+Deep links "#tab/target" (LB_DEEP + lbRunDeepLink :226) — done 3 Dec 2026 (`src/lib/deep.tsx`): a notification's url lands on
+the card: Documents rows (insurance/coi, authority/mc, bank, w9 → opens the W-9, agreement → opens the agreement, …, checklist,
+upload), Onboarding (opens the Documents step, same rows), Fleet (drivers / trucks cards, add-driver / add-truck → opens the form),
+Dashboard + Load Board availability card, Account sections (chip lit too). Scroll to the middle, 2 px blue outline 3.5 s, "!" pressed
+after 0.5 s, unclaimed links dropped after 8 s. Checked in the preview (`node nat.mjs deep <off|on>`): Documents COI row, Add truck
+form, Account Payments. Onboarding targets not run in the preview. Only Alerts sets them so far (push taps do not open a tab yet).
+Different on purpose: on the Documents tab "w9" / "agreement" open the sheet (the web's docbtn-* exist only on the onboarding step,
+so there the web link did nothing) and "checklist" / "upload" land on the checklist card / extra upload card.
 
 ### 2.19 Driver-mode screens (driver-mode.js)
 Today, Me (phone, CDL + medical card upload), Earnings, Documents status (read-only), Fleet

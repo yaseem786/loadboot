@@ -11,6 +11,7 @@ import { Muted } from '@/components/cpk';
 import { useDocGates } from '@/components/doc-gates';
 import { toast } from '@/components/toast';
 import { rpc } from '@/lib/carrier';
+import { DeepTarget, docDeep } from '@/lib/deep';
 import { confirmAsk, docFmt, extOf, listDocuments, optionalHelp, pickDoc, saveDocument, uploadDocument, type Doc, type Picked, type Req } from '@/lib/documents';
 import { onbDocTypes } from '@/lib/onboarding';
 import { FileBox, GuideCard, Msg, TrustBadge } from '@/screens/documents';
@@ -121,7 +122,7 @@ export function DocsStep({ hazmat, carrier, onComp }: { hazmat: boolean; carrier
   return (
     <View style={{ gap: 10 }}>
       {reqs ? (
-        <View>
+        <DeepTarget tab="onboarding" ids={['checklist']} radius={8}>
           <RowT>Documents checklist</RowT>
           <RowS style={{ marginTop: 0, marginBottom: 6 }}>Required ones first. Optional items are marked “Optional” and never hold up your approval.</RowS>
           {reqs.map((r, i) => {
@@ -147,7 +148,7 @@ export function DocsStep({ hazmat, carrier, onComp }: { hazmat: boolean; carrier
             };
             const isCoi = r.doc_type === 'insurance' || r.doc_type === 'hazmat_coi' || /certificate of insurance/i.test(r.name || '');
             return (
-              <View key={r.name + i}>
+              <DeepTarget key={r.name + i} tab="onboarding" {...docDeep(r.doc_type || dt)} onOpen={() => goUp(r, bad)} radius={8}>
                 <View style={{ borderLeftWidth: 3, borderLeftColor: col, paddingLeft: 10, paddingVertical: 11, borderBottomWidth: 1, borderBottomColor: dark ? 'rgba(255,255,255,0.07)' : '#f1f5f9' }}>
                   <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
                     <View style={{ flex: 1 }}>
@@ -180,10 +181,10 @@ export function DocsStep({ hazmat, carrier, onComp }: { hazmat: boolean; carrier
                   </View>
                 </View>
                 {isCoi && !okd && !rev ? <CoiHolderBlock carrier={carrier} /> : null}
-              </View>
+              </DeepTarget>
             );
           })}
-        </View>
+        </DeepTarget>
       ) : null}
       <RowS style={{ marginTop: 0 }}>W-9 and the Dispatch Agreement are the only two you complete right here (tap Start W-9 / Sign — no file needed for these two). Every other document — insurance, authority, certificates — is a file upload from the checklist above, and agent-issued ones must be original PDFs.</RowS>
       {hazmat && hazLeft.length ? (
@@ -196,8 +197,10 @@ export function DocsStep({ hazmat, carrier, onComp }: { hazmat: boolean; carrier
       <Select title="Document type" value={t} options={types} onChange={(v) => (setT(v), setFile(null))} />
       <GuideCard t={t} carrier={carrier} />
       <TrustBadge t={t} />
-      <FileBox file={file} onPick={setFile} exts={ALL_EXTS} busy={busy} />
-      <CpBtn title={busy ? 'Checking…' : 'Upload'} icon={busy ? undefined : 'upload'} busy={busy} disabled={busy} onPress={() => upload(file, t)} style={{ alignSelf: 'stretch' }} />
+      <DeepTarget tab="onboarding" ids={['upload']} radius={12} style={{ gap: 10 }}>
+        <FileBox file={file} onPick={setFile} exts={ALL_EXTS} busy={busy} />
+        <CpBtn title={busy ? 'Checking…' : 'Upload'} icon={busy ? undefined : 'upload'} busy={busy} disabled={busy} onPress={() => upload(file, t)} style={{ alignSelf: 'stretch' }} />
+      </DeepTarget>
       <Msg text={msg.t} ok={msg.ok} />
       <View style={{ marginTop: 4 }}>
         {docs === null ? null : docs.length ? (

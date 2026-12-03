@@ -45,6 +45,7 @@ How each native screen is checked against the web portal (used for part 1, 2 Dec
   report sheet empty and with a kind + need picked).
 - Alerts: `STEPS=./steps20.mjs node web.mjs alerts <off|on> '#notifications'` then `node nat.mjs alerts <off|on>` (All, Unread,
   Needs you, a swipe with CDP touch events — a mouse drag does not reach the responder system — Fix it → My Loads, Mark all read).
+- Deep links: `node nat.mjs deep <off|on>` (from Alerts: #documents/insurance, #fleet/add-truck, #account/payments).
 - `python3 side.py ref/x.png nat/x.png out.png [scale]` — web left, native right.
 
 Run from a folder where `playwright` resolves (e.g. a scratch folder with

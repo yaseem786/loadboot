@@ -16,6 +16,7 @@ import { toast } from '@/components/toast';
 import { US_CITIES } from '@/data/us-places';
 import { rpc, useCarrier } from '@/lib/carrier';
 import { fmcsaScreen, fmcsaVerify, pickDoc, saveDocument, uploadDocument, type FmcsaScreen } from '@/lib/documents';
+import { DeepScroll } from '@/lib/deep';
 import { EQUIP, FACTORS, ONB_JUMP, onboardingPct, prefsOf, profOf, saveBank, savePrefs, saveProfile, STEPS, type Prefs, type Prof } from '@/lib/onboarding';
 import { Chip2 } from '@/screens/post-truck';
 import { DocsStep } from '@/screens/onboarding/docs-step';
@@ -156,7 +157,7 @@ export default function Onboarding() {
   else body = <Review f={f} dpf={dpf} />;
 
   return (
-    <ScrollView ref={scroll} contentContainerStyle={{ padding: 14, paddingBottom: 28 }} keyboardShouldPersistTaps="handled">
+    <DeepScroll ref={scroll} contentContainerStyle={{ padding: 14, paddingBottom: 28 }} keyboardShouldPersistTaps="handled">
       <CpCard>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 10, marginBottom: 10 }}>
           <Text style={{ flex: 1, fontFamily: w[700], fontSize: 16, lineHeight: 20, color: p.ink }}>{'Step ' + (st + 1) + ' of ' + STEPS.length + ' — ' + STEPS[st]}</Text>
@@ -177,7 +178,7 @@ export default function Onboarding() {
           )}
         </View>
       </CpCard>
-    </ScrollView>
+    </DeepScroll>
   );
 }
 

@@ -13,6 +13,7 @@ import { CardHead, CpBtn, CpCard, Icon, money, Pill, RowS, RowT } from '@/compon
 import { Field, Row as CpRow, Select, Sheet } from '@/components/cpx';
 import { alertToast, toast } from '@/components/toast';
 import { rpc, useCarrier } from '@/lib/carrier';
+import { DeepScroll, DeepTarget } from '@/lib/deep';
 import { hydrate, peekRpc, rpcCached, warm } from '@/lib/rcache';
 import { FadeIn, SkelCard } from '@/components/skeleton';
 import { onFleetSaved, openDriverForm, openTruckForm } from '@/lib/fleet-forms';
@@ -591,7 +592,7 @@ export default function Fleet() {
   const { drivers, trucks } = data;
   const n = Math.max(trucks.length, 1);
   return (
-    <ScrollView key={round} contentContainerStyle={{ padding: 14, paddingBottom: 28, gap: 14 }} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={pulling} onRefresh={pull} />}>
+    <DeepScroll key={round} contentContainerStyle={{ padding: 14, paddingBottom: 28, gap: 14 }} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={pulling} onRefresh={pull} />}>
       <FadeIn style={{ gap: 14 }}>
       <Alerts trucks={trucks} />
       <FleetPlan />
@@ -605,19 +606,27 @@ export default function Fleet() {
             : 'Each of your ' + trucks.length + ' trucks can carry its own load at the same time (' + trucks.length + ' concurrent loads). Invite each driver to the app so every truck is tracked separately.'}
         </RowS>
       </CpCard>
-      <CpCard tour="fleet-list">
-        <CardHead title="Drivers" sub={drivers.length + ' total'} />
-        <CpBtn size="sm" title="+ Add driver" onPress={() => openDriverForm(null)} style={{ marginBottom: 12 }} />
-        <DriverAccess drivers={drivers} carrier={ov.carrier || 'Your carrier'} orgId={ov.org_id || null} />
-      </CpCard>
-      <CpCard>
-        <CardHead title="Trucks & equipment" sub={trucks.length + ' total'} />
-        <CpBtn size="sm" title="+ Add truck" onPress={() => openTruckForm(null)} style={{ marginBottom: 12 }} />
-        <Trucks trucks={trucks} drivers={drivers} />
-      </CpCard>
+      <DeepTarget tab="fleet" ids={['driver', 'drivers']}>
+        <CpCard tour="fleet-list">
+          <CardHead title="Drivers" sub={drivers.length + ' total'} />
+          <DeepTarget tab="fleet" ids={['add-driver']} open={['add-driver']} onOpen={() => openDriverForm(null)} radius={12} style={{ alignSelf: 'flex-start', marginBottom: 12 }}>
+            <CpBtn size="sm" title="+ Add driver" onPress={() => openDriverForm(null)} />
+          </DeepTarget>
+          <DriverAccess drivers={drivers} carrier={ov.carrier || 'Your carrier'} orgId={ov.org_id || null} />
+        </CpCard>
+      </DeepTarget>
+      <DeepTarget tab="fleet" ids={['truck', 'trucks']}>
+        <CpCard>
+          <CardHead title="Trucks & equipment" sub={trucks.length + ' total'} />
+          <DeepTarget tab="fleet" ids={['add-truck']} open={['add-truck']} onOpen={() => openTruckForm(null)} radius={12} style={{ alignSelf: 'flex-start', marginBottom: 12 }}>
+            <CpBtn size="sm" title="+ Add truck" onPress={() => openTruckForm(null)} />
+          </DeepTarget>
+          <Trucks trucks={trucks} drivers={drivers} />
+        </CpCard>
+      </DeepTarget>
       <Services />
       <ServiceLog trucks={trucks} />
       </FadeIn>
-    </ScrollView>
+    </DeepScroll>
   );
 }

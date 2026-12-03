@@ -16,6 +16,7 @@ import { hydrate } from '@/lib/rcache';
 import { toast } from '@/components/toast';
 import { autopayStart, dispOf, ENTITY_TYPES, IN_REVIEW, keptAccount, loadAccount, saveBusiness, saveProfileKeeping, prefsAnswered, roleLabel, saveDisp, shortDay, st, stageInReview, vpill, type Acct, type DispForm } from '@/lib/account';
 import { useAuth } from '@/lib/auth';
+import { DeepScroll, useDeepLink } from '@/lib/deep';
 import { rpc, useCarrier } from '@/lib/carrier';
 import { confirmAsk, uploadDocument } from '@/lib/documents';
 import { registerPush, ensurePushChannel } from '@/lib/push';
@@ -28,6 +29,10 @@ import { printExecutedW9 } from '@/screens/documents/w9';
 import { Select } from '@/components/cpx';
 import { useCp, w } from '@/theme/cp';
 
+const DEEP_SEC: Record<string, string> = {
+  profile: 's-profile', verification: 's-verify', verify: 's-verify', business: 's-biz', biz: 's-biz', dispatch: 's-disp', prefs: 's-disp', preferences: 's-disp',
+  security: 's-sec', alerts: 's-notif', payments: 's-pay', pay: 's-pay', bank: 's-pay', support: 's-support',
+};
 const CHIPS: [string, string][] = [['Profile', 's-profile'], ['Verification', 's-verify'], ['Business', 's-biz'], ['Dispatch', 's-disp'], ['Security', 's-sec'], ['Alerts', 's-notif'], ['Payments', 's-pay'], ['Support', 's-support']];
 const NOTIF: [key: string, title: string, sub: string, defOn: boolean][] = [
   ['load_offers', 'Load offers', 'Matching loads on your lanes', true],
@@ -134,6 +139,24 @@ function Page({ d, ov, go, email, meta, signOut, reload, pulling, setPulling, da
     const y = ys.current[id];
     if (y != null) scroll.current?.scrollTo({ y: Math.max(0, bodyY.current + y - navH), animated: true });
   };
+  // LB_DEEP.account — "#account/payments" scrolls to that section, lights its chip and outlines it for 3.5 s
+  const [lit, setLit] = useState<string | null>(null);
+  useDeepLink('account', (id) => {
+    const sec = DEEP_SEC[id];
+    if (!sec) return false;
+    const tryAt = (n: number) =>
+      setTimeout(() => {
+        if (ys.current[sec] == null && n < 4) return tryAt(n + 1); // sections lay out after the first paint
+        jump(sec);
+        const cxs = chipX.current[sec];
+        // the web lights the matching chip: bring it into the row once the page-open peek (back to 0 at 1.5 s) is over
+        if (cxs != null) setTimeout(() => chipRow.current?.scrollTo({ x: Math.max(0, cxs - 56), animated: true }), 1300);
+        setLit(sec);
+        setTimeout(() => setLit(null), 3500);
+      }, 400);
+    tryAt(0);
+    return true;
+  });
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const line = e.nativeEvent.contentOffset.y + navH + viewH * 0.4 - bodyY.current;
     let cur = CHIPS[0][1];
@@ -399,7 +422,7 @@ function Page({ d, ov, go, email, meta, signOut, reload, pulling, setPulling, da
 
   return (
     <View style={{ flex: 1 }} onLayout={(e) => setViewH(e.nativeEvent.layout.height)}>
-      <ScrollView
+      <DeepScroll
         ref={scroll}
         stickyHeaderIndices={[1]}
         onScroll={onScroll}
@@ -473,7 +496,7 @@ function Page({ d, ov, go, email, meta, signOut, reload, pulling, setPulling, da
 
         {/* the section cards */}
         <View onLayout={(e) => (bodyY.current = e.nativeEvent.layout.y)} style={{ paddingTop: 6, paddingHorizontal: 28 }}>
-          <ACard onLayout={(y) => setY('s-profile', y)} icon="user" title="Profile" sub="Auto-filled from your sign-up — change anytime." badge={contactName ? <AutoPill icon="check" label="from sign-up" /> : null}>
+          <ACard lit={lit === 's-profile'} onLayout={(y) => setY('s-profile', y)} icon="user" title="Profile" sub="Auto-filled from your sign-up — change anytime." badge={contactName ? <AutoPill icon="check" label="from sign-up" /> : null}>
             <AField label="Display name" value={dname} onChangeText={setDname} />
             <Grid2>
               <AField style={{ flex: 1 }} label="Contact name" value={cname} onChangeText={setCname} />
@@ -485,7 +508,7 @@ function Page({ d, ov, go, email, meta, signOut, reload, pulling, setPulling, da
             </View>
           </ACard>
 
-          <ACard onLayout={(y) => setY('s-verify', y)} icon="shield" title="Verification & documents" sub="Same live status as the Documents tab — one source of truth.">
+          <ACard lit={lit === 's-verify'} onLayout={(y) => setY('s-verify', y)} icon="shield" title="Verification & documents" sub="Same live status as the Documents tab — one source of truth.">
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 15, marginBottom: 6, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: dark ? 'rgba(8,131,247,0.2)' : '#E9F3FF', overflow: 'hidden', backgroundColor: dark ? 'rgba(8,131,247,0.08)' : undefined }}>
               {dark ? null : <Grad colors={['#F7FBFF', '#EEF5FF']} angle={135} />}
               <Ring off={ringOff} label={okDocs + '/' + total} dark={dark} />
@@ -516,7 +539,7 @@ function Page({ d, ov, go, email, meta, signOut, reload, pulling, setPulling, da
             </Hint>
           </ACard>
 
-          <ACard onLayout={(y) => setY('s-biz', y)} icon="building" title="Business profile" sub="Legal identity from your approved authority & W-9. Changing a verified detail re-opens review." badge={compliant ? <AutoPill icon="check" label="verified" /> : inRev ? <AutoPill blue icon="clock" label="In review" /> : null}>
+          <ACard lit={lit === 's-biz'} onLayout={(y) => setY('s-biz', y)} icon="building" title="Business profile" sub="Legal identity from your approved authority & W-9. Changing a verified detail re-opens review." badge={compliant ? <AutoPill icon="check" label="verified" /> : inRev ? <AutoPill blue icon="clock" label="In review" /> : null}>
             <Grid2>
               <AField style={{ flex: 1 }} label="Legal entity" cred={!credOpen} editable={credOpen} value={cred.entity} onChangeText={(v) => setCred((c) => ({ ...c, entity: v }))} />
               <View style={{ flex: 1 }}>
@@ -567,22 +590,22 @@ function Page({ d, ov, go, email, meta, signOut, reload, pulling, setPulling, da
             </View>
           </ACard>
 
-          <ACard onLayout={(y) => setY('s-disp', y)} icon="truck" title="Dispatch preferences" sub="Drives the load-matching engine — better in, better loads.">
+          <ACard lit={lit === 's-disp'} onLayout={(y) => setY('s-disp', y)} icon="truck" title="Dispatch preferences" sub="Drives the load-matching engine — better in, better loads.">
             <PrefsCard dp={dp} sources={d.sources} sugs={d.sugs} sub={(dp.updated_at ? 'Last saved ' + shortDay(dp.updated_at) + ' · ' : '') + 'what your dispatcher and brokers match on'} onEdit={() => setFormOpen(true)} onDecided={(ok) => ok && setTimeout(reload, 900)} />
             {formOpen ? <DispatchForm f={form} set={(x) => setForm((f) => ({ ...f, ...x }))} hazWarn={hazWarn && form.hazmat} onHazmat={flipHazmat} busy={dispBusy} saved={dispSaved} onSave={saveDispatch} /> : null}
           </ACard>
 
-          <ACard onLayout={(y) => setY('s-sec', y)} icon="lock" title="Security & sign-in" sub="Protect your account and your money.">
+          <ACard lit={lit === 's-sec'} onLayout={(y) => setY('s-sec', y)} icon="lock" title="Security & sign-in" sub="Protect your account and your money.">
             <ARow first title="Email address" sub={email} right={<ABtn kind="ghost" title="Change" onPress={() => toast('To change your sign-in email, contact support — it protects your payouts', 'info')} />} />
             <ARow title="Password" sub="Keep it strong and private" right={<ABtn kind="ghost" title="Reset" onPress={() => toast('Use “Forgot password” on the sign-in screen to reset securely', 'info')} />} />
             <ARow title="Active sessions" sub="Sign out everywhere" right={<ABtn kind="ghost" title={outBusy === 'all' ? 'Signing out…' : 'Sign out'} disabled={!!outBusy} onPress={() => out('all')} />} />
           </ACard>
 
-          <ACard onLayout={(y) => setY('s-notif', y)} icon="bell" title="Notifications" sub="Operational alerts always reach you; the rest are optional.">
+          <ACard lit={lit === 's-notif'} onLayout={(y) => setY('s-notif', y)} icon="bell" title="Notifications" sub="Operational alerts always reach you; the rest are optional.">
             {NOTIF.map(([k, t, s, def], i) => notifRow(k, t, s, def, i))}
           </ACard>
 
-          <ACard onLayout={(y) => setY('s-pay', y)} icon="card" title="Payments & payouts" sub="How settlements reach you. A person verifies bank details before payout.">
+          <ACard lit={lit === 's-pay'} onLayout={(y) => setY('s-pay', y)} icon="card" title="Payments & payouts" sub="How settlements reach you. A person verifies bank details before payout.">
             {pay && pay.exists ? (
               <ARow first title="Payout method" sub={[pay.bank_name, (pay.account_type || '') + ' ···' + (pay.account_last4 || '')].filter(Boolean).join(' · ')} right={<APill tone={pay.verified ? 'green' : 'blue'} label={pay.verified ? 'Verified' : 'Pending'} />} />
             ) : (
@@ -602,7 +625,7 @@ function Page({ d, ov, go, email, meta, signOut, reload, pulling, setPulling, da
             </View>
           </ACard>
 
-          <ACard onLayout={(y) => setY('s-support', y)} icon="support" title="Support" sub="Real people, fast replies.">
+          <ACard lit={lit === 's-support'} onLayout={(y) => setY('s-support', y)} icon="support" title="Support" sub="Real people, fast replies.">
             <ABtn big block icon="chat" title="WhatsApp us" onPress={() => Linking.openURL('https://wa.me/18153651168').catch(() => {})} style={{ marginBottom: 9 }} />
             <View style={{ flexDirection: 'row', gap: 9 }}>
               <ABtn kind="sec" block icon="mail" title="Email support" onPress={() => Linking.openURL('mailto:hello@loadboot.com').catch(() => {})} style={{ flex: 1 }} />
@@ -658,7 +681,7 @@ function Page({ d, ov, go, email, meta, signOut, reload, pulling, setPulling, da
             <Text style={{ marginTop: 6, fontFamily: w[600], fontSize: 11.52, color: '#5A6E8F', textAlign: 'center' }}>{'LoadBoot · The Operating System for Trucking' + (nativeApplicationVersion ? ' · ' + nativeApplicationVersion : '')}</Text>
           </View>
         </View>
-      </ScrollView>
+      </DeepScroll>
 
       {ask ? <Confirm title={ask.title} body={ask.body} ok={ask.ok} onAnswer={answer} /> : null}
       {payOpen ? (

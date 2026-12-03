@@ -6,12 +6,13 @@ import { useCallback, useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 
 import { CpBtn, RowS, RowT } from '@/components/cp';
-import { tourRefFor } from '@/components/tour';
+import { tourRefFor } from '@/lib/tour-targets';
 import { onFleetSaved, openDriverForm, openTruckForm } from '@/lib/fleet-forms';
 import { toast } from '@/components/toast';
 import { notYet } from '@/components/shell';
 import { onPosted } from '@/lib/post-truck';
 import { rpc, useCarrier } from '@/lib/carrier';
+import { DeepTarget } from '@/lib/deep';
 import { peekRpc, rpcCached } from '@/lib/rcache';
 import { useCp, w } from '@/theme/cp';
 
@@ -151,13 +152,14 @@ export function AvailabilityCard({ variant = 'dashboard', status, onPost, onReac
     ];
   }
 
+  // LB_DEEP dashboard/loads 'availability' (bl_disp_0409: the Dispatcher tab's blockers land here)
   return (
+    <DeepTarget tab={variant === 'board' ? 'loads' : 'dashboard'} ids={variant === 'board' ? ['availability'] : ['availability', 'avail']} style={variant === 'board' ? { marginBottom: 12 } : null}>
     <View
       ref={tourRefFor('avail')}
       collapsable={false}
       style={[
         { borderRadius: 18, borderWidth: 1, borderColor: p.line, borderLeftWidth: 4, borderLeftColor: tone.c, backgroundColor: tone.bg, padding: 18, overflow: 'hidden' },
-        variant === 'board' ? { marginBottom: 12 } : null,
       ]}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
         <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 260 }}>
@@ -188,6 +190,7 @@ export function AvailabilityCard({ variant = 'dashboard', status, onPost, onReac
         {AVAIL_RULE}
       </RowS>
     </View>
+    </DeepTarget>
   );
 }
 

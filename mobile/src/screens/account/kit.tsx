@@ -38,7 +38,7 @@ export function useAx() {
 export type Ax = ReturnType<typeof useAx>;
 
 /** .card + .sec-h (the one navy icon tile, title, optional pill) + .sec-s */
-export function ACard({ icon, title, sub, badge, danger, accent, line, children, onLayout }: { icon?: string; title?: string; sub?: string; badge?: ReactNode; danger?: boolean; /** a 4 px colour bar along the top (the web's border-top) */ accent?: string; /** a coloured edge instead of the plain hairline */ line?: string; children?: ReactNode; onLayout?: (y: number) => void }) {
+export function ACard({ icon, title, sub, badge, danger, accent, line, children, onLayout, lit }: { icon?: string; title?: string; sub?: string; badge?: ReactNode; danger?: boolean; /** a 4 px colour bar along the top (the web's border-top) */ accent?: string; /** a coloured edge instead of the plain hairline */ line?: string; children?: ReactNode; onLayout?: (y: number) => void; /** a deep link landed here: the web's 2 px blue outline (drawn inside — the card clips) */ lit?: boolean }) {
   const a = useAx();
   return (
     <View
@@ -57,6 +57,7 @@ export function ACard({ icon, title, sub, badge, danger, accent, line, children,
         </>
       ) : null}
       {children}
+      {lit ? <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: 20, borderWidth: 2, borderColor: '#0883F7' }} /> : null}
     </View>
   );
 }

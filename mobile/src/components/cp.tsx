@@ -5,7 +5,7 @@ import { useId, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
-import { tourRefFor } from '@/components/tour';
+import { tourRefFor } from '@/lib/tour-targets';
 import { useCp, w } from '@/theme/cp';
 
 // icon paths: ic() in app/carrier/app.js :605 (24-box, stroke 1.8, round)

@@ -15,6 +15,16 @@ if (mode === 'mkt') Object.assign(RPC, MKT);
 if (mode === 'sup') Object.assign(RPC, SUP);
 if (mode === 'safe') Object.assign(RPC, SAFE);
 if (mode === 'alerts') Object.assign(RPC, ALERTS);
+if (mode === 'deep') {
+  // deep links from Alerts: #documents/insurance (row), #fleet/add-truck! (opens the form), #account/payments (section)
+  Object.assign(RPC, ACCT, ALERTS); RPC.cc_pocket_compliance = DOCS_REQS; RPC.cc_pocket_get_profile = { company: 'TRUCKING ENTERPRISE INC', legal_owner_name: 'Sam Carter' };
+  const at = new Date(Date.now() - 1800e3).toISOString();
+  RPC.cc_pocket_notifications = [
+    { id: 'd1', template_key: 'fleet.add_truck', read_at: null, created_at: at, payload: { tone: 'action', title: 'Add your second truck', body: 'Two loads at once need two trucks.', url: '/app/carrier/#fleet/add-truck', cta: 'Add a truck' } },
+    { id: 'd2', template_key: 'account.payout_setup', read_at: null, created_at: at, payload: { tone: 'info', title: 'Payout account check', body: 'Confirm where settlements go.', url: '/app/carrier/#account/payments' } },
+    ...ALERTS.cc_pocket_notifications,
+  ];
+}
 if (mode === 'disp') Object.assign(RPC, DISP);
 if (mode === 'dispw') Object.assign(RPC, DISPW);
 if (mode === 'prof') Object.assign(RPC, PROF);
@@ -44,7 +54,7 @@ await page.route('**/*', async (route) => {
     if (m) return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify(m[1] in RPC ? RPC[m[1]] : null) });
     if (u.pathname.includes('/rest/v1/profiles')) return route.fulfill({ headers: cors, contentType: 'application/json', body: 'null' });
     if (mode === 'onb' && u.pathname.endsWith('/functions/v1/fmcsa-verify')) return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify(ONB_FMCSA) });
-    if ((mode === 'docs' || mode === 'onb') && u.pathname === '/rest/v1/documents') return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify(DOCS_ROWS) });
+    if ((mode === 'docs' || mode === 'onb' || mode === 'deep') && u.pathname === '/rest/v1/documents') return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify(DOCS_ROWS) });
     return route.fulfill({ headers: cors, contentType: 'application/json', body: '[]' });
   }
   if (u.hostname === 'data.transportation.gov') { const ds = (u.pathname.match(/resource\/([a-z0-9-]+)\.json/) || [])[1]; return route.fulfill({ headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: JSON.stringify(FMCSA_ROWS[ds] || []) }); }
@@ -182,6 +192,19 @@ if (mode === 'auth') {
     await page.waitForTimeout(round === 'first' ? 4500 : 1200);
     await page.screenshot({ path: out('tb-' + round + '-' + t.replace(/ /g, '') + '-b') });
   }
+} else if (mode === 'deep') {
+  const toAlerts = async () => { await page.getByLabel('Menu').click(); await page.waitForTimeout(700); await page.getByText('Alerts', { exact: true }).last().click(); await page.waitForTimeout(2000); };
+  await toAlerts();
+  await page.getByText('Upload new COI →', { exact: true }).click(); await page.waitForTimeout(1300);
+  await page.screenshot({ path: out('deep-1-docs') });
+  await page.waitForTimeout(3500); await page.screenshot({ path: out('deep-1b-docs-after') });
+  await toAlerts();
+  await page.getByText('Add a truck →', { exact: true }).click(); await page.waitForTimeout(2500);
+  await page.screenshot({ path: out('deep-2-fleet') });
+  const close = page.getByLabel('Close'); if (await close.count()) { await close.last().click(); await page.waitForTimeout(600); }
+  await toAlerts();
+  await page.getByText('Payout account check', { exact: true }).click(); await page.waitForTimeout(2200);
+  await page.screenshot({ path: out('deep-3-account') });
 } else if (mode === 'alerts') {
   // Alerts (web twin: steps20.mjs): through the drawer, All, Unread, Needs you, swipe a row read, Fix it → My Loads, back, Mark all read
   const tall = async (n, h) => { await page.setViewportSize({ width: 360, height: h }); await page.waitForTimeout(1200); await page.screenshot({ path: out(n) }); await page.setViewportSize({ width: 360, height: 780 }); await page.waitForTimeout(500); };

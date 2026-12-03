@@ -3,7 +3,7 @@
 // preview, the stops sheet and the dispatcher-posted-load actions are in ./loads-extra.tsx; the "within N mi"
 // search uses lib/us-geo.ts. The decision engine (buildAdvisor :5227) is never shown on the web — dead code — so it is not here.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Alert, Linking, Pressable, RefreshControl, ScrollView, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Alert, Linking, Pressable, RefreshControl, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { CpBtn, CpCard, Grad, Icon, money, Pill, RowS, RowT } from '@/components/cp';
 import { tourRefFor } from '@/components/tour';
@@ -14,6 +14,7 @@ import { AvailabilityCard } from '@/screens/dash/availability';
 import { BrokerPacketSheet, DispActions, DispBadge, DispBlock, DispCountdown, dispSeen, StopsSheet } from '@/screens/loads-extra';
 import { onPosted, openPostingForm, openQuickPost } from '@/screens/post-truck';
 import { rpc, useCarrier } from '@/lib/carrier';
+import { DeepScroll } from '@/lib/deep';
 import { hydrate, peekRpc, rpcCached } from '@/lib/rcache';
 import { FadeIn, SkelCard } from '@/components/skeleton';
 import {
@@ -250,7 +251,7 @@ export default function Loads() {
 
   return (
     <FadeIn style={{ flex: 1 }}>
-      <ScrollView
+      <DeepScroll
         style={{ flex: 1 }}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingTop: 16, paddingHorizontal: 14, paddingBottom: 24 }}
@@ -358,7 +359,7 @@ export default function Loads() {
             )}
           </View>
         )}
-      </ScrollView>
+      </DeepScroll>
 
       {sheet?.k === 'detail' ? <DetailSheet id={sheet.id} onClose={() => setSheet(null)} onChanged={() => setTimeout(() => load(), 1500)} /> : null}
       {sheet?.k === 'book' ? <BookSheet l={sheet.l} dp={data.dp} onClose={() => setSheet(null)} onSent={() => { setAsked((a) => ({ ...a, [String(sheet.l.id)]: 'req' })); setSheet(null); say('🎯 Requested', 'Request sent — pending broker approval. You’ll be notified the moment they respond.'); }} /> : null}

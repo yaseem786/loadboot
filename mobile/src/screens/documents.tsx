@@ -16,7 +16,7 @@ import * as Clipboard from 'expo-clipboard';
 import { Image } from 'expo-image';
 import * as Sharing from 'expo-sharing';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Linking, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { Linking, Pressable, RefreshControl, Text, View } from 'react-native';
 
 import { CardHead, CpBtn, CpCard, Icon, RowS, RowT, StatusPill } from '@/components/cp';
 import { Field, Row as CpRow, Select, Sheet } from '@/components/cpx';
@@ -24,6 +24,7 @@ import { Muted } from '@/components/cpk';
 import { useDocGates } from '@/components/doc-gates';
 import { toast } from '@/components/toast';
 import { rpc, useCarrier } from '@/lib/carrier';
+import { DeepScroll, DeepTarget, docDeep } from '@/lib/deep';
 import { hydrate, keepLocal, peekLocal } from '@/lib/rcache';
 import { FadeIn, Skel, SkelCard } from '@/components/skeleton';
 import {
@@ -467,7 +468,7 @@ export default function Documents() {
   };
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 28, gap: 14 }} keyboardShouldPersistTaps="handled" refreshControl={refresh}>
+    <DeepScroll contentContainerStyle={{ padding: 14, paddingBottom: 28, gap: 14 }} keyboardShouldPersistTaps="handled" refreshControl={refresh}>
       <FadeIn style={{ gap: 14 }}>
       {data.pp && data.pp.factoring_noa && !latest('noa') ? (
         <View style={{ borderRadius: 18, padding: 18, borderWidth: 1.5, borderColor: 'rgba(139,92,246,0.5)', backgroundColor: 'rgba(139,92,246,0.08)' }}>
@@ -483,13 +484,14 @@ export default function Documents() {
 
       <ScanCard />
 
+      <DeepTarget tab="documents" ids={['checklist']}>
       <CpCard tour="docs-list">
         <CardHead title="What LoadBoot needs from you" sub={data.ok && !needAttention ? 'All required documents are in ✓' : needAttention ? needAttention + ' required item' + (needAttention > 1 ? 's' : '') + ' need' + (needAttention > 1 ? '' : 's') + ' attention' : 'Some documents still needed'} />
         {sorted.length ? (
           <View style={{ gap: 6 }}>
             {sorted.map((r, i) => (
+              <DeepTarget key={r.name + i} tab="documents" {...docDeep(r.doc_type || reqDocType(r.name) || r.requirement_key || 'other')} radius={10} onOpen={() => setOpen(docDeep(r.doc_type || reqDocType(r.name) || '').open.includes('w9') ? { k: 'w9' } : { k: 'agreement' })}>
               <ReqRow
-                key={r.name + i}
                 r={r}
                 doc={latest(r.doc_type || reqDocType(r.name))}
                 onUpload={() => setOpen({ k: 'upload', r })}
@@ -499,14 +501,18 @@ export default function Documents() {
                 onW9={() => setOpen({ k: 'w9' })}
                 onW9Dl={() => w9Dl(r)}
               />
+              </DeepTarget>
             ))}
           </View>
         ) : (
           <Muted>No requirements listed.</Muted>
         )}
       </CpCard>
+      </DeepTarget>
 
-      <ExtraUpload key={'x' + round} docs={data.docs} carrier={ov.carrier || data.carrier} reload={reload} />
+      <DeepTarget tab="documents" ids={['upload']}>
+        <ExtraUpload key={'x' + round} docs={data.docs} carrier={ov.carrier || data.carrier} reload={reload} />
+      </DeepTarget>
 
       <MyUploads key={'u' + round} />
       </FadeIn>
@@ -515,7 +521,7 @@ export default function Documents() {
       {open && open.k === 'fmcsa' ? <FmcsaSheet onClose={() => setOpen(null)} onUpload={() => setOpen({ k: 'upload', r: open.r })} /> : null}
       {open && open.k === 'w9' ? <W9Wizard carrier={agrCarrier} onClose={() => setOpen(null)} onDone={reload} /> : null}
       {open && open.k === 'agreement' ? <AgreementSheet onClose={() => setOpen(null)} onSigned={reload} /> : null}
-    </ScrollView>
+    </DeepScroll>
   );
 }
 

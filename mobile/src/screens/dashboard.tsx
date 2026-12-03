@@ -7,13 +7,14 @@ import * as Location from 'expo-location';
 import { router } from 'expo-router';
 import * as StoreReview from 'expo-store-review';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from 'react-native';
 import { alertToast } from '@/components/toast';
 import Svg, { Circle, Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { BoxSvg, CardHead, CpBtn, CpCard, Grad, Icon, money, Pill, RowS, RowT, StatusPill } from '@/components/cp';
 import { TourTarget } from '@/components/tour';
 import { rpc, useCarrier } from '@/lib/carrier';
+import { DeepScroll } from '@/lib/deep';
 import { notifDest } from '@/screens/alerts';
 import { hydrate, peekRpc, rpcCached, warm } from '@/lib/rcache';
 import { FadeIn, SkelCard } from '@/components/skeleton';
@@ -120,7 +121,7 @@ export default function Dashboard() {
   useEffect(() => onPosted(() => { load(); }), [load]); // a post made from the form redraws the dashboard
 
   return (
-    <ScrollView
+    <DeepScroll
       style={{ flex: 1 }}
       contentContainerStyle={{ paddingTop: 16, paddingHorizontal: 14, paddingBottom: 24, gap: 14 }}
       refreshControl={
@@ -148,7 +149,7 @@ export default function Dashboard() {
           <SkelCard lines={3} tall={90} />
         </>
       )}
-    </ScrollView>
+    </DeepScroll>
   );
 }
 

@@ -5,8 +5,8 @@
 // the same template + subject collapsed into one row with "×n", Today / Yesterday / Earlier, the tone ring around the
 // app icon with its corner glyph, "Fix it →" / "Open →" (or the notification's own cta) on unread urgent / warning /
 // action rows, swipe a row left past 80 px to mark it read (attachSwipeAction, app/shared/ux.js :128).
-// Different from the web on purpose: a notification whose url carries a deep target ("#documents/insurance") opens
-// that tab only — the native app has no per-card deep-link resolver yet; the last answer is kept (rcache) so a revisit
+// A notification whose url carries a deep target ("#documents/insurance") lands on that card (lib/deep.tsx).
+// Different from the web on purpose: the last answer is kept (rcache) so a revisit
 // draws at once and a failed refresh keeps it on screen (the web has no cache and shows its error card); pull to refresh.
 // The read goes into state, not a bare peekRpc() in the body (React Compiler memo — see Safety).
 import * as Haptics from 'expo-haptics';
@@ -19,6 +19,7 @@ import { Row } from '@/components/cpx';
 import { SkelCard } from '@/components/skeleton';
 import { alertToast } from '@/components/toast';
 import { rpc, useCarrier } from '@/lib/carrier';
+import { deepLinkOf, openDeepLink } from '@/lib/deep';
 import { hydrate, peekRpc, rpcCached } from '@/lib/rcache';
 import { tones, useCp, w } from '@/theme/cp';
 
@@ -232,6 +233,9 @@ export default function Alerts() {
         refreshUnread();
       } catch {}
     }
+    // a notification that carries a deep target ("#documents/insurance") lands on that card (lib/deep.tsx); a plain tab just navigates
+    const deep = deepLinkOf((n.payload || {}).url);
+    if (deep && deep.tab === dest) openDeepLink(deep.tab, deep.id);
     if (dest !== 'notifications') go(dest);
   };
 
