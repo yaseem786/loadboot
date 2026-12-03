@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import webpush from "npm:web-push@3.6.7";
+import { FCM_PREFIX, sendFcm } from "../_shared/fcm.ts";
 
 // push-send — staff-only push sender. Resolves target subscriptions server-side via the
 // service-gated cc_push_targets RPC (subscription keys never reach the client) and sends
@@ -7,6 +8,8 @@ import webpush from "npm:web-push@3.6.7";
 //   • Web Push (VAPID)  — endpoint is an https:// push-service URL (browsers, Android TWA/PWA)
 //   • APNs (HTTP/2 + p8 JWT) — endpoint is 'apns:<hex device token>' (iOS App Store shell,
 //     registered by app/shared/push.js through app/shared/native.js)
+//   • Firebase (FCM HTTP v1) — endpoint is 'fcm:<token>' (native Android app, mobile/src/lib/push.ts;
+//     secret FCM_SERVICE_ACCOUNT — see _shared/fcm.ts)
 // Dead endpoints (APNs 410/400 BadDeviceToken, Web Push 404/410) are pruned via
 // cc_push_drop_endpoint (bl_ios_0349). Deployed to staging + production. verify_jwt=true.
 //
@@ -80,19 +83,22 @@ Deno.serve(async (req: Request) => {
     const tr = await fetch(`${URL_}/rest/v1/rpc/cc_push_targets`, { method: "POST", headers: { apikey: SR, Authorization: `Bearer ${SR}`, "Content-Type": "application/json" }, body: JSON.stringify({ p_audience: audience, p_user_ids: userIds, p_org: org }) });
     if (!tr.ok) return json({ error: "could not resolve targets" }, 502);
     const subs: { endpoint: string; p256dh: string; auth: string }[] = await tr.json();
-    const webSubs = subs.filter((s) => !s.endpoint.startsWith(APNS_PREFIX));
+    const fcmSubs = subs.filter((s) => s.endpoint.startsWith(FCM_PREFIX));
+    const webSubs = subs.filter((s) => !s.endpoint.startsWith(APNS_PREFIX) && !s.endpoint.startsWith(FCM_PREFIX));
     const apnsSubs = subs.filter((s) => s.endpoint.startsWith(APNS_PREFIX));
     if (webSubs.length && (!pub || !priv)) return json({ error: "VAPID keys not configured." }, 500);
     if (webSubs.length) webpush.setVapidDetails(subj, pub!, priv!);
     const payload = JSON.stringify({ title, body: message, url: clickUrl });
     const dead: string[] = [];
     let sent = 0, failed = 0, apnsSent = 0, apnsFailed = 0; const apnsReasons: Record<string, number> = {};
+    let fcmSent = 0, fcmFailed = 0; const fcmReasons: Record<string, number> = {};
     await Promise.all([
       ...webSubs.map(async (s) => { try { await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload); sent++; } catch (e) { failed++; const st = (e as { statusCode?: number })?.statusCode; if (st === 404 || st === 410) dead.push(s.endpoint); } }),
       ...apnsSubs.map(async (s) => { try { const r = await sendApns(s.endpoint.slice(APNS_PREFIX.length), title, message, clickUrl); if (r.ok) apnsSent++; else { apnsFailed++; if (r.reason) apnsReasons[r.reason] = (apnsReasons[r.reason] || 0) + 1; if (r.dead) dead.push(s.endpoint); } } catch { apnsFailed++; } }),
+      ...fcmSubs.map(async (s) => { try { const r = await sendFcm(s.endpoint.slice(FCM_PREFIX.length), title, message, clickUrl, "lb"); if (r.ok) fcmSent++; else { fcmFailed++; if (r.reason) fcmReasons[r.reason] = (fcmReasons[r.reason] || 0) + 1; if (r.dead) dead.push(s.endpoint); } } catch { fcmFailed++; } }),
     ]);
     // prune dead endpoints so they are not retried forever (best effort)
     await Promise.all(dead.map((ep) => fetch(`${URL_}/rest/v1/rpc/cc_push_drop_endpoint`, { method: "POST", headers: { apikey: SR, Authorization: `Bearer ${SR}`, "Content-Type": "application/json" }, body: JSON.stringify({ p_endpoint: ep }) }).catch(() => null)));
-    return json({ ok: true, targeted: subs.length, sent, failed, apns: { targeted: apnsSubs.length, sent: apnsSent, failed: apnsFailed, reasons: apnsReasons }, pruned: dead.length });
+    return json({ ok: true, targeted: subs.length, sent, failed, apns: { targeted: apnsSubs.length, sent: apnsSent, failed: apnsFailed, reasons: apnsReasons }, fcm: { targeted: fcmSubs.length, sent: fcmSent, failed: fcmFailed, reasons: fcmReasons }, pruned: dead.length });
   } catch (e) { return json({ error: String((e as Error)?.message ?? e) }, 500); }
 });

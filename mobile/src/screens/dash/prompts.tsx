@@ -4,14 +4,14 @@
 // localStorage → AsyncStorage). The browser's Notification / geolocation permission becomes the
 // phone's own permission (expo-notifications / expo-location).
 //
-// NOTE: the native app has no push registration yet (nothing saves a device token with
-// cc_save_push_subscription), so "Enable" asks the phone's permission only.
+// "Enable" asks the phone's permission and then saves the device token (src/lib/push.ts).
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Location from 'expo-location';
 import * as Notifications from 'expo-notifications';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Text, View } from 'react-native';
 import { alertToast } from '@/components/toast';
+import { ensurePushChannel, registerPush } from '@/lib/push';
 import Svg, { Path } from 'react-native-svg';
 
 import { CpBtn, Grad, Icon } from '@/components/cp';
@@ -60,8 +60,10 @@ export function Prompts() {
   const enable = async () => {
     setPushBusy(true);
     try {
+      await ensurePushChannel();
       const pm = await Notifications.requestPermissionsAsync();
       if (!pm.granted) throw new Error('Notification permission was not granted.');
+      registerPush(); // saves this phone's token (cc_save_push_subscription), like the web's enablePush()
       setPush('none');
     } catch (e) {
       alertToast((e as Error)?.message || 'Could not enable.');

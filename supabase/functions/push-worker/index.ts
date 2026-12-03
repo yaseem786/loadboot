@@ -1,9 +1,11 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import webpush from "npm:web-push@3.6.7";
+import { FCM_PREFIX, sendFcm } from "../_shared/fcm.ts";
 
 // push-worker (bl_inv_0414) — drains app_private.push_outbox and delivers each row to every device the
 // user registered (app_private.push_subscriptions): Web Push (VAPID) for browsers / Android / installed
-// PWAs, APNs for the iOS App Store shell (endpoint 'apns:<token>'). Works while the app is CLOSED — the
+// PWAs, APNs for the iOS App Store shell (endpoint 'apns:<token>'), Firebase for the native Android app
+// (endpoint 'fcm:<token>', secret FCM_SERVICE_ACCOUNT — _shared/fcm.ts). Works while the app is CLOSED — the
 // phone's OS shows the notification; tapping it opens the exact item (row.url).
 // Called instantly by pg_net (app_private.push_kick) after each enqueue and swept every minute by cron
 // 'push-outbox-sweep'. verify_jwt=false: the caller must send header x-push-secret, which the database
@@ -65,6 +67,7 @@ Deno.serve(async (req: Request) => {
       await Promise.all((r.subs || []).map(async (s) => {
         try {
           if (s.endpoint.startsWith(APNS_PREFIX)) { const a = await sendApns(s.endpoint.slice(APNS_PREFIX.length), r.title, r.body || "", url, tag); if (a.ok) sent++; else { failed++; if (a.dead) dead.push(s.endpoint); } return; }
+          if (s.endpoint.startsWith(FCM_PREFIX)) { const f = await sendFcm(s.endpoint.slice(FCM_PREFIX.length), r.title, r.body || "", url, tag); if (f.ok) sent++; else { failed++; if (f.dead) dead.push(s.endpoint); } return; }
           if (!pub || !priv) { failed++; return; }
           await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL: 86400, urgency: "high", topic: tag.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 32) });
           sent++;

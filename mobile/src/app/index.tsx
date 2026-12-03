@@ -15,6 +15,7 @@ import { ToastHost } from '@/components/toast';
 import { Tour, TourTarget } from '@/components/tour';
 import { TrainingBanner, useDemoState } from '@/components/training-banner';
 import { useAuth } from '@/lib/auth';
+import { registerPush } from '@/lib/push';
 import { CarrierProvider, useCarrier } from '@/lib/carrier';
 import Account from '@/screens/account';
 import Dashboard from '@/screens/dashboard';
@@ -50,6 +51,11 @@ function Gate() {
   const { phase, reload } = useCarrier();
   const { p } = useCp();
   const { session, signOut } = useAuth();
+  // the signed-in phone keeps its push token saved (no-op until notifications are allowed)
+  const uid = session?.user.id;
+  useEffect(() => {
+    if (uid) registerPush();
+  }, [uid]);
   const [leaving, setLeaving] = useState(false);
   const out = (
     <CpBtn

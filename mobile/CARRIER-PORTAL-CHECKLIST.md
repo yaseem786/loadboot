@@ -73,8 +73,10 @@ mode, `unlinked` → 0.7, otherwise owner via `cc_pocket_overview`.
 ### 2.1 Dashboard (`loadDashboard` :3729) — native: `src/screens/dashboard.tsx`
 Done (3 Dec 2026): all 14 items + the driver "Today" page (`src/screens/today.tsx`); the sibling-module
 cards are in `src/screens/dash/`. Checked in the browser preview against staging, light theme; phone and
-dark theme still to check. Open inside them: push registration (the "Enable" prompt
-asks the phone's permission only), NOA upload never run end to end, city suggestions in the strength
+dark theme still to check. Open inside them: push registration (code written 3 Dec 2026 — `src/lib/push.ts` saves the Android token as
+`fcm:<token>`, `supabase/functions/_shared/fcm.ts` sends it; NOT live: needs the owner's Firebase project, `google-services.json`,
+the `FCM_SERVICE_ACCOUNT` secret, a new build, and push-worker / push-send deployed — staging first; tapping a push only opens
+the app, not the exact item; iPhone not registered), NOA upload never run end to end, city suggestions in the strength
 sheets. Native-only: the "Approved" card is compact and has a × (owner request).
 1. Active-trip hero ("ON THE ROAD — tracking live" / "At pickup" / "Booked — ready to start"),
    pickup countdown, "🗺 Open trip map", "▶ Start your trip" / "Continue trip".

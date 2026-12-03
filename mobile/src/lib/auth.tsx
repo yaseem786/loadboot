@@ -1,6 +1,7 @@
 import type { Session } from '@supabase/supabase-js';
 import { createContext, use, useEffect, useState, type ReactNode } from 'react';
 
+import { unregisterPush } from './push';
 import { supabase } from './supabase';
 import { endTrip } from './trip-task';
 
@@ -153,6 +154,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async signOut() {
       // The running trip belongs to this account: stop its GPS before the session goes.
       await endTrip().catch(() => {});
+      // …and this phone stops getting the account's notifications (needs the session, so first).
+      await unregisterPush();
       await supabase.auth.signOut({ scope: 'local' });
     },
   };
