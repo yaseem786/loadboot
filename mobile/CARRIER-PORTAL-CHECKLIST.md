@@ -339,8 +339,16 @@ Payments & payouts ("Payout & bank details" form, auto-pay), Support, Legal & po
   💬, ✉, ⏳, ⏰, ✎); the avatar badge is a camera; Manrope in both themes; footer "Sign out" signs out this phone
   only while Security → "Sign out everywhere" is global; auto-pay opens Stripe in an in-app browser and reloads after;
   push shows "Not supported" off Android.
-  Web flaws copied as they are (owner to decide): Profile "Save changes" only shows "Profile saved" and saves nothing;
-  Entity type and Business address are never saved (Save only sends a changed MC/DOT/entity for re-review).
+  Fixed on the owner's word (3 Dec 2026), web AND native, migration `bl_acct_0624` (STAGING only so far):
+  Profile "Save changes" really saves contact name + phone (a new display name = the verified legal name goes through
+  "Change a verified detail?" + re-verification); Business "Save" stores Entity type + Business address
+  (`cc_set_my_business`, read back with `cc_my_business`) and now also SAVES a changed MC / USDOT / legal name before
+  asking for re-verification (the web used to send only the request). Saves send every profile value back unchanged
+  (`update_my_carrier_profile` writes all its columns). Checked in both twins (the RPC bodies printed) and against
+  STAGING in a rolled-back transaction.
+  Metric strip: four equal tiles, one-line value + label ("Rating", "Week net", money shortened to $12.4k).
+  Every bottom sheet (`cpx` Sheet): the dim area and the sheet are siblings now, so the sheet scrolls wherever the
+  finger lands; it slides up with a grab handle.
 
 ### 2.10 Settings (`loadSettings` :3507)
 Theme (Light / Dark / System), push, Online / Offline, cost per mile, bottom-bar shortcuts, 2FA

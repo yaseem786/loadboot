@@ -22,6 +22,7 @@ await page.route('**/*', async (route) => {
     if (u.pathname.startsWith('/auth/v1/user')) return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify(user) });
     if (u.pathname.startsWith('/auth/v1/factors')) return route.fulfill({ headers: cors, contentType: 'application/json', body: '[]' });
     const m = u.pathname.match(/\/rest\/v1\/rpc\/(.+)$/);
+    if (m && process.env.RPCLOG && /update_my_carrier_profile|cc_set_my_business|cc_carrier_request_reverify/.test(m[1])) console.log('RPC', m[1], route.request().postData());
     if (m) return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify(m[1] in RPC ? RPC[m[1]] : null) });
     if (u.pathname.includes('/rest/v1/profiles')) return route.fulfill({ headers: cors, contentType: 'application/json', body: 'null' });
     if (mode === 'onb' && u.pathname.endsWith('/functions/v1/fmcsa-verify')) return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify(ONB_FMCSA) });
@@ -160,6 +161,17 @@ if (mode === 'auth') {
   await page.getByText('Cancel', { exact: true }).click(); await page.waitForTimeout(400);
   await page.getByText('Security', { exact: true }).click(); await page.waitForTimeout(900);
   await page.screenshot({ path: out('acct-chip') });
+  // the saves the web used to drop (bl_acct_0624): Business entity type + address, Profile contact / phone
+  await page.getByText('Business', { exact: true }).first().click(); await page.waitForTimeout(900);
+  await page.getByLabel('Entity type').click(); await page.waitForTimeout(700);
+  await page.screenshot({ path: out('acct-sheet') });
+  await page.getByText('Corporation', { exact: true }).last().click(); await page.waitForTimeout(400);
+  await page.getByText('Save', { exact: true }).first().click(); await page.waitForTimeout(900);
+  await page.screenshot({ path: out('acct-biz') });
+  await page.getByText('Profile', { exact: true }).first().click(); await page.waitForTimeout(900);
+  await page.getByPlaceholder('(555) 000-0000').fill('(214) 555-0199'); await page.waitForTimeout(200);
+  await page.getByText('Save changes', { exact: true }).click(); await page.waitForTimeout(700);
+  await page.screenshot({ path: out('acct-prof') });
 } else if (mode === 'onb') {
   // Onboarding (web twin: steps10.mjs): every step walked with Save & continue, the FMCSA result, factoring "interested", the done card
   const tall = async (n, h = 3200) => { await page.setViewportSize({ width: 360, height: h }); await page.waitForTimeout(900); await page.screenshot({ path: out(n) }); await page.setViewportSize({ width: 360, height: 780 }); await page.waitForTimeout(300); };

@@ -2,8 +2,8 @@
 // (openModal() in app/carrier/app.js :391 → .cp-modal), chips (.cpx-chip), list rows (.cp-row),
 // text fields (.cp-in) and a picker that stands in for the web's <select class="cp-in">.
 // Sizes and colours were measured from the web portal in both themes (tools/compare/steps3.mjs).
-import { useState, type ReactNode } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Animated, Easing, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Grad } from '@/components/cp';
@@ -13,16 +13,24 @@ import { useCp, w } from '@/theme/cp';
 export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const { p, dark } = useCp();
   const ins = useSafeAreaInsets();
+  const [t] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    Animated.timing(t, { toValue: 1, duration: 260, easing: Easing.bezier(0.2, 0.8, 0.2, 1), useNativeDriver: true }).start();
+  }, [t]);
+  // The dim area and the sheet are siblings, not parent and child: a press-catcher wrapped around the sheet used to
+  // take the finger, so the sheet's list scrolled only where a touch happened to land on a scrolling part.
   return (
-    <Modal visible transparent statusBarTranslucent navigationBarTranslucent animationType="fade" onRequestClose={onClose}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-        <Pressable accessibilityLabel="Close" onPress={onClose} style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: dark ? 'rgba(2,6,15,0.7)' : 'rgba(15,23,42,0.55)' }}>
-          <Pressable
-            accessibilityRole="none"
-            onPress={() => {}}
-            style={{ maxHeight: '92%', borderTopLeftRadius: 18, borderTopRightRadius: 18, overflow: 'hidden', backgroundColor: dark ? '#101A2E' : '#FFFFFF', boxShadow: '0px -20px 60px -20px rgba(0,0,0,0.4)' }}>
-            {dark ? <Grad colors={p.card} /> : null}
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 18, paddingHorizontal: 20, backgroundColor: dark ? '#111C31' : '#FFFFFF', borderBottomWidth: 1, borderBottomColor: p.line }}>
+    <Modal visible transparent statusBarTranslucent navigationBarTranslucent animationType="none" onRequestClose={onClose}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, justifyContent: 'flex-end' }}>
+        <Animated.View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, opacity: t }}>
+          <Pressable accessibilityLabel="Close" onPress={onClose} style={{ flex: 1, backgroundColor: dark ? 'rgba(2,6,15,0.7)' : 'rgba(15,23,42,0.55)' }} />
+        </Animated.View>
+        <Animated.View
+          style={{ maxHeight: '92%', borderTopLeftRadius: 18, borderTopRightRadius: 18, overflow: 'hidden', backgroundColor: dark ? '#101A2E' : '#FFFFFF', boxShadow: '0px -20px 60px -20px rgba(0,0,0,0.4)', transform: [{ translateY: t.interpolate({ inputRange: [0, 1], outputRange: [60, 0] }) }], opacity: t.interpolate({ inputRange: [0, 0.4, 1], outputRange: [0, 1, 1] }) }}>
+          {dark ? <Grad colors={p.card} /> : null}
+          <View style={{ backgroundColor: dark ? '#111C31' : '#FFFFFF', borderBottomWidth: 1, borderBottomColor: p.line }}>
+            <View style={{ alignSelf: 'center', marginTop: 8, width: 38, height: 4, borderRadius: 2, backgroundColor: dark ? 'rgba(255,255,255,0.18)' : '#D5DEE9' }} />
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 12, paddingBottom: 16, paddingHorizontal: 20 }}>
               <Text accessibilityRole="header" style={{ flex: 1, fontFamily: w[700], fontSize: 16.8, lineHeight: 19.8, letterSpacing: -0.336, color: p.ink }}>
                 {title}
               </Text>
@@ -30,11 +38,11 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
                 ×
               </Text>
             </View>
-            <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: 18, paddingHorizontal: 20, paddingBottom: 24 + ins.bottom, gap: 12 }}>
-              {children}
-            </ScrollView>
-          </Pressable>
-        </Pressable>
+          </View>
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: 18, paddingHorizontal: 20, paddingBottom: 24 + ins.bottom, gap: 12 }}>
+            {children}
+          </ScrollView>
+        </Animated.View>
       </KeyboardAvoidingView>
     </Modal>
   );

@@ -61,6 +61,8 @@ export async function renderPremiumAccount(host, ctx) {
     myTrustProfile().catch(() => null),
     (await import('../shared/api.js')).pocketGetProfile().catch(() => ({})),
   ]);
+  // bl_acct_0624: entity type + business address now have a home (before, Save dropped them)
+  const biz = await acxRpc('cc_my_business').catch(() => ({})) || {};
 
   const reqs = (comp && comp.requirements) || [];
   const totalDocs = reqs.length || 0;
@@ -181,8 +183,8 @@ export async function renderPremiumAccount(host, ctx) {
     + '<div class="body">'
     + '<div class="card" id="s-profile"><div class="sec-h" style="align-items:center"><div class="sec-ico ic-blue">' + sic('user') + '</div><div class="sec-t">Profile</div>' + (contactName ? '<span class="cpa-autopill">&#10003; from sign-up</span>' : '') + '</div><div class="sec-s">Auto-filled from your sign-up \u2014 change anytime.</div>'
     +   '<div class="field"><label>Display name</label><input id="acx-dname" value="' + esc(name) + '"></div>'
-    +   '<div class="grid2"><div class="field"><label>Contact name</label><input value="' + esc(contactName) + '"></div><div class="field"><label>Phone' + (phoneVal ? '' : ' <span style=\"color:#d97706;font-size:.66rem;font-weight:800\">\u00b7 recommended</span>') + '</label><input value="' + esc(phoneVal) + '" placeholder="(555) 000-0000"></div></div>'
-    +   '<div style="margin-top:13px;display:flex;gap:8px"><button class="btn sm" data-toast="Profile saved">Save changes</button><button class="btn sec sm" id="acx-photo">Change photo</button></div>'
+    +   '<div class="grid2"><div class="field"><label>Contact name</label><input id="acx-cname" value="' + esc(contactName) + '"></div><div class="field"><label>Phone' + (phoneVal ? '' : ' <span style=\"color:#d97706;font-size:.66rem;font-weight:800\">\u00b7 recommended</span>') + '</label><input id="acx-phone" value="' + esc(phoneVal) + '" placeholder="(555) 000-0000"></div></div>'
+    +   '<div style="margin-top:13px;display:flex;gap:8px"><button class="btn sm" id="acx-profsave">Save changes</button><button class="btn sec sm" id="acx-photo">Change photo</button></div>'
     +   '<input type="file" id="acx-avafile" accept="image/*" hidden></div>'
     + '<div class="card" id="s-verify"><div class="sec-h"><div class="sec-ico ic-green">' + sic('shield') + '</div><div class="sec-t">Verification &amp; documents</div></div><div class="sec-s">Same live status as the Documents tab — one source of truth.</div>'
     +   '<div class="ringwrap"><svg class="ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.9" fill="none" stroke="#e3ecf6" stroke-width="3.6"/><circle cx="18" cy="18" r="15.9" fill="none" stroke="#12a150" stroke-width="3.6" stroke-linecap="round" stroke-dasharray="100" stroke-dashoffset="' + ringOff.toFixed(1) + '" transform="rotate(-90 18 18)"/><text x="18" y="17" text-anchor="middle" font-size="8" font-weight="800" fill="#0b1b33">' + okDocs + '/' + totalDocs + '</text><text x="18" y="24" text-anchor="middle" font-size="3.4" fill="#9aa7bd" style="fill:var(--lbc-x-ink3,#9aa7bd)">verified</text></svg>'
@@ -191,9 +193,9 @@ export async function renderPremiumAccount(host, ctx) {
     +   '<div style="margin-top:12px">' + (compliant ? '<button class="btn sm" data-go="documents">Open Documents</button>' : '<button class="btn sm" data-go="onboarding">Finish onboarding &rarr;</button> <button class="btn ghost sm" data-go="documents">Open Documents</button>') + '</div>'
     +   '<div class="hint">Uploading moves an item to <b>In review</b>; the Command Center approves it and every screen updates together.</div></div>'
     + '<div class="card" id="s-biz"><div class="sec-h" style="align-items:center"><div class="sec-ico ic-navy">' + sic('building') + '</div><div class="sec-t">Business profile</div>' + (compliant ? '<span class="cpa-autopill">&#10003; verified</span>' : (_stageRev ? '<span class="cpa-autopill" style="background:var(--ice);color:var(--blue);border-color:#9cc5f4">&#9203; In review</span>' : '')) + '</div><div class="sec-s">Legal identity from your approved authority &amp; W-9. Changing a verified detail re-opens review.</div>'
-    +   '<div class="grid2"><div class="field"><label>Legal entity</label><input class="acx-cred" id="acx-entity" value="' + esc(name) + '" readonly></div><div class="field"><label>Entity type</label><select id="acx-etype"><option>LLC</option><option>Sole proprietor</option><option>Corporation</option></select></div>'
+    +   '<div class="grid2"><div class="field"><label>Legal entity</label><input class="acx-cred" id="acx-entity" value="' + esc(name) + '" readonly></div><div class="field"><label>Entity type</label><select id="acx-etype">' + [['', 'Choose\u2026'], ['llc', 'LLC'], ['sole_prop', 'Sole proprietor'], ['corporation', 'Corporation']].map((o) => '<option value="' + o[0] + '"' + ((biz.entity_type || '') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></div>'
     +   '<div class="field"><label>MC number</label><input class="acx-cred" id="acx-mc" value="' + esc(mc) + '" placeholder="MC-000000" readonly></div><div class="field"><label>USDOT</label><input class="acx-cred" id="acx-dot" value="' + esc(dot) + '" placeholder="0000000" readonly></div></div>'
-    +   '<div class="field"><label>Business address <span style="color:var(--lbc-x-ink3,#94a3b8);font-size:.66rem">&middot; freely editable</span></label><input id="acx-addr" value="' + esc(ov.address || '') + '" placeholder="Street, City, ST ZIP"></div>'
+    +   '<div class="field"><label>Business address <span style="color:var(--lbc-x-ink3,#94a3b8);font-size:.66rem">&middot; freely editable</span></label><input id="acx-addr" value="' + esc(biz.business_address || ov.address || '') + '" placeholder="Street, City, ST ZIP"></div>'
     +   '<div id="acx-bizmsg" class="cp-row-s" style="margin-top:8px"></div>'
     +   '<div style="margin-top:10px;display:flex;gap:8px">' + (!compliant && _stageRev ? '<button class="btn ghost sm" disabled style="opacity:.55;cursor:default">&#9203; In review \u2014 editing locked</button>' : '<button class="btn ghost sm" id="acx-bizchange">Change verified details</button>') + '<button class="btn sm" id="acx-bizsave">Save</button></div></div>'
     + '<div class="card" id="s-disp"><div class="sec-h"><div class="sec-ico ic-orange">' + sic('truck') + '</div><div class="sec-t">Dispatch preferences</div></div><div class="sec-s">Drives the load-matching engine — better in, better loads.</div>'
@@ -386,17 +388,48 @@ export async function renderPremiumAccount(host, ctx) {
       changeBtn.style.display = 'none';
       const m = root.querySelector('#acx-bizmsg'); if (m) { m.style.color = '#d97706'; m.textContent = 'Editing verified details — saving will send your account for re-verification.'; }
     });
+    // bl_acct_0624: entity type + address always save (freely editable); a changed MC / USDOT / legal name is now SAVED
+    // and then sent for re-verification (before, only the request went and the new values were dropped).
     if (saveBtn) saveBtn.addEventListener('click', async () => {
-      const changed = credIds.some((id) => { const e = root.querySelector('#' + id); return e && e.value !== orig[id]; });
+      const val = (id) => { const e = root.querySelector('#' + id); return e ? e.value.trim() : ''; };
+      const changed = credIds.some((id) => { const e = root.querySelector('#' + id); return e && e.value.trim() !== String(orig[id] || '').trim(); });
       const m = root.querySelector('#acx-bizmsg');
-      if (!changed) { if (m) { m.style.color = ''; m.textContent = 'Saved. (No verified detail changed.)'; } return; }
+      if (changed && !val('acx-entity')) { if (m) { m.style.color = '#e0304a'; m.textContent = 'Legal entity cannot be empty.'; } return; }
       saveBtn.disabled = true; saveBtn.textContent = 'Saving…';
       try {
-        await carrierRequestReverify('mc_authority', 'Business detail changed (MC/DOT/entity)');
-        if (m) { m.style.color = '#b45309'; m.innerHTML = '\u2709 Sent to the Command Center for re-verification. Your account is now <b>pending</b> and booking is paused until approved.'; }
-        credIds.forEach((id) => { const e = root.querySelector('#' + id); if (e) e.readOnly = true; });
-        saveBtn.textContent = 'Sent for review';
+        if (changed) {
+          await acxSaveProfileKeeping(prof, { company: val('acx-entity'), mc: val('acx-mc'), dot: val('acx-dot') });
+          await carrierRequestReverify('mc_authority', 'Business detail changed (MC/DOT/entity)');
+          await acxRpc('cc_set_my_business', { p_entity_type: val('acx-etype') || null, p_address: val('acx-addr') || null }).catch(() => null);
+          if (m) { m.style.color = '#b45309'; m.innerHTML = '\u2709 Saved and sent to the Command Center for re-verification. Your account is now <b>pending</b> and booking is paused until approved.'; }
+          credIds.forEach((id) => { const e = root.querySelector('#' + id); if (e) e.readOnly = true; });
+          saveBtn.textContent = 'Sent for review';
+        } else {
+          await acxRpc('cc_set_my_business', { p_entity_type: val('acx-etype') || null, p_address: val('acx-addr') || null });
+          if (m) { m.style.color = '#12a150'; m.textContent = '\u2713 Saved \u2014 entity type and business address updated.'; }
+          saveBtn.disabled = false; saveBtn.textContent = 'Save';
+        }
       } catch (e) { saveBtn.disabled = false; saveBtn.textContent = 'Save'; if (m) { m.style.color = '#e0304a'; m.textContent = (e && e.message) || 'Could not save.'; } }
+    });
+  })();
+  // Profile → Save changes (bl_acct_0624): contact name + phone save; the display name IS the verified legal name, so a
+  // new one goes through the same confirm + re-verification as the Business card. Before, the button only toasted.
+  (function () {
+    const btn = root.querySelector('#acx-profsave');
+    if (!btn) return;
+    btn.addEventListener('click', async () => {
+      const v = (id) => { const e = root.querySelector('#' + id); return e ? e.value.trim() : ''; };
+      const nm = v('acx-dname');
+      if (!nm) { toast('Display name cannot be empty'); return; }
+      const renamed = nm !== String(name || '').trim();
+      if (renamed && !(await lbConfirm('Change a verified detail?', 'Your display name is your legal entity name, verified against your official documents.\n\nChanging it sends your account back to PENDING and pauses booking until the Command Center re-verifies the new name.\n\nOnly change it if your real entity name actually changed.', 'Yes, change & re-verify'))) return;
+      btn.disabled = true; btn.textContent = 'Saving…';
+      try {
+        await acxSaveProfileKeeping(prof, { company: renamed ? nm : (prof && prof.company), contact_name: v('acx-cname'), phone: v('acx-phone') });
+        if (renamed) { await carrierRequestReverify('mc_authority', 'Legal entity name changed (Account \u2192 Profile)'); toast('Saved \u2014 sent to the Command Center for re-verification'); }
+        else toast('Profile saved \u2713');
+      } catch (e) { toast((e && e.message) || 'Could not save your profile'); }
+      btn.disabled = false; btn.textContent = 'Save changes';
     });
   })();
   // avatar
@@ -567,3 +600,27 @@ export async function renderPremiumAccount(host, ctx) {
 }
 
 export default renderPremiumAccount;
+
+// bl_acct_0624 — one RPC call that throws the server's own message
+async function acxRpc(fn, args) {
+  const sb = await getClient();
+  const r = await sb.rpc(fn, args || {});
+  if (r.error) {
+    if (/could not find the function|does not exist/i.test(r.error.message || '')) throw new Error('This part of your profile cannot be saved just yet \u2014 please try again later.');
+    throw new Error(r.error.message);
+  }
+  if (r.data && r.data.error) throw new Error(r.data.error);
+  return r.data;
+}
+// update_my_carrier_profile writes all of its columns at once: send back every value already held, change only `change`
+function acxSaveProfileKeeping(prof, change) {
+  const p = Object.assign({}, prof || {}, change || {});
+  const v = (k) => (p[k] === undefined || p[k] === '' ? null : p[k]);
+  return acxRpc('update_my_carrier_profile', {
+    p_company: v('company'), p_contact_name: v('contact_name'), p_phone: v('phone'), p_mc: v('mc'), p_dot: v('dot'), p_truck_count: v('truck_count'),
+    p_home_base: v('home_base'), p_radius_miles: v('radius_miles'), p_equipment_types: v('equipment_types'), p_min_rpm: v('min_rpm'),
+    p_max_deadhead: v('max_deadhead'), p_avoid_states: v('avoid_states'), p_weekend_ok: p.weekend_ok === true || p.weekend_ok === false ? p.weekend_ok : null,
+    p_hazmat: !!p.hazmat, p_contact_method: v('contact_method'), p_whatsapp: v('whatsapp'), p_factoring_status: v('factoring_status'),
+    p_factoring_company: v('factoring_company'), p_owner_drives: null,
+  });
+}

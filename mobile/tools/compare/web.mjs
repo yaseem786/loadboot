@@ -170,6 +170,8 @@ const ACCT = {
   cc_pocket_field_sources: { rows: [{ tbl: 'prefs', field: 'min_rpm', role: 'dispatcher', by_name: 'Sara Khan', at: '2026-11-27T12:00:00Z' }] },
   cc_pocket_field_suggestions: { rows: [{ id: 7, tbl: 'prefs', field: 'max_deadhead_miles', status: 'pending', old_text: '250 mi', new_text: '300 mi', reason: 'More Dallas reloads inside 300', label: 'Max deadhead' }] },
   cc_my_avatar: null,
+  cc_my_business: { entity_type: 'llc', business_address: '500 Main St, Dallas, TX 75202' },
+  cc_set_my_business: { ok: true },
 };
 const mode = process.argv[2] || 'auth';
 const theme = process.argv[3] || 'off';

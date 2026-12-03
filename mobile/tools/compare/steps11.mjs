@@ -17,4 +17,13 @@ export default async function (page, mode, theme) {
   await page.screenshot({ path: `ref/acct-ap-${theme}.png` });
   await page.locator('#lbc-no').click(); await page.waitForTimeout(300);
   const ch = page.locator('#acx-bizchange'); if (await ch.count()) { await ch.click(); await page.waitForTimeout(500); await page.screenshot({ path: `ref/acct-biz-${theme}.png` }); await page.locator('#lbc-no').click(); }
+  // bl_acct_0624: the two saves the page used to drop — print what is sent and what the page says
+  page.on('request', (r) => { if (/rpc\/(cc_set_my_business|update_my_carrier_profile)/.test(r.url())) console.log('RPC', r.url().split('/rpc/')[1], r.postData()); });
+  await page.evaluate(() => document.querySelectorAll('.cp-modal-ov,.modal-ov,[class*=modal]').forEach((x) => { if (getComputedStyle(x).position === 'fixed') x.remove(); }));
+  await page.locator('#acx-etype').selectOption('corporation');
+  await page.locator('#acx-bizsave').click(); await page.waitForTimeout(800);
+  console.log('BIZ MSG:', await page.locator('#acx-bizmsg').textContent());
+  await page.locator('#acx-phone').fill('(214) 555-0199');
+  await page.locator('#acx-profsave').click(); await page.waitForTimeout(700);
+  console.log('PROFILE TOAST:', await page.locator('#acx-toast').textContent());
 }

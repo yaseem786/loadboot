@@ -330,8 +330,9 @@ export default function Auth() {
 
       {/* the country list — the web uses the phone's own <select> picker */}
       <Modal visible={ccOpen} transparent animationType="fade" onRequestClose={() => setCcOpen(false)}>
-        <Pressable style={s.scrim} onPress={() => setCcOpen(false)}>
-          <Pressable style={[s.sheet, { backgroundColor: p.authCard, maxHeight: height * 0.7 }]} onPress={() => {}}>
+        <View style={s.scrim}>
+          <Pressable accessibilityLabel="Close" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} onPress={() => setCcOpen(false)} />
+          <View style={[s.sheet, { backgroundColor: p.authCard, maxHeight: height * 0.7 }]}>
             <FlatList
               data={CC_LIST}
               keyExtractor={(r) => r[0]}
@@ -347,8 +348,8 @@ export default function Auth() {
                 </Pressable>
               )}
             />
-          </Pressable>
-        </Pressable>
+          </View>
+        </View>
       </Modal>
     </KeyboardAvoidingView>
   );

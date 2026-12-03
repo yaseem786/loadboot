@@ -6,7 +6,7 @@ import { supabase } from '@/lib/supabase';
 
 export type Acct = {
   health: any; comp: { requirements: any[] }; prefs: Record<string, any>; pay: any; autopay: any; trust: any; prof: Record<string, any>;
-  dp: Record<string, any>; sources: Record<string, Src>; sugs: Sug[]; avatarUrl: string | null;
+  dp: Record<string, any>; sources: Record<string, Src>; sugs: Sug[]; avatarUrl: string | null; biz: { entity_type?: string | null; business_address?: string | null };
 };
 export type Src = { role?: string; by_name?: string; at?: string };
 export type Sug = { id: number; field: string; tbl?: string; status?: string; old_text?: string; new_text: string; reason?: string; label?: string; source?: string; suggested_by_name?: string };
@@ -15,7 +15,7 @@ const safe = <T,>(p: Promise<T>, d: T) => p.then((v) => (v == null ? d : v), () 
 
 /** the Promise.all at the top of renderPremiumAccount + the dispatch prefs + the prefs card's sources / suggestions + the photo */
 export async function loadAccount(): Promise<Acct> {
-  const [health, comp, prefs, pay, autopay, trust, prof, dp, s9, g9, a0] = await Promise.all([
+  const [health, comp, prefs, pay, autopay, trust, prof, dp, s9, g9, a0, biz] = await Promise.all([
     safe(rpc('cc_account_health', { p_org: null }), null),
     safe(rpc('cc_pocket_compliance'), { requirements: [] }),
     safe(rpc('cc_pocket_get_preferences'), {}),
@@ -27,9 +27,10 @@ export async function loadAccount(): Promise<Acct> {
     safe(rpc('cc_pocket_field_sources', {}), null),
     safe(rpc('cc_pocket_field_suggestions', {}), null),
     safe(rpc('cc_my_avatar'), null),
+    safe(rpc('cc_my_business'), {}),
   ]);
   const avatarUrl = await avatarSigned(a0);
-  return { health, comp: comp as any, prefs: prefs as any, pay, autopay, trust, prof: prof as any, dp: (dp as any) || {}, sources: sourcesMap((s9 && (s9 as any).rows) || []), sugs: ((g9 && (g9 as any).rows) || []) as Sug[], avatarUrl };
+  return { health, comp: comp as any, prefs: prefs as any, pay, autopay, trust, prof: prof as any, dp: (dp as any) || {}, sources: sourcesMap((s9 && (s9 as any).rows) || []), sugs: ((g9 && (g9 as any).rows) || []) as Sug[], avatarUrl, biz: (biz as any) || {} };
 }
 
 /** prefsSourcesMap — carrier_field_sources rows → { field: {role, by_name, at} } for tbl = 'prefs' */
@@ -204,4 +205,28 @@ export async function myAvatarUrl(): Promise<string | null> {
   } catch {
     return null;
   }
+}
+
+/** Entity type: the stored value (bl_acct_0624) and the words on the picker */
+export const ENTITY_TYPES: [string, string][] = [['', 'Choose…'], ['llc', 'LLC'], ['sole_prop', 'Sole proprietor'], ['corporation', 'Corporation']];
+
+/**
+ * update_my_carrier_profile writes all of its columns at once, so every value the server already holds is sent back
+ * unchanged and only `change` differs (the onboarding wizard's saveProfile clears min_rpm / max_deadhead / avoid_states;
+ * this one keeps them).
+ */
+export function saveProfileKeeping(prof: Record<string, any>, change: { company?: string; contact_name?: string; phone?: string; mc?: string; dot?: string }) {
+  const p: Record<string, any> = { ...(prof || {}), ...change };
+  const v = (k: string) => (p[k] === undefined || p[k] === '' ? null : p[k]);
+  return rpc('update_my_carrier_profile', {
+    p_company: v('company'), p_contact_name: v('contact_name'), p_phone: v('phone'), p_mc: v('mc'), p_dot: v('dot'), p_truck_count: v('truck_count'),
+    p_home_base: v('home_base'), p_radius_miles: v('radius_miles'), p_equipment_types: v('equipment_types'), p_min_rpm: v('min_rpm'),
+    p_max_deadhead: v('max_deadhead'), p_avoid_states: v('avoid_states'), p_weekend_ok: p.weekend_ok === true || p.weekend_ok === false ? p.weekend_ok : null,
+    p_hazmat: !!p.hazmat, p_contact_method: v('contact_method'), p_whatsapp: v('whatsapp'), p_factoring_status: v('factoring_status'),
+    p_factoring_company: v('factoring_company'), p_owner_drives: null,
+  });
+}
+/** cc_set_my_business (bl_acct_0624): entity type + business address, freely editable */
+export function saveBusiness(entityType: string, address: string) {
+  return rpc('cc_set_my_business', { p_entity_type: entityType || null, p_address: address.trim() || null });
 }

@@ -12,7 +12,7 @@ import Svg, { Circle, Defs, RadialGradient, Stop, Text as SvgText } from 'react-
 import { Grad } from '@/components/cp';
 import { Glyph } from '@/components/glyph';
 import { toast } from '@/components/toast';
-import { autopayStart, dispOf, IN_REVIEW, loadAccount, prefsAnswered, roleLabel, saveDisp, shortDay, st, stageInReview, vpill, type Acct, type DispForm } from '@/lib/account';
+import { autopayStart, dispOf, ENTITY_TYPES, IN_REVIEW, loadAccount, saveBusiness, saveProfileKeeping, prefsAnswered, roleLabel, saveDisp, shortDay, st, stageInReview, vpill, type Acct, type DispForm } from '@/lib/account';
 import { useAuth } from '@/lib/auth';
 import { rpc, useCarrier } from '@/lib/carrier';
 import { confirmAsk, uploadDocument } from '@/lib/documents';
@@ -139,11 +139,12 @@ function Page({ d, ov, go, email, meta, signOut, reload, pulling, setPulling, da
   const [dname, setDname] = useState(name);
   const [cname, setCname] = useState(contactName);
   const [phone, setPhone] = useState(phoneVal);
+  const [profBusy, setProfBusy] = useState(false);
   // business
-  const [etype, setEtype] = useState('LLC');
+  const [etype, setEtype] = useState<string>((d.biz && d.biz.entity_type) || '');
   const [cred, setCred] = useState({ entity: name, mc, dot });
   const [credOpen, setCredOpen] = useState(false);
-  const [addr, setAddr] = useState<string>(ov.address || '');
+  const [addr, setAddr] = useState<string>((d.biz && d.biz.business_address) || ov.address || '');
   const [hits, setHits] = useState<AddrHit[]>([]);
   const q = useRef(0);
   const [bizMsg, setBizMsg] = useState<{ t: ReactNode; c: string } | null>(null);
@@ -210,15 +211,44 @@ function Page({ d, ov, go, email, meta, signOut, reload, pulling, setPulling, da
     setCredOpen(true);
     setBizMsg({ t: 'Editing verified details — saving will send your account for re-verification.', c: '#D97706' });
   };
+  // Profile → Save changes: contact name and phone save straight away; the display name is the verified legal name,
+  // so changing it goes through the same "Change a verified detail?" step and re-verification as the Business card.
+  const saveProf = async () => {
+    const nm = dname.trim();
+    if (!nm) return toast('Display name cannot be empty', 'urgent');
+    const renamed = nm !== name.trim();
+    if (renamed && !(await confirm('Change a verified detail?', 'Your display name is your legal entity name, verified against your official documents.\n\nChanging it sends your account back to PENDING and pauses booking until the Command Center re-verifies the new name.\n\nOnly change it if your real entity name actually changed.', 'Yes, change & re-verify'))) return;
+    setProfBusy(true);
+    try {
+      await saveProfileKeeping(prof, { company: renamed ? nm : prof.company, contact_name: cname.trim(), phone: phone.trim() });
+      if (renamed) {
+        await rpc('cc_carrier_request_reverify', { p_requirement: 'mc_authority', p_reason: 'Legal entity name changed (Account → Profile)' });
+        setCred((c) => ({ ...c, entity: nm }));
+        toast('Saved — sent to the Command Center for re-verification', 'success');
+      } else toast('Profile saved ✓', 'success');
+    } catch (e) {
+      toast((e as Error).message || 'Could not save your profile', 'urgent');
+    }
+    setProfBusy(false);
+  };
+  // Business → Save: entity type + address always save (freely editable); a changed MC / USDOT / legal name is saved
+  // and the account is sent for re-verification (the web only sent the request and dropped the new values).
   const saveBiz = async () => {
-    const changed = cred.entity !== name || cred.mc !== mc || cred.dot !== dot;
-    if (!changed) return setBizMsg({ t: 'Saved. (No verified detail changed.)', c: a.rs });
+    const changed = cred.entity.trim() !== name.trim() || cred.mc.trim() !== mc || cred.dot.trim() !== dot;
+    if (changed && !cred.entity.trim()) return setBizMsg({ t: 'Legal entity cannot be empty.', c: '#E0304A' });
     setBizBusy(true);
     try {
-      await rpc('cc_carrier_request_reverify', { p_requirement: 'mc_authority', p_reason: 'Business detail changed (MC/DOT/entity)' });
-      setBizMsg({ t: ['✉ Sent to the Command Center for re-verification. Your account is now ', <Text key="b" style={{ fontFamily: w[800] }}>pending</Text>, ' and booking is paused until approved.'], c: '#B45309' });
-      setCredOpen(false);
-      setBizSent(true);
+      if (changed) {
+        await saveProfileKeeping(prof, { company: cred.entity.trim(), mc: cred.mc.trim(), dot: cred.dot.trim() });
+        await rpc('cc_carrier_request_reverify', { p_requirement: 'mc_authority', p_reason: 'Business detail changed (MC/DOT/entity)' });
+        await saveBusiness(etype, addr).catch(() => null);
+        setBizMsg({ t: ['✉ Saved and sent to the Command Center for re-verification. Your account is now ', <Text key="b" style={{ fontFamily: w[800] }}>pending</Text>, ' and booking is paused until approved.'], c: '#B45309' });
+        setCredOpen(false);
+        setBizSent(true);
+      } else {
+        await saveBusiness(etype, addr);
+        setBizMsg({ t: '✓ Saved — entity type and business address updated.', c: a.dark ? '#34D399' : '#12A150' });
+      }
     } catch (e) {
       setBizMsg({ t: (e as Error).message || 'Could not save.', c: '#E0304A' });
     }
@@ -397,9 +427,9 @@ function Page({ d, ov, go, email, meta, signOut, reload, pulling, setPulling, da
           </View>
           <View style={{ flexDirection: 'row', gap: 9, marginTop: -42, marginHorizontal: 16 }}>
             {rate(health && health.score != null ? String(health.score) : '—', 'Health')}
-            {rate(rated ? Number(trust.rating).toFixed(1) + '★' : 'New', rated ? 'Rating' : 'Rating · after ' + ((trust && trust.ratings_needed) || 3) + ' loads')}
+            {rate(rated ? Number(trust.rating).toFixed(1) + '★' : 'New', 'Rating')}
             {rate(okDocs + '/' + total, 'Docs')}
-            {rate(ov.week_net != null ? '$' + Number(ov.week_net).toLocaleString('en-US') : '—', 'Wk net')}
+            {rate(ov.week_net != null ? compactMoney(Number(ov.week_net)) : '—', 'Week net')}
           </View>
         </View>
 
@@ -438,7 +468,7 @@ function Page({ d, ov, go, email, meta, signOut, reload, pulling, setPulling, da
               <AField style={{ flex: 1 }} label="Phone" extra={phoneVal ? null : <Text style={{ color: '#D97706', fontSize: 10.56, fontFamily: w[800] }}> · recommended</Text>} value={phone} onChangeText={setPhone} placeholder="(555) 000-0000" keyboardType="phone-pad" />
             </Grid2>
             <View style={{ flexDirection: 'row', gap: 8, marginTop: 13 }}>
-              <ABtn title="Save changes" onPress={() => toast('Profile saved', 'success')} />
+              <ABtn title={profBusy ? 'Saving…' : 'Save changes'} busy={profBusy} onPress={saveProf} />
               <ABtn kind="sec" title="Change photo" onPress={pickPhoto} />
             </View>
           </ACard>
@@ -479,7 +509,7 @@ function Page({ d, ov, go, email, meta, signOut, reload, pulling, setPulling, da
               <AField style={{ flex: 1 }} label="Legal entity" cred={!credOpen} editable={credOpen} value={cred.entity} onChangeText={(v) => setCred((c) => ({ ...c, entity: v }))} />
               <View style={{ flex: 1 }}>
                 <ALabel>Entity type</ALabel>
-                <Select title="Entity type" value={etype} options={[['LLC', 'LLC'], ['Sole proprietor', 'Sole proprietor'], ['Corporation', 'Corporation']]} onChange={setEtype} style={{ height: 40, borderColor: a.inLine, backgroundColor: a.inBg }} />
+                <Select title="Entity type" value={etype} options={ENTITY_TYPES} onChange={setEtype} style={{ height: 40, borderColor: a.inLine, backgroundColor: a.inBg }} />
               </View>
             </Grid2>
             <Grid2>
@@ -666,13 +696,26 @@ function ChipEdge({ dark, arrow, onPress }: { dark: boolean; arrow: boolean; onP
 /** .mstrip .m */
 function Metric({ v, l }: { v: string; l: string }) {
   const { dark } = useCp();
+  // four equal tiles: same width, same height, one-line value and one-line label (a long value shrinks, never wraps)
   return (
-    <View style={{ flex: 1, minWidth: Math.round(v.length * 10.6 + 20), paddingVertical: 12, paddingHorizontal: 6, borderRadius: 16, borderWidth: 1, borderColor: dark ? 'rgba(255,255,255,0.12)' : '#EAF0F7', backgroundColor: dark ? undefined : '#FFFFFF', overflow: 'hidden', boxShadow: '0px 12px 26px -16px rgba(2,12,30,0.4)' }}>
+    <View style={{ flex: 1, flexBasis: 0, minWidth: 0, alignItems: 'center', justifyContent: 'center', paddingVertical: 13, paddingHorizontal: 4, borderRadius: 16, borderWidth: 1, borderColor: dark ? 'rgba(255,255,255,0.12)' : '#EAF0F7', backgroundColor: dark ? undefined : '#FFFFFF', overflow: 'hidden', boxShadow: '0px 12px 26px -16px rgba(2,12,30,0.4)' }}>
       {dark ? <Grad colors={['rgba(23,35,62,0.92)', 'rgba(16,26,46,0.92)']} /> : null}
-      <Text style={{ textAlign: 'center', fontFamily: w[800], fontSize: 18.4, lineHeight: 28.5, letterSpacing: -0.37, color: dark ? '#EAF1FB' : '#0B1B33' }}>{v}</Text>
-      <Text style={{ textAlign: 'center', marginTop: 2, fontFamily: w[600], fontSize: 10.24, lineHeight: 15.9, letterSpacing: 0.51, textTransform: 'uppercase', color: dark ? '#8EA2C3' : '#5F6B7A' }}>{l}</Text>
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ alignSelf: 'stretch', textAlign: 'center', fontFamily: w[800], fontSize: 17.6, lineHeight: 26, letterSpacing: -0.5, color: dark ? '#EAF1FB' : '#0B1B33' }}>
+        {v}
+      </Text>
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ alignSelf: 'stretch', textAlign: 'center', marginTop: 3, fontFamily: w[700], fontSize: 9.6, lineHeight: 14, letterSpacing: 0.6, textTransform: 'uppercase', color: dark ? '#8EA2C3' : '#5F6B7A' }}>
+        {l}
+      </Text>
     </View>
   );
+}
+/** $4,380 · $12.4k · $1.2M — short enough for a quarter-width tile */
+function compactMoney(n: number) {
+  const a = Math.abs(n);
+  const sign = n < 0 ? '-' : '';
+  if (a >= 1e6) return sign + '$' + (a / 1e6).toFixed(1).replace(/\.0$/, '') + 'M';
+  if (a >= 1e4) return sign + '$' + (a / 1e3).toFixed(1).replace(/\.0$/, '') + 'k';
+  return sign + '$' + Math.round(a).toLocaleString('en-US');
 }
 
 function Dot({ color, ring }: { color: string; ring: string }) {
