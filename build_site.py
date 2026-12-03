@@ -6352,7 +6352,7 @@ _mr_body = ('<style>.mrx-hero{background:radial-gradient(1000px 400px at 12% -20
 '</div></section>'
 
 '<section class="wrap mrx-sec"><h2>Current rates by equipment type</h2>'
-'<p><a href="dry-van-freight-rates.html"><b>Dry van rates per mile</b></a> anchor the market \u2014 the most trucks, the most loads, the tightest spread. <a href="reefer-freight-rates.html"><b>Reefer rates per mile</b></a> carry a $0.40\u20130.70 premium for the trailer, fuel for the unit and produce-season risk. <a href="flatbed-freight-rates.html"><b>Flatbed rates per mile</b></a> run highest of the big three: tarping, securement and specialized freight, with <a href="step-deck-freight-rates.html">step deck rates per mile</a> a notch above flatbed for the lower deck. <a href="power-only-freight-rates.html">Power only trucking rates</a> price below van (the trailer is the shipper\u2019s), while <a href="hotshot-freight-rates.html"><b>hotshot rates</b></a> track expedited small-load demand and <a href="box-truck-freight-rates.html">box truck rates per mile</a> sit lowest, priced on stops per day rather than miles. The live table above carries the date each benchmark was last rebuilt; inside LoadBoot each number sharpens with every real booking on the platform.</p></section>'
+'<p><a href="dry-van-freight-rates.html"><b>Dry van rates per mile</b></a> anchor the market \u2014 the most trucks, the most loads, the tightest spread. <a href="reefer-freight-rates.html"><b>Reefer rates per mile</b></a> carry a $0.40\u20130.70 premium for the trailer, fuel for the unit and produce-season risk. <a href="flatbed-freight-rates.html"><b>Flatbed rates per mile</b></a> run highest of the big three: tarping, securement and specialized freight, with <a href="step-deck-freight-rates.html">step deck rates per mile</a> a notch above flatbed for the lower deck. <a href="power-only-freight-rates.html">Power only trucking rates</a> price below van (the trailer is the shipper\u2019s), while <a href="hotshot-freight-rates.html"><b>hotshot rates</b></a> track expedited small-load demand and <a href="box-truck-freight-rates.html"><b>box truck rates per mile</b></a> sit lowest, priced on stops per day rather than miles. The live table above carries the date each benchmark was last rebuilt; inside LoadBoot each number sharpens with every real booking on the platform.</p></section>'
 
 '<section class="wrap mrx-sec"><h2>How we calculate these freight rates</h2>'
 '<p>Three blended layers, honestly labeled: <b>(1) Real LoadBoot bookings</b> \u2014 actual accepted rates on our marketplace, the strongest signal, refreshed continuously; <b>(2) Published national benchmarks</b> \u2014 published national industry indices, refreshed as new data lands and always shown with their as-of date; <b>(3) Confidence labels</b> \u2014 every lane result says whether it comes from lane-level bookings (HIGH), platform-wide data (MEDIUM) or the national benchmark (LOW). A rate is a guide, not a quote \u2014 but you always know exactly where it came from.</p></section>'
@@ -6628,7 +6628,12 @@ _EQ_RATES = [
    ('Do hotshot loads need a CDL?','If the combined gross rating is over 26,001 lb, yes. Many hotshot rigs are deliberately specced just under that line, but operating authority is still required either way.')]),
 
  dict(slug='box-truck', name='Box Truck', alt='Dry Van', altslug='dry-van',
-  intro='Box truck covers freight that is too big for a courier and too small for a 53-foot trailer. Rates per mile sit low, but so do the distances — most box truck work is regional, and the economics come from how many stops fit in a day rather than how many miles.',
+  # Phase 3 ledger 2026-12-03 (plan item 3): answer-first lead + live top FAQ on the phrases market-rates was winning
+  # ("box truck rate(s) per mile", "average box truck rate per mile", "box truck freight rates"). Figures = _MR_LIVE at build.
+  intro=('<b>Box truck rates per mile, %s:</b> the average box truck rate is <b>%s/mi to the carrier</b> and about %s/mi all-in to the shipper, '
+         'with most loads between %s and %s. ' % (_MR_MONTH, _mrd(_MR_LIVE['Box Truck']['carrier_rpm']), _mrd(_MR_LIVE['Box Truck']['shipper_rpm']),
+                                                  _mrd(_MR_LIVE['Box Truck']['low']), _mrd(_MR_LIVE['Box Truck']['high']))) +
+  'Box truck covers freight that is too big for a courier and too small for a 53-foot trailer. Rates per mile sit low, but so do the distances — most box truck work is regional, and the economics come from how many stops fit in a day rather than how many miles.',
   specs=[('Box length','16, 20, 24 and 26 ft are the common sizes'),
          ('Deck height','Typically 34–48″ — this is the number that decides whether delivery works'),
          ('Max payload','3,000–12,000 lb depending on chassis'),
@@ -6648,7 +6653,7 @@ _EQ_RATES = [
   ships='Final-mile freight, small pallets, furniture and appliances, medical and laboratory supplies, retail replenishment, LTL overflow, trade-show and event freight.',
   broker='Box truck postings fail on physical fit far more often than on price. State the deck height, whether a liftgate is required, and whether the receiver has a dock or expects a ground-level hand unload — all three, every time. The rate is rarely the reason a box truck load does not cover.',
   shipper='If your receiver has no dock, say so before you book rather than after. A liftgate requirement discovered at the door becomes a TONU plus a redelivery, which costs several times what the liftgate would have added to the original rate.',
-  faq=[('What is the average box truck rate per mile?','See the live figure below. Box truck rates per mile sit under dry van, but trips are shorter, so the number of stops per day matters more than the rate per mile.'),
+  faq=[('What is the average box truck rate per mile right now?','For %s the national average box truck rate is %s per mile to the carrier and about %s per mile all-in to the shipper; most box truck loads pay between %s and %s per mile. Box truck rates per mile sit under dry van, but trips are shorter, so the number of stops per day matters more than the rate per mile. Use the band as a sanity check on a quote, not as the quote.' % (_MR_MONTH, _mrd(_MR_LIVE['Box Truck']['carrier_rpm']), _mrd(_MR_LIVE['Box Truck']['shipper_rpm']), _mrd(_MR_LIVE['Box Truck']['low']), _mrd(_MR_LIVE['Box Truck']['high']))),
    ('Do I need a liftgate?','If the receiving location has no loading dock and no forklift, yes. A liftgate requirement discovered at the door usually turns into a failed delivery and a redelivery charge.'),
    ('Does a box truck driver need a CDL?','Not if the vehicle is under 26,001 lb gross. Above that a CDL is required, and hauling for hire interstate requires operating authority regardless of weight.'),
    ('How much can a box truck carry?','Anywhere from about 3,000 to 12,000 lb depending on the chassis. Always confirm payload rather than assuming from the box length.'),
@@ -6872,7 +6877,9 @@ _EQ_SEO_OVERRIDE = {
    title='Flatbed Rates Per Mile 2026: Current &amp; Average Flatbed Cost Per Mile | LoadBoot',
    desc=_eq_desc('Flatbed', 'Flatbed', 'Average flatbed cost per mile, dated.')),
  # Phase 2 ledger 2026-09-25 (box-truck, desc only, <=155 chars; title untouched - pos 7.7). Figures = get_public_market_rates() as_of 2026-09-18.
+ # Phase 3 ledger 2026-12-03 (plan item 3): title to the head tokens market-rates was winning; desc unchanged.
  'box-truck': dict(
+   title='Box Truck Rates Per Mile 2026: Average Box Truck Freight Rates | LoadBoot',
    desc=_eq_desc('Box truck', 'Box Truck', 'Live national box truck freight rates, 16–26 ft.')),
  # Phase 2 ledger 2026-09-25 (#6 power-only, #7 step-deck): desc only, <=155 chars; titles untouched. Same as_of 2026-09-18 figures.
  'power-only': dict(desc=_eq_desc('Power only', 'Power Only', 'Live national power only trucking rates, dated.')),
