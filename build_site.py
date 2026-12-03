@@ -6352,7 +6352,7 @@ _mr_body = ('<style>.mrx-hero{background:radial-gradient(1000px 400px at 12% -20
 '</div></section>'
 
 '<section class="wrap mrx-sec"><h2>Current rates by equipment type</h2>'
-'<p><a href="dry-van-freight-rates.html"><b>Dry van rates per mile</b></a> anchor the market \u2014 the most trucks, the most loads, the tightest spread. <a href="reefer-freight-rates.html"><b>Reefer rates per mile</b></a> carry a $0.40\u20130.70 premium for the trailer, fuel for the unit and produce-season risk. <b>Flatbed rates per mile</b> run highest of the big three: tarping, securement and specialized freight, with <a href="step-deck-freight-rates.html">step deck rates per mile</a> a notch above flatbed for the lower deck. <a href="power-only-freight-rates.html">Power only trucking rates</a> price below van (the trailer is the shipper\u2019s), while <a href="hotshot-freight-rates.html"><b>hotshot rates</b></a> track expedited small-load demand and <a href="box-truck-freight-rates.html">box truck rates per mile</a> sit lowest, priced on stops per day rather than miles. The live table above carries the date each benchmark was last rebuilt; inside LoadBoot each number sharpens with every real booking on the platform.</p></section>'
+'<p><a href="dry-van-freight-rates.html"><b>Dry van rates per mile</b></a> anchor the market \u2014 the most trucks, the most loads, the tightest spread. <a href="reefer-freight-rates.html"><b>Reefer rates per mile</b></a> carry a $0.40\u20130.70 premium for the trailer, fuel for the unit and produce-season risk. <a href="flatbed-freight-rates.html"><b>Flatbed rates per mile</b></a> run highest of the big three: tarping, securement and specialized freight, with <a href="step-deck-freight-rates.html">step deck rates per mile</a> a notch above flatbed for the lower deck. <a href="power-only-freight-rates.html">Power only trucking rates</a> price below van (the trailer is the shipper\u2019s), while <a href="hotshot-freight-rates.html"><b>hotshot rates</b></a> track expedited small-load demand and <a href="box-truck-freight-rates.html">box truck rates per mile</a> sit lowest, priced on stops per day rather than miles. The live table above carries the date each benchmark was last rebuilt; inside LoadBoot each number sharpens with every real booking on the platform.</p></section>'
 
 '<section class="wrap mrx-sec"><h2>How we calculate these freight rates</h2>'
 '<p>Three blended layers, honestly labeled: <b>(1) Real LoadBoot bookings</b> \u2014 actual accepted rates on our marketplace, the strongest signal, refreshed continuously; <b>(2) Published national benchmarks</b> \u2014 published national industry indices, refreshed as new data lands and always shown with their as-of date; <b>(3) Confidence labels</b> \u2014 every lane result says whether it comes from lane-level bookings (HIGH), platform-wide data (MEDIUM) or the national benchmark (LOW). A rate is a guide, not a quote \u2014 but you always know exactly where it came from.</p></section>'
@@ -6477,7 +6477,12 @@ _EQ_RATES = [
    ('Can a reefer haul dry freight?','Yes, and carriers do it to avoid deadheading. Expect to pay closer to reefer money for the privilege, and confirm the trailer is clean and odour-free if your freight is food-grade.')]),
 
  dict(slug='flatbed', name='Flatbed', alt='Step Deck', altslug='step-deck',
-  intro='Flatbed rates track construction and industrial output far more than retail, which is why flatbed can be firm in a week when van is soft. The number also contains something van rates do not: real unpaid physical labour. Tarping and securing a load is work, and it takes time.',
+  # Phase 3 ledger 2026-12-03: answer-first lead + two live FAQs on the phrases market-rates was winning
+  # ("flatbed rates per mile", "flatbed cost per mile", "average/current flatbed rate"). Figures = _MR_LIVE at build.
+  intro=('<b>Flatbed rates per mile, %s:</b> the average flatbed rate is <b>%s/mi to the carrier</b> and about %s/mi all-in to the shipper, '
+         'with most loads between %s and %s. ' % (_MR_MONTH, _mrd(_MR_LIVE['Flatbed']['carrier_rpm']), _mrd(_MR_LIVE['Flatbed']['shipper_rpm']),
+                                                  _mrd(_MR_LIVE['Flatbed']['low']), _mrd(_MR_LIVE['Flatbed']['high']))) +
+  'Flatbed rates track construction and industrial output far more than retail, which is why flatbed can be firm in a week when van is soft. The number also contains something van rates do not: real unpaid physical labour. Tarping and securing a load is work, and it takes time.',
   specs=[('Trailer length','48 ft and 53 ft; 48 ft is still the flatbed standard'),
          ('Deck width','102″ legal — anything wider needs permits'),
          ('Deck height','~60″ from the ground, giving about 8⁄6 of legal load height'),
@@ -6497,7 +6502,9 @@ _EQ_RATES = [
   ships='Steel and coil, lumber and building materials, machinery, pipe and tubing, roofing, precast concrete, HVAC units, farm and construction equipment.',
   broker='Flatbed is where a bad match costs the most, because the truck usually cannot discover the problem until it is standing at the shipper. Deck length, legal width, height and securement gear belong in the posting — not in the phone call after the driver arrives and says no. One wasted trip and that carrier prices your lane as a risk from then on.',
   shipper='Give dimensions and weight up front, including whether the load needs tarping. A flatbed quote issued without dimensions is a guess, and the correction always arrives after the truck is already at your gate — which is the most expensive moment for it to arrive.',
-  faq=[('Do flatbed rates include tarping?','Not automatically. Tarping is extra physical labour and normally carries its own fee. If the quote does not name a tarp charge, confirm whether tarping is expected before you book.'),
+  faq=[('What is the average flatbed rate per mile right now?','For %s the national average flatbed rate is %s per mile to the carrier and about %s per mile all-in to the shipper; most flatbed loads pay between %s and %s per mile. Your lane, tarping and the season can put a real load well outside that band, so use it as a sanity check on a quote, not as the quote.' % (_MR_MONTH, _mrd(_MR_LIVE['Flatbed']['carrier_rpm']), _mrd(_MR_LIVE['Flatbed']['shipper_rpm']), _mrd(_MR_LIVE['Flatbed']['low']), _mrd(_MR_LIVE['Flatbed']['high']))),
+   ('What is the flatbed cost per mile?','It depends which side you are on. For a shipper, the flatbed cost per mile is the all-in rate, about %s per mile nationally this month before accessorials. For a carrier, cost per mile means what it costs to run the truck: payment, fuel, insurance, maintenance and driver pay. Work out your own number in the <a href="cost-per-mile-calculator.html">cost per mile calculator</a> and do not accept a flatbed rate per mile below it.' % _mrd(_MR_LIVE['Flatbed']['shipper_rpm'])),
+   ('Do flatbed rates include tarping?','Not automatically. Tarping is extra physical labour and normally carries its own fee. If the quote does not name a tarp charge, confirm whether tarping is expected before you book.'),
    ('Why is flatbed more expensive than dry van?','Securement equipment, real physical loading work, a smaller pool of qualified drivers, and far more exposure to weather and load-shift liability.'),
    ('What makes a flatbed load oversize?','Generally anything beyond 102″ wide, about 13⁄6 tall overall, or 53 ft long. Oversize needs permits and often escorts, which changes the rate structure completely.'),
    ('How much weight can a flatbed carry?','Typically 48,000–52,000 lb — more than a dry van, because there is no trailer box eating into the weight allowance.'),
@@ -6860,8 +6867,10 @@ def _eq_desc(label, eq, tail):   # <=155 chars, live figures + month; the senten
     return _s
 _EQ_SEO_OVERRIDE = {
  'flatbed': dict(
-   title='Flatbed Freight Rates Per Mile 2026 \u2014 Current &amp; Average Flatbed Trucking Rates, Cost Per Mile for Carriers, Brokers &amp; Shippers | LoadBoot',
-   desc='Current and average flatbed trucking rates per mile in 2026, updated as new national data lands: flatbed cost per mile for the carrier, what brokers buy and sell at, what shippers pay, plus lane examples, seasonality and the accessorials that move the real number.'),
+   # Phase 3 ledger 2026-12-03 (Phase 2 queue #1): 140-char title cut to the head tokens; desc to the <=155 dated shape
+   # that moved dry van (8 -> 51 clicks) and reefer (2 -> 49) between Sep and Nov.
+   title='Flatbed Rates Per Mile 2026: Current &amp; Average Flatbed Cost Per Mile | LoadBoot',
+   desc=_eq_desc('Flatbed', 'Flatbed', 'Average flatbed cost per mile, dated.')),
  # Phase 2 ledger 2026-09-25 (box-truck, desc only, <=155 chars; title untouched - pos 7.7). Figures = get_public_market_rates() as_of 2026-09-18.
  'box-truck': dict(
    desc=_eq_desc('Box truck', 'Box Truck', 'Live national box truck freight rates, 16–26 ft.')),
@@ -9140,8 +9149,9 @@ _ACC_SEO = {
         ('\u201cDetention wasn\u2019t on the rate con\u201d','If you signed a rate con without a detention clause, that load is lost \u2014 negotiate BEFORE accepting. On LoadBoot every posting carries a written detention rate; a load cannot post without one.'),
         ('\u201cSubmit within 24 hours or forget it\u201d','Late paperwork dies in an inbox. LoadBoot builds the claim from trip data and files it the moment you tap submit.')]),
  'tonu-policy': dict(
-   title='TONU Meaning in Trucking 2026 \u2014 What Does TONU Mean? TONU Definition, Fee &amp; How Much the $250 Truck Ordered Not Used Charge Is | LoadBoot',
-   desc='What does TONU mean in trucking? TONU meaning and definition: Truck Ordered Not Used is the cancellation fee owed to the carrier \u2014 typically $150\u2013$350 (LoadBoot standard $250) plus deadhead. How much a TONU charge is, who pays, how to invoice a TONU, the evidence you need, and what to do when a broker refuses \u2014 on LoadBoot the TONU is pre-agreed in writing and auto-paid on late cancels.',
+   # Phase 3 ledger 2026-12-03: answer-first snippet; R10 keyword-list title had 0 clicks at pos 9-13. Revert = impr -15% or pos +5.
+   title='TONU Meaning in Trucking: Truck Ordered Not Used, $250 Fee | LoadBoot',
+   desc='TONU means Truck Ordered Not Used: the fee a carrier is owed when a confirmed load cancels late. Typical TONU is $150\u2013$350; LoadBoot\u2019s standard is $250.',
    ev=['The signed rate confirmation with the TONU clause \u2014 without it in WRITING, a TONU is nearly unenforceable',
        'Proof of dispatch: when the truck was assigned and rolling (LoadBoot trip record)',
        'GPS trail showing deadhead miles already driven toward the pickup',
@@ -9152,8 +9162,9 @@ _ACC_SEO = {
         ('\u201cYou hadn\u2019t left yet\u201d','TONU eligibility timing must be in the clause. LoadBoot\u2019s standard: a committed, dispatched load that dies late owes the posted TONU \u2014 measured from the trip record, not memory.'),
         ('Broker simply ghosts the invoice','Escalation path: written demand \u2192 BMC-84 bond claim \u2192 small claims. On LoadBoot you skip all three: settlement runs through the platform.')]),
  'layover-policy': dict(
-   title='Layover Pay for Truckers 2026 \u2014 What Is Layover Pay in Trucking, How Much Truck Drivers &amp; Owner Operators Get Per Day | LoadBoot',
-   desc='What is layover pay in trucking? Layover pay for truckers is a per-day fee owed when a load is held overnight. How much layover pay truck drivers and owner operators get \u2014 typically $150\u2013$350/day (LoadBoot standard: $250/day) \u2014 plus 2026 layover fees and charges, layover vs detention, the documentation that gets it paid, and how LoadBoot pre-agrees layover on every load.',
+   # Phase 3 ledger 2026-12-03: answer-first snippet; R10 keyword-list title had 0 clicks at pos 9-13. Revert = impr -15% or pos +5.
+   title='Layover Pay in Trucking: How Much Truckers Get Per Day (2026) | LoadBoot',
+   desc='Layover pay is a per-day fee when a truck is held overnight. Truck drivers and owner operators typically get $150\u2013$350 a day; LoadBoot\u2019s standard is $250.',
    ev=['Detention record for the same stop \u2014 layover usually begins where detention maxes out',
        'GPS trail proving the truck stayed at/near the facility overnight',
        'Written instruction (or refusal to release) from the facility or broker \u2014 screenshot everything',
@@ -9163,8 +9174,9 @@ _ACC_SEO = {
         ('\u201cDetention already covers it\u201d','Industry standard: layover applies ON TOP of earned detention once the hold crosses overnight. LoadBoot\u2019s standard says exactly that, in writing, on every load.'),
         ('\u201cNo layover in the agreement\u201d','Then it does not exist for that load. On LoadBoot a load cannot post without a layover rate.')]),
  'lumper-policy': dict(
-   title='What Is a Lumper Fee in Trucking? Lumper Meaning, Lumper Fee Definition, Fees, Receipts \u0026 Reimbursement 2026 | LoadBoot',
-   desc='What is a lumper fee in trucking, and what is a lumper? Lumper fee meaning and definition: the charge for third-party dock labor that unloads your trailer \u2014 $75\u2013$600 typical, and a PASS-THROUGH cost you are meant to get back. The lumper receipt rules that guarantee reimbursement, and how LoadBoot makes lumper repayment automatic.',
+   # Phase 3 ledger 2026-12-03: answer-first snippet; R10 keyword-list title had 0 clicks at pos 9-13. Revert = impr -15% or pos +5.
+   title='Lumper Fee in Trucking: What a Lumper Is and Who Pays | LoadBoot',
+   desc='A lumper fee pays dock workers to unload a truck, typically $75\u2013$600. It is a pass-through cost: the broker pays direct or repays you against the receipt.',
    ev=['The lumper RECEIPT \u2014 non-negotiable: name of service, amount, date, load/PO reference',
        'Photo of the receipt uploaded from the dock BEFORE you leave (LoadBoot stop-proof upload)',
        'Payment proof if you paid card/EFS (statement line)',
@@ -9183,8 +9195,9 @@ _ACC_SEO = {
         ('\u201cThat\u2019s included in the linehaul\u201d','Loading is the shipper\u2019s job. Industry standard is $75\u2013$150/stop on top \u2014 LoadBoot prints it on the rate confirmation.'),
         ('Facility denies the driver worked','The signed BOL notation + a 10-second dock photo ends that conversation.')]),
  'fcfs-policy': dict(
-   title='FCFS Meaning in Trucking 2026: First Come First Served, and 2-Hour Detention Still Applies | LoadBoot',
-   desc='FCFS meaning in trucking: first come, first served means no appointment \u2014 you take your place in the gate queue. How the arrival window works, why detention still starts 2 hours after gate check-in, the queue evidence that protects you, and what to do when a dock takes trucks out of order \u2014 plus how LoadBoot stamps your check-in automatically.',
+   # Phase 3 ledger 2026-12-03: answer-first snippet; R10 keyword-list title had 0 clicks at pos 9-13. Revert = impr -15% or pos +5.
+   title='FCFS Meaning in Trucking: First Come, First Served Explained | LoadBoot',
+   desc='FCFS in trucking means first come, first served: no appointment, trucks are worked in arrival order. Detention still starts 2 hours after gate check-in.',
    ev=['Gate check-in time \u2014 photograph the gate ticket the moment you arrive; with FCFS your check-in IS your whole case',
        'GPS arrive stamp inside the posted FCFS window (ELD or the LoadBoot app records it)',
        'The posting showing FCFS + the exact window \u2014 a LoadBoot load always states one',
