@@ -5,7 +5,7 @@ const src = fs.readFileSync('./web.mjs', 'utf8');
 const REF = 'snslhvmkjusozgjelghi';
 // reuse the canned data block from web.mjs
 const block = src.slice(src.indexOf('const b64'), src.indexOf('const mode'));
-const { RPC, user, session, DOCS_REQS, DOCS_ROWS, ONB_PROFILE, ONB_PREFS, ONB_FMCSA, ACCT, SETT, RATE, REIN, DISP, DISPW, PROF, PROFN, FMCSA_ROWS, MKT, SUP, SAFE } = await (new Function(block.replace(/const (RPC|user|session|b64|now|jwt|soon|day|DOCS_REQS|DOCS_ROWS|ONB_PROFILE|ONB_PREFS|ONB_FMCSA|ACCT|SETT|RATE|REIN|DISP_READY|DISP_PROGRAM|DISPW|DISP|PROFN|PROF|FMCSA_ROWS|MKT|SUP|SAFE)\b/g, 'var $1') + '; return { RPC, user, session, DOCS_REQS, DOCS_ROWS, ONB_PROFILE, ONB_PREFS, ONB_FMCSA, ACCT, SETT, RATE, REIN, DISP, DISPW, PROF, PROFN, FMCSA_ROWS, MKT, SUP, SAFE };'))();
+const { RPC, user, session, DOCS_REQS, DOCS_ROWS, ONB_PROFILE, ONB_PREFS, ONB_FMCSA, ACCT, SETT, RATE, REIN, DISP, DISPW, PROF, PROFN, FMCSA_ROWS, MKT, SUP, SAFE, ALERTS } = await (new Function(block.replace(/const (RPC|user|session|b64|now|jwt|soon|day|DOCS_REQS|DOCS_ROWS|ONB_PROFILE|ONB_PREFS|ONB_FMCSA|ACCT|SETT|RATE|REIN|DISP_READY|DISP_PROGRAM|DISPW|DISP|PROFN|PROF|FMCSA_ROWS|MKT|SUP|SAFE|ALERTS)\b/g, 'var $1') + '; return { RPC, user, session, DOCS_REQS, DOCS_ROWS, ONB_PROFILE, ONB_PREFS, ONB_FMCSA, ACCT, SETT, RATE, REIN, DISP, DISPW, PROF, PROFN, FMCSA_ROWS, MKT, SUP, SAFE, ALERTS };'))();
 const mode = process.argv[2] || 'auth'; const theme = process.argv[3] || 'off';
 if (mode === 'acct') Object.assign(RPC, ACCT);
 if (mode === 'sett') Object.assign(RPC, SETT);
@@ -14,6 +14,7 @@ if (mode === 'rein') Object.assign(RPC, REIN);
 if (mode === 'mkt') Object.assign(RPC, MKT);
 if (mode === 'sup') Object.assign(RPC, SUP);
 if (mode === 'safe') Object.assign(RPC, SAFE);
+if (mode === 'alerts') Object.assign(RPC, ALERTS);
 if (mode === 'disp') Object.assign(RPC, DISP);
 if (mode === 'dispw') Object.assign(RPC, DISPW);
 if (mode === 'prof') Object.assign(RPC, PROF);
@@ -34,6 +35,12 @@ await page.route('**/*', async (route) => {
     const m = u.pathname.match(/\/rest\/v1\/rpc\/(.+)$/);
     if (m && process.env.RPCLOG && /update_my_carrier_profile|cc_set_my_business|cc_carrier_request_reverify/.test(m[1])) console.log('RPC', m[1], route.request().postData());
     if (m && process.env.SLOW) await new Promise((r) => setTimeout(r, 300 + Math.random() * 1200)); // a phone network, not localhost
+    // Alerts: the mark-read calls change the canned list, so the re-read after a swipe / "Mark all read" shows them read
+    if (m && Array.isArray(RPC.cc_pocket_notifications) && /^cc_pocket_mark_(all_)?notifications?_read$/.test(m[1])) {
+      const id = (JSON.parse(route.request().postData() || '{}') || {}).p_id; const at = new Date().toISOString();
+      RPC.cc_pocket_notifications = RPC.cc_pocket_notifications.map((n) => (!n.read_at && (!id || n.id === id) ? { ...n, read_at: at } : n));
+      if (process.env.RPCLOG) console.log('RPC', m[1], id || 'all');
+    }
     if (m) return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify(m[1] in RPC ? RPC[m[1]] : null) });
     if (u.pathname.includes('/rest/v1/profiles')) return route.fulfill({ headers: cors, contentType: 'application/json', body: 'null' });
     if (mode === 'onb' && u.pathname.endsWith('/functions/v1/fmcsa-verify')) return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify(ONB_FMCSA) });
@@ -175,6 +182,36 @@ if (mode === 'auth') {
     await page.waitForTimeout(round === 'first' ? 4500 : 1200);
     await page.screenshot({ path: out('tb-' + round + '-' + t.replace(/ /g, '') + '-b') });
   }
+} else if (mode === 'alerts') {
+  // Alerts (web twin: steps20.mjs): through the drawer, All, Unread, Needs you, swipe a row read, Fix it → My Loads, back, Mark all read
+  const tall = async (n, h) => { await page.setViewportSize({ width: 360, height: h }); await page.waitForTimeout(1200); await page.screenshot({ path: out(n) }); await page.setViewportSize({ width: 360, height: 780 }); await page.waitForTimeout(500); };
+  await page.getByLabel('Menu').click(); await page.waitForTimeout(700);
+  await page.getByText('Alerts', { exact: true }).last().click(); await page.waitForTimeout(2500);
+  await tall('alerts-0', 2200);
+  await page.getByText(/^Unread · /).click(); await page.waitForTimeout(500);
+  await tall('alerts-1-unread', 2000);
+  await page.getByText(/^Needs you · /).click(); await page.waitForTimeout(500);
+  await tall('alerts-2-needs', 1500);
+  await page.getByText(/^All · /).click(); await page.waitForTimeout(500);
+  // swipe the delivered row left (mouse drag through the responder system)
+  await page.getByText('🏁 DELIVERED — great run!', { exact: true }).scrollIntoViewIfNeeded(); await page.waitForTimeout(400);
+  const r = await page.getByText('🏁 DELIVERED — great run!', { exact: true }).boundingBox();
+  if (r) {
+    // a real finger: CDP touch events (a mouse drag does not reach the responder system)
+    const cdp = await page.context().newCDPSession(page);
+    const pt = (x) => [{ x, y: r.y + 5 }];
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pt(r.x + 200) });
+    for (let i = 1; i <= 12; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pt(r.x + 200 - i * 10) }); await page.waitForTimeout(16); }
+    await page.screenshot({ path: out('alerts-3a-dragging') });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await page.waitForTimeout(1200);
+  }
+  await tall('alerts-3-swiped', 2200);
+  await page.getByText('Fix it →', { exact: true }).first().click(); await page.waitForTimeout(1500);
+  await page.screenshot({ path: out('alerts-4-fixit') });
+  await page.getByLabel('Menu').click(); await page.waitForTimeout(700);
+  await page.getByText('Alerts', { exact: true }).last().click(); await page.waitForTimeout(1500);
+  await page.getByText('✓ Mark all read', { exact: true }).click(); await page.waitForTimeout(1200);
+  await tall('alerts-5-allread', 2000);
 } else if (mode === 'safe') {
   // Safety (web twin: steps19.mjs): through the drawer, the page, the report sheet (empty, then a kind + need picked)
   const tall = async (n, h) => { await page.setViewportSize({ width: 360, height: h }); await page.waitForTimeout(1200); await page.screenshot({ path: out(n) }); await page.setViewportSize({ width: 360, height: 780 }); await page.waitForTimeout(500); };

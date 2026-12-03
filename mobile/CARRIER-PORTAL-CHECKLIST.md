@@ -469,6 +469,13 @@ Not yet on a phone.
 ### 2.18 Alerts (`loadNotifications` :9462)
 "Needs you" / "Unread", "✓ Mark all read", Today / Yesterday / Earlier, "Fix it" / "Open →", swipe
 to mark read.
+Done 3 Dec 2026 (`src/screens/alerts.tsx`): Needs you / Unread / All chips (the choice is kept for the visit), ✓ Mark all read,
+repeats collapsed with ×n, Today / Yesterday / Earlier, the tone ring around the app icon + corner glyph, Fix it / Open / the
+notification's own cta → its tab (lbNotifDest, now shared with the dashboard card), swipe left past 80 px to mark read.
+Not like the web: a deep target ("#documents/insurance") opens the tab only (no per-card resolver yet); the last answer is kept
+(instant revisit). Checked in the browser preview light + dark (`node nat.mjs alerts`, web twin `steps20.mjs`; the canned
+server now remembers mark-read, so the swipe and Mark all read are seen working) and on staging in a rolled-back call as
+carrier-owner@lb.test (60 rows → mark one → mark all → 0 unread). Not yet on a phone.
 
 ### 2.19 Driver-mode screens (driver-mode.js)
 Today, Me (phone, CDL + medical card upload), Earnings, Documents status (read-only), Fleet

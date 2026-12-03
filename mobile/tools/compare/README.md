@@ -43,6 +43,8 @@ How each native screen is checked against the web portal (used for part 1, 2 Dec
   (dispatcher-posted load, stops popup, broker packet), `node nat.mjs draft off` (posting-form draft recovery).
 - Safety: `STEPS=./steps19.mjs node web.mjs safe <off|on> '#safety'` then `node nat.mjs safe <off|on>` (the page, the
   report sheet empty and with a kind + need picked).
+- Alerts: `STEPS=./steps20.mjs node web.mjs alerts <off|on> '#notifications'` then `node nat.mjs alerts <off|on>` (All, Unread,
+  Needs you, a swipe with CDP touch events — a mouse drag does not reach the responder system — Fix it → My Loads, Mark all read).
 - `python3 side.py ref/x.png nat/x.png out.png [scale]` — web left, native right.
 
 Run from a folder where `playwright` resolves (e.g. a scratch folder with
