@@ -1,10 +1,13 @@
 // The signed-in carrier (or driver): who they are, which menu they get, and the few live
 // numbers the shell shows everywhere. A native copy of the top of appView() in
 // app/carrier/app.js (:2576) — same server calls, same decisions.
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, use, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { AppState } from 'react-native';
 import { alertToast } from '@/components/toast';
 
 import { useAuth } from './auth';
+import { pingDevice } from './device';
 import { rememberRole } from './portal';
 import { supabase } from './supabase';
 import { onTripIntent, tripIntent } from './trip-intent';
@@ -79,6 +82,10 @@ type CarrierState = {
   /** Online / Offline for new loads; null until the saved value has been read */
   online: boolean | null;
   toggleOnline: () => Promise<void>;
+  /** Settings → Customize: how many bottom-bar shortcuts (4 beside the Post button; a driver's bar has 5) */
+  tabMax: number;
+  /** Settings → Customize: save the carrier's own shortcuts (`lb_tabs`, this phone) — the bar changes at once */
+  setTabs: (ids: string[]) => void;
 };
 
 const Ctx = createContext<CarrierState | null>(null);
@@ -94,6 +101,16 @@ export function CarrierProvider({ children }: { children: ReactNode }) {
   const [online, setOnline] = useState<boolean | null>(null);
   const prefs = useRef<Record<string, any> | null>(null);
   const [attempt, setAttempt] = useState(0);
+  // bottom-bar shortcuts the carrier picked in Settings (tabPrefs() in app.js :2630; same key `lb_tabs`)
+  const [tabsSaved, setTabsSaved] = useState<string[] | null>(null);
+  useEffect(() => {
+    AsyncStorage.getItem('lb_tabs').then((v) => {
+      try {
+        const a = JSON.parse(v || 'null');
+        if (Array.isArray(a) && a.length) setTabsSaved(a.map(String));
+      } catch {}
+    }, () => {});
+  }, []);
   // the trip map asked for something on a trip's card: bring My Loads forward (the card does the rest)
   useEffect(() => onTripIntent(() => { if (tripIntent()) setTab('trips'); }), []);
 
@@ -145,6 +162,23 @@ export function CarrierProvider({ children }: { children: ReactNode }) {
   const ready = phase.k === 'ready';
   const isDriver = !!drv;
 
+  // Settings → Security lists the devices signed in: this phone says it is here now and every 2 minutes while the
+  // app is open (devPing9 in app.js :9597, bl_ux_0486 — CC → Carrier 360 reads it as "live now").
+  useEffect(() => {
+    if (!ready) return;
+    pingDevice();
+    const t = setInterval(() => {
+      if (AppState.currentState === 'active') pingDevice();
+    }, 120000);
+    const sub = AppState.addEventListener('change', (st) => {
+      if (st === 'active') pingDevice();
+    });
+    return () => {
+      clearInterval(t);
+      sub.remove();
+    };
+  }, [ready]);
+
   const refreshUnread = useCallback(() => {
     rpc<{ read_at?: string | null }[]>('cc_pocket_notifications', { p_limit: 50 })
       .then((ns) => setUnread((ns || []).filter((n) => !n.read_at).length))
@@ -185,7 +219,10 @@ export function CarrierProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const nav = drv ? driverNav(drv.perms || []) : OWNER_NAV;
-  const tabbar = drv ? ['dashboard', 'trips', 'notifications', 'safety', 'account'] : ['dashboard', 'loads', 'trips', 'fleet'];
+  // bl_ui_0392: 4 shortcuts beside the raised Post button; a driver has no Post button, so 5
+  const tabMax = drv ? 5 : 4;
+  const picked = (tabsSaved || []).filter((id) => nav.some((n) => n[0] === id)).slice(0, tabMax);
+  const tabbar = picked.length ? picked : drv ? ['dashboard', 'trips', 'notifications', 'safety', 'account'] : ['dashboard', 'loads', 'trips', 'fleet'];
   const item = nav.find((n) => n[0] === tab);
 
   const value: CarrierState = {
@@ -203,6 +240,11 @@ export function CarrierProvider({ children }: { children: ReactNode }) {
     refreshUnread,
     online,
     toggleOnline,
+    tabMax,
+    setTabs: (ids: string[]) => {
+      setTabsSaved(ids);
+      AsyncStorage.setItem('lb_tabs', JSON.stringify(ids)).catch(() => {});
+    },
   };
   return <Ctx value={value}>{children}</Ctx>;
 }

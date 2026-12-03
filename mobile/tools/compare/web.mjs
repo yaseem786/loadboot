@@ -173,10 +173,19 @@ const ACCT = {
   cc_my_business: { entity_type: 'llc', business_address: '500 Main St, Dallas, TX 75202' },
   cc_set_my_business: { ok: true },
 };
+// ---- Settings (mode "sett", steps12.mjs) ----
+const SETT = {
+  cc_get_dispatch_prefs: { available: true, cost_per_mile: 1.85, min_rpm: 2.4, preferred_equipment: ['Dry Van'], preferred_lanes: ['TX-GA'], home_base: 'Dallas, TX', max_deadhead_miles: 250 },
+  my_devices: [{ device_key: 'dev-this', label: 'Android · Chrome', last_seen: '2026-12-03T14:05:00Z' }, { device_key: 'dev-2', label: 'Computer · Chrome', last_seen: '2026-12-01T09:30:00Z' }],
+  cc_my_referral: { code: 'TRUCK7K2', link: 'https://loadboot.com/r/TRUCK7K2', referrals: 3, accrued: 42.5, payable: 120, paid: 300, status: 'active' },
+  my_account_deletion_status: { status: 'none' },
+  cc_set_dispatch_prefs: { ok: true },
+};
 const mode = process.argv[2] || 'auth';
 const theme = process.argv[3] || 'off';
 if (mode === 'docs') { RPC.cc_pocket_compliance = DOCS_REQS; RPC.cc_pocket_get_profile = { company: 'TRUCKING ENTERPRISE INC', legal_owner_name: 'Sam Carter' }; RPC.cc_carrier_agreement_signature = null; }
 if (mode === 'acct') Object.assign(RPC, ACCT);
+if (mode === 'sett') Object.assign(RPC, SETT);
 if (mode === 'onb') { RPC.cc_pocket_compliance = DOCS_REQS; RPC.cc_pocket_get_profile = ONB_PROFILE; RPC.cc_get_dispatch_prefs = ONB_PREFS; }
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 360, height: 780 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
@@ -206,7 +215,7 @@ await page.route('**/*', async (route) => {
 });
 page.on('pageerror', (e) => console.log('PAGEERR', e.message.slice(0, 200)));
 await page.addInitScript(({ key, session, mode, theme }) => {
-  try { localStorage.setItem('lb_theme', theme); localStorage.setItem('lb_tour.carrier.v1', JSON.stringify({ done: true })); if (mode !== 'auth') localStorage.setItem(key, JSON.stringify(session)); } catch (_) {}
+  try { localStorage.setItem('lb_theme', theme); if (mode === 'sett') localStorage.setItem('lb_device_key', 'dev-this'); localStorage.setItem('lb_tour.carrier.v1', JSON.stringify({ done: true })); if (mode !== 'auth') localStorage.setItem(key, JSON.stringify(session)); } catch (_) {}
 }, { key: 'lb-auth-preview-' + REF, session, mode, theme });
 await page.goto('http://lb.test/app/carrier/' + (process.argv[4] || ''));
 await page.waitForTimeout(3500);
