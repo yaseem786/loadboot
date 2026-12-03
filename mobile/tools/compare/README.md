@@ -41,6 +41,8 @@ How each native screen is checked against the web portal (used for part 1, 2 Dec
   (approved carrier with canned FMCSA rows — data.transportation.gov is answered from `FMCSA_ROWS` — and each of the 7 tabs; `profn` = no DOT yet).
 - Native-only checks (no web twin yet): `node nat.mjs tour off` (the guided tour, one screenshot per stop), `node nat.mjs radius off` (radius search), `node nat.mjs dispost off`
   (dispatcher-posted load, stops popup, broker packet), `node nat.mjs draft off` (posting-form draft recovery).
+- Safety: `STEPS=./steps19.mjs node web.mjs safe <off|on> '#safety'` then `node nat.mjs safe <off|on>` (the page, the
+  report sheet empty and with a kind + need picked).
 - `python3 side.py ref/x.png nat/x.png out.png [scale]` — web left, native right.
 
 Run from a folder where `playwright` resolves (e.g. a scratch folder with

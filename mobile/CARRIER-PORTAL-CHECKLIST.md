@@ -454,6 +454,15 @@ browser preview light + dark (`node nat.mjs sup`, web twin `steps18.mjs`). Not y
 ### 2.17 Safety (`loadSafety` :9346)
 "Call 911", "24/7 Dispatch support", "Report a problem on this trip" sheet (6 kinds, what you
 need, note, photo), "My reports", emergency contacts, safety centre links.
+Done 3 Dec 2026 (`src/screens/safety.tsx`): Call 911 + 24/7 Dispatch support, "Emergency on a trip?" card on the first
+active trip, the report sheet (live location required, 6 kinds with their proof rules, what you need, note, proof via the
+file/camera box uploaded to documents/other, send), My reports (newest 6, status pills), emergency contacts (call, remove
+with confirm, add), Safety centre links. Checked in the browser preview light + dark (`node nat.mjs safe`, web twin
+`steps19.mjs`) and on staging in rolled-back calls as carrier-owner@lb.test (trips, add contact, list, report, my reports)
+and driver@lb.test (report). That staging check found `cc_report_trip_incident` broken since bl_drv_0344a (14 Sep 2026:
+`assert_trip_mine(p_trip, uuid)` → 42703 on every call, so no carrier could send a trip emergency report from the web
+Safety tab either). Fixed on staging by `bl_drv_0625` (one-line anchor patch); **prod not yet — needs the owner's yes.**
+Not yet on a phone.
 
 ### 2.18 Alerts (`loadNotifications` :9462)
 "Needs you" / "Unread", "✓ Mark all read", Today / Yesterday / Earlier, "Fix it" / "Open →", swipe

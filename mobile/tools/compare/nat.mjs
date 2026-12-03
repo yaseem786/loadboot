@@ -5,7 +5,7 @@ const src = fs.readFileSync('./web.mjs', 'utf8');
 const REF = 'snslhvmkjusozgjelghi';
 // reuse the canned data block from web.mjs
 const block = src.slice(src.indexOf('const b64'), src.indexOf('const mode'));
-const { RPC, user, session, DOCS_REQS, DOCS_ROWS, ONB_PROFILE, ONB_PREFS, ONB_FMCSA, ACCT, SETT, RATE, REIN, DISP, DISPW, PROF, PROFN, FMCSA_ROWS, MKT, SUP } = await (new Function(block.replace(/const (RPC|user|session|b64|now|jwt|soon|day|DOCS_REQS|DOCS_ROWS|ONB_PROFILE|ONB_PREFS|ONB_FMCSA|ACCT|SETT|RATE|REIN|DISP_READY|DISP_PROGRAM|DISPW|DISP|PROFN|PROF|FMCSA_ROWS|MKT|SUP)\b/g, 'var $1') + '; return { RPC, user, session, DOCS_REQS, DOCS_ROWS, ONB_PROFILE, ONB_PREFS, ONB_FMCSA, ACCT, SETT, RATE, REIN, DISP, DISPW, PROF, PROFN, FMCSA_ROWS, MKT, SUP };'))();
+const { RPC, user, session, DOCS_REQS, DOCS_ROWS, ONB_PROFILE, ONB_PREFS, ONB_FMCSA, ACCT, SETT, RATE, REIN, DISP, DISPW, PROF, PROFN, FMCSA_ROWS, MKT, SUP, SAFE } = await (new Function(block.replace(/const (RPC|user|session|b64|now|jwt|soon|day|DOCS_REQS|DOCS_ROWS|ONB_PROFILE|ONB_PREFS|ONB_FMCSA|ACCT|SETT|RATE|REIN|DISP_READY|DISP_PROGRAM|DISPW|DISP|PROFN|PROF|FMCSA_ROWS|MKT|SUP|SAFE)\b/g, 'var $1') + '; return { RPC, user, session, DOCS_REQS, DOCS_ROWS, ONB_PROFILE, ONB_PREFS, ONB_FMCSA, ACCT, SETT, RATE, REIN, DISP, DISPW, PROF, PROFN, FMCSA_ROWS, MKT, SUP, SAFE };'))();
 const mode = process.argv[2] || 'auth'; const theme = process.argv[3] || 'off';
 if (mode === 'acct') Object.assign(RPC, ACCT);
 if (mode === 'sett') Object.assign(RPC, SETT);
@@ -13,6 +13,7 @@ if (mode === 'rate' || mode === 'poa') Object.assign(RPC, RATE);
 if (mode === 'rein') Object.assign(RPC, REIN);
 if (mode === 'mkt') Object.assign(RPC, MKT);
 if (mode === 'sup') Object.assign(RPC, SUP);
+if (mode === 'safe') Object.assign(RPC, SAFE);
 if (mode === 'disp') Object.assign(RPC, DISP);
 if (mode === 'dispw') Object.assign(RPC, DISPW);
 if (mode === 'prof') Object.assign(RPC, PROF);
@@ -174,6 +175,16 @@ if (mode === 'auth') {
     await page.waitForTimeout(round === 'first' ? 4500 : 1200);
     await page.screenshot({ path: out('tb-' + round + '-' + t.replace(/ /g, '') + '-b') });
   }
+} else if (mode === 'safe') {
+  // Safety (web twin: steps19.mjs): through the drawer, the page, the report sheet (empty, then a kind + need picked)
+  const tall = async (n, h) => { await page.setViewportSize({ width: 360, height: h }); await page.waitForTimeout(1200); await page.screenshot({ path: out(n) }); await page.setViewportSize({ width: 360, height: 780 }); await page.waitForTimeout(500); };
+  await page.getByLabel('Menu').click(); await page.waitForTimeout(700);
+  await page.getByText('Safety', { exact: true }).last().click(); await page.waitForTimeout(2500);
+  await tall('safe-0', 2600);
+  await page.getByText('Report a problem on this trip', { exact: true }).click(); await page.waitForTimeout(900);
+  await page.screenshot({ path: out('safe-1-sheet') });
+  await page.getByText('Breakdown / tire', { exact: true }).click(); await page.getByText('Both', { exact: true }).click(); await page.waitForTimeout(400);
+  await page.screenshot({ path: out('safe-2-picked') });
 } else if (mode === 'sup') {
   // Support (web twin: steps18.mjs): through the drawer, the page, a FAQ search, an empty send, then a send
   const tall = async (n, h) => { await page.setViewportSize({ width: 360, height: h }); await page.waitForTimeout(1200); await page.screenshot({ path: out(n) }); await page.setViewportSize({ width: 360, height: 780 }); await page.waitForTimeout(500); };

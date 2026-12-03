@@ -22,6 +22,7 @@ import Account from '@/screens/account';
 import Settings from '@/screens/settings';
 import Ratings from '@/screens/ratings';
 import Rates from '@/screens/rates';
+import Safety from '@/screens/safety';
 import Support from '@/screens/support';
 import Reinstate from '@/screens/reinstate';
 import Dispatcher from '@/screens/dispatcher';
@@ -185,6 +186,7 @@ function Shell() {
   else if (tab === 'reinstate') page = <Reinstate />;
   else if (tab === 'rates') page = <Rates />;
   else if (tab === 'support') page = <Support />;
+  else if (tab === 'safety') page = <Safety />;
   else if (tab === 'dispatcher' && !drv) page = <Dispatcher />;
   else if (tab === 'profile' && !drv) page = <Profile />; // a driver's My Profile is driver-mode Me (2.19)
   else page = <Pending title={title} />;
