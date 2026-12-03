@@ -7,3 +7,8 @@
 
 [build.environment]
   PYTHON_VERSION = "3.11"
+  # Owner decision 2026-12-03 (option A): Netlify secret scanning failed every deploy from 2b0c4eb on
+  # mobile/google-services.json, the Firebase Android client keys ("AIza..."). Those keys ship inside every
+  # APK and are protected by key restrictions in Google Cloud, not by hiding them; the file is never
+  # published (publish = "site"). Only this one path is skipped; the scan still covers everything else.
+  SECRETS_SCAN_OMIT_PATHS = "mobile/google-services.json"
