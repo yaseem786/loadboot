@@ -5,12 +5,14 @@ const src = fs.readFileSync('./web.mjs', 'utf8');
 const REF = 'snslhvmkjusozgjelghi';
 // reuse the canned data block from web.mjs
 const block = src.slice(src.indexOf('const b64'), src.indexOf('const mode'));
-const { RPC, user, session, DOCS_REQS, DOCS_ROWS, ONB_PROFILE, ONB_PREFS, ONB_FMCSA, ACCT, SETT, RATE, REIN } = await (new Function(block.replace(/const (RPC|user|session|b64|now|jwt|soon|day|DOCS_REQS|DOCS_ROWS|ONB_PROFILE|ONB_PREFS|ONB_FMCSA|ACCT|SETT|RATE|REIN)/g, 'var $1') + '; return { RPC, user, session, DOCS_REQS, DOCS_ROWS, ONB_PROFILE, ONB_PREFS, ONB_FMCSA, ACCT, SETT, RATE, REIN };'))();
+const { RPC, user, session, DOCS_REQS, DOCS_ROWS, ONB_PROFILE, ONB_PREFS, ONB_FMCSA, ACCT, SETT, RATE, REIN, DISP, DISPW } = await (new Function(block.replace(/const (RPC|user|session|b64|now|jwt|soon|day|DOCS_REQS|DOCS_ROWS|ONB_PROFILE|ONB_PREFS|ONB_FMCSA|ACCT|SETT|RATE|REIN|DISP_READY|DISP_PROGRAM|DISPW|DISP)\b/g, 'var $1') + '; return { RPC, user, session, DOCS_REQS, DOCS_ROWS, ONB_PROFILE, ONB_PREFS, ONB_FMCSA, ACCT, SETT, RATE, REIN, DISP, DISPW };'))();
 const mode = process.argv[2] || 'auth'; const theme = process.argv[3] || 'off';
 if (mode === 'acct') Object.assign(RPC, ACCT);
 if (mode === 'sett') Object.assign(RPC, SETT);
 if (mode === 'rate' || mode === 'poa') Object.assign(RPC, RATE);
 if (mode === 'rein') Object.assign(RPC, REIN);
+if (mode === 'disp') Object.assign(RPC, DISP);
+if (mode === 'dispw') Object.assign(RPC, DISPW);
 if (mode === 'fleet') { RPC.cc_pocket_trucks = []; RPC.cc_pocket_drivers = []; }
 if (mode === 'docs') { RPC.cc_pocket_compliance = DOCS_REQS; RPC.cc_pocket_get_profile = { company: 'TRUCKING ENTERPRISE INC', legal_owner_name: 'Sam Carter' }; RPC.cc_carrier_agreement_signature = null; } // no fleet yet: the Post button shows the "add your truck and driver first" gate
 if (mode === 'onb') { RPC.cc_pocket_overview = { ...RPC.cc_pocket_overview, onboarding_stage: 'pending' }; RPC.cc_carrier_dashboard = { ...RPC.cc_carrier_dashboard, account: { onboarding_complete: false, onboarding_stage: 'pending' } }; RPC.cc_pocket_compliance = DOCS_REQS; RPC.cc_pocket_get_profile = ONB_PROFILE; RPC.cc_get_dispatch_prefs = ONB_PREFS; }
@@ -188,6 +190,18 @@ if (mode === 'auth') {
     await page.getByText('▾ View details', { exact: true }).first().click().catch(() => {}); await page.waitForTimeout(500);
     await tall('rein-0', 3400);
   }
+} else if (mode === 'disp' || mode === 'dispw') {
+  // Dispatcher (web twin: steps15.mjs): through the drawer; disp = assigned + released, dispw = approved and overdue
+  const tall = async (n, h) => { await page.setViewportSize({ width: 360, height: h }); await page.waitForTimeout(1500); await page.screenshot({ path: out(n) }); await page.setViewportSize({ width: 360, height: 780 }); await page.waitForTimeout(500); };
+  await page.getByLabel('Menu').click(); await page.waitForTimeout(700);
+  await page.getByText('Dispatcher', { exact: true }).last().click(); await page.waitForTimeout(3000);
+  await page.screenshot({ path: out(mode + '-top') });
+  if (mode === 'disp') {
+    await page.getByText('Who pays your dispatcher?', { exact: true }).click(); await page.waitForTimeout(300);
+    await page.getByText('Report a contact', { exact: true }).click(); await page.waitForTimeout(300);
+    await page.getByText('Request a change', { exact: true }).click(); await page.waitForTimeout(300);
+  }
+  await tall(mode + '-0', mode === 'disp' ? 6400 : 3600);
 } else if (mode === 'sett') {
   // Settings (web twin: steps12.mjs): through the drawer, the page, a shortcut picked, Dark picked, the delete sheet
   const tall = async (n, h) => { await page.setViewportSize({ width: 360, height: h }); await page.waitForTimeout(1200); await page.screenshot({ path: out(n) }); await page.setViewportSize({ width: 360, height: 780 }); await page.waitForTimeout(500); };

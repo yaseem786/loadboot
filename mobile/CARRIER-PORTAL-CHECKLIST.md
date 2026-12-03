@@ -400,6 +400,20 @@ Not yet submitted against staging (it writes a real request + document).
 Progress steps, dispatcher card or wait cards, contact tiles, stats + call log, "What your
 dispatcher needs from you", rules row, thread chat, "Pause bookings" / "Resume dispatcher",
 "Request a change", "Report a contact" form.
+**Native: done (3 Dec 2026)** — `src/screens/dispatcher.tsx` + `src/components/thread-chat.tsx` (owner logins only; drivers
+never get the tab). Hero for every stage (not started / in review / info needed / rejected / approved countdown or the
+delay card with the CC reason, note and ETA / assigned with badges) and the 5-step journey; the orange "stopping your
+dispatcher" list with "Fix now →" links (or the green all-clear); contact tiles (WhatsApp always, call + mailbox once
+released); "Protect yourself — one rule" + the report form; 5 stats; the shared thread (bubbles, day separators, ET
+times, reply-to quotes that jump, Retry/Delete, 4000-char guard, kept draft, chips, read-only bar, 20 s poll, the
+conduct-guard log); Pause / Resume + "Request a change"; setup card (rules, availability gate, readiness ring); call log;
+the two explainer cards. Same words and server calls. Different on purpose: Settings card look (navy tiles, line icons
+— new glyphs globe, play, pause, callin, callout, cal, handshake); the web's prompt() for a pause reason is an inline
+box; the thread box follows the app theme (the web desk always draws it dark); `#availability` → Dashboard.
+Checked: browser preview light + dark (`node nat.mjs disp|dispw <off|on>`, web twin `steps15.mjs`), data shapes read
+from STAGING (carrier-owner@lb.test = approved + overdue; the training carrier's assigned desk + thread) in rolled-back
+transactions. Not yet run with a real staging login; Pause / change request / report not sent on staging (they write
+real rows and alert staff).
 
 ### 2.14 My Profile (profile-view.js)
 "This is how brokers see you" card, FMCSA live panel, "📂 Full FMCSA profile", "⬇ Download full

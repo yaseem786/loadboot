@@ -221,6 +221,55 @@ const REIN = {
     { at: '2026-11-21T09:22:22Z', who: 'staff', type: 'accepted', text: 'Accepted ✓' },
   ],
 };
+// ---- Dispatcher (modes "disp" assigned + released, "dispw" approved and overdue; steps15.mjs) ----
+const DISP_READY = [
+  { key: 'trucks', why: 'Equipment, payload and dimensions decide which loads fit', done: true, link: 'fleet/add-truck', label: 'Post at least one truck', detail: '2 truck(s) on file', blocker: true },
+  { key: 'driver', why: 'Brokers call the driver for check-calls and pickup', done: true, link: 'fleet', label: 'Add a driver to every truck', detail: 'Every truck has a driver', blocker: true },
+  { key: 'availability', why: 'A dispatcher can only sell a truck they know is empty — where and when', done: false, link: 'dashboard/availability', label: "Post today's availability", detail: 'Unit T-101, Unit T-202 — not updated in 24 h', blocker: true },
+  { key: 'authority', why: 'Brokers will not set you up without it', done: true, link: 'documents/authority', label: 'Operating authority (MC/DOT) on file', detail: 'Approved', blocker: true },
+  { key: 'insurance', why: 'Every broker packet asks for it; VINs on the COI decide which trucks can run', done: true, link: 'documents/insurance', label: 'Certificate of insurance (COI)', detail: 'Approved', blocker: true },
+  { key: 'w9', why: 'Needed for broker setup and payment', done: true, link: 'documents/w9', label: 'W-9', detail: 'Signed 6 Jul 2026', blocker: true },
+  { key: 'agreement', why: 'Authorises your dispatcher to act as your agent', done: true, link: 'documents/agreement', label: 'Dispatch agreement signed', detail: 'Signed', blocker: true },
+  { key: 'floor', why: 'Your dispatcher never books below this', done: true, link: 'account/dispatch', label: 'Rate floor ($/mi or minimum total)', detail: '$1.5/mi', blocker: false },
+  { key: 'lanes', why: 'Keeps the truck loaded toward home, not away from it', done: true, link: 'account/dispatch', label: 'Home base + preferred lanes', detail: 'Dallas, TX', blocker: false },
+  { key: 'hometime', why: 'So the last load of the week ends where you live', done: false, link: 'account/dispatch', label: 'Home-time rule', detail: 'Not set', blocker: false },
+  { key: 'phone', why: 'Your dispatcher calls you before every booking', done: true, link: 'account/profile', label: 'Owner phone on your profile', detail: '8476031487', blocker: true },
+];
+const DISP_PROGRAM = { fee_pct: 5, whatsapp: '+18153651168', escalation_email: 'dispatch@loadboot.com', whatsapp_configured: true };
+const DISP = {
+  carrier_dispatcher_desk: {
+    sla: { delay: null, overdue: false, assign_by: '2026-10-16T21:00:00Z', business_days: 3, business_days_left: 0 },
+    org_id: 'cc000000-0000-0000-0000-000000000001', program: DISP_PROGRAM, readiness: DISP_READY,
+    thread: { unread: 2, last_at: '2026-12-02T19:23:36Z' },
+    contact: { phone: '+1 (815) 365-1168', phone_label: 'LoadBoot line · ext 214', email: 'ali.r@dispatch.loadboot.com', escalation_email: 'dispatch@loadboot.com' },
+    assignment: { assignment_id: 'as-1', status: 'active', assigned_at: '2026-10-13T19:23:36Z', contact_released: true, contact_released_at: '2026-10-14T15:02:00Z',
+      sop: { min_rate: 2.1, min_rate_note: 'loaded miles', home_time: 'Home every Friday night, Dallas TX', truck: 'Unit T-101, Unit T-202', scope: 'Dry van, 48 states except NE' },
+      dispatcher: { name: 'Ali Raza', first_name: 'Ali', city: 'Lahore', country: 'Pakistan', us_hours: true, years_exp: 6, english_level: 'Fluent', id_verified: true, skills_test_passed: true, skills_test_pct: 86 } },
+    onboarding: { stage: 'approved', note: null, decided_at: '2026-10-13T19:23:36Z', submitted_at: '2026-10-12T16:25:32Z' },
+    performance: { loads_total: 14, loads_delivered: 12, gross_month: 18450, avg_rpm: 2.43, reply_minutes_median: 7 },
+    calls: { count_30d: 23, minutes_30d: 96, recent: [
+      { direction: 'outbound', who: 'TQL — Mark', kind: 'rate', at: '2026-12-02T16:10:00Z', outcome: 'booked $1,850', answered: true, duration_sec: 312 },
+      { direction: 'inbound', who: 'Coyote Logistics', kind: 'check-call', at: '2026-12-02T13:40:00Z', status: 'completed', answered: true, duration_sec: 95 },
+      { direction: 'outbound', who: 'Echo — Dana', at: '2026-12-01T21:05:00Z', status: 'no-answer', answered: false, duration_sec: 0 },
+    ] },
+    availability_gate: { chip: 'Waiting for availability · last posted 2 days ago', days: 7, mode: 'warn', warn: true, fresh: false, since: null, reason: 'dispatcher_only', trucks: 2, blocked: false, assigned: true, last_label: '2 days ago' },
+  },
+  dispatcher_thread_list: { role: 'carrier', status: 'active', participants: { staff: 'LoadBoot', carrier: 'TRUCKING ENTERPRISE INC', dispatcher: 'Ali Raza' }, messages: [
+    { at: '2026-12-01T14:00:00Z', by: 'LoadBoot', id: 'm1', body: 'Assignment created. This thread is shared by the dispatcher, the carrier and LoadBoot staff. Nothing moves until LoadBoot approves the rate confirmation.', mine: null, role: 'system', reply_to: null },
+    { at: '2026-12-01T14:05:00Z', by: 'Ali Raza', id: 'm2', body: 'Hi Sam — Ali here. Where is T-101 empty tomorrow, and what time?', mine: false, role: 'dispatcher', reply_to: null },
+    { at: '2026-12-01T14:20:00Z', by: 'Sam Carter', id: 'm3', body: 'Dallas, TX after 9am. Call me before booking anything under $2.20.', mine: true, role: 'carrier', reply_to: { id: 'm2', by: 'Ali Raza', body: 'Hi Sam — Ali here. Where is T-101 empty tomorrow, and what time?', role: 'dispatcher' } },
+    { at: '2026-12-02T16:12:00Z', by: 'Ali Raza', id: 'm4', body: 'Booked Dallas → Memphis, $1,850 (452 mi). RC is with LoadBoot for approval: https://loadboot.com/rc/8812', mine: false, role: 'dispatcher', reply_to: null },
+    { at: '2026-12-02T16:13:00Z', by: 'Ali Raza', id: 'm5', body: 'Pickup 8:00 at the Walmart DC. Broker contact (214) 555-0199.', mine: false, role: 'dispatcher', reply_to: null },
+  ] },
+};
+const DISPW = {
+  carrier_dispatcher_desk: {
+    sla: { delay: { reason: 'authority_new', note: 'Two dispatchers with new-MC broker lists free up on Monday.', eta_days: 2 }, overdue: true, assign_by: '2026-07-10T21:00:00Z', business_days: 3, business_days_left: 0 },
+    org_id: 'cc000000-0000-0000-0000-000000000001', program: DISP_PROGRAM, readiness: DISP_READY, thread: null, contact: null, assignment: null, performance: null, calls: null,
+    onboarding: { stage: 'approved', note: null, decided_at: '2026-07-08T02:22:08Z', submitted_at: '2026-07-07T16:25:32Z' },
+    availability_gate: { chip: null, days: 7, mode: 'warn', warn: false, fresh: false, since: null, reason: 'dispatcher_only', trucks: 0, blocked: false, assigned: false, last_label: 'never' },
+  },
+};
 const mode = process.argv[2] || 'auth';
 const theme = process.argv[3] || 'off';
 if (mode === 'docs') { RPC.cc_pocket_compliance = DOCS_REQS; RPC.cc_pocket_get_profile = { company: 'TRUCKING ENTERPRISE INC', legal_owner_name: 'Sam Carter' }; RPC.cc_carrier_agreement_signature = null; }
@@ -228,6 +277,8 @@ if (mode === 'acct') Object.assign(RPC, ACCT);
 if (mode === 'sett') Object.assign(RPC, SETT);
 if (mode === 'rate') Object.assign(RPC, RATE);
 if (mode === 'rein') Object.assign(RPC, REIN);
+if (mode === 'disp') Object.assign(RPC, DISP);
+if (mode === 'dispw') Object.assign(RPC, DISPW);
 if (mode === 'onb') { RPC.cc_pocket_compliance = DOCS_REQS; RPC.cc_pocket_get_profile = ONB_PROFILE; RPC.cc_get_dispatch_prefs = ONB_PREFS; }
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 360, height: 780 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, serviceWorkers: 'block' });

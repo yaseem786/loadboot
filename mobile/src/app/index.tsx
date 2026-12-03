@@ -21,6 +21,7 @@ import Account from '@/screens/account';
 import Settings from '@/screens/settings';
 import Ratings from '@/screens/ratings';
 import Reinstate from '@/screens/reinstate';
+import Dispatcher from '@/screens/dispatcher';
 import Dashboard from '@/screens/dashboard';
 import Documents from '@/screens/documents';
 import Onboarding from '@/screens/onboarding';
@@ -176,6 +177,7 @@ function Shell() {
   else if (tab === 'settings') page = <Settings />;
   else if (tab === 'health') page = <Ratings />;
   else if (tab === 'reinstate') page = <Reinstate />;
+  else if (tab === 'dispatcher' && !drv) page = <Dispatcher />;
   else page = <Pending title={title} />;
 
   return (
