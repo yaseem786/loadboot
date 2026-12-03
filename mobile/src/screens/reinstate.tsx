@@ -77,7 +77,10 @@ export default function Reinstate() {
 }
 
 // `round` only re-renders it with the fresh answers (no remount: a half-typed answer survives a quiet refresh)
-function Body({ pulling, onPull }: { round: number; pulling: boolean; onPull: () => void }) {
+// The kept answers are read through kept(round): a bare peekRpc() here was memoised by the React Compiler
+// (app.json reactCompiler) on everything but `round`, so a quiet refresh left the old answers on screen.
+const kept = (_round: number) => ({ ov: peekRpc(OV[0]), hist: peekRpc(HIST[0]), poa: peekLocal<Ctx>('poa_ctx') });
+function Body({ round, pulling, onPull }: { round: number; pulling: boolean; onPull: () => void }) {
   const a = useAx();
   const { x, dark } = useCp();
   const { go, ov: ov0 } = useCarrier();
@@ -85,8 +88,9 @@ function Body({ pulling, onPull }: { round: number; pulling: boolean; onPull: ()
   const red = x('danger', '#f87171');
   const link = x('link', '#3b9dff');
 
-  const ov = (peekRpc(OV[0]) || ov0 || {}) as Record<string, any>;
-  const hist = (peekRpc(HIST[0]) || []) as any[];
+  const k = kept(round);
+  const ov = (k.ov || ov0 || {}) as Record<string, any>;
+  const hist = (k.hist || []) as any[];
   const paused = ov.account_status === 'paused';
   const kind = paused ? 'reinstate' : 'health_poa';
   const open = hist.find((r) => (r.status === 'submitted' || r.status === 'in_review') && r.kind === kind);
@@ -105,7 +109,7 @@ function Body({ pulling, onPull }: { round: number; pulling: boolean; onPull: ()
   })();
 
   // health mode: requirements come from the exact factors that dropped
-  const poaCtx: Ctx = paused ? null : (peekLocal<Ctx>('poa_ctx') ?? null);
+  const poaCtx: Ctx = paused ? null : (k.poa ?? null);
   if (!paused) {
     const seen: Record<string, 1> = {};
     ((poaCtx && poaCtx.factors) || []).forEach((f) => {
@@ -173,7 +177,7 @@ function Body({ pulling, onPull }: { round: number; pulling: boolean; onPull: ()
     </ACard>
   );
 
-  const thread = <Thread hist={hist} help={help} />;
+  const thread = <Thread round={round} hist={hist} help={help} />;
 
   // a request is already open → the status tracker
   if (open && !demandNewer) {
@@ -377,8 +381,9 @@ function Form(props: { paused: boolean; kind: string; req: ReqItem[]; reason: st
   );
 }
 
+const threadOf = (_round: number, args: Record<string, unknown>) => peekRpc('cc_pocket_poa_thread', args);
 /** "Requests & conversation — issue-wise": one section per kind, "View details" opens its dated thread */
-function Thread({ hist, help }: { hist: any[]; help: ReactNode }) {
+function Thread({ round, hist, help }: { round: number; hist: any[]; help: ReactNode }) {
   const a = useAx();
   const { x } = useCp();
   const { go } = useCarrier();
@@ -396,7 +401,7 @@ function Thread({ hist, help }: { hist: any[]; help: ReactNode }) {
     st === 'approved' ? ['✓ Approved', 'rgba(22,163,74,0.15)', ok] : st === 'rejected' ? ['✕ Declined', 'rgba(239,68,68,0.15)', red] : st === 'in_review' ? ['⏳ In review', 'rgba(8,131,247,0.15)', link] : st === 'more_info' ? ['↩ More info needed', 'rgba(217,119,6,0.15)', gold] : ['• Submitted', 'rgba(217,119,6,0.15)', gold];
 
   const secs = KINDS.map(([k, label, args]) => {
-    const ev = ((peekRpc('cc_pocket_poa_thread', args) || []) as any[]).filter(Boolean);
+    const ev = ((threadOf(round, args) || []) as any[]).filter(Boolean);
     if (!ev.length) return null;
     const latest = hist.find((r) => r.kind === k) || null;
     const pl = latest ? pillOf(latest.status) : null;

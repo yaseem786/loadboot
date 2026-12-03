@@ -461,7 +461,9 @@ with confirm, add), Safety centre links. Checked in the browser preview light + 
 `steps19.mjs`) and on staging in rolled-back calls as carrier-owner@lb.test (trips, add contact, list, report, my reports)
 and driver@lb.test (report). That staging check found `cc_report_trip_incident` broken since bl_drv_0344a (14 Sep 2026:
 `assert_trip_mine(p_trip, uuid)` → 42703 on every call, so no carrier could send a trip emergency report from the web
-Safety tab either). Fixed on staging by `bl_drv_0625` (one-line anchor patch); **prod not yet — needs the owner's yes.**
+Safety tab either; prod had 0 incident reports ever). Fixed by `bl_drv_0625` (one-line anchor patch): staging 3 Dec 2026, prod
+the same night at the owner's word (prod anon SECDEF list unchanged: 36, same names; a rolled-back call with a made-up user
+now gets past that line to 'no carrier context').
 Not yet on a phone.
 
 ### 2.18 Alerts (`loadNotifications` :9462)

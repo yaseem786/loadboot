@@ -4,6 +4,7 @@
 -- "uuid" was taken instead of "v_org" and every call failed with 42703 `column "uuid" does not exist`.
 -- Found while copying the Safety screen to the native app (a rolled-back call as carrier-owner@lb.test on staging).
 -- Fix: replace that one line with the intended `assert_trip_mine(p_trip, v_org)`; nothing else changes
+-- Applied: staging 20261203224651, prod 20261203230653 (owner's go-ahead, 3 Dec 2026).
 -- (CREATE OR REPLACE keeps the grants: authenticated + service_role, no anon). Fails loudly if the anchor is gone.
 do $mig$
 declare d text; n text;
