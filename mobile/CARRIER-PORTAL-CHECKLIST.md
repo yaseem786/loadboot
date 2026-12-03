@@ -418,6 +418,22 @@ real rows and alert staff).
 ### 2.14 My Profile (profile-view.js)
 "This is how brokers see you" card, FMCSA live panel, "📂 Full FMCSA profile", "⬇ Download full
 report".
+**Native: done (3 Dec 2026)** — `src/screens/profile.tsx` + `src/lib/profile.ts` (owner logins; a driver's My Profile is
+driver-mode Me, 2.19). Photo (tap = avatar AND company logo, like the web: `cc_set_my_avatar` + `org-logos` + `cc_set_org_logo`),
+name + status badge (paused / plan of action / ✓ VERIFIED / docs verified — approval pending / Not submitted / Under review),
+DOT · MC · city, "This is how brokers see you", the 4 FMCSA numbers, Equipment, Lanes, "Your truck, as we have it on file"
+(equipmentDetailCard, carrier wording, "We still need these from you"), the compact Dispatch preferences card (first 8 + "+N
+more", Edit → Account; `PrefsCard compact`), Compliance chips (COI, W-9, Signed Agreement, FMCSA Authority, Factoring,
+Banking / "in review"), then the 7-tab Full FMCSA profile read straight from data.transportation.gov (same datasets, queries
+and arithmetic; kept on the phone trimmed, so a revisit opens filled). "⬇ Download full report" is NOT on the carrier page
+on the web — it lives only in `renderFmcsaOnly` (Command Center), so it is not copied.
+Different on purpose: Account card look (navy tiles, line icons — new glyphs eye, folder), FMCSA tables as phone rows,
+the 5 BASIC tiles wrap 3+2, the truck card follows the app theme (the web paints it with dark colours in light theme too,
+so its text is white on white there).
+Checked: browser preview light + dark (`node nat.mjs prof|profn <off|on>`, web twin `steps16.mjs`, canned FMCSA rows);
+staging reads for carrier-owner@lb.test in a rolled-back transaction (shapes match; its `equipment_detail` is empty, so
+no truck card); the live FMCSA API answers every query for its DOT (44 inspections, 44 violations, 6 crashes). Not yet run
+with a real staging login; photo upload not sent on staging.
 
 ### 2.15 Market Rates (:2887)
 Shared market widget + "⛽ Diesel prices" card.

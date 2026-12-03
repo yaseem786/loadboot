@@ -270,6 +270,31 @@ const DISPW = {
     availability_gate: { chip: null, days: 7, mode: 'warn', warn: false, fresh: false, since: null, reason: 'dispatcher_only', trucks: 0, blocked: false, assigned: false, last_label: 'never' },
   },
 };
+// ---- My Profile (modes "prof" approved + FMCSA, "profn" no DOT yet; steps16.mjs) ----
+const PROF = {
+  cc_pocket_overview: { carrier: 'TRUCKING ENTERPRISE INC', compliance_ok: true, org_id: 'o1', onboarding_stage: 'approved', trips_active: 1 },
+  cc_pocket_get_profile: { company: 'TRUCKING ENTERPRISE INC', contact_name: 'Sam Carter', mc: '1234567', dot: '3456789', equipment_types: ['Dry Van', 'Reefer'], factoring_status: 'no' },
+  cc_get_dispatch_prefs: { ...ACCT_PREFS, equipment_detail: { unit: '2021 Freightliner Cascadia', payload_lbs: 44000, interior_length_in: 636, liftgate: false, dock_high: true, pallet_jack: 'unconfirmed — ask the owner', note: 'Driver prefers no NYC deliveries; team available on request for loads over 1,200 miles, otherwise solo.' } },
+  cc_pocket_compliance: { requirements: [{ name: 'Certificate of Insurance (COI)', status: 'valid' }, { name: 'W-9', status: 'valid' }, { name: 'Dispatch Service Agreement', status: 'valid' }, { name: 'Operating authority (MC/DOT)', status: 'pending' }] },
+  cc_my_payment_profile: { exists: true, bank_name: 'JPMorgan Chase', verified: true },
+  cc_my_avatar: null,
+};
+const PROFN = {
+  cc_pocket_overview: { carrier: 'NEW ROAD LLC', compliance_ok: false, org_id: 'o1', onboarding_stage: 'not_started', trips_active: 0 },
+  cc_pocket_get_profile: { company: 'NEW ROAD LLC', dot: '', mc: '' },
+  cc_get_dispatch_prefs: { available: true },
+  cc_pocket_compliance: { requirements: [] },
+  cc_my_payment_profile: { exists: false },
+  cc_my_avatar: null,
+};
+const FMCSA_ROWS = {
+  'az4n-8mr2': [{ dot_number: '3456789', legal_name: 'TRUCKING ENTERPRISE INC', status_code: 'A', classdef: 'AUTHORIZED FOR HIRE', phy_street: '1200 COMMERCE ST', phy_city: 'DALLAS', phy_state: 'TX', phy_zip: '75201', carrier_mailing_street: 'PO BOX 4410', carrier_mailing_city: 'DALLAS', carrier_mailing_state: 'TX', mcs150_mileage: '182000', mcs150_mileage_year: '2025', crgo_genfreight: 'X', crgo_coldfood: 'X', crgo_beverages: 'X', owntract: '2', trmtruck: '0', trptruck: '1', owntrail: '3', total_drivers: '3', total_cdl: '3', driver_inter_total: '3', total_intrastate_drivers: '0', power_units: '3', safety_rating: 'Satisfactory', recordable_crash_rate: '0.000' }],
+  'qh9u-swkp': [{ name_company: 'PROGRESSIVE COUNTY MUTUAL', max_cov_amount: '1000', policy_no: 'PCM-88214', effective_date: '2026-03-01T00:00:00.000', mod_col_3: 'BIPD/Primary' }, { name_company: 'NORTHLAND INS', max_cov_amount: '100', policy_no: 'CG-1120', effective_date: '2026-03-01T00:00:00.000', mod_col_3: 'Cargo' }],
+  'fx4q-ay7w': [{ inspection_id: '901', insp_date: '20261104', insp_level_id: '2', report_state: 'TX', viol_total: '0', oos_total: '0', vehicle_oos_total: '0', driver_oos_total: '0' }, { inspection_id: '902', insp_date: '20260918', insp_level_id: '1', report_state: 'OK', viol_total: '2', oos_total: '1', vehicle_oos_total: '1', driver_oos_total: '0' }, { inspection_id: '903', insp_date: '20260702', insp_level_id: '3', report_state: 'AR', viol_total: '1', oos_total: '0', vehicle_oos_total: '0', driver_oos_total: '0' }],
+  'aayw-vxb3': [],
+  'rbkj-cgst': [{ vin: '3AKJHHDR5MSMA1234', unit_type_desc: 'TRUCK TRACTOR', unit_make: 'FREIGHTLINER' }, { vin: '1UYVS2530LM123456', unit_type_desc: 'SEMI-TRAILER', unit_make: 'UTILITY' }],
+  '876r-jsdb': [{ inspection_id: '902', part_no: '393', out_of_service_indicator: 'Y' }, { inspection_id: '902', part_no: '396', out_of_service_indicator: 'N' }, { inspection_id: '903', part_no: '395', out_of_service_indicator: 'N' }],
+};
 const mode = process.argv[2] || 'auth';
 const theme = process.argv[3] || 'off';
 if (mode === 'docs') { RPC.cc_pocket_compliance = DOCS_REQS; RPC.cc_pocket_get_profile = { company: 'TRUCKING ENTERPRISE INC', legal_owner_name: 'Sam Carter' }; RPC.cc_carrier_agreement_signature = null; }
@@ -279,6 +304,8 @@ if (mode === 'rate') Object.assign(RPC, RATE);
 if (mode === 'rein') Object.assign(RPC, REIN);
 if (mode === 'disp') Object.assign(RPC, DISP);
 if (mode === 'dispw') Object.assign(RPC, DISPW);
+if (mode === 'prof') Object.assign(RPC, PROF);
+if (mode === 'profn') Object.assign(RPC, PROFN);
 if (mode === 'onb') { RPC.cc_pocket_compliance = DOCS_REQS; RPC.cc_pocket_get_profile = ONB_PROFILE; RPC.cc_get_dispatch_prefs = ONB_PREFS; }
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 360, height: 780 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
@@ -303,6 +330,7 @@ await page.route('**/*', async (route) => {
     if ((mode === 'docs' || mode === 'onb') && u.pathname === '/rest/v1/documents') return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify(DOCS_ROWS) });
     return route.fulfill({ headers: cors, contentType: 'application/json', body: '[]' });
   }
+  if (u.hostname === 'data.transportation.gov') { const ds = (u.pathname.match(/resource\/([a-z0-9-]+)\.json/) || [])[1]; return route.fulfill({ headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: JSON.stringify(FMCSA_ROWS[ds] || []) }); }
   if (u.hostname.includes('fonts.g')) return route.continue().catch(() => route.abort());
   return route.abort();
 });

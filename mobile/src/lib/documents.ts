@@ -236,6 +236,21 @@ export async function uploadDocument(file: Picked, kind: string) {
   return { path, fileName: file.name };
 }
 
+/** uploadOrgLogo (shared/storage.js :116) — the company logo, bucket `org-logos`, JPG/PNG/WEBP/GIF up to 5 MB */
+const LOGO_EXT: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' };
+export async function uploadOrgLogo(file: Picked) {
+  if (!file) throw new Error('No image selected.');
+  if (!LOGO_EXT[file.type]) throw new Error('Please choose a JPG, PNG, WEBP or GIF image.');
+  if (file.size > 5 * 1024 * 1024) throw new Error('Image is larger than 5 MB.');
+  const { data: { session } } = await supabase.auth.getSession();
+  const user = session?.user;
+  if (!user) throw new Error('Please sign in again.');
+  const path = `${user.id}/logo/${Date.now()}-${rand()}.${LOGO_EXT[file.type]}`;
+  const { error } = await supabase.storage.from('org-logos').upload(path, await bytesOf(file), { contentType: file.type, upsert: true });
+  if (error) throw new Error(error.message || 'Upload failed.');
+  return { path };
+}
+
 /** carrierUploadDocument (shared/api.js :1212) — the `documents` row; a refused duplicate takes its file back out of storage */
 export async function saveDocument(type: string, fileName: string, filePath: string, aiVerdict?: Verdict) {
   const { error } = await supabase.from('documents').insert({ type, file_name: fileName, file_path: filePath, ...(aiVerdict && typeof aiVerdict === 'object' && !Array.isArray(aiVerdict) ? { ai_verdict: { ...aiVerdict, overridden: aiVerdict.verdict === 'reject' } } : {}) });

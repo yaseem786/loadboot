@@ -13,10 +13,14 @@ import { w } from '@/theme/cp';
 import { ABtn, AField, ARow, ARs, ASelect, Grid2, Hint, SubHead, Toggle, useAx } from './kit';
 
 /** prefsCard(dp, { viewer: 'carrier', sources, suggestions, sub, onEdit, onDecide }) */
-export function PrefsCard({ dp, sources, sugs, sub, onEdit, onDecided }: { dp: Record<string, any>; sources: Record<string, Src>; sugs: Sug[]; sub: string; onEdit: () => void; onDecided: (accepted: boolean) => void }) {
+export function PrefsCard({ dp, sources, sugs, sub, onEdit, onDecided, compact }: { dp: Record<string, any>; sources: Record<string, Src>; sugs: Sug[]; sub: string; onEdit: () => void; onDecided: (accepted: boolean) => void; /** My Profile: first 8 answered tiles + "+N more" */ compact?: boolean }) {
+  const [all, setAll] = useState(false);
   const pend = sugs.filter((x) => x && x.status === 'pending' && (x.tbl === 'prefs' || !x.tbl));
-  const tiles = PREF_FIELDS.map(([field, label, fmt]) => ({ field, label, value: fmt(dp), src: sources[field] || null, sug: pend.filter((x) => x.field === field) }));
-  const answered = tiles.filter((t) => t.value != null).length;
+  const every = PREF_FIELDS.map(([field, label, fmt]) => ({ field, label, value: fmt(dp), src: sources[field] || null, sug: pend.filter((x) => x.field === field) }));
+  const answered = every.filter((t) => t.value != null).length;
+  const shown = compact ? every.filter((t) => t.value != null) : every;
+  const tiles = compact && !all ? shown.slice(0, 8) : shown;
+  const hidden = shown.length - tiles.length;
   const orphan = pend.filter((x) => !PREF_FIELDS.some((f) => f[0] === x.field));
   return (
     <View style={{ marginTop: 6, marginBottom: 12, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,0.09)', paddingTop: 14, paddingBottom: 12, paddingHorizontal: 16, overflow: 'hidden', boxShadow: '0px 18px 40px -30px rgba(15,30,54,0.8)' }}>
@@ -46,10 +50,16 @@ export function PrefsCard({ dp, sources, sugs, sub, onEdit, onDecided }: { dp: R
             ))}
           </View>
         ))}
+        {compact && !answered ? <Text style={{ fontFamily: w[600], fontSize: 13.12, lineHeight: 19, color: '#7F92B3' }}>No dispatch preferences yet — set them so loads match the way you run.</Text> : null}
         {orphan.map((x) => (
           <SugBox key={x.id} x={x} onDecided={onDecided} />
         ))}
       </View>
+      {hidden > 0 ? (
+        <Pressable accessibilityRole="button" onPress={() => setAll(true)} style={{ alignSelf: 'flex-start', marginTop: 8, paddingVertical: 4 }}>
+          <Text style={{ fontFamily: w[800], fontSize: 12.48, color: '#4DA8FF' }}>+{hidden} more</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
