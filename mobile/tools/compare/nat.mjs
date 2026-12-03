@@ -60,6 +60,21 @@ if (mode === 'auth') {
   await page.getByText('+ Post availability', { exact: true }).first().click(); await page.waitForTimeout(1500);
   await page.getByText('Post availability', { exact: true }).last().click(); await page.waitForTimeout(1500);
   await page.screenshot({ path: out('post-done') });
+} else if (mode === 'tripmap') {
+  // The trip map's hand-offs to My Loads (docs / POD / emergency), driven through trip-map.stub.tsx
+  await page.mouse.click(309, 745); await page.waitForTimeout(400);
+  const viaList = async (stub, n) => {
+    await page.getByText('Start your trip', { exact: false }).first().click(); await page.waitForTimeout(800);
+    await page.getByText('LoadBoot live map', { exact: false }).first().click(); await page.waitForTimeout(1500);
+    await page.getByText(stub, { exact: true }).click(); await page.waitForTimeout(3000);
+    await page.screenshot({ path: out(n) });
+  };
+  // from the Dashboard: the map closes and My Loads comes forward by itself
+  await page.getByText(/Open trip map|Start your trip|Continue trip/).last().click(); await page.waitForTimeout(1500);
+  await page.getByText('STUB-POD', { exact: true }).click(); await page.waitForTimeout(3500);
+  await page.screenshot({ path: out('tripmap-pod-from-dash') });
+  await viaList('STUB-DOCS', 'tripmap-docs');
+  await viaList('STUB-EMERGENCY', 'tripmap-emergency');
 } else if (mode === 'trips') {
   // My Loads: the list, a card with its tools open, the POD + rating panels, every sheet (web twin: steps5.mjs)
   const tall = async (n, h = 4200) => { await page.setViewportSize({ width: 360, height: h }); await page.waitForTimeout(700); await page.screenshot({ path: out(n) }); await page.setViewportSize({ width: 360, height: 780 }); await page.waitForTimeout(300); };

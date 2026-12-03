@@ -7,6 +7,7 @@ import { Alert } from 'react-native';
 import { useAuth } from './auth';
 import { rememberRole } from './portal';
 import { supabase } from './supabase';
+import { onTripIntent, tripIntent } from './trip-intent';
 
 export async function rpc<T = any>(name: string, args?: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase.rpc(name, args ?? {});
@@ -93,6 +94,8 @@ export function CarrierProvider({ children }: { children: ReactNode }) {
   const [online, setOnline] = useState<boolean | null>(null);
   const prefs = useRef<Record<string, any> | null>(null);
   const [attempt, setAttempt] = useState(0);
+  // the trip map asked for something on a trip's card: bring My Loads forward (the card does the rest)
+  useEffect(() => onTripIntent(() => { if (tripIntent()) setTab('trips'); }), []);
 
   useEffect(() => {
     let alive = true;

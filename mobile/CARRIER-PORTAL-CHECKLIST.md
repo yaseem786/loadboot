@@ -158,13 +158,17 @@ sheets. Native-only: the "Approved" card is compact and has a × (owner request)
   `lb_contact_channel()`). PDFs go through the phone's print sheet (expo-print).
   Checked ONLY in the browser preview with canned answers, both themes (`node nat.mjs trips`), against the web
   (`steps5.mjs`). NOT YET: a run on real staging / a phone (uploads, camera, print sheet, GPS check-ins, live
-  tracking need the dev build with expo-print / image-picker / document-picker); the trip map's own buttons
-  (upload POD, emergency, trip details) do not open these panels yet; live tracking never asks for the location
+  tracking need the dev build with expo-print / image-picker / document-picker); live tracking never asks for the location
   permission itself — it only runs where location is already allowed.
 - **Trip map** (trip-map.js, full screen): route, turn steps, 800 m auto check-in; "🚛 I am on my
   way", "🚛 Loaded — leaving pickup", "🚛 Done here — leaving stop", "✓ Mark delivered", "📄 Upload
   POD", "🧭 Google Maps", "📱 Other apps", "⛶ Full map", "▲ Re-center", "🗂 Trip details"; confirm
   gates; dock-proof capture; test drive for training accounts.
+  **Native (3 Dec 2026, later):** the map's hand-offs are wired like the web's `opts` (app.js :5860) through
+  `src/lib/trip-intent.ts` — 📄 (top) opens "Documents & tools" on the trip's card, ⚠️ opens the emergency popup,
+  "📄 Upload POD" (after delivery) opens the POD panel; the map closes, My Loads comes forward and scrolls to the card.
+  "⛶ Full map" / "🗂 Trip details" folds the bottom sheet. Checked in the browser preview through
+  `tools/compare/trip-map.stub.tsx` (`node nat.mjs tripmap off`); the real map screen itself only runs on a phone.
 
 ### 2.5 Fleet (`loadFleet` :6539)
 - Capacity line, compliance alerts, "🎯 Fleet plan — optimized" (assign-optimizer.js), fleet

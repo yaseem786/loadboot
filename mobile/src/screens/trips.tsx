@@ -5,7 +5,7 @@
 // Differences from the web, on purpose: "LoadBoot live map" opens the native trip map screen;
 // live tracking starts by itself only where the phone already allows location (it never asks here).
 import { router } from 'expo-router';
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ComponentRef } from 'react';
 import { Linking, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 
 import { CardHead, CpBtn, CpCard, Grad, money, RowS, RowT, StatusPill } from '@/components/cp';
@@ -13,6 +13,7 @@ import { toast } from '@/components/toast';
 import { TourTarget } from '@/components/tour';
 import { rpc, useCarrier } from '@/lib/carrier';
 import { ensureLive, errMsg, fmtT, hereNow, isActive, liveTrip, onLive, postLoc, stopLive, toggleLive, type Trip } from '@/lib/my-loads';
+import { clearTripIntent, onTripIntent, tripIntent, type TripIntent } from '@/lib/trip-intent';
 import { DetailSheet } from '@/screens/loads';
 import {
   Act, AssignSheet, CancelSheet, ClaimsPanel, ContactSheet, DeliveryDocsSheet, DispatchSheetSheet, DpackSheet, DwellPanel, EmergencySheet, Grid, HistorySheet, IssuePanel, PodPanel, RatePanel, RcSheet,
@@ -60,6 +61,27 @@ export default function Trips() {
     queueMicrotask(load);
   }, [load]);
 
+  // The trip map closed with a request (trip-intent.ts): read the list again — the map may have just
+  // delivered the trip — then open the emergency popup here, or hand docs / POD to the trip's card.
+  const intent = useSyncExternalStore(onTripIntent, tripIntent);
+  const [cardAsk, setCardAsk] = useState<TripIntent | null>(null);
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const listY = useRef(0);
+  useEffect(() => {
+    if (!intent) return;
+    let on = true;
+    load().then(() => on && setCardAsk(intent));
+    return () => {
+      on = false;
+    };
+  }, [intent, load]);
+  useEffect(() => {
+    if (!cardAsk || !rows) return;
+    const t = rows.find((r) => String(r.id) === cardAsk.id);
+    if (t && cardAsk.k === 'emergency') queueMicrotask(() => setPopup({ k: 'emergency', t }));
+    clearTripIntent(cardAsk);
+  }, [cardAsk, rows]);
+
   let doneSeen = 0;
   const close = () => setPopup(null);
   const pt = popup && 't' in popup ? popup.t : null;
@@ -67,6 +89,7 @@ export default function Trips() {
   return (
     <>
       <ScrollView
+        ref={scroll}
         style={{ flex: 1 }}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingTop: 16, paddingHorizontal: 14, paddingBottom: 24, gap: 14 }}
@@ -113,6 +136,7 @@ export default function Trips() {
                 </CpCard>
               </TourTarget>
             ) : (
+              <View onLayout={(e) => { listY.current = e.nativeEvent.layout.y; }}>
               <TourTarget id="trips-list">
                 <CpCard>
                   <CardHead title="My trips" sub={rows.length + ' total'} />
@@ -120,10 +144,12 @@ export default function Trips() {
                     // a finished trip after the first two is one slim row; "Details" opens the full card (:6285)
                     const done = !/planned|dispatched|in_transit/.test(String(t.status || ''));
                     const slim = done && ++doneSeen > 2;
-                    return <TripCard key={String(t.id)} t={t} slim={slim} first={i === 0} reload={load} open={setPopup} />;
+                    const ask = cardAsk && cardAsk.id === String(t.id) && cardAsk.k !== 'emergency' ? cardAsk : null;
+                    return <TripCard key={String(t.id)} t={t} slim={slim} first={i === 0} reload={load} open={setPopup} ask={ask} showAt={(y) => scroll.current?.scrollTo({ y: Math.max(0, listY.current + y - 12), animated: true })} />;
                   })}
                 </CpCard>
               </TourTarget>
+              </View>
             )}
           </>
         )}
@@ -225,7 +251,7 @@ const openMaps = (dest: string) => Linking.openURL('https://www.google.com/maps/
 
 type PanelKey = 'issue' | 'pod' | 'dwell' | 'claims' | 'reloads' | 'rate';
 
-function TripCard({ t, slim, first, reload, open }: { t: Trip; slim: boolean; first: boolean; reload: () => void; open: (p: Popup) => void }) {
+function TripCard({ t, slim, first, reload, open, ask, showAt }: { t: Trip; slim: boolean; first: boolean; reload: () => void; open: (p: Popup) => void; ask: TripIntent | null; showAt: (y: number) => void }) {
   const { p, x, dark } = useCp();
   const { go } = useCarrier();
   const [full, setFull] = useState(false);
@@ -236,6 +262,22 @@ function TripCard({ t, slim, first, reload, open }: { t: Trip; slim: boolean; fi
   const [share, setShare] = useState('');
   const [liveMsg, setLiveMsg] = useState('');
   const tracking = useSyncExternalStore(onLive, liveTrip) === String(t.id);
+  // asked by the trip map: open "Documents & tools" or the POD panel on this card and bring it into view
+  const cardY = useRef(0);
+  const toolsY = useRef(0);
+  const askN = ask ? ask.n : 0;
+  const askK = ask ? ask.k : null;
+  useEffect(() => {
+    if (!askN) return;
+    queueMicrotask(() => {
+      setFull(true);
+      if (askK === 'docs') setMore(true);
+      else setPanels((s) => new Set(s).add('pod'));
+    });
+    const id = setTimeout(() => showAt(cardY.current + toolsY.current), 250);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [askN]);
 
   const box = dark
     ? { borderWidth: 1, borderColor: '#22314e', borderRadius: 14, paddingVertical: 13, paddingHorizontal: 15, marginBottom: 10, backgroundColor: 'rgba(255,255,255,0.024)' }
@@ -340,7 +382,7 @@ function TripCard({ t, slim, first, reload, open }: { t: Trip; slim: boolean; fi
   const g = Number(t.rate || 0);
 
   return (
-    <View style={box}>
+    <View style={box} onLayout={(e) => { cardY.current = e.nativeEvent.layout.y; }}>
       {/* hero: route, rate, status, risk, countdown, the big map button */}
       <View style={{ borderRadius: 16, paddingTop: 15, paddingHorizontal: 16, paddingBottom: 14, overflow: 'hidden' }}>
         <Grad colors={dark ? ['#0b1220', '#13253f'] : p.hero} angle={dark ? 135 : 160} />
@@ -427,6 +469,7 @@ function TripCard({ t, slim, first, reload, open }: { t: Trip; slim: boolean; fi
         </Grid>
       </TourTarget>
 
+      <View onLayout={(e) => { toolsY.current = e.nativeEvent.layout.y; }} />
       <Grid style={{ marginTop: 4 }}>
         <Act full label={more ? '📁 Documents & tools ▴' : '📁 Documents & tools ▾'} onPress={() => setMore(!more)} />
       </Grid>

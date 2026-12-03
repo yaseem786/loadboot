@@ -8,8 +8,9 @@ How each native screen is checked against the web portal (used for part 1, 2 Dec
   measures pills, cards, buttons and the `--lbc-x-*` roles. `off` = light, `on` = dark.
 - `nat.mjs <auth|dash> <off|on>` — the same canned answers against the native app's browser
   preview (`CI=1 npx expo start --web --port 8081` in `mobile/`; restart it after every file
-  change; swap `src/app/trip-map.tsx` for a stub while it runs — MapLibre has no web build —
-  and put the real file back before committing). Screenshots go to `nat/`.
+  change; copy `tools/compare/trip-map.stub.tsx` over `src/app/trip-map.tsx` while it runs — MapLibre has
+  no web build — and put the real file back before committing; `node nat.mjs tripmap off` drives the stub's
+  docs / POD / emergency hand-offs to My Loads). Screenshots go to `nat/`.
 - Load Board: `STEPS=./steps3.mjs node web.mjs loads <off|on>` then `node nat.mjs loads <off|on>`
   (Requests tab, Available tab with filters open, the Details sheet).
 - Post your truck: `STEPS=./steps4.mjs node web.mjs post <off|on> '#tab/loads'` then `node nat.mjs post <off|on>`

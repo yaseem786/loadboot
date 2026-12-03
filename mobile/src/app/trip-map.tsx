@@ -13,6 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Badge, Button, T } from '@/components/ui';
 import { ENV } from '@/lib/env';
 import { supabase } from '@/lib/supabase';
+import { askTrip, type TripIntent } from '@/lib/trip-intent';
 import { beginTrip, endTrip, getActive, gpsRunning, markDelivered, simPosition, simRunning, startGps, startSim, stopSim, subscribe, syncWith, type Active, type Phase } from '@/lib/trip-task';
 import {
   boundsOf,
@@ -91,6 +92,14 @@ export default function TripMap() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [simAt, setSimAt] = useState<LngLat | null>(null);
+  // "⛶ Full map" folds the sheet down to one line; "🗂 Trip details" opens it again (trip-map.js :384)
+  const [collapsed, setCollapsed] = useState(false);
+  // docs / POD / emergency live on the trip's card in My Loads: close the map and open them there (app.js :5860)
+  const leave = (k: TripIntent['k']) => {
+    askTrip(String(id), k);
+    if (router.canGoBack()) router.back();
+    else router.replace('/');
+  };
 
   useEffect(() => {
     const see = (a: Active | null) => {
@@ -241,6 +250,7 @@ export default function TripMap() {
 
   const toGo = dot && target ? metres(dot, target) : null;
   const noPins = !!trip && !A && !B;
+  const delivered9 = phase === 'delivered' || phase === 'done' || trip?.status === 'delivered' || trip?.status === 'invoiced';
 
   const guard = async (job: () => Promise<void>) => {
     setBusy(true);
@@ -324,10 +334,19 @@ export default function TripMap() {
       <View style={[styles.top, { top: insets.top + space.sm }]}>
         <RoundBtn label="‹ Back" onPress={() => router.back()} />
         <View style={{ flexDirection: 'row', gap: space.sm }}>
+          {trip ? <RoundBtn label="📄" onPress={() => leave('docs')} /> : null}
           <RoundBtn label="Whole trip" onPress={showAll} />
           {me ? <RoundBtn label="Me" active={follow} onPress={() => setFollow(true)} /> : null}
         </View>
       </View>
+
+      {trip ? (
+        <View style={[styles.side, { top: insets.top + space.sm + 52 }]}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Report an emergency" onPress={() => leave('emergency')} style={[styles.haz, { backgroundColor: c.surface }]}>
+            <Text style={{ fontSize: 20 }}>⚠️</Text>
+          </Pressable>
+        </View>
+      ) : null}
 
       <View style={[styles.sheet, { backgroundColor: c.surface, borderColor: c.border, paddingBottom: insets.bottom + space.lg }]}>
         {missing ? (
@@ -339,11 +358,18 @@ export default function TripMap() {
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm }}>
               {phase ? <Badge label={PHASE[phase].badge} tone={PHASE[phase].tone} /> : <Badge label={st.label.toUpperCase()} tone={st.tone} />}
               {route ? (
-                <T v="small" tone="muted">
+                <T v="small" tone="muted" style={{ flex: 1 }} numberOfLines={1}>
                   {fmtMiles(route.km * 1000)} · {fmtMins(route.min)}
                 </T>
-              ) : null}
+              ) : (
+                <View style={{ flex: 1 }} />
+              )}
+              <Pressable accessibilityRole="button" hitSlop={10} onPress={() => setCollapsed(!collapsed)} style={[styles.fold, { borderColor: c.border2 }]}>
+                <Text style={{ fontFamily: font.bold, fontSize: 13, color: c.text }}>{collapsed ? '🗂  Trip details' : '⛶  Full map'}</Text>
+              </Pressable>
             </View>
+            {collapsed ? null : (
+              <>
             <View style={styles.row}>
               <Pin letter="A" color={brand.blue} />
               <T v="bodyBold" style={{ flex: 1 }} numberOfLines={2}>
@@ -404,11 +430,19 @@ export default function TripMap() {
                 {ENV.isProduction ? null : <Button title="Test drive (staging only)" kind="secondary" disabled={busy} onPress={() => start(true)} />}
               </>
             ) : null}
+            {delivered9 ? (
+              <>
+                <T v="small">Trip complete. Tap Upload POD to send the signed BOL/POD and get paid.</T>
+                <Button title="📄  Upload POD" kind="action" onPress={() => leave('pod')} />
+              </>
+            ) : null}
             {err ? (
               <T v="small" tone="danger">
                 {err}
               </T>
             ) : null}
+              </>
+            )}
           </>
         )}
       </View>
@@ -422,6 +456,9 @@ const styles = StyleSheet.create({
   roundBtn: { minHeight: 44, paddingHorizontal: space.lg, borderRadius: radius.pill, borderWidth: 1, alignItems: 'center', justifyContent: 'center', elevation: 3 },
   sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, borderWidth: 1, padding: space.lg, gap: space.md },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  side: { position: 'absolute', right: space.md },
+  haz: { width: 48, height: 48, borderRadius: 24, borderWidth: 1, borderColor: 'rgba(251,191,36,0.6)', alignItems: 'center', justifyContent: 'center', elevation: 3 },
+  fold: { minHeight: 36, paddingHorizontal: space.md, borderRadius: radius.pill, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   pin: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#FFFFFF' },
   pinText: { color: '#FFFFFF', fontFamily: font.extrabold, fontSize: 14 },
 });
