@@ -376,6 +376,13 @@ staging (2FA enroll/verify and the deletion request need a real login).
 ### 2.11 Ratings (`loadHealth` :3249)
 Tier banner, account health score, performance breakdown with fix buttons, "What to fix today",
 trust profile, approved brokers, ratings summary, "Submit plan of action →", strikes list.
+**Native: done (3 Dec 2026)** — `src/screens/ratings.tsx` (drawer → Ratings). Same twelve cards in the web's order, same
+words, same six reads (kept answers + placeholders + one fade-in; the page stands on `cc_account_health`, the rest drop out
+on error like the web). Owner look: Settings/Account cards with navy icon tiles, line icons for the web's emoji (new glyphs
+star, medal, chart, bolt, wrench, users, info), four equal tiles, the gauge centred above its text; breakdown areas open on
+tap. "Submit plan of action" keeps the context as `keepLocal('poa_ctx')` (the web's sessionStorage `lb:poa:ctx`) for 2.12.
+Checked: browser preview light + dark (`node nat.mjs rate <off|on>`, web twin `steps13.mjs`, data shapes read from STAGING
+for carrier-owner@lb.test in a rolled-back transaction). Not yet walked with a real staging login.
 
 ### 2.12 Account reinstatement (`loadReinstate` :2954)
 Deadline, conversation thread, "What we need from you" with file slots, description, "Submit

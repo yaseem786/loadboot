@@ -38,19 +38,24 @@ export function useAx() {
 export type Ax = ReturnType<typeof useAx>;
 
 /** .card + .sec-h (the one navy icon tile, title, optional pill) + .sec-s */
-export function ACard({ icon, title, sub, badge, danger, children, onLayout }: { icon: string; title: string; sub?: string; badge?: ReactNode; danger?: boolean; children?: ReactNode; onLayout?: (y: number) => void }) {
+export function ACard({ icon, title, sub, badge, danger, accent, line, children, onLayout }: { icon?: string; title?: string; sub?: string; badge?: ReactNode; danger?: boolean; /** a 4 px colour bar along the top (the web's border-top) */ accent?: string; /** a coloured edge instead of the plain hairline */ line?: string; children?: ReactNode; onLayout?: (y: number) => void }) {
   const a = useAx();
   return (
     <View
       onLayout={onLayout ? (e) => onLayout(e.nativeEvent.layout.y) : undefined}
-      style={{ marginTop: 13, padding: 17, borderRadius: 20, borderWidth: 1, borderColor: danger ? (a.dark ? 'rgba(224,48,74,0.3)' : '#FBD5DB') : a.line, overflow: 'hidden', boxShadow: a.shadow }}>
+      style={{ marginTop: 13, padding: 17, borderRadius: 20, borderWidth: 1, borderColor: line || (danger ? (a.dark ? 'rgba(224,48,74,0.3)' : '#FBD5DB') : a.line), overflow: 'hidden', boxShadow: a.shadow }}>
       <Grad colors={danger && !a.dark ? ['#FFFFFF', '#FFF8F8'] : a.card} />
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 11, marginBottom: 3 }}>
-        <GlyphTile name={icon} dark={a.dark} danger={danger} />
-        <Text style={{ flex: 1, fontFamily: w[800], fontSize: 16.96, lineHeight: 22, letterSpacing: -0.17, color: a.ink }}>{title}</Text>
-        {badge}
-      </View>
-      {sub ? <Text style={{ marginTop: 3, marginBottom: 13, fontFamily: w[400], fontSize: 12.48, lineHeight: 19.34, color: a.sub }}>{sub}</Text> : <View style={{ height: 6 }} />}
+      {accent ? <View style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 4, backgroundColor: accent }} /> : null}
+      {title ? (
+        <>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 11, marginBottom: 3 }}>
+            {icon ? <GlyphTile name={icon} dark={a.dark} danger={danger} /> : null}
+            <Text style={{ flex: 1, fontFamily: w[800], fontSize: 16.96, lineHeight: 22, letterSpacing: -0.17, color: a.ink }}>{title}</Text>
+            {badge}
+          </View>
+          {sub ? <Text style={{ marginTop: 3, marginBottom: 13, fontFamily: w[400], fontSize: 12.48, lineHeight: 19.34, color: a.sub }}>{sub}</Text> : <View style={{ height: 6 }} />}
+        </>
+      ) : null}
       {children}
     </View>
   );
