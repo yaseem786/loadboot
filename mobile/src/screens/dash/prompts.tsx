@@ -137,7 +137,7 @@ function Card({ icon, title, text, onClose, children }: { icon: ReactNode; title
         <Text style={{ fontFamily: w[400], fontSize: 12.8, lineHeight: 19.84, color: p.sub }}>{text}</Text>
       </View>
       {children}
-      <Text accessibilityRole="button" accessibilityLabel="Close" hitSlop={10} onPress={onClose} style={{ fontSize: 20.8, lineHeight: 20.8, color: x('ink3', '#94a3b8'), paddingHorizontal: 4 }}>
+      <Text accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={{ fontSize: 20.8, lineHeight: 20.8, color: x('ink3', '#94a3b8'), paddingHorizontal: 4 }}>
         ×
       </Text>
     </View>

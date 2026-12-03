@@ -126,12 +126,11 @@ export function CoiBanner({ openAvail }: { openAvail?: () => void }) {
       <Text
         accessibilityRole="button"
         accessibilityLabel="Dismiss"
-        hitSlop={10}
         onPress={() => {
           setGone(true);
           rpc('carrier_coi_trucks_banner_dismiss', { p_key: b.key }).catch(() => {});
         }}
-        style={{ position: 'absolute', top: 10, right: 12, fontSize: 20, lineHeight: 20, color: INK2 }}>
+        style={{ position: 'absolute', top: 4, right: 6, padding: 6, fontSize: 20, lineHeight: 20, color: INK2 }}>
         ✕
       </Text>
     </View>
