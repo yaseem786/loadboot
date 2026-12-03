@@ -265,6 +265,27 @@ sheets. Native-only: the "Approved" card is compact and has a × (owner request)
   problem").
 - W-9 wizard, 5 steps (w9-form.js). Dispatch Service Agreement, 18 clauses + typed signature
   (dispatch-agreement.js).
+- **Native state (3 Dec 2026 — `src/screens/documents.tsx`, `src/screens/documents/w9.tsx`, `agreement.tsx`,
+  `src/lib/documents.ts`, `src/components/doc-gates.tsx`):** the whole page is copied — NOA reminder, Scan to PDF
+  (camera pages → one PDF → share sheet), "What LoadBoot needs from you" (tone border, pill, Upload / Resubmit /
+  Change / Download / Sign / Start your W-9, the Uploaded → In review → Approved tracker, the rejection reason),
+  the factoring NOA requirement card, "Upload an extra document" (type list, required-format line, COI guide with
+  the copy-message button, "Who can open this", duplicate guard), "My uploads" (folded), the Submit sheet, the
+  FMCSA verify sheet (+ "Or upload authority letter"), the 5-step W-9 wizard (draft kept while the sheet is
+  closed, address suggestions, server errors send you back to the right step, printable executed W-9) and the
+  agreement (18 clauses, typed signature, printable executed copy). Every upload runs the web's gates: file-name
+  hint, AI pre-check, "Wrong slot?" (move / keep / cancel), "already APPROVED — replace?", "Instant check found a
+  problem" (fix first / upload anyway). The dashboard NOA banner now uses the same gates.
+  Checked: side by side with the web in the browser preview, light and dark (`node nat.mjs docs`, web twin
+  `steps9.mjs`); the 9 server functions + the `documents` columns read from the STAGING database and matched.
+  Not checked: real staging sign-in (live.mjs has no docs mode yet — needs the owner's password), and anything
+  that needs a phone — file picker, camera, Scan to PDF share sheet, print/share of W-9 and agreement, the real
+  AI pre-check and FMCSA calls. Those go on the owner's A-to-Z list.
+  Different from the web on purpose: (1) the web's Share-Target card ("share a file to LoadBoot") is a browser
+  PWA feature — not copied; (2) the status pill sits top right of each requirement, the button under the name;
+  (3) the tracker's "not yet" bar is light grey (the web means `#e2e8f0` but its theme variable paints it dark);
+  (4) in dark mode the W-9 / agreement forms are drawn dark (the web shows white cards); (5) line icons on every
+  button, no emoji.
 
 ### 2.8 Onboarding (`loadOnboarding` :9000) — six steps
 Company & authority (FMCSA verify) → Operation & equipment → Factoring & payment → Dispatch

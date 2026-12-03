@@ -161,37 +161,39 @@ function TripRow({ pt, reload }: { pt: Row; reload: () => void }) {
 export function EarningsHub() {
   const { p, x } = useCp();
   const [days, setDays] = useState(30);
-  const [st, setSt] = useState<{ d?: Row; err?: string }>({});
+  const [st, setSt] = useState<{ d?: Row; err?: string; k?: string }>({});
   const [model, setModel] = useState(false);
   const [round, setRound] = useState(0);
   const load = useCallback(() => setRound((n) => n + 1), []);
   useEffect(() => {
     let on = true;
-    setSt({});
+    const k = days + ':' + round;
     const from = new Date(Date.now() - days * 864e5).toISOString().slice(0, 10);
-    rpc<Row>('cc_carrier_earnings', { p_from: from, p_to: null }).then((d) => on && setSt({ d: d || {} }), (e) => on && setSt({ err: errOf(e, 'Could not load.') }));
+    rpc<Row>('cc_carrier_earnings', { p_from: from, p_to: null }).then((d) => on && setSt({ d: d || {}, k }), (e) => on && setSt({ err: errOf(e, 'Could not load.'), k }));
     return () => {
       on = false;
     };
   }, [days, round]);
 
-  if (st.err)
+  // an answer for an older range / round counts as still loading (the web blanks the card on every change)
+  const cur: { d?: Row; err?: string } = st.k === days + ':' + round ? st : {};
+  if (cur.err)
     return (
       <CpCard>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 12 }}>
           <Icon name="finance" size={15} color={p.ink} />
           <Text style={{ fontFamily: w[700], fontSize: 16, color: p.ink }}>Earnings</Text>
         </View>
-        <Muted>{st.err}</Muted>
+        <Muted>{cur.err}</Muted>
       </CpCard>
     );
-  if (!st.d)
+  if (!cur.d)
     return (
       <CpCard>
         <Muted>Loading earnings…</Muted>
       </CpCard>
     );
-  const t: Row = st.d.totals || {}, trips: Row[] = st.d.trips || [];
+  const t: Row = cur.d.totals || {}, trips: Row[] = cur.d.trips || [];
   const ok = x('ok', '#4ade80'), bad = x('danger', '#f87171');
   const kt = { minWidth: 90, flexBasis: 90 };
   return (

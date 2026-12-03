@@ -23,6 +23,9 @@ How each native screen is checked against the web portal (used for part 1, 2 Dec
   (the page, invite, invite-ready, manage access, driver documents, log service, ELD steps).
 - Finance: `STEPS=./steps8.mjs node web.mjs finance <off|on> '#finance'` then `node nat.mjs finance <off|on>`
   (six sections, an open trip statement, the cost model, the pay panel, the factoring packet).
+- Documents: `STEPS=./steps9.mjs node web.mjs docs <off|on> '#documents'` then `node nat.mjs docs <off|on>`
+  (the page, My uploads, the Submit sheet, W-9 steps 1–2, the agreement, the FMCSA sheet).
+  `NEST=1 node nat.mjs docs off` also lists any button inside a button (a web-only warning).
   `lib.mjs` holds the screenshot/CSS-dump helpers for new step files; `trim.py` / `cut.py` shrink tall screenshots for reading.
 - Real staging: `LB_PASS=… node live.mjs <finance|fleet|dash> <off|on>` signs in as `carrier-owner@lb.test` (or
   `LB_EMAIL`) and walks the native preview against the real staging server (requests relayed through curl,

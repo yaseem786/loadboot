@@ -32,6 +32,7 @@ export function IconHead({ icon, title, sub }: { icon?: string; title: string; s
 
 export function PayFlight({ reload }: { reload: () => void }) {
   const { x } = useCp();
+  const [now] = useState(() => Date.now()); // read once, so rendering stays pure
   const [st, setSt] = useState<{ trs?: Row[]; fb?: Row | null; owed?: Row[]; err?: string }>({});
   const [asked, setAsked] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState('');
@@ -81,7 +82,7 @@ export function PayFlight({ reload }: { reload: () => void }) {
   const owedTotal = owed.reduce((a, r) => a + (Number(r.amount) || 0), 0);
 
   const owedRow = (r: Row, i: number) => {
-    const age = r.due_since ? Math.max(0, Math.round((Date.now() - new Date(r.due_since).getTime()) / 86400000)) : null;
+    const age = r.due_since ? Math.max(0, Math.round((now - new Date(r.due_since).getTime()) / 86400000)) : null;
     const key = r.kind + ':' + r.ref_id;
     const chase = r.kind === 'claim' || r.kind === 'freight';
     return (
@@ -123,7 +124,7 @@ export function PayFlight({ reload }: { reload: () => void }) {
   };
 
   const row = (r: Row) => {
-    const dl = r.status === 'sent' && r.expected_by ? Math.ceil((new Date(r.expected_by).getTime() - Date.now()) / 86400000) : null;
+    const dl = r.status === 'sent' && r.expected_by ? Math.ceil((new Date(r.expected_by).getTime() - now) / 86400000) : null;
     const eta = dl == null ? '' : dl > 0 ? '🕐 landing in ~' + dl + ' day' + (dl > 1 ? 's' : '') + ' (by ' + dstr(r.expected_by) + ')' : '⚠ past the expected date — check your bank, then ✓ or dispute';
     const chip = route(r);
     return (
@@ -212,7 +213,7 @@ export function PayFlight({ reload }: { reload: () => void }) {
 
 export function CashCard({ rows }: { rows: Row[] }) {
   const { x } = useCp();
-  const now = Date.now();
+  const [now] = useState(() => Date.now());
   const sent = rows.filter((i) => i.status === 'sent');
   const sum = (l: Row[]) => l.reduce((a, i) => a + (Number(i.gross) || 0), 0);
   const overdue = sent.filter((i) => i.created_at && now - new Date(i.created_at).getTime() > 30 * 864e5);

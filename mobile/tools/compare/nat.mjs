@@ -5,9 +5,10 @@ const src = fs.readFileSync('./web.mjs', 'utf8');
 const REF = 'snslhvmkjusozgjelghi';
 // reuse the canned data block from web.mjs
 const block = src.slice(src.indexOf('const b64'), src.indexOf('const mode'));
-const { RPC, user, session } = await (new Function(block.replace(/const (RPC|user|session|b64|now|jwt|soon|day)/g, 'var $1') + '; return { RPC, user, session };'))();
+const { RPC, user, session, DOCS_REQS, DOCS_ROWS } = await (new Function(block.replace(/const (RPC|user|session|b64|now|jwt|soon|day|DOCS_REQS|DOCS_ROWS)/g, 'var $1') + '; return { RPC, user, session, DOCS_REQS, DOCS_ROWS };'))();
 const mode = process.argv[2] || 'auth'; const theme = process.argv[3] || 'off';
-if (mode === 'fleet') { RPC.cc_pocket_trucks = []; RPC.cc_pocket_drivers = []; } // no fleet yet: the Post button shows the "add your truck and driver first" gate
+if (mode === 'fleet') { RPC.cc_pocket_trucks = []; RPC.cc_pocket_drivers = []; }
+if (mode === 'docs') { RPC.cc_pocket_compliance = DOCS_REQS; RPC.cc_pocket_get_profile = { company: 'TRUCKING ENTERPRISE INC', legal_owner_name: 'Sam Carter' }; RPC.cc_carrier_agreement_signature = null; } // no fleet yet: the Post button shows the "add your truck and driver first" gate
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 360, height: 780 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
 const page = await ctx.newPage();
@@ -21,6 +22,7 @@ await page.route('**/*', async (route) => {
     const m = u.pathname.match(/\/rest\/v1\/rpc\/(.+)$/);
     if (m) return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify(m[1] in RPC ? RPC[m[1]] : null) });
     if (u.pathname.includes('/rest/v1/profiles')) return route.fulfill({ headers: cors, contentType: 'application/json', body: 'null' });
+    if (mode === 'docs' && u.pathname === '/rest/v1/documents') return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify(DOCS_ROWS) });
     return route.fulfill({ headers: cors, contentType: 'application/json', body: '[]' });
   }
   return route.continue();
@@ -112,6 +114,28 @@ if (mode === 'auth') {
   await tall('fin-paynow');
   await page.getByText('📦 Factoring packet', { exact: true }).first().click(); await page.waitForTimeout(1200);
   await tall('fin-packet', 1400);
+} else if (mode === 'docs') {
+  // Documents (web twin: steps9.mjs): the page, My uploads open, the Resubmit sheet, the W-9 wizard (1–2), the agreement, the FMCSA sheet
+  const tall = async (n, h = 7000) => { await page.setViewportSize({ width: 360, height: h }); await page.waitForTimeout(900); await page.screenshot({ path: out(n) }); await page.setViewportSize({ width: 360, height: 780 }); await page.waitForTimeout(300); };
+  page.on('dialog', (d) => d.accept());
+  if (process.env.NEST) console.log('NESTED', await page.evaluate(() => [...document.querySelectorAll('button button')].map((b) => b.parentElement.closest('button').textContent.slice(0, 80) + ' > ' + (b.getAttribute('aria-label') || b.textContent.slice(0, 40)))));
+  await page.mouse.click(309, 745); await page.waitForTimeout(400); // the dev-only error strip of the browser preview covers the bottom bar
+  await page.getByLabel('Menu').first().click(); await page.waitForTimeout(800);
+  await page.getByText('Documents', { exact: true }).last().click(); await page.waitForTimeout(5000);
+  await tall('docs');
+  await page.getByText('My uploads — review status').click(); await page.waitForTimeout(1500);
+  await tall('docs-uploads');
+  const x = async () => { await page.getByLabel('Close').last().click(); await page.waitForTimeout(600); };
+  await page.getByText('Resubmit', { exact: true }).first().click(); await page.waitForTimeout(1000);
+  await tall('docs-submit', 1800); await x();
+  await page.getByText('Start your W-9', { exact: true }).first().click(); await page.waitForTimeout(1000);
+  await tall('docs-w9-1', 1200);
+  await page.getByText('Me, personally').click(); await page.getByText('Continue', { exact: true }).click(); await page.waitForTimeout(700);
+  await tall('docs-w9-2', 1200); await x();
+  await page.getByText('Sign', { exact: true }).first().click(); await page.waitForTimeout(1000);
+  await tall('docs-agr', 1400); await x();
+  await page.getByText('Change', { exact: true }).first().click(); await page.waitForTimeout(1000);
+  await tall('docs-fmcsa', 1200); await x();
 } else if (mode === 'fleetpage') {
   // The Fleet page (web twin: steps7.mjs): the page, invite + its result, manage access, driver documents, log service
   const tall = async (n, h = 9000) => { await page.setViewportSize({ width: 360, height: h }); await page.waitForTimeout(900); await page.screenshot({ path: out(n) }); await page.setViewportSize({ width: 360, height: 780 }); await page.waitForTimeout(300); };

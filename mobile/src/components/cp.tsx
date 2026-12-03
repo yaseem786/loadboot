@@ -51,6 +51,12 @@ const IC: Record<string, string> = {
   zap: 'M13 2L3 14h9l-1 8 10-12h-9l1-8z',
   wallet: 'M3 7a2 2 0 012-2h12v4M3 7v10a2 2 0 002 2h14a2 2 0 002-2v-6a2 2 0 00-2-2H5a2 2 0 01-2-2M17 13h.01',
   ship: 'M4 7h16v13H4zM4 7l2-3h12l2 3M9.5 11h5',
+  camera: 'M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2zM12 17a4 4 0 100-8 4 4 0 000 8',
+  download: 'M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3',
+  copy: 'M9 9h11v11H9zM5 15H4a1 1 0 01-1-1V4a1 1 0 011-1h10a1 1 0 011 1v1',
+  pen: 'M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z',
+  scan: 'M3 7V5a2 2 0 012-2h2M17 3h2a2 2 0 012 2v2M21 17v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2M7 12h10',
+  file: 'M6 2h9l5 5v15H6zM14 2v6h6M9 13h6M9 17h4',
   handshake: 'M11 17l2 2a2 2 0 0 0 3-3l-4-4M14 14l2.5 2.5a2 2 0 0 0 3-3L15 9l-2-2-3 1-3-1-5 5 3 3 2-2 3 3',
 };
 
@@ -159,11 +165,13 @@ type BtnProps = {
   busy?: boolean;
   /** keep the label on one line: it shrinks a little before it would wrap (buttons that sit in a grid) */
   fit?: boolean;
+  /** a line icon before the label, in the label's colour (owner's ask: line icons, no coloured emoji) */
+  icon?: string;
   style?: StyleProp<ViewStyle>;
 };
 
 /** .cp-btn (blue gradient) / .cp-btn.ghost */
-export function CpBtn({ title, onPress, size = 'md', ghost, fill, shadow, disabled, busy, fit, style }: BtnProps) {
+export function CpBtn({ title, onPress, size = 'md', ghost, fill, shadow, disabled, busy, fit, icon, style }: BtnProps) {
   const { p } = useCp();
   const pad = size === 'lg' ? { paddingVertical: 14, paddingHorizontal: 14 } : size === 'sm' ? { paddingVertical: 8, paddingHorizontal: 13 } : { paddingVertical: 11, paddingHorizontal: 16 };
   const fs = size === 'lg' ? 16 : size === 'sm' ? 13.44 : 14.4;
@@ -183,7 +191,7 @@ export function CpBtn({ title, onPress, size = 'md', ghost, fill, shadow, disabl
         style,
       ]}>
       {ghost ? null : colors.length > 1 ? <Grad colors={colors} angle={135} /> : <View style={[StyleSheet.absoluteFill, { backgroundColor: colors[0] }]} />}
-      {busy ? <ActivityIndicator size="small" color={ghost ? p.ghostInk : '#FFFFFF'} /> : null}
+      {busy ? <ActivityIndicator size="small" color={ghost ? p.ghostInk : '#FFFFFF'} /> : icon ? <Icon name={icon} size={size === 'sm' ? 15 : 17} color={ghost ? p.ghostInk : '#FFFFFF'} sw={2} /> : null}
       <Text numberOfLines={fit ? 1 : undefined} adjustsFontSizeToFit={fit} minimumFontScale={0.8} style={{ fontFamily: w[700], fontSize: fs, textAlign: 'center', flexShrink: 1, color: ghost ? p.ghostInk : '#FFFFFF' }}>
         {title}
       </Text>

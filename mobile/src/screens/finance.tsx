@@ -11,7 +11,7 @@ import { useCallback, useEffect, useRef, useState, type ComponentRef, type React
 import { Linking, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 
 import { CpBtn, CpCard, Grad, Icon, money, RowS, RowT, StatusPill } from '@/components/cp';
-import { Field, Row as CpRow, Sheet } from '@/components/cpx';
+import { Field, Sheet } from '@/components/cpx';
 import { InlineForm, Item, Lbl, Muted, Note, RowBtn, Tag } from '@/components/cpk';
 import { alertToast, toast } from '@/components/toast';
 import { tourRefFor } from '@/components/tour';
@@ -19,7 +19,7 @@ import { useAuth } from '@/lib/auth';
 import { rpc, useCarrier } from '@/lib/carrier';
 import { dstr, errOf, openInvoicePdf, soft, takeFinanceSection, type Row } from '@/lib/finance';
 import { pickFile, type Picked } from '@/lib/my-loads';
-import { uploadDocument } from '@/screens/dash/noa-banner';
+import { uploadDocument } from '@/lib/documents';
 import { AcctExport, BooksBenefits, Expenses, FeesChart, FuelImport, Ifta, Payroll, QboCard, TaxCenter } from '@/screens/finance/books';
 import { EarningsHub } from '@/screens/finance/earnings';
 import { CashCard, IconHead, PayFlight, StatementCard, StatusCard } from '@/screens/finance/money-in';

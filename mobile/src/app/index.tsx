@@ -19,6 +19,7 @@ import { registerPush } from '@/lib/push';
 import { CarrierProvider, useCarrier } from '@/lib/carrier';
 import Account from '@/screens/account';
 import Dashboard from '@/screens/dashboard';
+import Documents from '@/screens/documents';
 import Finance from '@/screens/finance';
 import Loads from '@/screens/loads';
 import Today from '@/screens/today';
@@ -165,6 +166,7 @@ function Shell() {
   else if (tab === 'trips') page = <Trips />;
   else if (tab === 'fleet' && !drv) page = <Fleet />;
   else if (tab === 'finance' && !drv) page = <Finance />;
+  else if (tab === 'documents' && !drv) page = <Documents />;
   else if (tab === 'account') page = <Account />;
   else page = <Pending title={title} />;
 

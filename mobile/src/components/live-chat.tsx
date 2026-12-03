@@ -99,12 +99,15 @@ export function LiveChatTeaser({ tabBarHeight = 0 }: { tabBarHeight?: number }) 
   if (!teaser || open) return null;
   const off = tabBarHeight > 0 ? Math.max(18, Math.round(tabBarHeight) + 12) : 18;
   return (
-    <Pressable accessibilityRole="button" onPress={() => lcTeaserTap(false)} style={[s.teaser, { bottom: off + 68 }]}>
-      <Rich segs={teaser} style={f('400', 13, '#0f172a', { lineHeight: 19.5 })} />
+    // the close mark is a sibling of the tap area, not inside it (a button inside a button is invalid on the web)
+    <View style={[s.teaser, { bottom: off + 68 }]}>
+      <Pressable accessibilityRole="button" onPress={() => lcTeaserTap(false)}>
+        <Rich segs={teaser} style={f('400', 13, '#0f172a', { lineHeight: 19.5 })} />
+      </Pressable>
       <Text accessibilityRole="button" accessibilityLabel="Close" onPress={() => lcTeaserTap(true)} style={[f('400', 14, '#94a3b8'), { position: 'absolute', top: 6, right: 9 }]}>
         ✕
       </Text>
-    </Pressable>
+    </View>
   );
 }
 

@@ -175,3 +175,29 @@ export function geocodePlace(q: string) {
   placeCache.set(k, p);
   return p;
 }
+
+// ---- attachAddressSuggest (shared/addr-suggest.js :25): street addresses for a typed line, US only, up to 5.
+// The W-9 address step uses it; a pick fills the street and the "City, ST ZIP" tail.
+export type AddrHit = { street: string; tail: string; full: string };
+export async function addressSuggest(q: string): Promise<AddrHit[]> {
+  const t = String(q || '').trim();
+  if (t.length < 4 || !/[a-zA-Z]/.test(t)) return [];
+  try {
+    const r = await geoFetch(API + '?q=' + encodeURIComponent(t) + '&limit=6&lang=en&bbox=' + US_BBOX);
+    if (!r.ok) return [];
+    const d = await r.json();
+    const items: AddrHit[] = ((d && d.features) || [])
+      .filter((f: any) => f.properties && String(f.properties.countrycode || '').toUpperCase() === 'US')
+      .map((f: any) => {
+        const pr = f.properties;
+        const street = [pr.housenumber, pr.street || pr.name].filter(Boolean).join(' ');
+        const tail = [pr.city || pr.district, [abbr(pr.state), pr.postcode].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+        return { street, tail, full: [street, tail].filter(Boolean).join(', ') };
+      })
+      .filter((x: AddrHit) => x.street && /[a-zA-Z]/.test(x.street));
+    const seen = new Set<string>();
+    return items.filter((x) => (seen.has(x.full) ? false : (seen.add(x.full), true))).slice(0, 5);
+  } catch {
+    return []; // offline — silent, as on the web
+  }
+}

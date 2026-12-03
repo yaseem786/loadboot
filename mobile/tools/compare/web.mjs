@@ -134,8 +134,26 @@ const RPC = {
   cc_my_rating: { avg: 4.8, count: 12 },
   cc_carrier_rateable_trips: [{ trip_id: 'r1', broker: 'Summit Logistics', origin: 'Dallas, TX', destination: 'Atlanta, GA' }],
 };
+// ---- Documents (mode "docs"): every requirement state, and the documents table behind the tracker ----
+const DOCS_REQS = { carrier: 'TRUCKING ENTERPRISE INC', mandatory_ok: false, requirements: [
+  { name: 'Certificate of Insurance (COI)', doc_type: 'insurance', mandatory: true, status: 'rejected', note: null },
+  { name: 'Operating authority (MC/DOT)', doc_type: 'authority', mandatory: true, status: 'valid', expiry_date: day(20) },
+  { name: 'W-9', requirement_key: 'w9', doc_type: 'w9', mandatory: true, status: 'missing' },
+  { name: 'Dispatch Service Agreement', doc_type: 'dispatch_agreement', mandatory: true, status: 'missing' },
+  { name: 'Bank verification (voided check)', doc_type: 'bank_check', mandatory: true, status: 'valid' },
+  { name: 'MCS-150 (biennial update)', requirement_key: 'mcs150', mandatory: false, status: 'missing' },
+  { name: 'PHMSA Hazmat Registration', doc_type: 'hazmat_reg', mandatory: false, status: 'pending' },
+] };
+const DOCS_ROWS = [
+  { id: 'dc1', type: 'insurance', file_name: 'COI-2026.pdf', file_path: 'u/insurance/1-a-COI-2026.pdf', status: 'rejected', created_at: '2026-11-30T15:10:00Z', reviewed_at: '2026-12-01T09:40:00Z', review_note: 'Certificate holder reads your own company. It must read LoadBoot LLC, 30 N Gould St, Ste N, Sheridan, WY 82801.' },
+  { id: 'dc2', type: 'authority', file_name: 'MC-Certificate.pdf', file_path: 'u/authority/2-b-MC.pdf', status: 'approved', created_at: '2026-11-28T12:00:00Z', reviewed_at: '2026-11-29T10:00:00Z', review_note: null },
+  { id: 'dc3', type: 'bank_check', file_name: 'voided-check.jpg', file_path: 'u/bank_check/3-c-v.jpg', status: 'approved', created_at: '2026-11-27T12:00:00Z', reviewed_at: '2026-11-27T18:00:00Z', review_note: null },
+  { id: 'dc4', type: 'hazmat_reg', file_name: 'PHMSA-2026.pdf', file_path: 'u/hazmat_reg/4-d-p.pdf', status: 'pending', created_at: '2026-12-02T12:00:00Z', reviewed_at: null, review_note: null },
+  { id: 'dc5', type: 'other', file_name: 'lease-agreement.pdf', file_path: 'u/other/5-e-l.pdf', status: 'pending', created_at: '2026-12-02T08:00:00Z', reviewed_at: null, review_note: null },
+];
 const mode = process.argv[2] || 'auth';
 const theme = process.argv[3] || 'off';
+if (mode === 'docs') { RPC.cc_pocket_compliance = DOCS_REQS; RPC.cc_pocket_get_profile = { company: 'TRUCKING ENTERPRISE INC', legal_owner_name: 'Sam Carter' }; RPC.cc_carrier_agreement_signature = null; }
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 360, height: 780 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
 const page = await ctx.newPage();
@@ -155,6 +173,7 @@ await page.route('**/*', async (route) => {
     if (u.pathname.startsWith('/auth/v1/factors') ) return route.fulfill({ headers: cors, contentType: 'application/json', body: '[]' });
     const m = u.pathname.match(/\/rest\/v1\/rpc\/(.+)$/);
     if (m) { seen.add(m[1]); return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify(m[1] in RPC ? RPC[m[1]] : null) }); }
+    if (mode === 'docs' && u.pathname === '/rest/v1/documents') return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify(DOCS_ROWS) });
     return route.fulfill({ headers: cors, contentType: 'application/json', body: '[]' });
   }
   if (u.hostname.includes('fonts.g')) return route.continue().catch(() => route.abort());
