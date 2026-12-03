@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { Alert, Linking, Pressable, RefreshControl, ScrollView, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { CpBtn, CpCard, Grad, Icon, money, Pill, RowS, RowT } from '@/components/cp';
+import { tourRefFor } from '@/components/tour';
 import { Chip, Field, KV, Row, Select, Sheet } from '@/components/cpx';
 import { toast } from '@/components/toast';
 import { AvailabilityCard } from '@/screens/dash/availability';
@@ -261,7 +262,7 @@ export default function Loads() {
               onReactivate={() => { const pz = data.postings.find((r) => r.status === 'paused'); if (pz) openPostingForm(pz); else openPostingForm(null, 'empty'); }} />
             <TruckCard postings={data.postings} reload={reload} />
             {data.rows.length ? (
-              <CpCard style={{ marginBottom: 12, paddingVertical: 10, paddingHorizontal: 14 }}>
+              <CpCard tour="loads-filters" style={{ marginBottom: 12, paddingVertical: 10, paddingHorizontal: 14 }}>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
                   <GhostSm onPress={() => setFOpen(!fOpen)}>
                     {fOpen ? '⚙ Filters ▴' : '⚙ Filters ▾'}
@@ -309,7 +310,7 @@ export default function Loads() {
               </CpCard>
             ) : null}
             {!data.rows.length ? (
-              <CpCard style={{ alignItems: 'center', paddingVertical: 34, paddingHorizontal: 22 }}>
+              <CpCard tour="loads-empty" style={{ alignItems: 'center', paddingVertical: 34, paddingHorizontal: 22 }}>
                 <Text style={{ fontSize: 46, lineHeight: 52 }}>🛰</Text>
                 <RowT style={{ fontSize: 18.4, marginTop: 12, marginBottom: 6, textAlign: 'center' }}>Your dispatcher is out hunting freight for you</RowT>
                 <Text style={{ fontFamily: w[400], fontSize: 12.8, lineHeight: 21.76, color: p.ink2, textAlign: 'center' }}>
@@ -323,7 +324,7 @@ export default function Loads() {
                 <RowS style={{ marginTop: 14, textAlign: 'center' }}>⬆ Post your truck above — matching loads auto-alert you, and your dispatcher sees exactly where you free up next.</RowS>
               </CpCard>
             ) : (
-              <View style={{ gap: 14 }}>
+              <View ref={tourRefFor('loads-list')} collapsable={false} style={{ gap: 14 }}>
                 {shown.map((l) => (
                   <LoadCard key={String(l.id)} l={l} dp={data.dp} onGone={() => setData((cur) => (cur ? { ...cur, rows: cur.rows.filter((r) => r.id !== l.id) } : cur))} fav={favs.has(String(l.id))} onFav={() => toggleFav(String(l.id))} asked={asked[String(l.id)]}
                     onBook={() => onBook(l)} onCounter={() => onCounter(l)} onDetail={() => setSheet({ k: 'detail', id: String(l.id) })} />
@@ -429,7 +430,7 @@ function TruckCard({ postings, reload }: { postings: any[]; reload: () => void }
     setBusy('');
   };
   return (
-    <CpCard style={{ marginBottom: 12 }}>
+    <CpCard tour="loads-post" style={{ marginBottom: 12 }}>
       <View style={{ gap: 10 }}>
         <View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>

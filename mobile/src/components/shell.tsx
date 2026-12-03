@@ -2,11 +2,13 @@
 // button. A native copy of the shell in app/carrier/app.js (:2641–2812) at phone width.
 import * as Haptics from 'expo-haptics';
 import { useEffect, useState, type ReactNode } from 'react';
-import { Alert, Animated, Easing, Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Animated, Easing, Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { toast } from '@/components/toast';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
 import { Grad, Icon, money } from '@/components/cp';
+import { tourRefFor } from '@/components/tour';
 import { WaSupport } from '@/components/wa-support';
 import { useAuth } from '@/lib/auth';
 import { rpc, useCarrier } from '@/lib/carrier';
@@ -40,6 +42,7 @@ export function TopBar({ onMenu, above = 0 }: { onMenu: () => void; above?: numb
             <Path d={dark ? 'M12 17a5 5 0 100-10 5 5 0 000 10zM12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4' : 'M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z'} fill={dark ? 'none' : 'rgba(245,158,11,0.18)'} />
           </Svg>
         </TopBtn>
+        <View ref={tourRefFor('top-bell')} collapsable={false}>
         <TopBtn label="Notifications" onPress={() => go('notifications')}>
           <Icon name="bell" size={20} color={p.iconBtnInk} sw={2} />
           {unread > 0 ? (
@@ -48,6 +51,7 @@ export function TopBar({ onMenu, above = 0 }: { onMenu: () => void; above?: numb
             </View>
           ) : null}
         </TopBtn>
+        </View>
       </View>
     </View>
   );
@@ -79,6 +83,7 @@ export function BottomBar({ onPost }: { onPost: () => void }) {
     return (
       <Pressable
         key={id}
+        ref={id === 'notifications' || id === 'safety' ? tourRefFor('tabbar-' + id) : undefined}
         onPress={() => go(id)}
         accessibilityRole="tab"
         accessibilityState={{ selected: on }}
@@ -111,7 +116,7 @@ export function BottomBar({ onPost }: { onPost: () => void }) {
         accessibilityRole="button"
         accessibilityLabel="Post your truck availability"
         style={({ pressed }) => [s.tab, pressed && { transform: [{ scale: 0.94 }] }]}>
-        <View style={[s.fab, { borderColor: p.tabRing }]}>
+        <View ref={tourRefFor('tabbar-fab')} collapsable={false} style={[s.fab, { borderColor: p.tabRing }]}>
           <Grad colors={['#3AA0FF', '#0883F7', '#0568CD']} stops={[0, 0.48, 1]} />
           <View>
             <Icon name="plus" size={24} color="#FFFFFF" />
@@ -247,7 +252,7 @@ export function Drawer({ open, onClose }: { open: boolean; onClose: () => void }
 
 // Pages that have not been copied into the native app yet. This goes away tab by tab.
 export function notYet(what: string) {
-  Alert.alert(what, 'This part is still being moved into the new app. For now, please use it at loadboot.com/app in your browser.');
+  toast('This part is still being moved into the new app. For now, please use it at loadboot.com/app in your browser.', 'action', what);
 }
 
 const s = StyleSheet.create({

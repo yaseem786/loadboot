@@ -17,6 +17,13 @@ invite / "Join now" (0.9), customizable bottom-bar shortcuts (Settings), the Wha
 sheets of the boot order. Added 3 Dec 2026: WhatsApp button + live chat in the top bar, guided tour + "?"
 (only `content` and `dash-kpis` targets registered — the id list is `TOUR_TARGETS` in `src/lib/tour-content.ts`),
 demo/training strip, toasts (`toast()` exists; most screens still call `Alert.alert`).
+Later on 3 Dec (night): the tour targets that exist on built screens are registered — `dash-setup`, `loads-list`,
+`loads-empty`, `loads-filters`, `loads-post`, `avail`, `tabbar-fab`, `top-bell`, `tabbar-notifications`, `tabbar-safety`,
+`today` (`tourRefFor(id)` / `<CpCard tour="…">`; walk it with `node nat.mjs tour off`). Still missing because their
+screens are not built: `docs-list`, `fin-summary`, `disp-hero`, `fleet-list`, and the drawer's `nav-*`. Error and notice
+alerts on the dashboard, NOA banner, prompts and the Online switch are toasts now; the `Alert.alert` calls that remain are
+real yes/no questions (trip map, delete a posting, replace an approved document) and the launch page. The chat teaser no
+longer draws over the "?" help panel.
 Owner decisions for the native shell (3 Dec 2026) — these differ from the web ON PURPOSE, do not "fix" them back:
 top bar = WhatsApp, theme, bell only (no avatar menu — Account / Documents / Sign out are in the drawer; no
 Online/Offline pill or Compliant chip); live chat opens from the "?" help menu, not from its own button; money

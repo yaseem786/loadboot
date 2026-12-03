@@ -27,7 +27,7 @@ await page.route('**/*', async (route) => {
 page.on('pageerror', (e) => console.log('PAGEERR', e.message.slice(0, 300)));
 page.on('console', (m) => { if (m.type() === 'error') console.log('ERR', m.text().slice(0, 300)); });
 await page.addInitScript(({ key, session, mode, theme }) => {
-  try { localStorage.setItem('lb_theme', theme); localStorage.setItem('lb_tour.carrier.v1', JSON.stringify({ status: 'done' })); if (mode !== 'auth') localStorage.setItem(key, JSON.stringify(session)); if (mode === 'auth') localStorage.setItem('lb_last_portal', 'carrier'); } catch (_) {}
+  try { localStorage.setItem('lb_theme', theme); if (mode !== 'tour') localStorage.setItem('lb_tour.carrier.v1', JSON.stringify({ status: 'done' })); if (mode !== 'auth') localStorage.setItem(key, JSON.stringify(session)); if (mode === 'auth') localStorage.setItem('lb_last_portal', 'carrier'); } catch (_) {}
 }, { key: 'sb-' + REF + '-auth-token', session, mode, theme });
 await page.goto('http://localhost:8081/', { waitUntil: 'load', timeout: 180000 });
 await page.waitForTimeout(mode === 'auth' ? 6000 : 7000);
@@ -60,6 +60,15 @@ if (mode === 'auth') {
   await page.getByText('+ Post availability', { exact: true }).first().click(); await page.waitForTimeout(1500);
   await page.getByText('Post availability', { exact: true }).last().click(); await page.waitForTimeout(1500);
   await page.screenshot({ path: out('post-done') });
+} else if (mode === 'tour') {
+  // the guided tour from its first card to the last: one screenshot per stop (which target lit up)
+  await page.getByText('Show me around').click(); await page.waitForTimeout(2500);
+  for (let i = 1; i <= 14; i++) {
+    await page.screenshot({ path: out('tour-' + String(i).padStart(2, '0')) });
+    const nx = page.getByText('Next', { exact: true });
+    if (!(await nx.count())) break;
+    await nx.last().click(); await page.waitForTimeout(4200);
+  }
 } else if (mode === 'radius') {
   // Load Board radius search: "within N mi of <place>" on the origin
   await page.mouse.click(309, 745); await page.waitForTimeout(400);

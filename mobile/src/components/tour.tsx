@@ -66,6 +66,31 @@ export function useTourTarget(id: string, reveal?: () => void) {
   return ref;
 }
 
+/**
+ * The same registration as a ref callback, for places a hook cannot go (a list item, a card prop):
+ * <Pressable ref={tourRefFor('tabbar-safety')}>. One mounted view per id.
+ */
+const refCbs = new Map<string, (n: ViewNode | null) => void>();
+export function tourRefFor(id: string) {
+  let cb = refCbs.get(id);
+  if (!cb) {
+    const e: Entry = { ref: { current: null } };
+    cb = (n) => {
+      e.ref.current = n;
+      let set = registry.get(id);
+      if (n) {
+        if (!set) registry.set(id, (set = new Set()));
+        set.add(e);
+      } else if (set) {
+        set.delete(e);
+        if (!set.size) registry.delete(id);
+      }
+    };
+    refCbs.set(id, cb);
+  }
+  return cb;
+}
+
 /** A plain View registered as a tour target. */
 export function TourTarget({ id, reveal, style, children }: { id: string; reveal?: () => void; style?: StyleProp<ViewStyle>; children?: ReactNode }) {
   const ref = useTourTarget(id, reveal);

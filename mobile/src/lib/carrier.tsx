@@ -2,7 +2,7 @@
 // numbers the shell shows everywhere. A native copy of the top of appView() in
 // app/carrier/app.js (:2576) — same server calls, same decisions.
 import { createContext, use, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Alert } from 'react-native';
+import { alertToast } from '@/components/toast';
 
 import { useAuth } from './auth';
 import { rememberRole } from './portal';
@@ -180,7 +180,7 @@ export function CarrierProvider({ children }: { children: ReactNode }) {
       prefs.current = { ...dp, available: next };
       setOnline(next);
     } catch (e) {
-      Alert.alert('', (e as Error)?.message || 'Could not update availability.');
+      alertToast((e as Error)?.message || 'Could not update availability.');
     }
   }, []);
 

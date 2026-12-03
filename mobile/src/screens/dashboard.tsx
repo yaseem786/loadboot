@@ -7,7 +7,8 @@ import * as Location from 'expo-location';
 import { router } from 'expo-router';
 import * as StoreReview from 'expo-store-review';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { alertToast } from '@/components/toast';
 import Svg, { Circle, Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { BoxSvg, CardHead, CpBtn, CpCard, Grad, Icon, money, Pill, RowS, RowT, StatusPill } from '@/components/cp';
@@ -332,7 +333,7 @@ function Body({ d: all, reload }: { d: Data; reload: () => unknown }) {
       if (!r || r.error) throw new Error((r && (r.message || r.error)) || 'failed');
       setSugs((rows) => rows.map((v) => (v.id === s.id ? { ...v, status: ok ? 'accepted' : 'rejected' } : v)));
     } catch (e) {
-      Alert.alert('Not saved', (e as Error)?.message || 'Could not save.');
+      alertToast((e as Error)?.message || 'Could not save.');
     }
   };
 
@@ -411,7 +412,7 @@ function Body({ d: all, reload }: { d: Data; reload: () => unknown }) {
       </CpCard>
 
       {gaps.length ? (
-        <CpCard>
+        <CpCard tour="dash-setup">
           <CardHead title="Complete your setup" sub={acct.onboarding_complete ? 'Almost there' : 'Action needed'} />
           {gaps.map((g, i) => {
             const t = toneOf(g.tone);
@@ -490,7 +491,7 @@ function Body({ d: all, reload }: { d: Data; reload: () => unknown }) {
                       onPress={() =>
                         markRead(n.id).then(
                           () => setReadIds((v) => [...v, n.id]),
-                          (e: Error) => Alert.alert('Not marked', e?.message || 'Could not mark read — check connection.'),
+                          (e: Error) => alertToast(e?.message || 'Could not mark read — check connection.'),
                         )
                       }
                     />
@@ -747,7 +748,7 @@ function RateCard({ r }: { r: any }) {
   if (gone) return null;
   const key = 'lb:rated:' + r.trip_id;
   const send = async () => {
-    if (!stars) return Alert.alert('Pick a rating', 'Tap the stars first — 1 to 5.');
+    if (!stars) return alertToast('Tap the stars first — 1 to 5.');
     setBusy(true);
     try {
       await rpc('cc_rate_counterparty', { p_trip: r.trip_id, p_stars: stars, p_comment: comment.trim() || null });
@@ -757,7 +758,7 @@ function RateCard({ r }: { r: any }) {
       setTimeout(() => setGone(true), 3500);
     } catch (e) {
       setBusy(false);
-      Alert.alert('Rating failed', (e as Error)?.message || 'Could not submit.');
+      alertToast((e as Error)?.message || 'Could not submit.');
     }
   };
   return (

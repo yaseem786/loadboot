@@ -10,7 +10,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Location from 'expo-location';
 import * as Notifications from 'expo-notifications';
 import { useEffect, useState, type ReactNode } from 'react';
-import { Alert, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
+import { alertToast } from '@/components/toast';
 import Svg, { Path } from 'react-native-svg';
 
 import { CpBtn, Grad, Icon } from '@/components/cp';
@@ -63,7 +64,7 @@ export function Prompts() {
       if (!pm.granted) throw new Error('Notification permission was not granted.');
       setPush('none');
     } catch (e) {
-      Alert.alert('', (e as Error)?.message || 'Could not enable.');
+      alertToast((e as Error)?.message || 'Could not enable.');
     }
     setPushBusy(false);
   };

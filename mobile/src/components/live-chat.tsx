@@ -715,7 +715,7 @@ const s = StyleSheet.create({
   dock: { width: 38, height: 38, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' },
   badge: { position: 'absolute', top: -3, right: -3, minWidth: 20, height: 20, borderRadius: 10, backgroundColor: '#FC5305', paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center', boxShadow: '0px 0px 0px 2px #fff' },
   badgeDocked: { top: -6, right: -6, minWidth: 18, height: 18 },
-  teaser: { position: 'absolute', right: 18, maxWidth: 260, backgroundColor: '#fff', borderWidth: 1, borderColor: '#e6edf5', borderRadius: 16, borderBottomRightRadius: 6, paddingVertical: 13, paddingHorizontal: 15, boxShadow: '0px 16px 50px rgba(2,6,23,0.25)', zIndex: 999 },
+  teaser: { position: 'absolute', right: 18, maxWidth: 260, backgroundColor: '#fff', borderWidth: 1, borderColor: '#e6edf5', borderRadius: 16, borderBottomRightRadius: 6, paddingVertical: 13, paddingHorizontal: 15, boxShadow: '0px 16px 50px rgba(2,6,23,0.25)' },
 
   head: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingBottom: 14, overflow: 'hidden', backgroundColor: '#10223B' },
   headLine: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 1, overflow: 'hidden' },

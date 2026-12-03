@@ -9,11 +9,12 @@
 //                                                                              (shared/storage.js :25)
 //   carrierUploadDocument()   → insert into table `documents`                 (shared/api.js :1212)
 // Web → native: <input type=file accept=".pdf"> → expo-document-picker; FileReader → expo-file-system;
-// confirm() → Alert; lbToast() → Alert; openModal() → Sheet.
+// confirm() → Alert; lbToast() → toast(); openModal() → Sheet.
 import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, Text, View } from 'react-native';
+import { toast } from '@/components/toast';
 
 import { CpBtn, Icon, RowS } from '@/components/cp';
 import { Sheet } from '@/components/cpx';
@@ -197,8 +198,8 @@ export function NoaBanner() {
   const precheckGate = (v: Verdict): Promise<boolean> =>
     new Promise((resolve) => {
       if (!v || v.verdict !== 'reject') {
-        if (v && v.verdict === 'warning' && v.summary) Alert.alert('⚠ Heads up — check this', v.summary);
-        if (v && v.verdict === 'unchecked') Alert.alert('Uploading', 'Instant check unavailable right now — your document still goes to our team for review.');
+        if (v && v.verdict === 'warning' && v.summary) toast(v.summary, 'action', '⚠ Heads up — check this');
+        if (v && v.verdict === 'unchecked') toast('Instant check unavailable right now — your document still goes to our team for review.', 'info', 'Uploading');
         return resolve(true);
       }
       setGate({

@@ -8,6 +8,7 @@ import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native'
 import Svg, { Path } from 'react-native-svg';
 
 import { CardHead, CpBtn, CpCard, Grad, RowS, RowT } from '@/components/cp';
+import { tourRefFor } from '@/components/tour';
 import { rpc, useCarrier } from '@/lib/carrier';
 import { useCp, w } from '@/theme/cp';
 
@@ -110,7 +111,7 @@ function Body({ trips }: { trips: TodayTrip[] }) {
   return (
     <>
       {/* .dm-hero */}
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginTop: 2, marginBottom: 12 }}>
+      <View ref={tourRefFor('today')} collapsable={false} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginTop: 2, marginBottom: 12 }}>
         <View style={{ flexShrink: 1 }}>
           <Text style={{ fontFamily: w[800], fontSize: 20, lineHeight: 31, color: p.ink }}>{'Hi ' + ((ctx.fleet_driver && ctx.fleet_driver.name) || '').split(' ')[0]}</Text>
           <RowS>{'Driving for ' + carrier}</RowS>

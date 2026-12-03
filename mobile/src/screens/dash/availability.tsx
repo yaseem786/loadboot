@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 
 import { CpBtn, RowS, RowT } from '@/components/cp';
+import { tourRefFor } from '@/components/tour';
 import { toast } from '@/components/toast';
 import { notYet } from '@/components/shell';
 import { onPosted } from '@/lib/post-truck';
@@ -148,6 +149,8 @@ export function AvailabilityCard({ variant = 'dashboard', status, onPost, onReac
 
   return (
     <View
+      ref={tourRefFor('avail')}
+      collapsable={false}
       style={[
         { borderRadius: 18, borderWidth: 1, borderColor: p.line, borderLeftWidth: 4, borderLeftColor: tone.c, backgroundColor: tone.bg, padding: 18, overflow: 'hidden' },
         variant === 'board' ? { marginBottom: 12 } : null,
