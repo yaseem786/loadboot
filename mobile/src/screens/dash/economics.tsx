@@ -21,7 +21,7 @@ const RT: [value: string, label: string, sub: string][] = [
 
 /** `reloadKey`: change it (e.g. on pull-to-refresh) to ask the server again, like the web's loadDashboard() does */
 export function BreakevenCard({ reloadKey }: { reloadKey?: unknown }) {
-  const { x } = useCp();
+  const { x, dark } = useCp();
   // undefined = not answered yet / the first read failed → nothing is drawn (the web empties its host)
   const [data, setData] = useState<any>(undefined);
   const [editing, setEditing] = useState(false);
@@ -130,7 +130,7 @@ export function BreakevenCard({ reloadKey }: { reloadKey?: unknown }) {
 
   const pick = async (v: string) => {
     const prev = d.round_trip_pref;
-    setData({ ...d, round_trip_pref: v });
+    setData((cur: any) => (cur ? { ...cur, round_trip_pref: v } : cur));
     try {
       await rpc('cc_set_cost_and_lanes', { p_weekly_cost: null, p_includes_pay: null, p_round_trip: v });
     } catch {
@@ -197,9 +197,15 @@ export function BreakevenCard({ reloadKey }: { reloadKey?: unknown }) {
                 accessibilityRole="button"
                 accessibilityState={{ selected: on }}
                 accessibilityHint={sub}
+                hitSlop={6}
                 onPress={() => pick(v)}
-                style={{ backgroundColor: on ? 'rgba(8,131,247,0.18)' : 'transparent', borderWidth: 1, borderColor: on ? 'rgba(8,131,247,0.55)' : 'rgba(255,255,255,0.16)', borderRadius: 999, paddingVertical: 6, paddingHorizontal: 13 }}>
-                <Text style={{ fontFamily: w[700], fontSize: 12.8, lineHeight: 19.8, color: on ? link : ink3 }}>{(on ? '✓ ' : '') + label}</Text>
+                style={({ pressed }) => ({
+                  minHeight: 40, justifyContent: 'center', borderRadius: 999, paddingVertical: 8, paddingHorizontal: 15, borderWidth: 1.5,
+                  backgroundColor: on ? '#0883F7' : pressed ? 'rgba(8,131,247,0.14)' : dark ? 'rgba(255,255,255,0.05)' : '#FFFFFF',
+                  borderColor: on ? '#0883F7' : dark ? 'rgba(255,255,255,0.18)' : '#CBD5E1',
+                  boxShadow: on ? '0px 8px 18px -10px rgba(8,131,247,0.9)' : undefined,
+                })}>
+                <Text style={{ fontFamily: w[700], fontSize: 13, lineHeight: 19.8, color: on ? '#FFFFFF' : dark ? '#C7D3E6' : '#334155' }}>{(on ? '✓ ' : '') + label}</Text>
               </Pressable>
             );
           })}

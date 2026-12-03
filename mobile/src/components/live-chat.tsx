@@ -77,6 +77,18 @@ export function LiveChatLauncher({ style, color = '#8ec5ff' }: { style?: StylePr
   );
 }
 
+/** Starts the chat engine and holds the panel, with no button of its own — the chat opens from the "?" help menu. */
+export function LiveChatHost() {
+  const { session } = useAuth();
+  const uid = session?.user.id ?? null;
+  const st = useLiveChat();
+  useEffect(() => {
+    mountLiveChat(uid);
+  }, [uid]);
+  if (!st.ready || st.fatal) return null;
+  return <LiveChatPanel />;
+}
+
 /**
  * #lbc-teaser (:639) — the small bubble that appears once per run of the app, 5 s after the engine
  * starts, and leaves after 25 s. Place it once at the root of the shell (it positions itself bottom

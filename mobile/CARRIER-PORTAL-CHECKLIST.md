@@ -17,6 +17,11 @@ invite / "Join now" (0.9), customizable bottom-bar shortcuts (Settings), the Wha
 sheets of the boot order. Added 3 Dec 2026: WhatsApp button + live chat in the top bar, guided tour + "?"
 (only `content` and `dash-kpis` targets registered — the id list is `TOUR_TARGETS` in `src/lib/tour-content.ts`),
 demo/training strip, toasts (`toast()` exists; most screens still call `Alert.alert`).
+Owner decisions for the native shell (3 Dec 2026) — these differ from the web ON PURPOSE, do not "fix" them back:
+top bar = WhatsApp, theme, bell only (no avatar menu — Account / Documents / Sign out are in the drawer; no
+Online/Offline pill or Compliant chip); live chat opens from the "?" help menu, not from its own button; money
+banners (fees due, owed by brokers) get no ×; the Approved card, the COI banner and the availability buttons have a
+native "premium" look (same words and rules as the web).
 
 ## 0. Before the portal (in order of what a person sees)
 

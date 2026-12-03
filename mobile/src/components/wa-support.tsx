@@ -47,7 +47,7 @@ export function WaSupport() {
       accessibilityHint={'WhatsApp · LoadBoot support' + (wa.display ? ' · ' + wa.display : '')}
       style={({ pressed }) => [s.btn, pressed && { backgroundColor: 'rgba(37,211,102,0.28)' }]}>
       {({ pressed }) => (
-        <Svg width={20} height={20} viewBox="0 0 24 24" fill={pressed ? '#FFFFFF' : '#25D366'}>
+        <Svg width={21} height={21} viewBox="0 0 24 24" fill={pressed ? '#FFFFFF' : '#1FB855'}>
           <Path d={ICON} />
         </Svg>
       )}
@@ -57,5 +57,6 @@ export function WaSupport() {
 
 const s = StyleSheet.create({
   // margin-right 6px is the web's rule at ≤480px wide
-  btn: { width: 38, height: 38, borderRadius: 10, borderWidth: 1, borderColor: 'rgba(37,211,102,0.35)', backgroundColor: 'rgba(37,211,102,0.12)', alignItems: 'center', justifyContent: 'center', marginRight: 6 },
+  // same size and shape as the other top-bar buttons (shell.tsx TopBtn), in WhatsApp green
+  btn: { width: 42, height: 42, borderRadius: 13, borderWidth: 1, borderColor: 'rgba(37,211,102,0.45)', backgroundColor: 'rgba(37,211,102,0.14)', alignItems: 'center', justifyContent: 'center', boxShadow: '0px 6px 14px -8px rgba(37,211,102,0.75)' },
 });

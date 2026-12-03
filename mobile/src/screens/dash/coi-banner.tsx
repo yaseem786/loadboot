@@ -6,9 +6,11 @@
 import { useEffect, useState } from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
 
+import Svg, { Path } from 'react-native-svg';
+
 import { Grad } from '@/components/cp';
 import { rpc, useCarrier } from '@/lib/carrier';
-import { useCp, w } from '@/theme/cp';
+import { w } from '@/theme/cp';
 
 const INK = '#FFFFFF';
 const INK2 = '#b8c7dc';
@@ -20,7 +22,6 @@ const MONO = Platform.select({ ios: 'Menlo', default: 'monospace' });
  * not given, the button goes to Fleet, exactly like the web's fallback.
  */
 export function CoiBanner({ openAvail }: { openAvail?: () => void }) {
-  const { p } = useCp();
   const { go } = useCarrier();
   const [b, setB] = useState<any>(null);
   const [gone, setGone] = useState(false);
@@ -65,56 +66,97 @@ export function CoiBanner({ openAvail }: { openAvail?: () => void }) {
 
   const vins: any[] = !anyAuto && Array.isArray(b.vins) ? b.vins : [];
 
+  // ---- look: native-only polish asked for by the owner on 3 Dec 2026; wording and rules are the web's ----
+  const accent = warn ? '#FDBA74' : OK;
   const btn = (label: string, primary: boolean, on: () => void) => (
     <Pressable
       key={label}
       accessibilityRole="button"
       onPress={on}
-      style={({ pressed }) => ({ borderRadius: 12, paddingVertical: 11, paddingHorizontal: 16, borderWidth: primary ? 0 : 1, borderColor: 'rgba(255,255,255,0.22)', backgroundColor: primary ? '#FC5305' : 'rgba(255,255,255,0.08)', opacity: pressed ? 0.9 : 1 })}>
-      <Text style={{ fontFamily: w[800], fontSize: 14, color: '#FFFFFF' }}>{label}</Text>
+      style={({ pressed }) => ({
+        alignSelf: 'stretch', minHeight: 48, borderRadius: 14, paddingVertical: 12, paddingHorizontal: 16, overflow: 'hidden', alignItems: 'center', justifyContent: 'center',
+        borderWidth: primary ? 0 : 1, borderColor: 'rgba(255,255,255,0.24)', backgroundColor: primary ? undefined : 'rgba(255,255,255,0.07)',
+        boxShadow: primary ? '0px 12px 24px -12px rgba(252,83,5,0.85)' : undefined, transform: [{ scale: pressed ? 0.98 : 1 }],
+      })}>
+      {primary ? <Grad colors={['#FF7A2F', '#FC5305']} angle={135} /> : null}
+      <Text style={{ fontFamily: w[800], fontSize: 14.5, color: '#FFFFFF', textAlign: 'center' }}>{label}</Text>
     </Pressable>
+  );
+  const tick = (size: number, color: string, sw = 2.6) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M20 6L9 17l-5-5" />
+    </Svg>
   );
 
   return (
-    <View accessibilityRole="summary" style={{ borderRadius: 16, padding: 18, overflow: 'hidden', borderWidth: 1, borderColor: warn ? '#7a5a26' : '#1f6e4f', boxShadow: p.cardShadow }}>
-      <Grad colors={warn ? ['#123b5c', '#3a2a14'] : ['#0d3a2a', '#123b5c']} angle={135} />
-      <Text style={{ fontFamily: w[700], fontSize: 18, lineHeight: 24, color: INK, paddingRight: 26, marginBottom: 6 }}>{title}</Text>
-      <Text style={{ fontFamily: w[400], fontSize: 14, lineHeight: 21, color: '#dbe7f5', marginBottom: 14 }}>{sub}</Text>
+    <View accessibilityRole="summary" style={{ borderRadius: 20, padding: 18, overflow: 'hidden', borderWidth: 1, borderColor: warn ? 'rgba(253,186,116,0.35)' : 'rgba(52,211,153,0.4)', boxShadow: '0px 18px 40px -22px rgba(2,6,23,0.75)' }}>
+      <Grad colors={warn ? ['#0E2A44', '#16233B', '#2B2117'] : ['#0B3326', '#0F2F45', '#10233F']} angle={140} />
+
+      {/* header: shield badge · label · title · close */}
+      <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginBottom: 10 }}>
+        <View style={{ width: 46, height: 46, borderRadius: 15, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', boxShadow: '0px 10px 22px -10px rgba(16,185,129,0.9)' }}>
+          <Grad colors={['#10B981', '#34D399']} angle={135} />
+          <Svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth={2.1} strokeLinecap="round" strokeLinejoin="round">
+            <Path d="M12 3l7.5 2.8v5.4c0 4.6-3.1 8.3-7.5 9.8-4.4-1.5-7.5-5.2-7.5-9.8V5.8L12 3z" />
+            <Path d="M8.6 12.2l2.4 2.4 4.6-4.9" />
+          </Svg>
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={{ fontFamily: w[800], fontSize: 10.5, letterSpacing: 1.1, color: OK }}>INSURANCE APPROVED</Text>
+          <Text style={{ fontFamily: w[700], fontSize: 17, lineHeight: 23, color: INK, marginTop: 2 }}>{title.replace(/^✅ Insurance approved — /, '').replace(/^./, (c) => c.toUpperCase())}</Text>
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Dismiss"
+          hitSlop={10}
+          onPress={() => {
+            setGone(true);
+            rpc('carrier_coi_trucks_banner_dismiss', { p_key: b.key }).catch(() => {});
+          }}
+          style={({ pressed }) => ({ width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.1)' })}>
+          <Text style={{ fontFamily: w[700], fontSize: 17, lineHeight: 19, color: INK2 }}>×</Text>
+        </Pressable>
+      </View>
+      <Text style={{ fontFamily: w[400], fontSize: 13.5, lineHeight: 20.5, color: '#C9D8EA', marginBottom: 14 }}>{sub}</Text>
 
       {tiles.length ? (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 14 }}>
+        <View style={{ flexDirection: 'row', gap: 8, marginBottom: 14 }}>
           {tiles.map(([big, small, color]) => (
-            <View key={small} style={{ flex: 1, minWidth: 110, backgroundColor: 'rgba(255,255,255,0.07)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)', borderRadius: 12, paddingVertical: 10, paddingHorizontal: 12 }}>
-              <Text style={{ fontFamily: w[700], fontSize: 22, lineHeight: 26.4, color: color || '#FFFFFF' }}>{String(big == null ? '' : big)}</Text>
-              <Text style={{ fontFamily: w[400], fontSize: 12, lineHeight: 18, color: INK2 }}>{small}</Text>
+            <View key={small} style={{ flex: 1, alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.06)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)', borderRadius: 14, paddingVertical: 12, paddingHorizontal: 6 }}>
+              <Text style={{ fontFamily: w[800], fontSize: 24, lineHeight: 28, color: color || '#FFFFFF' }}>{String(big == null ? '' : big)}</Text>
+              <Text style={{ fontFamily: w[400], fontSize: 11, lineHeight: 15, color: INK2, textAlign: 'center', marginTop: 2 }}>{small}</Text>
             </View>
           ))}
         </View>
       ) : null}
 
       {vins.length ? (
-        <View style={{ gap: 6, marginBottom: 14 }}>
+        <View style={{ gap: 8, marginBottom: 14 }}>
           {vins.map((v, i) => (
-            <View key={i} style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 10, backgroundColor: 'rgba(0,0,0,0.2)', borderRadius: 10, paddingVertical: 8, paddingHorizontal: 12 }}>
-              <Text style={{ fontFamily: w[400], fontSize: 13, color: '#cfe0f5' }}>{String(v.descr || 'Truck')}</Text>
-              <Text selectable style={{ flexShrink: 1, fontFamily: MONO, fontSize: 13, color: INK }}>
-                {String(v.vin == null ? '' : v.vin)}
-              </Text>
-              <Text style={{ fontFamily: w[800], fontSize: 13, color: OK }}>✓ covered</Text>
+            <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: 'rgba(2,6,23,0.28)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.07)', borderRadius: 14, paddingVertical: 10, paddingHorizontal: 12 }}>
+              <View style={{ width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(52,211,153,0.16)', borderWidth: 1, borderColor: 'rgba(52,211,153,0.45)' }}>{tick(15, OK)}</View>
+              <View style={{ flex: 1 }}>
+                <Text numberOfLines={2} style={{ fontFamily: w[700], fontSize: 13, lineHeight: 18, color: INK }}>{String(v.descr || 'Truck')}</Text>
+                <Text selectable style={{ fontFamily: MONO, fontSize: 12, letterSpacing: 0.4, color: '#9FB6D3', marginTop: 2 }}>{String(v.vin == null ? '' : v.vin)}</Text>
+              </View>
+              <View style={{ borderRadius: 99, paddingVertical: 4, paddingHorizontal: 9, backgroundColor: 'rgba(52,211,153,0.14)' }}>
+                <Text style={{ fontFamily: w[800], fontSize: 11, letterSpacing: 0.3, color: OK }}>covered</Text>
+              </View>
             </View>
           ))}
         </View>
       ) : null}
 
       {warn ? (
-        <View style={{ backgroundColor: 'rgba(252,83,5,0.14)', borderWidth: 1, borderColor: 'rgba(252,83,5,0.4)', borderRadius: 12, paddingVertical: 10, paddingHorizontal: 12, marginBottom: 14 }}>
-          <Text style={{ fontFamily: w[400], fontSize: 13, lineHeight: 19.5, color: '#ffe1d2' }}>
+        <View style={{ flexDirection: 'row', gap: 10, backgroundColor: 'rgba(252,83,5,0.12)', borderWidth: 1, borderColor: 'rgba(252,83,5,0.35)', borderRadius: 14, paddingVertical: 11, paddingHorizontal: 12, marginBottom: 14 }}>
+          <Text style={{ fontFamily: w[800], fontSize: 14, lineHeight: 19.5, color: accent }}>ⓘ</Text>
+          <Text style={{ flex: 1, fontFamily: w[400], fontSize: 13, lineHeight: 19.5, color: '#FFE1D2' }}>
             {'Want us to manage more of your ' + units + ' trucks? Ask your insurance agent to add them to the policy schedule, then upload the updated certificate (certificate holder: LoadBoot LLC). New VINs unlock as soon as we approve it.'}
           </Text>
         </View>
       ) : null}
 
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+      <View style={{ gap: 10 }}>
         {pending
           ? [btn('Upload ID cards or vehicle schedule →', true, () => go('documents')), btn('Add a truck', false, () => go('fleet'))]
           : [
@@ -122,17 +164,6 @@ export function CoiBanner({ openAvail }: { openAvail?: () => void }) {
               warn || !anyAuto ? btn('Upload updated certificate', false, () => go('documents')) : null,
             ]}
       </View>
-
-      <Text
-        accessibilityRole="button"
-        accessibilityLabel="Dismiss"
-        onPress={() => {
-          setGone(true);
-          rpc('carrier_coi_trucks_banner_dismiss', { p_key: b.key }).catch(() => {});
-        }}
-        style={{ position: 'absolute', top: 4, right: 6, padding: 6, fontSize: 20, lineHeight: 20, color: INK2 }}>
-        ✕
-      </Text>
     </View>
   );
 }

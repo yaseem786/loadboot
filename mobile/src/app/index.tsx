@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CpBtn } from '@/components/cp';
 import { BottomBar, Drawer, notYet, TopBar } from '@/components/shell';
-import { LiveChatTeaser } from '@/components/live-chat';
+import { LiveChatHost, LiveChatTeaser } from '@/components/live-chat';
 import { ToastHost } from '@/components/toast';
 import { Tour, TourTarget } from '@/components/tour';
 import { TrainingBanner, useDemoState } from '@/components/training-banner';
@@ -170,6 +170,7 @@ function Shell() {
       </View>
       {tourOver ? <LiveChatTeaser tabBarHeight={barH} /> : null}
       <Drawer open={drawer} onClose={() => setDrawer(false)} />
+      <LiveChatHost />
       <Tour />
       <ToastHost />
     </View>

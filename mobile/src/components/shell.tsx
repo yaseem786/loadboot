@@ -4,9 +4,9 @@ import * as Haptics from 'expo-haptics';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Alert, Animated, Easing, Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Path } from 'react-native-svg';
 
 import { Grad, Icon, money } from '@/components/cp';
-import { LiveChatLauncher } from '@/components/live-chat';
 import { WaSupport } from '@/components/wa-support';
 import { useAuth } from '@/lib/auth';
 import { rpc, useCarrier } from '@/lib/carrier';
@@ -21,12 +21,7 @@ const badgeText = (n: number) => String(n > 9 ? '9+' : n);
 export function TopBar({ onMenu, above = 0 }: { onMenu: () => void; above?: number }) {
   const { p, dark } = useCp();
   const insets = useSafeAreaInsets();
-  const { title, unread, go, ov } = useCarrier();
-  const { session, signOut } = useAuth();
-  const [menu, setMenu] = useState(false);
-  const [leaving, setLeaving] = useState(false);
-  const mail = session?.user.email || '';
-  const iconBtn = [s.iconBtn, { backgroundColor: p.iconBtn, borderColor: p.line }];
+  const { title, unread, go } = useCarrier();
 
   return (
     <View style={[s.top, { paddingTop: 12 + (above ? 0 : insets.top), backgroundColor: p.topBg, borderBottomColor: p.line }]}>
@@ -39,68 +34,36 @@ export function TopBar({ onMenu, above = 0 }: { onMenu: () => void; above?: numb
         </Text>
       </View>
       <View style={s.topRight}>
-        <Pressable onPress={() => setThemeMode(dark ? 'off' : 'on')} accessibilityRole="button" accessibilityLabel={dark ? 'Switch to light mode' : 'Switch to dark mode'} style={iconBtn}>
-          <Text style={{ fontSize: 16.8 }}>{dark ? '☀️' : '🌙'}</Text>
-        </Pressable>
-        <Pressable onPress={() => go('notifications')} accessibilityRole="button" accessibilityLabel="Notifications" style={iconBtn}>
-          <Icon name="bell" size={20} color={p.iconBtnInk} />
+        <WaSupport />
+        <TopBtn label={dark ? 'Switch to light mode' : 'Switch to dark mode'} onPress={() => setThemeMode(dark ? 'off' : 'on')}>
+          <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={dark ? '#FBBF24' : '#F59E0B'} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+            <Path d={dark ? 'M12 17a5 5 0 100-10 5 5 0 000 10zM12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4' : 'M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z'} fill={dark ? 'none' : 'rgba(245,158,11,0.18)'} />
+          </Svg>
+        </TopBtn>
+        <TopBtn label="Notifications" onPress={() => go('notifications')}>
+          <Icon name="bell" size={20} color={p.iconBtnInk} sw={2} />
           {unread > 0 ? (
             <View style={[s.bellBadge, { borderColor: p.bellRing }]}>
               <Text style={s.bellBadgeT}>{badgeText(unread)}</Text>
             </View>
           ) : null}
-        </Pressable>
-        <Pressable onPress={() => setMenu(true)} accessibilityRole="button" accessibilityLabel="Account menu" style={s.avatar}>
-          <Grad colors={['#0883F7', '#1D4ED8']} angle={135} />
-          <Text style={{ fontFamily: w[800], fontSize: 15, color: '#FFFFFF' }}>{(mail || '?').trim().charAt(0).toUpperCase()}</Text>
-        </Pressable>
-        <WaSupport />
-        <LiveChatLauncher style={dark ? undefined : iconBtn} color={dark ? undefined : p.iconBtnInk} />
+        </TopBtn>
       </View>
-
-      {/* avatar dropdown (.cp-menu): identity + Account & settings + Documents + Sign out */}
-      <Modal visible={menu} transparent animationType="fade" onRequestClose={() => setMenu(false)}>
-        <Pressable style={{ flex: 1 }} onPress={() => setMenu(false)}>
-          <View
-            style={[
-              s.menu,
-              { top: (above || insets.top) + 12 + 46, backgroundColor: dark ? '#111C31' : '#FFFFFF', borderColor: dark ? 'rgba(255,255,255,0.09)' : '#E2E8F0' },
-            ]}>
-            <View style={[s.menuId, { borderBottomColor: dark ? 'rgba(255,255,255,0.07)' : '#F1F5F9' }]}>
-              <Text style={{ fontFamily: w[800], fontSize: 15.2, color: p.ink }}>{ov.carrier || 'Carrier account'}</Text>
-              <Text style={{ fontFamily: w[400], fontSize: 12.8, color: dark ? '#8EA2C3' : '#64748B' }}>{mail}</Text>
-            </View>
-            {(
-              [
-                ['user', 'Account & settings', () => go('account')],
-                ['docs', 'Documents', () => go('documents')],
-              ] as [string, string, () => void][]
-            ).map(([ic, label, run]) => (
-              <Pressable
-                key={label}
-                onPress={() => {
-                  setMenu(false);
-                  run();
-                }}
-                style={s.menuItem}>
-                <Icon name={ic} size={16} color={dark ? '#EAF1FB' : '#10223B'} />
-                <Text style={{ fontFamily: w[600], fontSize: 16, color: dark ? '#EAF1FB' : '#10223B' }}>{label}</Text>
-              </Pressable>
-            ))}
-            <Pressable
-              disabled={leaving}
-              onPress={async () => {
-                setLeaving(true);
-                await signOut();
-              }}
-              style={s.menuItem}>
-              <Icon name="logout" size={16} color={dark ? '#F87171' : '#DC2626'} />
-              <Text style={{ fontFamily: w[600], fontSize: 16, color: dark ? '#F87171' : '#DC2626' }}>{leaving ? 'Signing out…' : 'Sign out'}</Text>
-            </Pressable>
-          </View>
-        </Pressable>
-      </Modal>
     </View>
+  );
+}
+
+/** One top-bar icon button: solid fill, hairline border, small lift. Account, Documents and Sign out live in the drawer. */
+function TopBtn({ label, onPress, children }: { label: string; onPress: () => void; children: ReactNode }) {
+  const { p, dark } = useCp();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={({ pressed }) => [s.iconBtn, { backgroundColor: dark ? '#16233B' : '#FFFFFF', borderColor: p.line, boxShadow: dark ? '0px 6px 14px -8px rgba(0,0,0,0.7)' : '0px 6px 14px -8px rgba(15,23,42,0.28)', transform: [{ scale: pressed ? 0.94 : 1 }] }]}>
+      {children}
+    </Pressable>
   );
 }
 
@@ -292,7 +255,7 @@ const s = StyleSheet.create({
   topLeft: { flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1 },
   topRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   burger: { width: 36, height: 38, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  iconBtn: { width: 38, height: 44, borderRadius: 10, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  iconBtn: { width: 42, height: 42, borderRadius: 13, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   bellBadge: { position: 'absolute', top: -5, right: -5, minWidth: 17, height: 17, paddingHorizontal: 3, borderRadius: 9, borderWidth: 2, backgroundColor: '#DC2626', alignItems: 'center', justifyContent: 'center', boxShadow: '0px 2px 7px -1px rgba(220,38,38,0.55)' },
   bellBadgeT: { fontFamily: w[800], fontSize: 10.56, lineHeight: 12, color: '#FFFFFF' },
   avatar: { width: 38, height: 38, borderRadius: 19, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },

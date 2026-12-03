@@ -154,8 +154,22 @@ export function AvailabilityCard({ variant = 'dashboard', status, onPost, onReac
           <RowT style={{ marginTop: 2 }}>{title}</RowT>
           <RowS style={{ marginTop: 4, lineHeight: 18.72 }}>{body}</RowS>
         </View>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, flexShrink: 1, maxWidth: '100%' }}>
-          {actions.map((a) => (a ? <CpBtn key={a.title} size="sm" title={a.title} ghost={a.ghost} disabled={a.disabled} onPress={a.onPress} /> : null))}
+        {/* native-only polish (owner, 3 Dec 2026): two equal full-width buttons, the main one in the card's own colour */}
+        <View style={{ alignSelf: 'stretch', width: '100%', gap: 8, marginTop: 2 }}>
+          {actions.map((a) =>
+            a ? (
+              <CpBtn
+                key={a.title}
+                title={a.title}
+                ghost={a.ghost}
+                disabled={a.disabled}
+                onPress={a.onPress}
+                fill={a.ghost ? undefined : ['#0883F7', '#0A6FD6']}
+                shadow="0px 12px 24px -12px rgba(8,131,247,0.8)"
+                style={{ alignSelf: 'stretch', minHeight: 48, borderRadius: 14 }}
+              />
+            ) : null,
+          )}
         </View>
       </View>
       <RowS style={{ marginTop: 10, paddingTop: 8, borderTopWidth: 1, borderTopColor: 'rgba(148,163,184,0.18)', color: x('ink3', '#94a3b8'), lineHeight: 18.72 }}>
