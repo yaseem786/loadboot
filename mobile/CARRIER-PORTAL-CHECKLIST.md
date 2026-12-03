@@ -234,7 +234,27 @@ sheets. Native-only: the "Approved" card is compact and has a × (owner request)
 - 📒 Accounting: QuickBooks connect / "Sync now", "⬇ Export CSVs".
 - 🧾 Taxes: tax centre, IFTA state miles.
 - 👥 Payroll: add employee, "Mark paid", delete.
-- Monthly P&L and per-trip P&L cards (:7671-7733) **(which sub-tab: unsure)**.
+- Monthly P&L and per-trip P&L cards (:7671-7733): the web builds them but never puts them on the page
+  (the Earnings hub replaced them) — so they are in no sub-tab, and are not copied.
+- Under every sub-tab: "Your books live here too" guide (only while no QuickBooks / payroll / expenses),
+  the factoring card, the LoadBoot fee invoices.
+- **Native state (3 Dec 2026, late night — `src/screens/finance.tsx`, `src/screens/finance/earnings.tsx`,
+  `money-in.tsx`, `books.tsx`, `src/lib/finance.ts`, shared blocks in `src/components/cpk.tsx`):** the whole
+  page is copied — all six sub-tabs, the guide, factoring (activate, remit-to update, per-broker switch,
+  release), fee invoices (PDF, factoring packet popup, Pay now → Stripe page or the remit-to panel with
+  memo copy + receipt upload, dispute, "Show N older"). The dashboard's green "owed to you" banner opens
+  Finance on 📥 Money in, as on the web. Tour stop `fin-summary` is wired.
+  Checked: side by side with the web in the browser preview, light and dark (`node nat.mjs finance`,
+  web twin `steps8.mjs`); all 36 server functions and their argument names read from the STAGING
+  database and matched. **Not checked: a real staging login** (no password here) and anything that
+  needs a phone — file pickers (fuel CSV, payment receipt), CSV/PDF share sheets, the Stripe and
+  QuickBooks hand-offs. Those go on the owner's A-to-Z list.
+  Different from the web on purpose: (1) the web's cost-model box is squeezed beside the 7d/30d/90d
+  buttons on a phone — native puts it under them, full width; (2) the web's "Update", "Switch to…",
+  "file the release", "Factoring packet", "Choose File" buttons are unstyled grey browser buttons (class
+  with no CSS) — native draws the portal's normal outline button; (3) the web's `prompt()` for a
+  dispute note is a bottom sheet; (4) date boxes are typed `yyyy-mm-dd` / the app's date field.
+  QuickBooks connect sends the person to `https://loadboot.com/app/qbo.html`, same page the web uses.
 
 ### 2.7 Documents (`loadDocuments` :8454)
 - Shared-file card; NOA reminder; "What LoadBoot needs from you" checklist (Upload / Resubmit /
@@ -318,4 +338,3 @@ about 15 inline forms. About 220 server functions (counted by name matching — 
 - Driver form phone/email labels; first section of the truck form.
 - Server calls inside `shared/market-widget.js`, `shared/thread-chat.js`, `shared/ui/chatWidget.js`,
   `shared/ui/prefs-card.js`, `shared/ui/carrierDetail.js`.
-- Which Finance sub-tab holds the monthly P&L, per-trip P&L and factoring cards.

@@ -94,6 +94,24 @@ if (mode === 'auth') {
   await tall('fleet-truck-hotshot');
   await page.getByText('Save truck', { exact: true }).click(); await page.waitForTimeout(1000);
   await tall('fleet-truck-refused');
+} else if (mode === 'finance') {
+  // Finance (web twin: steps8.mjs): the six sections, an open trip statement, the cost model, the pay panel, the packet popup
+  const tall = async (n, h = 9000) => { await page.setViewportSize({ width: 360, height: h }); await page.waitForTimeout(900); await page.screenshot({ path: out(n) }); await page.setViewportSize({ width: 360, height: 780 }); await page.waitForTimeout(300); };
+  await page.mouse.click(309, 745); await page.waitForTimeout(400); // the dev-only error strip of the browser preview covers the bottom bar
+  await page.getByLabel('Menu').first().click(); await page.waitForTimeout(800);
+  await page.getByText('Finance', { exact: true }).last().click(); await page.waitForTimeout(5000);
+  await page.getByText('Chicago, IL → Nashville, TN').first().click().catch(() => {}); await page.waitForTimeout(500);
+  await page.getByText('⚙ Cost model').click().catch(() => {}); await page.waitForTimeout(800);
+  await tall('fin-earn');
+  for (const [k, lbl] of [['in', '📥 Money in'], ['cost', '📤 Costs'], ['acct', '📒 Accounting'], ['tax', '🧾 Taxes'], ['pay', '👥 Payroll']]) {
+    await page.getByText(lbl, { exact: true }).click(); await page.waitForTimeout(1800);
+    await tall('fin-' + k);
+  }
+  await page.getByText('💳 Pay now', { exact: true }).first().click(); await page.waitForTimeout(1500);
+  await page.getByText('Dispute', { exact: true }).nth(1).click().catch(() => {}); await page.waitForTimeout(500);
+  await tall('fin-paynow');
+  await page.getByText('📦 Factoring packet', { exact: true }).first().click(); await page.waitForTimeout(1200);
+  await tall('fin-packet', 1400);
 } else if (mode === 'fleetpage') {
   // The Fleet page (web twin: steps7.mjs): the page, invite + its result, manage access, driver documents, log service
   const tall = async (n, h = 9000) => { await page.setViewportSize({ width: 360, height: h }); await page.waitForTimeout(900); await page.screenshot({ path: out(n) }); await page.setViewportSize({ width: 360, height: 780 }); await page.waitForTimeout(300); };

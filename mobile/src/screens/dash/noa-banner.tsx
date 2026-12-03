@@ -50,7 +50,7 @@ function nameSlot(name: string) {
 }
 
 // ---- carrierListDocuments (shared/api.js :1223) ----
-async function listDocuments(): Promise<any[]> {
+export async function listDocuments(): Promise<any[]> {
   const { data, error } = await supabase.from('documents').select('id,type,file_name,file_path,status,created_at,review_note,reviewed_at').order('created_at', { ascending: false }).limit(100);
   if (error) throw new Error(error.message || 'Could not load documents.');
   return data || [];
@@ -100,7 +100,7 @@ async function aiPrecheck(f: Picked, t: string, legalName: string | null): Promi
 const safeName = (n: string) => (n || 'file').replace(/[^A-Za-z0-9._-]/g, '_').slice(0, 80);
 const rand = () => Math.random().toString(36).slice(2, 10);
 const UPLOADS_FROZEN_MSG = 'Uploads are paused while an account-deletion request is open for this account. Cancel the request from your account settings to upload again, or contact support.';
-async function uploadDocument(file: Picked, kind: string) {
+export async function uploadDocument(file: Picked, kind: string) {
   if (!file) throw new Error('No file selected.');
   if (file.size > 25 * 1024 * 1024) throw new Error('File is larger than 25 MB.');
   const { data: { session } } = await supabase.auth.getSession();

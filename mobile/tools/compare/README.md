@@ -21,6 +21,9 @@ How each native screen is checked against the web portal (used for part 1, 2 Dec
   (Add driver, Add truck, the Hotshot + Frozen + Liftgate variant, a refused save).
 - Fleet page: `STEPS=./steps7.mjs node web.mjs fleetpage <off|on> '#fleet'` then `node nat.mjs fleetpage <off|on>`
   (the page, invite, invite-ready, manage access, driver documents, log service, ELD steps).
+- Finance: `STEPS=./steps8.mjs node web.mjs finance <off|on> '#finance'` then `node nat.mjs finance <off|on>`
+  (six sections, an open trip statement, the cost model, the pay panel, the factoring packet).
+  `lib.mjs` holds the screenshot/CSS-dump helpers for new step files; `trim.py` / `cut.py` shrink tall screenshots for reading.
 - Native-only checks (no web twin yet): `node nat.mjs tour off` (the guided tour, one screenshot per stop), `node nat.mjs radius off` (radius search), `node nat.mjs dispost off`
   (dispatcher-posted load, stops popup, broker packet), `node nat.mjs draft off` (posting-form draft recovery).
 - `python3 side.py ref/x.png nat/x.png out.png [scale]` — web left, native right.

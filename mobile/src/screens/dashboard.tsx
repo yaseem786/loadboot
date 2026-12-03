@@ -14,6 +14,7 @@ import Svg, { Circle, Defs, LinearGradient, RadialGradient, Rect, Stop } from 'r
 import { BoxSvg, CardHead, CpBtn, CpCard, Grad, Icon, money, Pill, RowS, RowT, StatusPill } from '@/components/cp';
 import { TourTarget } from '@/components/tour';
 import { rpc, useCarrier } from '@/lib/carrier';
+import { openFinanceOn } from '@/lib/finance';
 import { AvailabilityCard } from '@/screens/dash/availability';
 import { CoiBanner } from '@/screens/dash/coi-banner';
 import { onPosted, openPostingForm, openQuickPost } from '@/screens/post-truck';
@@ -368,7 +369,7 @@ function Body({ d: all, reload }: { d: Data; reload: () => unknown }) {
       ) : null}
       {dueAmt > 0 ? <Banner tone="amber" onPress={() => go('finance')} lead="ℹ" text={money(dueAmt) + ' in dispatch fees due — pays off in Finance, clears when LoadBoot confirms your receipt'} /> : null}
       {owed && (owed.amt > 0 || owed.fly > 0) ? (
-        <Pressable onPress={() => go('finance')} style={[st.banner, { backgroundColor: 'rgba(34,197,94,0.12)', borderWidth: 1, borderColor: 'rgba(34,197,94,0.35)' }]}>
+        <Pressable onPress={() => (openFinanceOn('in'), go('finance'))} style={[st.banner, { backgroundColor: 'rgba(34,197,94,0.12)', borderWidth: 1, borderColor: 'rgba(34,197,94,0.35)' }]}>
           <Icon name="inbox" size={15} color={x('ok', '#4ade80')} />
           <Text style={[st.bannerT, { flex: 1, color: x('ok', '#4ade80') }]}>
             {(owed.amt > 0 ? money(owed.amt) + ' owed to you by brokers' : '') + (owed.amt > 0 && owed.fly > 0 ? ' · ' : '') + (owed.fly > 0 ? money(owed.fly) + ' on the way — tap ✓ Received when it lands' : '')}
