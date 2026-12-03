@@ -5,11 +5,13 @@
       "developmentClient": true,
       "distribution": "internal",
       "android": { "buildType": "apk" },
+      "ios": { "simulator": false },
       "env": { "EXPO_PUBLIC_LB_ENV": "staging" }
     },
     "preview": {
       "distribution": "internal",
       "android": { "buildType": "apk" },
+      "ios": { "simulator": false },
       "env": { "EXPO_PUBLIC_LB_ENV": "staging" }
     }
   }

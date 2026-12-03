@@ -9,7 +9,13 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "bundleIdentifier": "com.loadboot.app.dev",
-      "supportsTablet": false
+      "supportsTablet": false,
+      "config": {
+        "usesNonExemptEncryption": false
+      },
+      "infoPlist": {
+        "NSPhotoLibraryAddUsageDescription": "LoadBoot saves the documents and photos you choose to keep to your photo library."
+      }
     },
     "android": {
       "package": "com.loadboot.app.dev",
@@ -23,7 +29,12 @@
     },
     "plugins": [
       "expo-router",
-      "expo-secure-store",
+      [
+        "expo-secure-store",
+        {
+          "faceIDPermission": false
+        }
+      ],
       [
         "expo-splash-screen",
         {
@@ -37,6 +48,8 @@
         {
           "locationAlwaysAndWhenInUsePermission": "LoadBoot shares your truck's location with your dispatcher while a trip is running, even when the app is closed.",
           "locationWhenInUsePermission": "LoadBoot uses your location to show your trip on the map and check you in at pickup and delivery.",
+          "locationAlwaysPermission": "LoadBoot shares your truck's location with your dispatcher while a trip is running, even when the app is closed.",
+          "locationFullAccuracyPermission": "LoadBoot needs your exact location to check you in at pickup and delivery.",
           "motionUsagePermission": false,
           "isIosBackgroundLocationEnabled": true,
           "isAndroidBackgroundLocationEnabled": true,
@@ -68,7 +81,8 @@
         "expo-notifications",
         {
           "icon": "./assets/images/android-icon-monochrome.png",
-          "color": "#FC5305"
+          "color": "#FC5305",
+          "enableRemoteNotifications": true
         }
       ]
     ],

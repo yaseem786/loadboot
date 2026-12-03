@@ -17,6 +17,17 @@ One codebase (Expo, `mobile/`) builds both apps. A screen is written once; the i
   and 2FA are his; Claude prepares the exact commands and values only.
 - Push on iPhone needs an Apple push key (APNs) — made through EAS credentials, with him.
 - Done when: the LoadBoot Dev app opens on his iPhone, signs in to staging, and the screens built so far work there.
+- Repo part done 3 Dec 2026 (checked against the installed SDK 58 plugin code and `npx expo config --type introspect`):
+  `eas.json` development + preview have `ios.simulator: false` (real iPhone, ad hoc, staging env); Info.plist gets
+  LoadBoot texts for location (when in use, always, precise), camera, photo library (pick + save), Face ID key removed
+  (unused), `UIBackgroundModes` = location + fetch, `aps-environment` entitlement (push capability is switched on at
+  Apple by `eas build` from it), `ITSAppUsesNonExemptEncryption = false` (HTTPS only).
+- Push decision: at `eas build`'s "Set up Push Notifications?" answer **No** for now. Our server talks to APNs itself
+  (`push-worker` / `push-send`, secrets `APNS_*`), so it needs the .p8 file, and Apple lets that file be downloaded only
+  once — a key EAS generates stays inside EAS. Later sub-step, with him: create the key at developer.apple.com → Keys,
+  keep the .p8, give it to EAS ("Use an existing push key") and to staging secrets (`APNS_BUNDLE_ID=com.loadboot.app.dev`,
+  `APNS_ENV=sandbox` — a development build is signed with the development APNs entitlement), then add the iPhone branch
+  in `src/lib/push.ts` (`apns:<token>`). JS only; no rebuild.
 
 **Step 2 — finish the carrier portal (3 roles), Android and iPhone together.** In this order:
 1. Carrier owner: 2.15 Market Rates → 2.16 Support → 2.17 Safety → 2.18 Alerts → 0.5 Set a new password →
