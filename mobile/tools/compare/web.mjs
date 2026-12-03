@@ -209,12 +209,25 @@ const RATE = {
   cc_pocket_my_strikes: { strikes: [{ severity: 'violation', points: 5, at: '2026-11-20T10:00:00Z', expires: '2027-02-18T10:00:00Z', note: 'Late to appointment pickup without notice (load LB-2291).', resolved: false }],
     adjustments: [{ points: 3, factor: 'communication', at: '2026-11-25T10:00:00Z', expires: '2027-01-25T10:00:00Z', reason: 'Goodwill credit after the dispatcher confirmed the GPS outage.', fix: 'Keep tracking on for the next 5 loads.' }] },
 };
+// ---- Reinstatement (mode "rein", steps14.mjs): paused for insurance, one earlier health answer + its thread ----
+const REIN = {
+  cc_pocket_overview: { carrier: 'TRUCKING ENTERPRISE INC', account_status: 'paused', pause_scope: 'booking', pause_reason: 'Insurance expired — COI no longer valid', poa_required: null, appeal_open: null, compliance_ok: false, onboarding_stage: 'approved', trips_active: 0 },
+  cc_pocket_my_reinstatements: [
+    { id: 'r1', kind: 'health_poa', status: 'approved', message: 'Driver left late; we now leave 2 hours early and check the route the night before.', created_at: '2026-11-20T20:50:32Z', decided_at: '2026-11-21T09:22:22Z', staff_note: null, attachments: [] },
+  ],
+  cc_pocket_poa_thread: [
+    { at: '2026-11-20T20:08:53Z', who: 'staff', type: 'demand', factor: 'Service reliability', text: 'FROM: SAFETY TEAM\nMUST ANSWER: Root cause — what exactly happened and why · Corrective action already taken · Prevention plan\nDEADLINE: respond within 24 hours' },
+    { at: '2026-11-20T20:50:32Z', who: 'you', type: 'answer', status: 'approved', text: 'Driver left late; we now leave 2 hours early and check the route the night before.', attachments: [{ file_name: 'route-plan.pdf', type: 'other' }] },
+    { at: '2026-11-21T09:22:22Z', who: 'staff', type: 'accepted', text: 'Accepted ✓' },
+  ],
+};
 const mode = process.argv[2] || 'auth';
 const theme = process.argv[3] || 'off';
 if (mode === 'docs') { RPC.cc_pocket_compliance = DOCS_REQS; RPC.cc_pocket_get_profile = { company: 'TRUCKING ENTERPRISE INC', legal_owner_name: 'Sam Carter' }; RPC.cc_carrier_agreement_signature = null; }
 if (mode === 'acct') Object.assign(RPC, ACCT);
 if (mode === 'sett') Object.assign(RPC, SETT);
 if (mode === 'rate') Object.assign(RPC, RATE);
+if (mode === 'rein') Object.assign(RPC, REIN);
 if (mode === 'onb') { RPC.cc_pocket_compliance = DOCS_REQS; RPC.cc_pocket_get_profile = ONB_PROFILE; RPC.cc_get_dispatch_prefs = ONB_PREFS; }
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 360, height: 780 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, serviceWorkers: 'block' });

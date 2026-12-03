@@ -20,6 +20,7 @@ import { CarrierProvider, useCarrier } from '@/lib/carrier';
 import Account from '@/screens/account';
 import Settings from '@/screens/settings';
 import Ratings from '@/screens/ratings';
+import Reinstate from '@/screens/reinstate';
 import Dashboard from '@/screens/dashboard';
 import Documents from '@/screens/documents';
 import Onboarding from '@/screens/onboarding';
@@ -174,6 +175,7 @@ function Shell() {
   else if (tab === 'account') page = <Account />;
   else if (tab === 'settings') page = <Settings />;
   else if (tab === 'health') page = <Ratings />;
+  else if (tab === 'reinstate') page = <Reinstate />;
   else page = <Pending title={title} />;
 
   return (

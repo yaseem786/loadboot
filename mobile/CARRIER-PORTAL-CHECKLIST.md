@@ -387,6 +387,14 @@ for carrier-owner@lb.test in a rolled-back transaction). Not yet walked with a r
 ### 2.12 Account reinstatement (`loadReinstate` :2954)
 Deadline, conversation thread, "What we need from you" with file slots, description, "Submit
 request" / "Submit plan", history.
+**Native: done (3 Dec 2026)** — `src/screens/reinstate.tsx` (dashboard's paused / demand cards, and Ratings → "Submit plan of
+action"). Head card (reason, the dropped factors, the demand and "more info" boxes with the live deadline line), the status
+tracker while a request is open, "What we need from you", the form (one option per requirement + "Other", the guide card,
+file + camera, the same upload checks as Documents, attached list with Remove, description, the web's three submit checks)
+and the issue-wise conversation (day separators, you/LoadBoot bubbles, attachments → Documents). The web's unused "Previous
+requests" card (`void histCard`) is not copied. A quiet refresh does not wipe a half-typed answer.
+Checked: browser preview (`node nat.mjs rein|poa off`, web twin `steps14.mjs`); staging rows read in a rolled-back transaction.
+Not yet submitted against staging (it writes a real request + document).
 
 ### 2.13 Dispatcher (dispatcher-desk.js)
 Progress steps, dispatcher card or wait cards, contact tiles, stats + call log, "What your
