@@ -222,7 +222,7 @@ sheets. Native-only: the "Approved" card is compact and has a × (owner request)
   (`STEPS=./steps7.mjs node web.mjs fleetpage off '#fleet'`, `node nat.mjs fleetpage off`). Two deliberate differences:
   the banners stay on screen together with the compliance card (on the web whichever answer lands last wipes the other),
   and truck / service rows have side padding (web text touches the edge). The web's `prompt()` for a reject reason is a
-  small sheet here. NOT yet: a run on staging or a phone; `#fleet/driver/<id>` deep links; the driver-mode Fleet page.
+  small sheet here. Opened on real staging as `carrier-owner@lb.test` (3 Dec 2026, `live.mjs fleet`): banners, compliance alerts, fleet plan and optimization load with real data, no server error. NOT yet: a phone run; `#fleet/driver/<id>` deep links; the driver-mode Fleet page.
 
 ### 2.6 Finance (`loadFinance` :7500) — six sub-tabs
 - 💰 Earnings: net profit, 5 KPIs, per-trip statement with "+ Add" lines, "⚙ Cost model".
@@ -246,13 +246,14 @@ sheets. Native-only: the "Approved" card is compact and has a × (owner request)
   Finance on 📥 Money in, as on the web. Tour stop `fin-summary` is wired.
   Checked: side by side with the web in the browser preview, light and dark (`node nat.mjs finance`,
   web twin `steps8.mjs`); all 36 server functions and their argument names read from the STAGING
-  database and matched. **Not checked: a real staging login** (no password here) and anything that
+  database and matched; and signed in as `carrier-owner@lb.test` on real staging (`live.mjs finance`),
+  every sub-tab opened with no server error. Not checked: anything that
   needs a phone — file pickers (fuel CSV, payment receipt), CSV/PDF share sheets, the Stripe and
   QuickBooks hand-offs. Those go on the owner's A-to-Z list.
   Different from the web on purpose: (1) the web's cost-model box is squeezed beside the 7d/30d/90d
-  buttons on a phone — native puts it under them, full width; (2) the web's "Update", "Switch to…",
-  "file the release", "Factoring packet", "Choose File" buttons are unstyled grey browser buttons (class
-  with no CSS) — native draws the portal's normal outline button; (3) the web's `prompt()` for a
+  buttons on a phone — native puts it under them, full width; (2) the six sub-tabs are one sliding strip
+  with line icons (owner's ask, 3 Dec 2026), the web has two rows of emoji buttons; (3) invoice actions sit
+  in two aligned columns with one-line labels; (3b) the web's `prompt()` for a
   dispute note is a bottom sheet; (4) date boxes are typed `yyyy-mm-dd` / the app's date field.
   QuickBooks connect sends the person to `https://loadboot.com/app/qbo.html`, same page the web uses.
 

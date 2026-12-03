@@ -123,7 +123,7 @@ export function draftBanner(mins, onFresh) {
     + (mins < 60 ? (mins + ' minute' + (mins === 1 ? '' : 's')) : (Math.round(mins / 60) + ' hour' + (Math.round(mins / 60) === 1 ? '' : 's')))
     + ' ago. Nothing was sent.';
   const btn = document.createElement('button');
-  btn.className = 'cp-btn-ghost cp-btn-sm';
+  btn.className = 'cp-btn ghost cp-btn-sm';
   btn.type = 'button';
   btn.textContent = 'Start fresh';
   btn.onclick = () => { try { onFresh(); } catch (_) {} };

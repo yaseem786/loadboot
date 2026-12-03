@@ -103,8 +103,8 @@ if (mode === 'auth') {
   await page.getByText('Chicago, IL → Nashville, TN').first().click().catch(() => {}); await page.waitForTimeout(500);
   await page.getByText('⚙ Cost model').click().catch(() => {}); await page.waitForTimeout(800);
   await tall('fin-earn');
-  for (const [k, lbl] of [['in', '📥 Money in'], ['cost', '📤 Costs'], ['acct', '📒 Accounting'], ['tax', '🧾 Taxes'], ['pay', '👥 Payroll']]) {
-    await page.getByText(lbl, { exact: true }).click(); await page.waitForTimeout(1800);
+  for (const [k, lbl] of [['in', 'Money in'], ['cost', 'Costs'], ['acct', 'Accounting'], ['tax', 'Taxes'], ['pay', 'Payroll']]) {
+    await page.getByRole('tab', { name: lbl }).click(); await page.waitForTimeout(1800);
     await tall('fin-' + k);
   }
   await page.getByText('💳 Pay now', { exact: true }).first().click(); await page.waitForTimeout(1500);

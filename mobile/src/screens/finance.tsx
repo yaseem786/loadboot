@@ -25,7 +25,40 @@ import { EarningsHub } from '@/screens/finance/earnings';
 import { CashCard, IconHead, PayFlight, StatementCard, StatusCard } from '@/screens/finance/money-in';
 import { useCp, w } from '@/theme/cp';
 
-const SECS: [string, string][] = [['earn', '💰 Earnings'], ['in', '📥 Money in'], ['cost', '📤 Costs'], ['acct', '📒 Accounting'], ['tax', '🧾 Taxes'], ['pay', '👥 Payroll']];
+const SECS: [string, string, string][] = [['earn', 'Earnings', 'chart'], ['in', 'Money in', 'inbox'], ['cost', 'Costs', 'card'], ['acct', 'Accounting', 'clipboard'], ['tax', 'Taxes', 'receipt'], ['pay', 'Payroll', 'users']];
+
+/** The six sections as one sliding strip: line icons in one colour, the open one filled (owner's ask, 3 Dec 2026 —
+ *  the web shows the same six as emoji buttons on two rows). The open tab slides into view. */
+function SecTabs({ sec, onPick }: { sec: string; onPick: (k: string) => void }) {
+  const { p, dark } = useCp();
+  const strip = useRef<ComponentRef<typeof ScrollView>>(null);
+  const xs = useRef<Record<string, number>>({});
+  useEffect(() => {
+    strip.current?.scrollTo({ x: Math.max(0, (xs.current[sec] ?? 0) - 60), animated: true });
+  }, [sec]);
+  const onBg = dark ? '#FFFFFF' : '#0B1220';
+  const onInk = dark ? '#0B1220' : '#FFFFFF';
+  return (
+    <ScrollView ref={strip} horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ marginHorizontal: -14, marginBottom: -4 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 14, paddingVertical: 2 }}>
+      {SECS.map(([k, lbl, ic]) => {
+        const on = sec === k;
+        return (
+          <Pressable
+            key={k}
+            accessibilityRole="tab"
+            accessibilityLabel={lbl}
+            accessibilityState={{ selected: on }}
+            onLayout={(e) => (xs.current[k] = e.nativeEvent.layout.x)}
+            onPress={() => onPick(k)}
+            style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 7, height: 42, paddingHorizontal: 15, borderRadius: 99, borderWidth: 1, borderColor: on ? onBg : p.ghostLine, backgroundColor: on ? onBg : p.ghost, opacity: pressed ? 0.85 : 1 })}>
+            <Icon name={ic} size={16} color={on ? onInk : p.ghostInk} sw={2} />
+            <Text style={{ fontFamily: w[700], fontSize: 13.6, letterSpacing: -0.1, color: on ? onInk : p.ghostInk }}>{lbl}</Text>
+          </Pressable>
+        );
+      })}
+    </ScrollView>
+  );
+}
 
 // ---------------------------------------------------------------- "Your books live here too"
 
@@ -224,8 +257,8 @@ function Factoring({ reload }: { reload: () => void }) {
 
       {on ? (
         <View style={{ marginTop: 12, paddingTop: 10, borderTopWidth: 1, borderTopColor: x('line', 'rgba(255,255,255,0.08)') }}>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-            <View style={{ flexShrink: 1 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
+            <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={{ fontFamily: w[800], fontSize: 16, lineHeight: 24.8, color: p.ink }}>Factor’s remit-to (where brokers and LoadBoot send the money)</Text>
               <RowS>
                 {fr.has_ach
@@ -271,16 +304,16 @@ function Factoring({ reload }: { reload: () => void }) {
               {brokers.map((b) => {
                 const direct = b.mode === 'direct';
                 return (
-                  <View key={b.org_id} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: x('line', 'rgba(255,255,255,0.07)') }}>
-                    <View>
-                      <Text style={{ fontFamily: w[700], fontSize: 13.76, lineHeight: 21.3, color: p.ink }}>{b.name || 'Broker'}</Text>
-                      <RowS>{(b.trips || 0) + ' trips'}</RowS>
-                    </View>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                      <Tag bg={direct ? 'rgba(34,197,94,0.15)' : 'rgba(139,92,246,0.18)'} fg={direct ? ok : violet}>{direct ? '🏛 pays YOU directly' : '🏦 pays your FACTOR'}</Tag>
+                  <View key={b.org_id} style={{ paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: x('line', 'rgba(255,255,255,0.07)') }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <Text numberOfLines={1} style={{ fontFamily: w[700], fontSize: 13.76, lineHeight: 21.3, color: p.ink }}>{b.name || 'Broker'}</Text>
+                        <RowS style={{ marginTop: 0 }}>{(b.trips || 0) + ' trips'}</RowS>
+                      </View>
                       <CpBtn
                         size="sm"
                         ghost
+                        style={{ minWidth: 132 }}
                         title={direct ? '→ Switch to factor' : '→ Switch to direct'}
                         disabled={busy === 'b' + b.org_id}
                         onPress={async () => {
@@ -296,6 +329,7 @@ function Factoring({ reload }: { reload: () => void }) {
                         }}
                       />
                     </View>
+                    <Tag bg={direct ? 'rgba(34,197,94,0.15)' : 'rgba(139,92,246,0.18)'} fg={direct ? ok : violet} style={{ marginTop: 7 }}>{direct ? '🏛 pays YOU directly' : '🏦 pays your FACTOR'}</Tag>
                   </View>
                 );
               })}
@@ -447,7 +481,7 @@ function PayPanel({ inv, pi, reload }: { inv: Row; pi: Row; reload: () => void }
           <CpBtn size="sm" ghost title="Choose File" onPress={() => pickFile().then((f) => f && (setFile(f), setMsg('')), (e) => setMsg(errOf(e, 'Could not read that file.')))} />
           <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: w[400], fontSize: 13.6, color: p.ink }}>{file ? file.name : 'No file chosen'}</Text>
         </View>
-        <CpBtn size="sm" title={busy ? 'Sending…' : 'I have paid — submit receipt'} disabled={busy} onPress={send} style={{ marginTop: 6 }} />
+        <CpBtn title={busy ? 'Sending…' : 'I have paid — submit receipt'} disabled={busy} onPress={send} style={{ marginTop: 10, alignSelf: 'stretch' }} />
         {msg ? <RowS style={{ marginTop: 4 }}>{msg}</RowS> : null}
       </View>
     </View>
@@ -501,14 +535,14 @@ function Invoice({ i, reload, onPacket }: { i: Row; reload: () => void; onPacket
     setSending(false);
   };
   const acts: ReactNode[] = [
-    <CpBtn key="pdf" size="sm" fill={['#0883F7']} title="⬇ PDF" style={act} onPress={() => openInvoicePdf({ ...i, __carrier: ov.carrier || 'Your company', __email: session?.user.email || '' })} />,
+    <CpBtn key="pdf" size="sm" fit fill={['#0883F7']} title="⬇ PDF" style={full} onPress={() => openInvoicePdf({ ...i, __carrier: ov.carrier || 'Your company', __email: session?.user.email || '' })} />,
   ];
   if (i.trip_id)
     acts.push(
-      <CpBtn key="pk" size="sm" ghost title="📦 Factoring packet" style={act} onPress={() => rpc<Row>('carrier_factoring_packet', { p_trip: i.trip_id }).then((pk) => onPacket(pk || {}), (e) => toast(errOf(e, 'Could not load the packet.'), 'urgent', 'Packet'))} />,
+      <CpBtn key="pk" size="sm" fit ghost title="📦 Factoring packet" style={full} onPress={() => rpc<Row>('carrier_factoring_packet', { p_trip: i.trip_id }).then((pk) => onPacket(pk || {}), (e) => toast(errOf(e, 'Could not load the packet.'), 'urgent', 'Packet'))} />,
     );
-  if (i.status === 'sent') acts.push(<CpBtn key="pay" size="sm" fill={['#16a34a']} title="💳 Pay now" style={act} onPress={pay} />);
-  if (i.status === 'sent' || i.status === 'paid') acts.push(<CpBtn key="dis" size="sm" ghost title="Dispute" style={act} onPress={() => setDw(dw ? null : { k: 'dispute' })} />);
+  if (i.status === 'sent') acts.push(<CpBtn key="pay" size="sm" fit fill={['#16a34a']} title="💳 Pay now" style={full} onPress={pay} />);
+  if (i.status === 'sent' || i.status === 'paid') acts.push(<CpBtn key="dis" size="sm" fit ghost title="Dispute" style={full} onPress={() => setDw(dw ? null : { k: 'dispute' })} />);
   return (
     <Item>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
@@ -518,7 +552,13 @@ function Invoice({ i, reload, onPacket }: { i: Row; reload: () => void; onPacket
         </View>
         <StatusPill status={i.status} />
       </View>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>{acts}</View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
+        {acts.map((a, k) => (
+          <View key={k} style={k % 2 ? actR : actL}>
+            {a}
+          </View>
+        ))}
+      </View>
       {dw?.k === 'dispute' ? (
         <InlineForm>
           <Field placeholder="Reason for dispute" value={reason} onChangeText={setReason} />
@@ -538,8 +578,10 @@ function Invoice({ i, reload, onPacket }: { i: Row; reload: () => void; onPacket
     </Item>
   );
 }
-/** .cp-trip-actions on a phone: two equal columns */
-const act = { width: '48%', alignSelf: 'stretch' } as const;
+/** the action grid: a narrow left column (PDF, Pay now) and a wider right one (Factoring packet, Dispute), so every label fits on one line and the columns line up */
+const actL = { width: '39%' } as const;
+const actR = { flexGrow: 1, flexBasis: '55%' } as const;
+const full = { alignSelf: 'stretch', paddingHorizontal: 8 } as const;
 
 function FeeInvoices({ rows, reload }: { rows: Row[]; reload: () => void }) {
   const [all, setAll] = useState(false);
@@ -558,7 +600,7 @@ function FeeInvoices({ rows, reload }: { rows: Row[]; reload: () => void }) {
           {vis.map((i, k) => (
             <Invoice key={i.id || k} i={i} reload={reload} onPacket={setPacket} />
           ))}
-          {hid > 0 ? <CpBtn size="sm" ghost title={'Show ' + hid + ' older invoice' + (hid === 1 ? '' : 's')} onPress={() => setAll(true)} style={{ marginTop: 8 }} /> : null}
+          {hid > 0 ? <CpBtn size="sm" ghost title={'Show ' + hid + ' older invoice' + (hid === 1 ? '' : 's')} onPress={() => setAll(true)} style={{ marginTop: 4, alignSelf: 'stretch' }} /> : null}
         </View>
       ) : (
         <Muted>No invoices yet.</Muted>
@@ -604,11 +646,7 @@ export default function Finance() {
   };
   return (
     <ScrollView ref={scroll} contentContainerStyle={{ padding: 14, paddingBottom: 28, gap: 14 }} keyboardShouldPersistTaps="handled" refreshControl={refresh}>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginBottom: -4 }}>
-        {SECS.map(([k, lbl]) => (
-          <CpBtn key={k} size="sm" ghost={sec !== k} title={lbl} onPress={() => setSec(k)} />
-        ))}
-      </View>
+      <SecTabs sec={sec} onPick={setSec} />
       <BookIntro key={'bi' + round} jump={jump} />
       <View key={sec + round} ref={tourRefFor('fin-summary')} collapsable={false} onLayout={(e) => (secY.current = e.nativeEvent.layout.y)} style={{ gap: 14 }}>
         {sec === 'earn' ? (

@@ -157,11 +157,13 @@ type BtnProps = {
   shadow?: string;
   disabled?: boolean;
   busy?: boolean;
+  /** keep the label on one line: it shrinks a little before it would wrap (buttons that sit in a grid) */
+  fit?: boolean;
   style?: StyleProp<ViewStyle>;
 };
 
 /** .cp-btn (blue gradient) / .cp-btn.ghost */
-export function CpBtn({ title, onPress, size = 'md', ghost, fill, shadow, disabled, busy, style }: BtnProps) {
+export function CpBtn({ title, onPress, size = 'md', ghost, fill, shadow, disabled, busy, fit, style }: BtnProps) {
   const { p } = useCp();
   const pad = size === 'lg' ? { paddingVertical: 14, paddingHorizontal: 14 } : size === 'sm' ? { paddingVertical: 8, paddingHorizontal: 13 } : { paddingVertical: 11, paddingHorizontal: 16 };
   const fs = size === 'lg' ? 16 : size === 'sm' ? 13.44 : 14.4;
@@ -175,14 +177,16 @@ export function CpBtn({ title, onPress, size = 'md', ghost, fill, shadow, disabl
       style={({ pressed }) => [
         s.btn,
         pad,
-        { borderRadius: size === 'lg' ? 13 : 12, minHeight: size === 'lg' ? 50 : 44, opacity: disabled ? 0.6 : pressed ? 0.9 : 1 },
+        { borderRadius: size === 'lg' ? 13 : 12, minHeight: size === 'lg' ? 50 : 44, opacity: disabled ? 0.6 : pressed ? 0.9 : 1, transform: [{ scale: pressed ? 0.98 : 1 }] },
         ghost ? { backgroundColor: p.ghost, borderWidth: 1, borderColor: p.ghostLine } : { boxShadow: shadow ?? '0px 8px 18px -10px rgba(8,131,247,0.55)' },
         size === 'lg' && { alignSelf: 'stretch' },
         style,
       ]}>
       {ghost ? null : colors.length > 1 ? <Grad colors={colors} angle={135} /> : <View style={[StyleSheet.absoluteFill, { backgroundColor: colors[0] }]} />}
       {busy ? <ActivityIndicator size="small" color={ghost ? p.ghostInk : '#FFFFFF'} /> : null}
-      <Text style={{ fontFamily: w[700], fontSize: fs, color: ghost ? p.ghostInk : '#FFFFFF' }}>{title}</Text>
+      <Text numberOfLines={fit ? 1 : undefined} adjustsFontSizeToFit={fit} minimumFontScale={0.8} style={{ fontFamily: w[700], fontSize: fs, textAlign: 'center', flexShrink: 1, color: ghost ? p.ghostInk : '#FFFFFF' }}>
+        {title}
+      </Text>
     </Pressable>
   );
 }

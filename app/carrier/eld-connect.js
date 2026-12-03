@@ -105,7 +105,7 @@ export async function mountEldCard(host, opts = {}) {
     const active = rows.filter((r) => r.status === 'active' && (r.has_api_token || r.provider === 'generic'));
     const S = STEPS[prov];
     const tokIn = h('input', { class: 'cp-in', type: 'password', autocomplete: 'off', spellcheck: 'false', placeholder: S.placeholder, style: 'flex:1;min-width:240px' });
-    const eye = h('button', { class: 'cp-btn-ghost cp-btn-sm', type: 'button', onClick: () => { tokIn.type = tokIn.type === 'password' ? 'text' : 'password'; } }, 'Show');
+    const eye = h('button', { class: 'cp-btn ghost cp-btn-sm', type: 'button', onClick: () => { tokIn.type = tokIn.type === 'password' ? 'text' : 'password'; } }, 'Show');
     const result = h('div', { style: 'margin-top:8px;line-height:1.55' });
     const provSel = h('select', { class: 'cp-in', style: 'max-width:260px' }, Object.keys(STEPS).map((k) => h('option', { value: k, selected: k === prov ? 'selected' : null }, STEPS[k].label)));
     provSel.onchange = () => { prov = provSel.value; paint(); };
@@ -182,9 +182,9 @@ export async function mountEldCard(host, opts = {}) {
       return h('div', null, [
         h('div', { style: 'background:rgba(8,131,247,.08);border:1px solid rgba(8,131,247,.3);border-radius:11px;padding:10px 13px;font-family:ui-monospace,Menlo,monospace;font-size:.72rem;line-height:1.8;user-select:all;word-break:break-all' }, 'POST ' + url + '\nbody: {"p_token":"' + g.token + '","p_lat":<lat>,"p_lng":<lng>}\nheader: apikey: ' + (env.supabaseAnonKey || '<anon key>')),
         h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;margin-top:8px' }, [
-          h('button', { class: 'cp-btn-ghost cp-btn-sm', onClick: () => { try { navigator.clipboard.writeText(String(g.token)); toast('Ingest token copied.', 'success', 'Copied'); } catch (_) {} } }, 'Copy token'),
-          h('button', { class: 'cp-btn-ghost cp-btn-sm', onClick: async () => { if (!confirm('Rotate the token? The old one stops working immediately.')) return; await carrierEldSetup('generic', true, null, null); paint(); } }, 'Rotate token'),
-          h('button', { class: 'cp-btn-ghost cp-btn-sm', onClick: async () => { await carrierEldDisconnect('generic'); paint(); } }, 'Disconnect'),
+          h('button', { class: 'cp-btn ghost cp-btn-sm', onClick: () => { try { navigator.clipboard.writeText(String(g.token)); toast('Ingest token copied.', 'success', 'Copied'); } catch (_) {} } }, 'Copy token'),
+          h('button', { class: 'cp-btn ghost cp-btn-sm', onClick: async () => { if (!confirm('Rotate the token? The old one stops working immediately.')) return; await carrierEldSetup('generic', true, null, null); paint(); } }, 'Rotate token'),
+          h('button', { class: 'cp-btn ghost cp-btn-sm', onClick: async () => { await carrierEldDisconnect('generic'); paint(); } }, 'Disconnect'),
         ]),
       ]);
     };

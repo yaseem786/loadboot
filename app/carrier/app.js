@@ -2259,15 +2259,15 @@ async function agentPortal(user) {
         ]),
         agCard('📄 My signed documents', [
           h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, [
-            h('button', { class: 'cp-btn-ghost', onClick: agreementPdf9 }, '⬇ Agent Agreement (signed PDF)'),
-            h('button', { class: 'cp-btn-ghost', onClick: taxPdf9 }, '⬇ Tax form (signed PDF)'),
-            h('button', { class: 'cp-btn-ghost', onClick: rulesModal9 }, [icon('docs',15),' Program rules & policies']),
+            h('button', { class: 'cp-btn ghost', onClick: agreementPdf9 }, '⬇ Agent Agreement (signed PDF)'),
+            h('button', { class: 'cp-btn ghost', onClick: taxPdf9 }, '⬇ Tax form (signed PDF)'),
+            h('button', { class: 'cp-btn ghost', onClick: rulesModal9 }, [icon('docs',15),' Program rules & policies']),
           ]),
         ]),
         agCard('🔒 Security', [
           h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;align-items:center' }, [
-            h('button', { class: 'cp-btn-ghost', onClick: async (ev) => { const b9 = ev.currentTarget; b9.disabled = true; try { const r9 = await resetPassword((user && user.email) || ''); if (r9 && r9.error) throw r9.error; b9.textContent = '✓ Reset link sent to your email'; } catch (_) { b9.textContent = 'Could not send — try again later'; b9.disabled = false; } } }, 'Send password-reset email'),
-            h('button', { class: 'cp-btn-ghost', onClick: async (ev) => { ev.currentTarget.disabled = true; await signOut(); location.reload(); } }, 'Sign out'),
+            h('button', { class: 'cp-btn ghost', onClick: async (ev) => { const b9 = ev.currentTarget; b9.disabled = true; try { const r9 = await resetPassword((user && user.email) || ''); if (r9 && r9.error) throw r9.error; b9.textContent = '✓ Reset link sent to your email'; } catch (_) { b9.textContent = 'Could not send — try again later'; b9.disabled = false; } } }, 'Send password-reset email'),
+            h('button', { class: 'cp-btn ghost', onClick: async (ev) => { ev.currentTarget.disabled = true; await signOut(); location.reload(); } }, 'Sign out'),
           ]),
           h('div', { class: 'cp-row-s', style: 'margin-top:8px' }, 'We never ask for your password by email or phone. Payout bank changes always require re-verification.'),
         ]),
@@ -2293,7 +2293,7 @@ async function agentPortal(user) {
   const agBellPanel = h('div', { hidden: true, style: 'position:absolute;top:44px;right:0;width:min(360px,86vw);background:#0f1b30;border:1px solid var(--lbc-x-line,rgba(255,255,255,.14));border-radius:14px;box-shadow:0 18px 50px rgba(0,0,0,.55);z-index:60;overflow:hidden;text-align:left' }, [
     h('div', { style: 'display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--lbc-x-line,rgba(255,255,255,.09))' }, [
       h('b', { style: 'font-size:.85rem' }, [icon('bell',15),' Notifications']),
-      h('button', { class: 'cp-btn-ghost', style: 'font-size:.72rem;padding:4px 8px', onClick: async () => { try { await pocketMarkAllNotificationsRead(); } catch (_) {} agLoadBell(); } }, 'Mark all read'),
+      h('button', { class: 'cp-btn ghost', style: 'font-size:.72rem;padding:4px 8px', onClick: async () => { try { await pocketMarkAllNotificationsRead(); } catch (_) {} agLoadBell(); } }, 'Mark all read'),
     ]),
     agBellList,
   ]);
@@ -2356,8 +2356,8 @@ async function agentPortal(user) {
       ]) : null,
       h('div', { style: 'display:flex;gap:8px;margin-top:12px;flex-wrap:wrap' }, [
         h('button', { class: 'cp-btn', onClick: () => { try { navigator.clipboard.writeText((cs9 && cs9.link) || ('https://loadboot.com/?ref=' + (feed.code || ''))); } catch (_) {} } }, '🔗 Copy my link — one link for every side'),
-        h('button', { class: 'cp-btn-ghost', onClick: () => { if (close9) close9(); go('chain'); } }, 'Open My Chain'),
-        h('button', { class: 'cp-btn-ghost', onClick: rulesModal9 }, [icon('docs',15),' Full rules']),
+        h('button', { class: 'cp-btn ghost', onClick: () => { if (close9) close9(); go('chain'); } }, 'Open My Chain'),
+        h('button', { class: 'cp-btn ghost', onClick: rulesModal9 }, [icon('docs',15),' Full rules']),
       ]),
     ]);
   }
@@ -2476,7 +2476,7 @@ function unlinkedDriver(ctx) {
     h('h1', null, 'Join ' + (inv.carrier || 'your carrier')),
     h('p', { class: 'cp-auth-sub' }, (inv.carrier || 'Your carrier') + ' invited ' + who + ' to drive on LoadBoot. Tap below to finish joining. There is nothing else to fill in.'),
     h('button', { class: 'cp-btn cp-btn-lg', onClick: () => { location.href = '/app/carrier/driver-invite.html?t=' + encodeURIComponent(inv.token); } }, 'Join now'),
-    h('button', { class: 'cp-btn cp-btn-lg cp-btn-ghost', style: 'margin-top:10px', onClick: out }, 'Sign out'),
+    h('button', { class: 'cp-btn cp-btn-lg ghost', style: 'margin-top:10px', onClick: out }, 'Sign out'),
   ] : [
     h('h1', null, 'Your login isn’t linked to a carrier yet'),
     h('p', { class: 'cp-auth-sub' }, 'You’re signed in as ' + who + ', but no carrier has an open invite for it. Open the newest invite email from your carrier and tap its button. Older links stop working when a new invite is sent. No email? Ask your carrier to send a new invite from their Fleet page, to this address.'),
@@ -4116,7 +4116,7 @@ async function appView(user) {
                 ]));
               } catch (e9) { b9.disabled = false; b9.textContent = 'Upload NOA'; bSt9.textContent = (e9 && e9.message) || 'Upload failed.'; }
             } }, 'Upload NOA'),
-            h('button', { class: 'cp-btn-ghost cp-btn-sm', onClick: () => go('documents') }, 'Open Documents'),
+            h('button', { class: 'cp-btn ghost cp-btn-sm', onClick: () => go('documents') }, 'Open Documents'),
             bSt9,
           ]),
         ]));
@@ -7571,7 +7571,7 @@ function tripStepper(status) {
             h('div', { style: 'display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap' }, [
               h('div', null, [h('div', { style: 'font-weight:800' }, 'Factor’s remit-to (where brokers and LoadBoot send the money)'),
                 h('div', { class: 'cp-row-s' }, fr9.has_ach ? ((fr9.account_title || '') + ' · ' + (fr9.bank_name || '') + ' ····' + (fr9.account_last4 || '') + (fr9.remit_verified === false ? ' · ⏳ LoadBoot is confirming these with the factor' : fr9.remit_verified ? ' · ✅ confirmed' : '')) : (fr9.remit_to ? 'On file: ' + fr9.remit_to + ' (mailing address only — no ACH yet)' : 'Not on file yet'))]),
-              !open9 ? h('button', { class: 'cp-btn-ghost cp-btn-sm', onClick: () => { formHost9.style.display = formHost9.style.display === 'none' ? '' : 'none'; } }, 'Update') : null,
+              !open9 ? h('button', { class: 'cp-btn ghost cp-btn-sm', onClick: () => { formHost9.style.display = formHost9.style.display === 'none' ? '' : 'none'; } }, 'Update') : null,
             ].filter(Boolean)),
             !fr9.has_ach ? h('div', { style: 'margin-top:6px;background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.35);border-radius:11px;padding:9px 12px;color:var(--lbc-x-gold,#fcd9a2);line-height:1.5;font-size:.86rem' }, 'Action needed: your factor’s ACH details are missing, so settlements cannot be paid electronically. Fill them in below (2 minutes).') : null,
             formHost9,
@@ -7579,7 +7579,7 @@ function tripStepper(status) {
         })() : null;
         const releaseRow9 = on9 ? h('div', { style: 'margin-top:10px' }, [
           h('div', { class: 'cp-row-s', style: 'line-height:1.65' }, 'Leaving your factor? Upload their signed RELEASE LETTER under Documents → Factoring NOA, then tap below — until the release, brokers must keep paying the factor.'),
-          h('button', { class: 'cp-btn-ghost', style: 'margin-top:7px', onClick: async (ev9) => { const b9 = ev9.currentTarget; b9.disabled = true;
+          h('button', { class: 'cp-btn ghost', style: 'margin-top:7px', onClick: async (ev9) => { const b9 = ev9.currentTarget; b9.disabled = true;
             try { await carrierFactoringSet({ action: 'release', release_doc: 'documents:noa-release' }); lbToast('Release filed — after LoadBoot verifies it, brokers pay your own bank again.', 'ok', '↩ Release filed'); loadFinance(); }
             catch (e9) { b9.disabled = false; msg9.textContent = (e9 && e9.message) || 'Failed.'; } } }, '↩ I left my factoring company — file the release'),
           msg9,
@@ -7596,7 +7596,7 @@ function tripStepper(status) {
               h('div', { class: 'cp-row-s', style: 'line-height:1.6;margin-bottom:8px' }, 'Choose which brokers pay your FACTOR and which pay YOU directly. ⚠ Use “direct” only if your factoring contract is non-exclusive AND that broker never got an NOA from your factor — otherwise keep them on factor.'),
               ...bs9.map((b9) => {
                 const isDirect9 = b9.mode === 'direct';
-                const btn9 = h('button', { class: 'cp-btn-ghost cp-btn-sm', style: 'font-size:.74rem', onClick: async (ev9) => { const x9 = ev9.currentTarget; x9.disabled = true;
+                const btn9 = h('button', { class: 'cp-btn ghost cp-btn-sm', style: 'font-size:.74rem', onClick: async (ev9) => { const x9 = ev9.currentTarget; x9.disabled = true;
                   try { await carrierFactoringBrokerSet(b9.org_id, !isDirect9); lbToast((b9.name || 'Broker') + ' → ' + (!isDirect9 ? 'DIRECT to your bank' : 'via ' + ((bl9 && bl9.factoring_company) || 'factor')) + ' — the broker was notified.', 'ok', '🎛 Switched'); loadFinance(); }
                   catch (e9) { x9.disabled = false; lbToast((e9 && e9.message) || 'Failed.', 'urgent', 'Switch'); } } }, isDirect9 ? '→ Switch to factor' : '→ Switch to direct');
                 return h('div', { style: 'display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--lbc-x-line,rgba(255,255,255,.07));flex-wrap:wrap' }, [
@@ -7900,7 +7900,7 @@ function tripStepper(status) {
             + (x.payment_ref ? ' · ref ' + x.payment_ref : '')),
           x.status === 'sent' ? h('div', { class: 'cp-row-s', style: 'margin-top:2px;font-weight:700;color:' + (dl9 != null && dl9 <= 0 ? 'var(--lbc-x-gold,#fbbf24)' : 'var(--lbc-x-link,#60a5fa)') }, eta9) : null,
           (() => { const c9 = routeChip9(Object.assign({ direction: x.direction }, x)); return c9 ? h('div', { style: 'margin-top:4px' }, c9) : null; })(),
-          (x.status === 'sent' && x.receipt_path) ? h('button', { class: 'cp-btn-ghost cp-btn-sm', style: 'margin-top:5px;font-size:.72rem', onClick: async (ev9) => {
+          (x.status === 'sent' && x.receipt_path) ? h('button', { class: 'cp-btn ghost cp-btn-sm', style: 'margin-top:5px;font-size:.72rem', onClick: async (ev9) => {
             try { const u9 = await signedDocumentUrl(x.receipt_path); window.open(u9, '_blank', 'noopener'); } catch (_) { lbToast('Could not open the receipt.', 'urgent'); }
           } }, '📎 View their receipt') : null,
         ].filter(Boolean)),
@@ -8098,7 +8098,7 @@ function tripStepper(status) {
         ]),
         rows.length ? (() => { const rowOf9 = (i) => {
         const dw = h('div');
-        const packetBtn9 = i.trip_id ? h('button', { class: 'cp-btn-ghost cp-btn-sm', style: 'margin:4px 6px 0 0;font-size:.74rem', onClick: async () => {
+        const packetBtn9 = i.trip_id ? h('button', { class: 'cp-btn ghost cp-btn-sm', style: 'margin:4px 6px 0 0;font-size:.74rem', onClick: async () => {
           let pk9; try { pk9 = await carrierFactoringPacket(i.trip_id); } catch (e9) { lbToast((e9 && e9.message) || 'Could not load the packet.', 'urgent', 'Packet'); return; }
           const li9 = (t9) => h('div', { class: 'cp-row-s', style: 'padding:3px 0;line-height:1.6' }, t9);
           openModal('📦 Factoring packet — ' + ((pk9.trip && pk9.trip.origin) || '') + ' → ' + ((pk9.trip && pk9.trip.destination) || ''), [
