@@ -446,6 +446,10 @@ Not yet on a phone or with a live staging login.
 ### 2.16 Support (`loadSupport` :8827)
 Dispatch desk contacts, help-centre FAQ, "Raise an issue" (subject, body, attachments), "Your
 tickets", "Reported trip issues".
+Done 3 Dec 2026 (`src/screens/support.tsx`, `src/lib/support.ts`): desk (WhatsApp from `lb_contact_channel`, not the web's
+typed number), searchable Help center, Raise an issue with attachments (to document review) and the offline outbox
+(`lb_ticket_outbox`, sent on sign-in and when the connection returns), Your tickets, Reported trip issues. Checked in the
+browser preview light + dark (`node nat.mjs sup`, web twin `steps18.mjs`). Not yet sent for real on staging or on a phone.
 
 ### 2.17 Safety (`loadSafety` :9346)
 "Call 911", "24/7 Dispatch support", "Report a problem on this trip" sheet (6 kinds, what you
