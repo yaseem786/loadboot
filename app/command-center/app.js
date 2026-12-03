@@ -264,6 +264,8 @@ async function boot() {
       { id: 'intake', label: 'Load intake', path: '/load-intake', allowed: () => loadMarketplaceEnabled && (can('dispatch.view') || can('loads.create')), render: (h) => renderLoadIntake(h) },
       { id: 'email', label: 'Email loads', path: '/email-loads', allowed: () => can('comm.view') || can('support.view') || can('dispatch.manage'), render: (h) => renderEmailLoads(h) },
       { id: 'matching', label: 'Smart matching', path: '/matching', allowed: () => can('carriers.view'), render: (h) => renderSmartMatch(h) },
+      // exception center (detention, emergencies, accessorials, reinstatement & plan-of-action requests) — had a route but no tab
+      { id: 'exceptions', label: 'Exception center', path: '/exceptions', allowed: () => can('dispatch.view'), render: (h) => renderExceptionCenter(h) },
     ] },
     carriers: { nav: '/carriers', tabs: [
       { id: 'directory', label: 'Directory', path: '/carriers', allowed: () => anyOf('carriers.view', 'carriers.edit', 'carriers.approve'), render: (h) => renderCarriers(h) },
@@ -465,7 +467,7 @@ async function boot() {
     '/pod-review': () => { setActive('/loads'); if (can('dispatch.manage') || can('finance.manage') || can('compliance.manage')) renderPodReview(content); else denied(); },
     '/load-intake': tabbed('loads', 'intake'),
     '/control-tower': tabbed('loads', 'tower'),
-    '/exceptions': () => { setActive('/loads'); if (can('dispatch.view')) renderExceptionCenter(content); else denied(); },
+    '/exceptions': tabbed('loads', 'exceptions'),
     '/workflows': tabbed('automation', 'workflows'),
     '/referrals': tabbed('team', 'referrals'),
     '/bi': tabbed('bi', 'bi'),

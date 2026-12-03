@@ -1241,8 +1241,8 @@ export function renderCarrier360(host, orgId) {
         ].filter(Boolean));
       };
       const GRP_CTRL = {
-        reliability: { fix: 'Late/cancel events heal over the 180-day window — every new on-time load replaces an old one. Approved emergencies should be excluded (check Emergency requests).', go: ['#/exception-center', 'Open Exception Center'] },
-        communication: { fix: 'Tracking gaps: tell the carrier to run trips from the Live map. Open exceptions clear the moment you resolve them.', go: ['#/exception-center', 'Resolve open exceptions'] },
+        reliability: { fix: 'Late/cancel events heal over the 180-day window — every new on-time load replaces an old one. Approved emergencies should be excluded (check Emergency requests).', go: ['#/exceptions', 'Open Exception Center'] },
+        communication: { fix: 'Tracking gaps: tell the carrier to run trips from the Live map. Open exceptions clear the moment you resolve them.', go: ['#/exceptions', 'Resolve open exceptions'] },
         compliance: { fix: 'Clears INSTANTLY when documents are verified — decide them below in Onboarding & compliance.', go: [null, 'Jump to documents', () => compCard.scrollIntoView({ behavior: 'smooth' })] },
         conduct: { fix: 'Staff strikes: warnings auto-expire in 90d, violations 180d. Resolve early from Account health board once corrected.', go: ['#/account-health', 'Open Account health board'] },
         financial: { fix: 'Clears on payment — check invoices in the payout card below.', go: [null, 'Jump to payout', () => payoutCard.scrollIntoView({ behavior: 'smooth' })] },
