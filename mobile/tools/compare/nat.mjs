@@ -60,6 +60,30 @@ if (mode === 'auth') {
   await page.getByText('+ Post availability', { exact: true }).first().click(); await page.waitForTimeout(1500);
   await page.getByText('Post availability', { exact: true }).last().click(); await page.waitForTimeout(1500);
   await page.screenshot({ path: out('post-done') });
+} else if (mode === 'trips') {
+  // My Loads: the list, a card with its tools open, the POD + rating panels, every sheet (web twin: steps5.mjs)
+  const tall = async (n, h = 4200) => { await page.setViewportSize({ width: 360, height: h }); await page.waitForTimeout(700); await page.screenshot({ path: out(n) }); await page.setViewportSize({ width: 360, height: 780 }); await page.waitForTimeout(300); };
+  await page.mouse.click(309, 745); await page.waitForTimeout(400); // the dev-only error strip of the browser preview covers the bottom bar
+  await page.getByText('My Loads').last().click(); await page.waitForTimeout(3500);
+  await tall('trips-list');
+  const t = (txt, i = 0) => page.getByText(txt, { exact: false }).nth(i);
+  await t('Documents & tools').click(); await page.waitForTimeout(300);
+  await t('Arrive / depart').click(); await t('Report issue').click(); await t('Pay claims').click(); await page.waitForTimeout(1500);
+  await tall('trips-open');
+  await t('Proof of delivery').click(); await t('Documents & tools', 2).click(); await page.waitForTimeout(300); await page.getByText('⭐ Rate', { exact: true }).first().click(); await page.waitForTimeout(1200);
+  await tall('trips-pod', 6400);
+  const sheet = async (btn, n, i = 0) => { await (btn === 'Rate con' ? page.getByText(btn, { exact: true }).first() : t(btn, i)).click(); await page.waitForTimeout(1300); await page.screenshot({ path: out(n) }); await page.getByLabel('Close').last().click(); await page.waitForTimeout(500); };
+  await sheet('Start your trip', 'trips-start');
+  await sheet('Dispatch pack', 'trips-dpack');
+  await sheet('Cancel load', 'trips-cancel');
+  await sheet('Emergency', 'trips-emergency');
+  await sheet('Contact', 'trips-contact');
+  await sheet('Settlement', 'trips-settle');
+  await sheet('Dispatch sheet', 'trips-sheet');
+  await sheet('Rate con', 'trips-rc');
+  await sheet('History', 'trips-history');
+  await sheet('Assign driver/truck', 'trips-assign');
+  await sheet('Delivery docs', 'trips-ddocs');
 } else if (mode === 'loads') {
   await page.getByText('Load Board').last().click(); await page.waitForTimeout(4500);
   const tall = async (n) => { await page.setViewportSize({ width: 360, height: 5200 }); await page.waitForTimeout(700); await page.screenshot({ path: out(n) }); await page.setViewportSize({ width: 360, height: 780 }); await page.waitForTimeout(300); };

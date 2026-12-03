@@ -14,6 +14,8 @@ How each native screen is checked against the web portal (used for part 1, 2 Dec
   (Requests tab, Available tab with filters open, the Details sheet).
 - Post your truck: `STEPS=./steps4.mjs node web.mjs post <off|on> '#tab/loads'` then `node nat.mjs post <off|on>`
   (quick post, full form, backhaul, edit, and one post through to the toast).
+- My Loads: `STEPS=./steps5.mjs node web.mjs trips <off|on> '#trips'` then `node nat.mjs trips <off|on>`
+  (list, a card with its panels open, POD + rating, and every popup).
 - `python3 side.py ref/x.png nat/x.png out.png [scale]` — web left, native right.
 
 Run from a folder where `playwright` resolves (e.g. a scratch folder with

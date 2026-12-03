@@ -149,6 +149,18 @@ sheets. Native-only: the "Approved" card is compact and has a × (owner request)
   Rate con + "Acknowledge RC", Delivery docs, History, Settlement — each with PDF download).
 - Modals: "🚨 Report an emergency" (8 categories, photo, new delivery time); "Assign driver /
   truck"; POD upload (file or "📷 Scan paper POD with camera", multi-page → PDF).
+- **Native state (3 Dec 2026, `src/screens/trips.tsx` + `src/screens/trips/parts.tsx` + `src/lib/my-loads.ts`):**
+  DONE — pending-approval card, trip list (finished trips after the first two as slim rows), empty state, stepper,
+  countdown, late / cancelled / TONU blocks, every action button and the "Documents & tools" drawer, the panels
+  (report issue, arrive / depart, pay claims with proof upload, reloads, rate, proof of delivery incl. camera scan →
+  one PDF) and every popup (start chooser, cancel with penalty preview, emergency, assign driver / truck, dispatch
+  pack, dispatch sheet, rate con + acknowledge, delivery docs, history, settlement, contact — number from
+  `lb_contact_channel()`). PDFs go through the phone's print sheet (expo-print).
+  Checked ONLY in the browser preview with canned answers, both themes (`node nat.mjs trips`), against the web
+  (`steps5.mjs`). NOT YET: a run on real staging / a phone (uploads, camera, print sheet, GPS check-ins, live
+  tracking need the dev build with expo-print / image-picker / document-picker); the trip map's own buttons
+  (upload POD, emergency, trip details) do not open these panels yet; live tracking never asks for the location
+  permission itself — it only runs where location is already allowed.
 - **Trip map** (trip-map.js, full screen): route, turn steps, 800 m auto check-in; "🚛 I am on my
   way", "🚛 Loaded — leaving pickup", "🚛 Done here — leaving stop", "✓ Mark delivered", "📄 Upload
   POD", "🧭 Google Maps", "📱 Other apps", "⛶ Full map", "▲ Re-center", "🗂 Trip details"; confirm

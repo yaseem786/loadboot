@@ -934,7 +934,7 @@ const DETAIL_ROWS: [string, string][] = [
 ];
 
 /** "Load overview" (showLoadDetail :5590) */
-function DetailSheet({ id, onClose }: { id: string; onClose: () => void }) {
+export function DetailSheet({ id, onClose }: { id: string; onClose: () => void }) {
   const { p, x, dark } = useCp();
   const [d, setD] = useState<any>(undefined);
   const [err, setErr] = useState('');
