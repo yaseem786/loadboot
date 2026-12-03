@@ -66,8 +66,7 @@ mode, `unlinked` → 0.7, otherwise owner via `cc_pocket_overview`.
 ### 2.1 Dashboard (`loadDashboard` :3729) — native: `src/screens/dashboard.tsx`
 Done (3 Dec 2026): all 14 items + the driver "Today" page (`src/screens/today.tsx`); the sibling-module
 cards are in `src/screens/dash/`. Checked in the browser preview against staging, light theme; phone and
-dark theme still to check. Open inside them: the "post availability / backhaul" buttons (posting form not
-built, 2.2/2.3), "+ Add truck / driver" opens the Fleet tab only, push registration (the "Enable" prompt
+dark theme still to check. Open inside them: "+ Add truck / driver" opens the Fleet tab only, push registration (the "Enable" prompt
 asks the phone's permission only), NOA upload never run end to end, city suggestions in the strength
 sheets. Native-only: the "Approved" card is compact and has a × (owner request).
 1. Active-trip hero ("ON THE ROAD — tracking live" / "At pickup" / "Booked — ready to start"),
@@ -100,6 +99,14 @@ sheets. Native-only: the "Approved" card is compact and has a × (owner request)
   miles, equipment, min $/mi, drive hours left, notes, "Auto-request matching loads", VIN / COI
   gates, "Post availability" / "Save changes" / "Post backhaul".
 - "🏢 Broker packet — what YOU get" preview.
+- **Native state (3 Dec 2026, `src/screens/post-truck.tsx` + `src/lib/post-truck.ts`, city list in `src/data/us-places.ts`):**
+  DONE — quick post, the full form (new / backhaul / edit / "Available again" / filled from the board filters), the
+  state → city pickers, the fleet gate, the VIN + COI notes, the server refusals LB001–LB006, toasts. It opens over any
+  screen (`openQuickPost()` / `openPostingForm()`), from: the bottom-bar Post button, the Dashboard availability card and
+  COI banner, the Load Board (gate card, availability card, "+ Post availability", "Need a backhaul", ✎, "Available",
+  "🔔 Alert me"). Matched to the web in the browser preview, both themes, with canned answers (`nat.mjs post`,
+  `steps4.mjs`); NOT yet run against the real staging server or on the phone. Open: the 60-minute unfinished-form
+  recovery, "Add them now" / "Add VIN" open the Fleet tab only (truck form not built), broker packet preview.
 
 ### 2.3 Load Board (`loadLoads` :4525)
 - Gate cards: turn on location, set dispatch preferences, all trucks booked, complete your setup,
@@ -125,8 +132,8 @@ sheets. Native-only: the "Approved" card is compact and has a × (owner request)
   (Repost, +3 days, Available / Not available, delete, matches + Request), filters (text match, trailer,
   size, min $/mi, min $, sort), Saved, Trip Builder, setup banner, load cards with every badge, lane
   rate, Request to book / Propose rate / Details sheets, the booking gates. Phone check pending.
-  STILL OPEN (the buttons say "not copied yet"): posting form / quick post / backhaul / edit, "🔔 Alert
-  me", availability status card, radius search ("within N mi"), decision engine (:5227–5477), broker
+  Added later on 3 Dec: the posting form (2.2), "🔔 Alert me", the availability status card.
+  STILL OPEN (the buttons say "not copied yet"): radius search ("within N mi"), decision engine (:5227–5477), broker
   packet preview, stop-by-stop modal, dispatcher-posted load actions, toasts.
 - "Load overview" modal (`showLoadDetail` :5587), stops modal.
 

@@ -27,7 +27,7 @@ await page.route('**/*', async (route) => {
 page.on('pageerror', (e) => console.log('PAGEERR', e.message.slice(0, 300)));
 page.on('console', (m) => { if (m.type() === 'error') console.log('ERR', m.text().slice(0, 300)); });
 await page.addInitScript(({ key, session, mode, theme }) => {
-  try { localStorage.setItem('lb_theme', theme); if (mode !== 'auth') localStorage.setItem(key, JSON.stringify(session)); if (mode === 'auth') localStorage.setItem('lb_last_portal', 'carrier'); } catch (_) {}
+  try { localStorage.setItem('lb_theme', theme); localStorage.setItem('lb_tour.carrier.v1', JSON.stringify({ status: 'done' })); if (mode !== 'auth') localStorage.setItem(key, JSON.stringify(session)); if (mode === 'auth') localStorage.setItem('lb_last_portal', 'carrier'); } catch (_) {}
 }, { key: 'sb-' + REF + '-auth-token', session, mode, theme });
 await page.goto('http://localhost:8081/', { waitUntil: 'load', timeout: 180000 });
 await page.waitForTimeout(mode === 'auth' ? 6000 : 7000);
@@ -38,6 +38,28 @@ if (mode === 'auth') {
   await page.screenshot({ path: out('auth-signin') });
   await page.getByText('Create an account').click(); await page.waitForTimeout(500);
   await page.screenshot({ path: out('auth-signup'), fullPage: true });
+} else if (mode === 'post') {
+  // Post your truck: quick post, the full form, backhaul, edit a posting (web twin: steps4.mjs)
+  const tall = async (n) => { await page.setViewportSize({ width: 360, height: 2400 }); await page.waitForTimeout(700); await page.screenshot({ path: out(n) }); await page.setViewportSize({ width: 360, height: 780 }); await page.waitForTimeout(300); };
+  await page.mouse.click(309, 745); await page.waitForTimeout(400); // the dev-only error strip of the browser preview covers the bottom bar
+  const shut = async () => { await page.getByLabel('Close').last().click(); await page.waitForTimeout(500); };
+  await page.getByText('Load Board').last().click(); await page.waitForTimeout(4500);
+  await page.getByText('Available loads').click(); await page.waitForTimeout(500);
+  await page.getByText('+ Post availability', { exact: true }).first().click(); await page.waitForTimeout(1500);
+  await page.screenshot({ path: out('post-quick') });
+  await page.getByText('More details', { exact: true }).click(); await page.waitForTimeout(1500);
+  await tall('post-full');
+  await shut();
+  await page.getByText('Need a backhaul', { exact: true }).click(); await page.waitForTimeout(1500);
+  await tall('post-backhaul');
+  await shut();
+  await page.getByText('✎', { exact: true }).first().click(); await page.waitForTimeout(1500);
+  await tall('post-edit');
+  await shut();
+  // a real post through the quick screen: the toast and the redraw
+  await page.getByText('+ Post availability', { exact: true }).first().click(); await page.waitForTimeout(1500);
+  await page.getByText('Post availability', { exact: true }).last().click(); await page.waitForTimeout(1500);
+  await page.screenshot({ path: out('post-done') });
 } else if (mode === 'loads') {
   await page.getByText('Load Board').last().click(); await page.waitForTimeout(4500);
   const tall = async (n) => { await page.setViewportSize({ width: 360, height: 5200 }); await page.waitForTimeout(700); await page.screenshot({ path: out(n) }); await page.setViewportSize({ width: 360, height: 780 }); await page.waitForTimeout(300); };

@@ -8,6 +8,8 @@ import { Alert, Linking, Pressable, RefreshControl, ScrollView, Text, View, type
 import { CpBtn, CpCard, Grad, Icon, money, Pill, RowS, RowT } from '@/components/cp';
 import { Chip, Field, KV, Row, Select, Sheet } from '@/components/cpx';
 import { notYet } from '@/components/shell';
+import { AvailabilityCard } from '@/screens/dash/availability';
+import { onPosted, openPostingForm, openQuickPost } from '@/screens/post-truck';
 import { rpc, useCarrier } from '@/lib/carrier';
 import {
   ageMin, ageTxt, altEq, applyFilters, dimsTxt, dispPost, expired, feas, feasChips, fillDeadhead, live, NO_FILTERS, readJson, readPos, rnd, setLivePos, sortRows, sourceBlocked,
@@ -100,6 +102,7 @@ export default function Loads() {
       setFOpen(true);
     });
     readJson<string>('lb_lb_sort', 'newest').then((s) => alive.current && s && setSort(s));
+    return onPosted(() => load());
   }, [load]);
 
   const setFilter = (patch: Partial<Filters>) => setF((cur) => {
@@ -128,6 +131,11 @@ export default function Loads() {
     );
 
   const reload = () => load();
+  // "🔔 Alert me" (bl_board_0459): the filters become a truck posting — only 'City, ST' / 'ST' text carries over as a place
+  const alertMe = () => {
+    const cityRe = /^[^,]+,\s*[A-Za-z]{2}$/, o = f.o.trim(), dd = f.d.trim();
+    openPostingForm(null, 'empty', { origin: cityRe.test(o) ? o : '', radius: '', dest: cityRe.test(dd) || /^[A-Za-z]{2}$/.test(dd) ? dd : '', equipment: f.e.trim(), min_rpm: f.r || '' });
+  };
   const loadMore = async () => {
     setMoreBusy('busy');
     const nx = await soft(rpc<Load[] | null>('cc_pocket_available_loads', { p_limit: PAGE, p_offset: data.rows.length }), null);
@@ -239,6 +247,8 @@ export default function Loads() {
         ) : (
           <View>
             <Gate gate={data.gate} onFleet={() => go('fleet')} />
+            <AvailabilityCard variant="board" onChanged={reload} onPost={(k) => openPostingForm(null, k)}
+              onReactivate={() => { const pz = data.postings.find((r) => r.status === 'paused'); if (pz) openPostingForm(pz); else openPostingForm(null, 'empty'); }} />
             <TruckCard postings={data.postings} reload={reload} />
             {data.rows.length ? (
               <CpCard style={{ marginBottom: 12, paddingVertical: 10, paddingHorizontal: 14 }}>
@@ -252,7 +262,7 @@ export default function Loads() {
                     <GhostSm onPress={() => setDispOnly(!dispOnly)} tint={x('warn', '#FC5305')} line="rgba(252,83,5,0.6)" fill={dispOnly ? 'rgba(252,83,5,0.18)' : undefined}>{'📋 From my dispatcher (' + data.rows.filter(dispPost).length + ')'}</GhostSm>
                   ) : null}
                   <GhostSm onPress={() => setSheet({ k: 'trip' })}>🔗 Trip Builder</GhostSm>
-                  <GhostSm onPress={() => notYet('Alert me')}>🔔 Alert me</GhostSm>
+                  <GhostSm onPress={alertMe}>🔔 Alert me</GhostSm>
                   <Select title="Sort the board" value={sort} onChange={(v) => { setSort(v); writeJson('lb_lb_sort', v); }} style={{ width: 170 }}
                     options={[['newest', 'Sort: newest'], ['rate', 'Highest pay'], ['rpm', 'Highest $/mi'], ['deadhead', 'Shortest deadhead'], ['pickup', 'Earliest pickup']]} />
                 </View>
@@ -373,7 +383,7 @@ function Gate({ gate: g, onFleet }: { gate: any; onFleet: () => void }) {
       {tint}
       {head(g.blocked ? 'You can’t see loads until you post your availability' : 'Your dispatcher hunts loads by your availability — post today’s')}
       <RowS style={{ marginTop: 4, marginBottom: 10 }}>{last + '. Your dispatcher works only trucks you have marked available' + (g.blocked ? '; the board opens the moment you post.' : '.') + ' It takes 30 seconds.'}</RowS>
-      <CpBtn title="+ Post availability" onPress={() => notYet('Post availability')} />
+      <CpBtn title="+ Post availability" onPress={() => openQuickPost('empty')} />
     </CpCard>
   );
 }
@@ -416,8 +426,8 @@ function TruckCard({ postings, reload }: { postings: any[]; reload: () => void }
           <RowS>Where is the truck today — empty, or booked and needing a backhaul? Post it daily; your dispatcher only works posted trucks.</RowS>
         </View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-          <CpBtn size="sm" title="+ Post availability" onPress={() => notYet('Post availability')} />
-          <CpBtn size="sm" ghost title="Need a backhaul" onPress={() => notYet('Need a backhaul')} />
+          <CpBtn size="sm" title="+ Post availability" onPress={() => openQuickPost('empty')} />
+          <CpBtn size="sm" ghost title="Need a backhaul" onPress={() => openPostingForm(null, 'backhaul')} />
         </View>
       </View>
       {postings.length ? (
@@ -453,9 +463,9 @@ function TruckCard({ postings, reload }: { postings: any[]; reload: () => void }
                     ) : null}
                     <CpBtn size="sm" ghost disabled={busy === pg.id + 'x'} title={busy === pg.id + 'x' ? '…' : '+3 days'}
                       onPress={() => act(pg.id + 'x', () => rpc('cc_update_truck_posting', { p_id: pg.id, p_action: 'extend', p_patch: { days: 3 } }), (r) => say('🚛 Still available', r && r.matches ? r.matches + ' matching load(s) on the board right now.' : 'Three more days added.'))} />
-                    <CpBtn size="sm" ghost title="✎" onPress={() => notYet('Edit this posting')} />
+                    <CpBtn size="sm" ghost title="✎" onPress={() => openPostingForm(pg)} />
                     {pg.status === 'paused' ? (
-                      <CpBtn size="sm" title="Available" onPress={() => notYet('Put this truck back on the board')} />
+                      <CpBtn size="sm" title="Available" onPress={() => openPostingForm(pg)} />
                     ) : (
                       <GhostSm tint={x('gold', '#fbbf24')} line="rgba(251,191,36,0.45)" onPress={() => act(pg.id + 'p', () => rpc('cc_set_truck_posting_available', { p_id: pg.id, p_available: false }), () => say('Not available', 'Truck is off the board. Your dispatcher has stopped on it — tap Available when it frees up.'))}>
                         {busy === pg.id + 'p' ? '…' : 'Not available'}

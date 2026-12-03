@@ -15,6 +15,7 @@ import { TourTarget } from '@/components/tour';
 import { rpc, useCarrier } from '@/lib/carrier';
 import { AvailabilityCard } from '@/screens/dash/availability';
 import { CoiBanner } from '@/screens/dash/coi-banner';
+import { onPosted, openPostingForm, openQuickPost } from '@/screens/post-truck';
 import { DispatcherCard } from '@/screens/dash/dispatcher-card';
 import { BreakevenCard } from '@/screens/dash/economics';
 import { NoaBanner } from '@/screens/dash/noa-banner';
@@ -117,6 +118,7 @@ export default function Dashboard() {
       alive = false;
     };
   }, [ov.compliance_ok]);
+  useEffect(() => onPosted(() => { load(); }), [load]); // a post made from the form redraws the dashboard
 
   return (
     <ScrollView
@@ -340,7 +342,7 @@ function Body({ d: all, reload }: { d: Data; reload: () => unknown }) {
       {all.rateables.length ? <RateCard key={all.rateables[0].trip_id} r={all.rateables[0]} /> : null}
       {hero}
       <NoaBanner />
-      <CoiBanner />
+      <CoiBanner openAvail={() => openQuickPost('empty')} />
 
       {expGaps.map((g) => (
         <View key={g.key} style={[st.banner, { backgroundColor: p.banner.amber[0] }]}>
@@ -394,7 +396,7 @@ function Body({ d: all, reload }: { d: Data; reload: () => unknown }) {
         <StatTile label="Revenue this week" value={money(k.revenue_this_week ?? 0)} icon="finance" tone="amber" onPress={() => go('finance')} />
       </TourTarget>
 
-      <AvailabilityCard onChanged={reload} />
+      <AvailabilityCard onChanged={reload} onPost={(k) => openPostingForm(null, k || 'empty')} />
 
       <CpCard onPress={() => go('account')} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
         <View>

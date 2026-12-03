@@ -12,6 +12,8 @@ How each native screen is checked against the web portal (used for part 1, 2 Dec
   and put the real file back before committing). Screenshots go to `nat/`.
 - Load Board: `STEPS=./steps3.mjs node web.mjs loads <off|on>` then `node nat.mjs loads <off|on>`
   (Requests tab, Available tab with filters open, the Details sheet).
+- Post your truck: `STEPS=./steps4.mjs node web.mjs post <off|on> '#tab/loads'` then `node nat.mjs post <off|on>`
+  (quick post, full form, backhaul, edit, and one post through to the toast).
 - `python3 side.py ref/x.png nat/x.png out.png [scale]` — web left, native right.
 
 Run from a folder where `playwright` resolves (e.g. a scratch folder with

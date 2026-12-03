@@ -3,10 +3,12 @@
 // Same five states, same words, same buttons. "✓ Still available today" is a real server call;
 // the buttons that open the web's truck-posting form (not built natively yet) go to `onPost`.
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { CpBtn, RowS, RowT } from '@/components/cp';
+import { toast } from '@/components/toast';
 import { notYet } from '@/components/shell';
+import { onPosted } from '@/lib/post-truck';
 import { rpc, useCarrier } from '@/lib/carrier';
 import { useCp, w } from '@/theme/cp';
 
@@ -59,6 +61,8 @@ export function AvailabilityCard({ variant = 'dashboard', status, onPost, onReac
   useEffect(() => {
     if (status === undefined) read();
   }, [status, read]);
+  // a post made from the form (which opens over this screen) redraws the card
+  useEffect(() => (status === undefined ? onPosted(read) : undefined), [status, read]);
 
   const s = status === undefined ? own : status;
   if (!s) return null; // app.js :4130 — no status, no card
@@ -78,11 +82,11 @@ export function AvailabilityCard({ variant = 'dashboard', status, onPost, onReac
         return;
       }
       for (const r of liveRows) await rpc('cc_confirm_truck_posting', { p_id: r.id });
-      Alert.alert('✓ Still available', 'Confirmed for today — your dispatcher is working it.');
+      toast('Confirmed for today — your dispatcher is working it.', 'success', '✓ Still available');
       if (status === undefined) read();
       onChanged?.();
     } catch (e) {
-      Alert.alert('Not confirmed', (e as Error)?.message || 'Could not confirm.');
+      toast((e as Error)?.message || 'Could not confirm.', 'urgent', 'Not confirmed');
     } finally {
       setBusy(false);
     }

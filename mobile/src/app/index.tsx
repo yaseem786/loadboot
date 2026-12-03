@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CpBtn } from '@/components/cp';
 import { BottomBar, Drawer, notYet, TopBar } from '@/components/shell';
+import { openQuickPost, PostTruckHost } from '@/screens/post-truck';
 import { LiveChatHost, LiveChatTeaser } from '@/components/live-chat';
 import { ToastHost } from '@/components/toast';
 import { Tour, TourTarget } from '@/components/tour';
@@ -166,10 +167,11 @@ function Shell() {
         {page}
       </TourTarget>
       <View onLayout={(e) => setBarH(e.nativeEvent.layout.height)}>
-        <BottomBar onPost={() => notYet('Post your truck')} />
+        <BottomBar onPost={() => openQuickPost('empty')} />
       </View>
       {tourOver ? <LiveChatTeaser tabBarHeight={barH} /> : null}
       <Drawer open={drawer} onClose={() => setDrawer(false)} />
+      <PostTruckHost />
       <LiveChatHost />
       <Tour />
       <ToastHost />

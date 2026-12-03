@@ -31,7 +31,7 @@ const RPC = {
   // ---- Load Board (mode "loads") ----
   cc_my_capacity: { at_capacity: false, active_trips: 1, capacity: 2 },
   cc_my_truck_postings: [
-    { id: 'p1', origin: 'Dallas, TX', dest_pref: 'Atlanta, GA', from: day(0), to: day(2), equipment: ['Dry Van'], min_rpm: 2.5, status: 'active', is_live: true, is_fresh: false, matches: 3, unit_no: 'T-101', post_kind: 'empty' },
+    { id: 'p1', truck_id: 'tr1', origin_city: 'Dallas', origin_state: 'TX', created_at: '2026-12-01', radius: 200, origin: 'Dallas, TX', dest_pref: 'Atlanta, GA', from: day(0), to: day(2), equipment: ['Dry Van'], min_rpm: 2.5, status: 'active', is_live: true, is_fresh: false, matches: 3, unit_no: 'T-101', post_kind: 'empty' },
     { id: 'p2', origin: 'Memphis, TN', dest_pref: null, from: day(-3), to: day(-1), equipment: ['Reefer'], status: 'paused', is_live: false, is_fresh: false, matches: 0, post_kind: 'backhaul' },
   ],
   cc_truck_posting_matches: [{ load_id: 'L1', origin: 'Dallas, TX', destination: 'Atlanta, GA', rate: 2850, miles: 781, pickup_date: day(1), still_available: true, requested: false }],
@@ -45,6 +45,17 @@ const RPC = {
   ],
   cc_load_detail: { load_id: 'L1', origin: 'Dallas, TX', destination: 'Atlanta, GA', rate: 2850, rpm: 3.65, miles: 781, equipment: 'Dry Van', deadhead: 38, posted_by: 'Verified broker', commodity: 'Packaged goods', weight: '42,000 lbs', pickup_date: day(1), delivery_date: day(2),
     terms: { scheduling: 'Appointment', pickup_window: '08:00-12:00', delivery_window: '09:00-15:00', reference: 'REF-1042', instructions: 'Check in at gate 3. No overnight parking.', tracking_note: 'Location tracking is on from booking until delivery.', accessorials: { detention_per_hr: 60, detention_free_hours: 2, tonu: 250 }, details: { load_size: 'Full', pallets: 22, cargo_value: 85000 } } },
+  // ---- Post your truck (mode "post") ----
+  cc_pocket_trucks: [
+    { id: 'tr1', unit_no: 'T-101', equipment: 'Dry Van', vin: '1FUJGLDR5CLBP8834', status: 'active', domicile_city: 'Dallas', domicile_state: 'TX', domicile_zip: '75201', max_radius_miles: 200, min_rpm: 2.5, payload_lbs: 44000, pallet_positions: 26, liftgate: true, dock_high: true },
+    { id: 'tr2', unit_no: 'T-202', equipment: 'Reefer', vin: null, status: 'active' },
+  ],
+  cc_pocket_truck_side_doors: { tr1: true },
+  cc_pocket_drivers: [{ id: 'd1', name: 'Marcus Reed', status: 'active' }],
+  cc_vin_coverage: { state: 'coi_vins_pending' },
+  cc_my_availability_status: { has_truck: true, has_driver: true, live: 1, fresh: 0, paused: 1, hours_since_confirm: 26 },
+  cc_post_truck: { id: 'p9', matches: 4 },
+  cc_update_truck_posting_place: { matches: 2 },
   cc_my_rating: { avg: 4.8, count: 12 },
   cc_carrier_rateable_trips: [{ trip_id: 'r1', broker: 'Summit Logistics', origin: 'Dallas, TX', destination: 'Atlanta, GA' }],
 };
