@@ -20,6 +20,7 @@ import { CarrierProvider, useCarrier } from '@/lib/carrier';
 import Account from '@/screens/account';
 import Dashboard from '@/screens/dashboard';
 import Documents from '@/screens/documents';
+import Onboarding from '@/screens/onboarding';
 import Finance from '@/screens/finance';
 import Loads from '@/screens/loads';
 import Today from '@/screens/today';
@@ -167,6 +168,7 @@ function Shell() {
   else if (tab === 'fleet' && !drv) page = <Fleet />;
   else if (tab === 'finance' && !drv) page = <Finance />;
   else if (tab === 'documents' && !drv) page = <Documents />;
+  else if (tab === 'onboarding' && !drv) page = <Onboarding />;
   else if (tab === 'account') page = <Account />;
   else page = <Pending title={title} />;
 

@@ -292,6 +292,26 @@ sheets. Native-only: the "Approved" card is compact and has a × (owner request)
 ### 2.8 Onboarding (`loadOnboarding` :9000) — six steps
 Company & authority (FMCSA verify) → Operation & equipment → Factoring & payment → Dispatch
 preferences → Documents → Review & submit. "← Back" / "Save & continue", draft autosave.
+- **Native state (3 Dec 2026 — `src/screens/onboarding.tsx`, `src/screens/onboarding/docs-step.tsx`, `parts.tsx`,
+  `src/lib/onboarding.ts`):** all six steps copied with the web's words, checks and server calls: step 1 FMCSA verify
+  (result card, broker/OOS/inactive screen; run silently on Continue when skipped; a blocking verdict stops Continue),
+  step 2 equipment chips, "Who drives?", hazmat (+ its 3-documents toast), weekends yes/no that can stay unanswered,
+  step 3 factoring select (yes → factor remit-to box + NOA letter upload through the gates; interested → the
+  recommendation note + the factor list), payout bank + legal owner, step 4 the required dispatch preferences + "How do
+  you run?", step 5 the onboarding checklist (required first, COI holder box on an open COI row, Upload / Upload the
+  corrected one / Update / Change / Start W-9 / Sign, rejection reason, hazmat warning), the manual upload (type, guide,
+  who can open it, file) and the uploads list, step 6 review + Submit → "Submitted for review". Progress % =
+  lbOnboardingPct (the dashboard now uses the same function). The dashboard's "Fix now", document gaps and an
+  onboarding gap with a rejected document open the wizard on the Documents step (the web's `lb:onb:jump`).
+  "Draft autosave": typed answers are kept in a module-level draft while the app is open (leaving the tab and coming
+  back keeps them; cleared on submit) — the web keeps them only while the page stays open.
+  Checked: side by side with the web in the browser preview, light and dark (`node nat.mjs onb`, web twin
+  `steps10.mjs`), walking every step with Save & continue incl. two refused continues (remit-to missing, required
+  documents missing) and the done card; the 9 server functions' argument names read from the STAGING database and
+  matched. Not checked: a real submit on staging (it would change the test account's onboarding stage), and on a
+  phone: file picker, NOA upload, the real AI pre-check and FMCSA call — on the owner's A-to-Z list.
+  Different from the web on purpose: line icons instead of emoji (ℹ️, 🏦, 💡, 📋, ✉, ⚠); a checklist row's pill sits
+  top right with its button under the name (as on the Documents page); the stretched "Haul hazmat" chip centres its word.
 
 ### 2.9 Account (account-view.js)
 Hero + metric strip; sections Profile, Verification, Business, Dispatch preferences (about 20

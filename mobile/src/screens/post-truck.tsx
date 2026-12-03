@@ -129,12 +129,12 @@ export function DateField({ value, onChange, label, style, past }: { value: stri
 }
 
 /** .cp-chip2 (carrier.css :259, carrier-dark.css :57) */
-export function Chip2({ on, onPress, children, sub }: { on: boolean; onPress: () => void; children: ReactNode; sub?: string }) {
+export function Chip2({ on, onPress, children, sub, style }: { on: boolean; onPress: () => void; children: ReactNode; sub?: string; style?: object }) {
   const { dark } = useCp();
   const fg = on ? '#FFFFFF' : dark ? '#b9c6db' : '#475569';
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} onPress={onPress}
-      style={{ minHeight: 44, justifyContent: 'center', borderRadius: 999, borderWidth: 1, paddingVertical: 7, paddingHorizontal: 12, backgroundColor: on ? '#0883F7' : dark ? 'rgba(255,255,255,0.05)' : '#f1f5f9', borderColor: on ? '#0883F7' : dark ? 'rgba(255,255,255,0.12)' : '#e2e8f2' }}>
+      style={[{ minHeight: 44, justifyContent: 'center', borderRadius: 999, borderWidth: 1, paddingVertical: 7, paddingHorizontal: 12, backgroundColor: on ? '#0883F7' : dark ? 'rgba(255,255,255,0.05)' : '#f1f5f9', borderColor: on ? '#0883F7' : dark ? 'rgba(255,255,255,0.12)' : '#e2e8f2' }, style]}>
       <Text style={{ fontFamily: w[600], fontSize: 13.12, color: fg }}>{children}</Text>
       {sub ? <Text style={{ fontFamily: w[600], fontSize: 11.2, color: fg, opacity: 0.75 }}>{sub}</Text> : null}
     </Pressable>

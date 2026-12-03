@@ -22,6 +22,7 @@ import { DispatcherCard } from '@/screens/dash/dispatcher-card';
 import { BreakevenCard } from '@/screens/dash/economics';
 import { NoaBanner } from '@/screens/dash/noa-banner';
 import { PhoneVerifyCard } from '@/screens/dash/phone-verify';
+import { onbJump, onboardingPct } from '@/lib/onboarding';
 import { Prompts } from '@/screens/dash/prompts';
 import { StrengthCard } from '@/screens/dash/strength';
 import { tones, useCp, w } from '@/theme/cp';
@@ -73,19 +74,6 @@ function notifDest(n: any, p: any) {
   if (/health|warning|violation|strike|score/.test(txt)) return 'health';
   if (/approved|welcome|booking/.test(txt)) return 'dashboard';
   return 'notifications';
-}
-
-// lbOnboardingPct() in app.js :8914
-function onboardingPct(pr: any, comp: any) {
-  pr = pr || {};
-  const signup = [pr.company, pr.contact_name];
-  const wizard = [pr.phone, pr.mc || pr.dot, pr.home_base, (pr.equipment_types || []).length ? '1' : '', pr.truck_count, pr.factoring_status];
-  const mand = ((comp && comp.requirements) || []).filter((r: any) => r.mandatory);
-  const filled = (a: any[]) => a.filter((v) => v != null && String(v).trim() !== '').length;
-  const wizardDone = filled(wizard);
-  const docsDone = mand.filter((r: any) => String(r.status || '').toLowerCase() === 'valid').length;
-  const steps = signup.length + wizard.length + mand.length;
-  return { pct: steps ? Math.round(((filled(signup) + wizardDone + docsDone) / steps) * 100) : 0, started: wizardDone + docsDone > 0 };
 }
 
 const teamOf = (txt?: string) => {
@@ -261,7 +249,7 @@ function Body({ d: all, reload }: { d: Data; reload: () => unknown }) {
     hero = (
       <Hero border="rgba(239,68,68,0.45)" tint="rgba(239,68,68,0.08)" circle={['rgba(239,68,68,0.14)', '⚠']} circleInk={danger} title={rejReqs.length + ' document(s) need your action'}
         sub={[rejReqs.map((r) => r.name + (r.note ? ' — ' + (String(r.note).length > 96 ? String(r.note).slice(0, 96).replace(/\s+\S*$/, '') + '…' : String(r.note)) : '')).join('  ·  ')]}>
-        <CpBtn title="Fix now →" fill={['#DC2626', '#F87171']} onPress={() => go('onboarding')} />
+        <CpBtn title="Fix now →" fill={['#DC2626', '#F87171']} onPress={() => (onbJump(4), go('onboarding'))} />
       </Hero>
     );
   else if (obDone && compOk)
@@ -305,13 +293,20 @@ function Body({ d: all, reload }: { d: Data; reload: () => unknown }) {
   const paidAmt = invs.filter((i) => i.status === 'paid').reduce((a, i) => a + (Number(i.fee) || 0), 0);
   const activeTrip = all.trips.find((t) => ['planned', 'dispatched', 'in_transit'].includes(String(t.status || '')));
 
-  const openDocs = () => go(obDone ? 'documents' : 'onboarding');
+  const openDocs = () => {
+    if (obDone) return go('documents');
+    onbJump(4); // the onboarding Documents step (sessionStorage lb:onb:jump on the web)
+    go('onboarding');
+  };
   const gapGo = (g: any) => {
     const r = String(g.route || '/account').replace(/^\//, '').split('/')[0];
     const isDocs = r === 'documents' || g.key === 'compliance' || /^doc(_expiring)?:/.test(String(g.key || ''));
     const isOnb = /onboard/i.test(String(g.label || '') + String(g.key || ''));
     if (isDocs) return openDocs();
-    if (isOnb) return go('onboarding');
+    if (isOnb) {
+      if (((comp && comp.requirements) || []).some((r: any) => ['rejected', 'expired'].includes(String(r.status || '').toLowerCase()))) onbJump(4);
+      return go('onboarding');
+    }
     go(r);
   };
 

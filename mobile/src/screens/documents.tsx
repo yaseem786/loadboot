@@ -41,7 +41,7 @@ const errOf = (e: unknown, fb: string) => String((e && (e as Error).message) || 
 // ---------------------------------------------------------------- small pieces
 
 /** .cp-err (red) / .cp-err.ok (green) */
-function Msg({ text, ok }: { text: string; ok?: boolean }) {
+export function Msg({ text, ok }: { text: string; ok?: boolean }) {
   const { x } = useCp();
   if (!text) return null;
   return <Text style={{ fontFamily: w[700], fontSize: 13.12, lineHeight: 20, color: ok ? x('ok', '#4ade80') : x('danger', '#f87171'), marginTop: 6 }}>{text}</Text>;
@@ -55,7 +55,7 @@ const fmtLine = (exts: string[]) => {
   return out.length < 2 ? out.join('') : out.slice(0, -1).join(', ') + ' or ' + out[out.length - 1];
 };
 
-function FileBox({ file, onPick, exts, busy }: { file: Picked | null; onPick: (f: Picked | null) => void; exts: string[]; busy?: boolean }) {
+export function FileBox({ file, onPick, exts, busy }: { file: Picked | null; onPick: (f: Picked | null) => void; exts: string[]; busy?: boolean }) {
   const { p, dark } = useCp();
   const photos = exts.some((e) => ['jpg', 'jpeg', 'png', 'webp'].includes(e));
   const run = async (how: 'file' | 'camera') => {
@@ -94,7 +94,7 @@ function FileBox({ file, onPick, exts, busy }: { file: Picked | null; onPick: (f
 }
 
 /** lbDocGuideCard(t) — what the document must show; the COI one carries the ready-made message for the agent */
-function GuideCard({ t, carrier }: { t: string; carrier: string }) {
+export function GuideCard({ t, carrier }: { t: string; carrier: string }) {
   const { p } = useCp();
   const [copied, setCopied] = useState(false);
   const g = DOC_GUIDE[t];
@@ -131,7 +131,7 @@ function GuideCard({ t, carrier }: { t: string; carrier: string }) {
 }
 
 /** docTrustBadge(key) — who can open this kind of document */
-function TrustBadge({ t }: { t: string }) {
+export function TrustBadge({ t }: { t: string }) {
   const { dark } = useCp();
   const s = docTrust(t);
   const accent = s.strong ? '#15803d' : '#0883F7';

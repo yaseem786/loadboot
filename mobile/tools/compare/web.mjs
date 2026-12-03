@@ -151,9 +151,14 @@ const DOCS_ROWS = [
   { id: 'dc4', type: 'hazmat_reg', file_name: 'PHMSA-2026.pdf', file_path: 'u/hazmat_reg/4-d-p.pdf', status: 'pending', created_at: '2026-12-02T12:00:00Z', reviewed_at: null, review_note: null },
   { id: 'dc5', type: 'other', file_name: 'lease-agreement.pdf', file_path: 'u/other/5-e-l.pdf', status: 'pending', created_at: '2026-12-02T08:00:00Z', reviewed_at: null, review_note: null },
 ];
+// ---- Onboarding (mode "onb"): a half-filled wizard, factoring on, hazmat on ----
+const ONB_PROFILE = { company: 'TRUCKING ENTERPRISE INC', contact_name: 'Sam Carter', phone: '(214) 555-0142', mc: '1234567', dot: '3456789', home_base: 'Dallas, TX', radius_miles: 300, equipment_types: ['Dry Van', 'Reefer'], truck_count: '2', owner_drives: 'employed', hazmat: true, weekend_ok: null, factoring_status: 'yes', factoring_company: 'OTR Capital', contact_method: 'whatsapp', whatsapp: '+1 214 555 0142', legal_owner_name: 'Sam Carter' };
+const ONB_PREFS = { available: true, min_rpm: 2.25, preferred_equipment: ['Dry Van', 'Reefer'], preferred_lanes: ['TX', 'Atlanta', 'Midwest'], max_deadhead_miles: 250, home_base: 'Dallas, TX', haul_types: ['regional'] };
+const ONB_FMCSA = { carrier: { legalName: 'TRUCKING ENTERPRISE INC', dotNumber: '3456789', mcNumber: '1234567', authority: 'active', authorityVerified: true, carrierAuthority: true, brokerAuthority: true, safety_rating: 'Satisfactory', phone: '(214) 555-0142' } };
 const mode = process.argv[2] || 'auth';
 const theme = process.argv[3] || 'off';
 if (mode === 'docs') { RPC.cc_pocket_compliance = DOCS_REQS; RPC.cc_pocket_get_profile = { company: 'TRUCKING ENTERPRISE INC', legal_owner_name: 'Sam Carter' }; RPC.cc_carrier_agreement_signature = null; }
+if (mode === 'onb') { RPC.cc_pocket_compliance = DOCS_REQS; RPC.cc_pocket_get_profile = ONB_PROFILE; RPC.cc_get_dispatch_prefs = ONB_PREFS; }
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 360, height: 780 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
 const page = await ctx.newPage();
@@ -173,7 +178,8 @@ await page.route('**/*', async (route) => {
     if (u.pathname.startsWith('/auth/v1/factors') ) return route.fulfill({ headers: cors, contentType: 'application/json', body: '[]' });
     const m = u.pathname.match(/\/rest\/v1\/rpc\/(.+)$/);
     if (m) { seen.add(m[1]); return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify(m[1] in RPC ? RPC[m[1]] : null) }); }
-    if (mode === 'docs' && u.pathname === '/rest/v1/documents') return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify(DOCS_ROWS) });
+    if (mode === 'onb' && u.pathname.endsWith('/functions/v1/fmcsa-verify')) return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify(ONB_FMCSA) });
+    if ((mode === 'docs' || mode === 'onb') && u.pathname === '/rest/v1/documents') return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify(DOCS_ROWS) });
     return route.fulfill({ headers: cors, contentType: 'application/json', body: '[]' });
   }
   if (u.hostname.includes('fonts.g')) return route.continue().catch(() => route.abort());

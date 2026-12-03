@@ -5,10 +5,11 @@ const src = fs.readFileSync('./web.mjs', 'utf8');
 const REF = 'snslhvmkjusozgjelghi';
 // reuse the canned data block from web.mjs
 const block = src.slice(src.indexOf('const b64'), src.indexOf('const mode'));
-const { RPC, user, session, DOCS_REQS, DOCS_ROWS } = await (new Function(block.replace(/const (RPC|user|session|b64|now|jwt|soon|day|DOCS_REQS|DOCS_ROWS)/g, 'var $1') + '; return { RPC, user, session, DOCS_REQS, DOCS_ROWS };'))();
+const { RPC, user, session, DOCS_REQS, DOCS_ROWS, ONB_PROFILE, ONB_PREFS, ONB_FMCSA } = await (new Function(block.replace(/const (RPC|user|session|b64|now|jwt|soon|day|DOCS_REQS|DOCS_ROWS|ONB_PROFILE|ONB_PREFS|ONB_FMCSA)/g, 'var $1') + '; return { RPC, user, session, DOCS_REQS, DOCS_ROWS, ONB_PROFILE, ONB_PREFS, ONB_FMCSA };'))();
 const mode = process.argv[2] || 'auth'; const theme = process.argv[3] || 'off';
 if (mode === 'fleet') { RPC.cc_pocket_trucks = []; RPC.cc_pocket_drivers = []; }
 if (mode === 'docs') { RPC.cc_pocket_compliance = DOCS_REQS; RPC.cc_pocket_get_profile = { company: 'TRUCKING ENTERPRISE INC', legal_owner_name: 'Sam Carter' }; RPC.cc_carrier_agreement_signature = null; } // no fleet yet: the Post button shows the "add your truck and driver first" gate
+if (mode === 'onb') { RPC.cc_pocket_overview = { ...RPC.cc_pocket_overview, onboarding_stage: 'pending' }; RPC.cc_carrier_dashboard = { ...RPC.cc_carrier_dashboard, account: { onboarding_complete: false, onboarding_stage: 'pending' } }; RPC.cc_pocket_compliance = DOCS_REQS; RPC.cc_pocket_get_profile = ONB_PROFILE; RPC.cc_get_dispatch_prefs = ONB_PREFS; }
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 360, height: 780 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
 const page = await ctx.newPage();
@@ -22,7 +23,8 @@ await page.route('**/*', async (route) => {
     const m = u.pathname.match(/\/rest\/v1\/rpc\/(.+)$/);
     if (m) return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify(m[1] in RPC ? RPC[m[1]] : null) });
     if (u.pathname.includes('/rest/v1/profiles')) return route.fulfill({ headers: cors, contentType: 'application/json', body: 'null' });
-    if (mode === 'docs' && u.pathname === '/rest/v1/documents') return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify(DOCS_ROWS) });
+    if (mode === 'onb' && u.pathname.endsWith('/functions/v1/fmcsa-verify')) return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify(ONB_FMCSA) });
+    if ((mode === 'docs' || mode === 'onb') && u.pathname === '/rest/v1/documents') return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify(DOCS_ROWS) });
     return route.fulfill({ headers: cors, contentType: 'application/json', body: '[]' });
   }
   return route.continue();
@@ -136,6 +138,37 @@ if (mode === 'auth') {
   await tall('docs-agr', 1400); await x();
   await page.getByText('Change', { exact: true }).first().click(); await page.waitForTimeout(1000);
   await tall('docs-fmcsa', 1200); await x();
+} else if (mode === 'onb') {
+  // Onboarding (web twin: steps10.mjs): every step walked with Save & continue, the FMCSA result, factoring "interested", the done card
+  const tall = async (n, h = 3200) => { await page.setViewportSize({ width: 360, height: h }); await page.waitForTimeout(900); await page.screenshot({ path: out(n) }); await page.setViewportSize({ width: 360, height: 780 }); await page.waitForTimeout(300); };
+  page.on('dialog', (d) => d.accept());
+  const close = page.getByLabel('Close').first(); if (await close.count()) { await close.click().catch(() => {}); }
+  const go = async () => { await page.getByText('Save & continue', { exact: true }).click(); await page.waitForTimeout(2500); };
+  await page.screenshot({ path: out('onb-dash') });
+  await page.getByText('Fix now →', { exact: true }).first().click(); await page.waitForTimeout(3500); // lands on the Documents step (the web's lb:onb:jump = 4)
+  await page.screenshot({ path: out('onb-jump') });
+  for (let i = 0; i < 4; i++) { await page.getByText('Back', { exact: true }).click(); await page.waitForTimeout(700); }
+  await tall('onb-0', 1600);
+  await page.getByText('Verify with FMCSA', { exact: true }).click(); await page.waitForTimeout(2000);
+  await tall('onb-0v', 1800);
+  await go(); await tall('onb-1', 1800);
+  await go(); await tall('onb-2', 3600);
+  await page.getByLabel('Factoring', { exact: true }).click(); await page.waitForTimeout(600);
+  await page.getByText('Recommend me a factoring partner', { exact: true }).click(); await page.waitForTimeout(600);
+  await page.getByPlaceholder('Tap to see our recommended list').click(); await page.waitForTimeout(500);
+  await tall('onb-2i', 2400);
+  await page.getByLabel('Factoring', { exact: true }).click(); await page.waitForTimeout(600);
+  await page.getByText('I use factoring', { exact: true }).click(); await page.waitForTimeout(600);
+  await go(); await page.screenshot({ path: out('onb-2-refused') }); // remit-to missing → the toast
+  await page.getByPlaceholder('exactly as the factor wrote it').fill('OTR Capital LLC');
+  await page.getByLabel('Factor’s bank *').fill('JPMorgan Chase');
+  await go(); await tall('onb-3', 1800);
+  await go(); await tall('onb-4', 7000);
+  await go(); await page.screenshot({ path: out('onb-4-refused') }); // required documents still missing → the toast
+  RPC.cc_pocket_compliance = { ...DOCS_REQS, requirements: DOCS_REQS.requirements.map((r) => ({ ...r, status: r.mandatory ? 'pending' : r.status })) };
+  await go(); await tall('onb-5', 1800);
+  await page.getByText('Submit for review', { exact: true }).click(); await page.waitForTimeout(2000);
+  await tall('onb-done', 1200);
 } else if (mode === 'fleetpage') {
   // The Fleet page (web twin: steps7.mjs): the page, invite + its result, manage access, driver documents, log service
   const tall = async (n, h = 9000) => { await page.setViewportSize({ width: 360, height: h }); await page.waitForTimeout(900); await page.screenshot({ path: out(n) }); await page.setViewportSize({ width: 360, height: 780 }); await page.waitForTimeout(300); };
