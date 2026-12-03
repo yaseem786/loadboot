@@ -16,7 +16,7 @@ const ICON =
 
 // the web asks once per page load (getContactChannel() at import); one request per app run here
 let asked: Promise<Wa | null> | null = null;
-const contact = () =>
+export const contact = () =>
   (asked ??= rpc<{ whatsapp?: Wa | null }>('lb_contact_channel', {}).then(
     (c) => (c && c.whatsapp && c.whatsapp.url ? c.whatsapp : null),
     () => null,
