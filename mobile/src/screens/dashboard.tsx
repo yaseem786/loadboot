@@ -10,7 +10,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 
-import { CardHead, CpBtn, CpCard, Grad, Icon, money, Pill, RowS, RowT, StatusPill } from '@/components/cp';
+import { BoxSvg, CardHead, CpBtn, CpCard, Grad, Icon, money, Pill, RowS, RowT, StatusPill } from '@/components/cp';
 import { rpc, useCarrier } from '@/lib/carrier';
 import { tones, useCp, w } from '@/theme/cp';
 
@@ -627,7 +627,7 @@ function TripHero({ t }: { t: any }) {
 
   return (
     <Pressable onPress={open} style={st.trip}>
-      <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" pointerEvents="none">
+      <BoxSvg>
         <Defs>
           <LinearGradient id="th" x1="0" y1="0.25" x2="1" y2="0.75">
             <Stop offset="0" stopColor="#0b1a33" />
@@ -641,7 +641,7 @@ function TripHero({ t }: { t: any }) {
         </Defs>
         <Rect width="100%" height="100%" fill="url(#th)" />
         <Rect width="100%" height="100%" fill="url(#tg)" />
-      </Svg>
+      </BoxSvg>
       <View style={st.tripChip}>
         <View style={{ width: 16, height: 16, borderRadius: 8, backgroundColor: inTr ? 'rgba(34,197,94,0.25)' : 'rgba(252,83,5,0.25)', alignItems: 'center', justifyContent: 'center' }}>
           <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: inTr ? '#22C55E' : '#FC5305' }} />

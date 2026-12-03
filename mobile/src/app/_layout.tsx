@@ -10,10 +10,10 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
 
+import { Opening } from '@/components/opening';
 import { AuthProvider, useAuth } from '@/lib/auth';
-import { brand, useTheme } from '@/theme/tokens';
+import { useTheme } from '@/theme/tokens';
 
 export const unstable_settings = { initialRouteName: 'index' };
 
@@ -37,16 +37,21 @@ function Routes({ fontsReady }: { fontsReady: boolean }) {
     return () => clearTimeout(t);
   }, [ready]);
 
-  if (!ready) {
+  // The opening screen stays up long enough for its intro to play (the wordmark finishes
+  // at about 1.25 s), even when the app is ready sooner.
+  const [introDone, setIntroDone] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setIntroDone(true), 1600);
+    return () => clearTimeout(t);
+  }, []);
+
+  if (!ready || !introDone) {
     return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16, backgroundColor: c.bg }}>
-        <ActivityIndicator size="large" color={brand.blue} />
-        {slow ? (
-          <Text style={{ color: c.text2, fontSize: 14, textAlign: 'center', paddingHorizontal: 32 }}>
-            {`Starting…  fonts: ${fontsReady ? 'ok' : 'waiting'} · session: ${loading ? 'waiting' : 'ok'}`}
-          </Text>
-        ) : null}
-      </View>
+      <Opening
+        signedIn={!!session}
+        fontsReady={fontsReady}
+        note={slow && !ready ? `Starting…  fonts: ${fontsReady ? 'ok' : 'waiting'} · session: ${loading ? 'waiting' : 'ok'}` : null}
+      />
     );
   }
 

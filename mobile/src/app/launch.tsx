@@ -7,6 +7,7 @@ import { Alert, Animated, Easing, Linking, Pressable, ScrollView, StyleSheet, Te
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 
+import { BoxSvg } from '@/components/cp';
 import { lastPortal, rememberPortal, type Portal } from '@/lib/portal';
 import { font } from '@/theme/tokens';
 
@@ -113,7 +114,7 @@ const PORTALS: { id: Portal; title: string; sub: string; tint: string; color: st
 /** a top-to-bottom or diagonal gradient painted behind a rounded box */
 function Fill({ id, from, to, diagonal }: { id: string; from: [string, number]; to: [string, number]; diagonal?: boolean }) {
   return (
-    <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" pointerEvents="none">
+    <BoxSvg>
       <Defs>
         <LinearGradient id={id} x1="0" y1="0" x2={diagonal ? '1' : '0'} y2="1">
           <Stop offset="0" stopColor={from[0]} stopOpacity={from[1]} />
@@ -121,7 +122,7 @@ function Fill({ id, from, to, diagonal }: { id: string; from: [string, number]; 
         </LinearGradient>
       </Defs>
       <Rect width="100%" height="100%" fill={`url(#${id})`} />
-    </Svg>
+    </BoxSvg>
   );
 }
 

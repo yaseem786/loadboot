@@ -1,7 +1,7 @@
 // The carrier portal's building blocks — native copies of the web classes in
 // app/carrier/carrier.css (cp-card, cp-btn, cp-pill, cp-cardhead, cp-stat, icon()).
 // Sizes are the web's CSS pixels; colours come from theme/cp.ts.
-import { useId, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
@@ -42,6 +42,30 @@ export function Icon({ name, size = 20, color, sw = 1.8 }: { name: string; size?
   );
 }
 
+/**
+ * An SVG that exactly covers its parent. On Android an SVG sized "100%" inside an absolute
+ * box does not take the box's size (the gradient covered only part of a card on the itel
+ * A60s), so the box is measured first and the SVG gets its size in numbers.
+ */
+export function BoxSvg({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  const [box, setBox] = useState<{ w: number; h: number } | null>(null);
+  return (
+    <View
+      pointerEvents="none"
+      style={[StyleSheet.absoluteFill, style]}
+      onLayout={(e) => {
+        const { width, height } = e.nativeEvent.layout;
+        setBox((b) => (b && b.w === width && b.h === height ? b : { w: width, h: height }));
+      }}>
+      {box ? (
+        <Svg width={box.w} height={box.h}>
+          {children}
+        </Svg>
+      ) : null}
+    </View>
+  );
+}
+
 /** a CSS linear-gradient(angle, from, to) painted behind its parent (parent needs overflow: hidden) */
 export function Grad({ colors, angle = 180, stops }: { colors: string[]; angle?: number; stops?: number[] }) {
   const id = useId().replace(/[^a-zA-Z0-9]/g, '');
@@ -49,7 +73,7 @@ export function Grad({ colors, angle = 180, stops }: { colors: string[]; angle?:
   const sx = Math.sin(r) / 2;
   const cy = Math.cos(r) / 2;
   return (
-    <Svg style={[StyleSheet.absoluteFill, { zIndex: -1 }]} width="100%" height="100%" pointerEvents="none">
+    <BoxSvg style={{ zIndex: -1 }}>
       <Defs>
         <LinearGradient id={id} x1={0.5 - sx} y1={0.5 + cy} x2={0.5 + sx} y2={0.5 - cy}>
           {colors.map((c, i) => (
@@ -58,7 +82,7 @@ export function Grad({ colors, angle = 180, stops }: { colors: string[]; angle?:
         </LinearGradient>
       </Defs>
       <Rect width="100%" height="100%" fill={`url(#${id})`} />
-    </Svg>
+    </BoxSvg>
   );
 }
 
