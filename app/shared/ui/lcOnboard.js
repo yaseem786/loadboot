@@ -459,6 +459,12 @@
           if (/already registered|already exists|User already/i.test(String(msg))) return existingAccountCard(next);
           throw new Error(msg || 'Could not create the account');
         }
+        // GA4 sign_up (3 Dec 2026): only for a real new account. Supabase answers an already-registered address
+        // with 200 and an EMPTY identities array (no account, no mail), so that case sends nothing.
+        try {
+          var ids = d && (d.identities || (d.user && d.user.identities));
+          if (!(Array.isArray(ids) && ids.length === 0) && typeof window.gtag === 'function') window.gtag('event', 'sign_up', { method: 'chat', role: s.role });
+        } catch (e) {}
         save({ account_created: true }, '🔐 Account created via chat (email + password signup): ' + s.data.email + ' role=' + s.role);
         try { rpc('lc_ob_save', { p_visitor_key: c.vKey, p_conversation_id: c.convId || null, p_role: s.role, p_step_key: s.step, p_patch: null, p_note: null, p_account_email: s.data.email, p_account_created: true, p_completed: null }); } catch (e) {}
         var ok = card();
