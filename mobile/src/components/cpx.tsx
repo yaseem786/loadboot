@@ -104,7 +104,7 @@ export function Field({ style, ...rest }: TextInputProps) {
 }
 
 /** <select class="cp-in"> — the closed box looks like the web's; tapping it lists the choices in a sheet */
-export function Select({ value, options, onChange, title, style }: { value: string; options: [value: string, label: string][]; onChange: (v: string) => void; title: string; style?: StyleProp<ViewStyle> }) {
+export function Select({ value, options, onChange, title, style, ink, bold }: { value: string; options: [value: string, label: string][]; onChange: (v: string) => void; title: string; style?: StyleProp<ViewStyle>; /** text colour when the field sits on its own background (e.g. a white box on the navy hero) */ ink?: string; bold?: boolean }) {
   const { p } = useCp();
   const [open, setOpen] = useState(false);
   const cur = options.find((o) => o[0] === value) ?? options[0];
@@ -115,10 +115,10 @@ export function Select({ value, options, onChange, title, style }: { value: stri
         accessibilityLabel={title}
         onPress={() => setOpen(true)}
         style={[{ height: 46, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, borderWidth: 1, borderColor: p.fieldLine, borderRadius: 11, paddingHorizontal: 12, backgroundColor: p.field }, style]}>
-        <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: w[400], fontSize: 14.72, color: p.fieldInk }}>
+        <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: bold ? w[700] : w[400], fontSize: bold ? 13.6 : 14.72, color: ink || p.fieldInk }}>
           {cur[1]}
         </Text>
-        <Text style={{ fontFamily: w[700], fontSize: 11, color: p.fieldInk }}>▾</Text>
+        <Text style={{ fontFamily: w[700], fontSize: 11, color: ink || p.fieldInk }}>▾</Text>
       </Pressable>
       {open ? (
         <Sheet title={title} onClose={() => setOpen(false)}>

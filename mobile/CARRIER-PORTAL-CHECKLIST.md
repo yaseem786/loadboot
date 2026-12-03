@@ -438,6 +438,10 @@ with a real staging login; photo upload not sent on staging.
 
 ### 2.15 Market Rates (:2887)
 Shared market widget + "⛽ Diesel prices" card.
+Done 3 Dec 2026 (`src/screens/rates.tsx`): hero + lane form, lane card (audience carrier / shipper / broker / staff,
+spread bar, 12-week trend, source), national snapshot tiles (tap = that equipment, scrolls up), diesel card. Checked in
+the browser preview, light + dark, with staging's real answers canned (`node nat.mjs mkt`, web twin `steps17.mjs`).
+Not yet on a phone or with a live staging login.
 
 ### 2.16 Support (`loadSupport` :8827)
 Dispatch desk contacts, help-centre FAQ, "Raise an issue" (subject, body, attachments), "Your
