@@ -6,6 +6,7 @@ import { Alert, Animated, Easing, Modal, Pressable, ScrollView, StyleSheet, Text
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Grad, Icon, money } from '@/components/cp';
+import { LiveChatLauncher } from '@/components/live-chat';
 import { WaSupport } from '@/components/wa-support';
 import { useAuth } from '@/lib/auth';
 import { rpc, useCarrier } from '@/lib/carrier';
@@ -54,6 +55,7 @@ export function TopBar({ onMenu, above = 0 }: { onMenu: () => void; above?: numb
           <Text style={{ fontFamily: w[800], fontSize: 15, color: '#FFFFFF' }}>{(mail || '?').trim().charAt(0).toUpperCase()}</Text>
         </Pressable>
         <WaSupport />
+        <LiveChatLauncher style={dark ? undefined : iconBtn} color={dark ? undefined : p.iconBtnInk} />
       </View>
 
       {/* avatar dropdown (.cp-menu): identity + Account & settings + Documents + Sign out */}

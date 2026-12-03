@@ -54,7 +54,7 @@ export function LiveChatBadge({ docked = true }: { docked?: boolean }) {
  * (chatWidget.js dockChatInHeader('.cp-top-right') appends it). Also starts the chat engine for the
  * signed-in person and owns the full-screen panel, so placing this one component is enough.
  */
-export function LiveChatLauncher({ style }: { style?: StyleProp<ViewStyle> }) {
+export function LiveChatLauncher({ style, color = '#8ec5ff' }: { style?: StyleProp<ViewStyle>; /** icon colour — the web's pale blue is only readable on the dark bar */ color?: string }) {
   const { session } = useAuth();
   const uid = session?.user.id ?? null;
   const st = useLiveChat();
@@ -67,7 +67,7 @@ export function LiveChatLauncher({ style }: { style?: StyleProp<ViewStyle> }) {
       <Pressable accessibilityRole="button" accessibilityLabel="Live chat — LoadBoot support" onPress={() => toggleLiveChat()} style={({ pressed }) => [s.dock, pressed && { backgroundColor: 'rgba(8,131,247,0.22)' }, style]}>
         {({ pressed }) => (
           <>
-            <ChatIcon size={20} color={pressed ? '#fff' : '#8ec5ff'} />
+            <ChatIcon size={20} color={pressed ? '#fff' : color} />
             <LiveChatBadge />
           </>
         )}

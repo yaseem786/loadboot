@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CpBtn } from '@/components/cp';
 import { BottomBar, Drawer, notYet, TopBar } from '@/components/shell';
+import { LiveChatTeaser } from '@/components/live-chat';
 import { ToastHost } from '@/components/toast';
 import { TrainingBanner, useDemoState } from '@/components/training-banner';
 import { useAuth } from '@/lib/auth';
@@ -119,6 +120,7 @@ function Shell() {
   // demo / training strip above the top bar (app.js :2820)
   const demo = useDemoState();
   const [stripH, setStripH] = useState(0);
+  const [barH, setBarH] = useState(0);
 
   // Android back: from any tab → Dashboard first; only from Dashboard does it leave the app.
   useEffect(() => {
@@ -150,7 +152,10 @@ function Shell() {
       <View key={tab} style={{ flex: 1 }}>
         {page}
       </View>
-      <BottomBar onPost={() => notYet('Post your truck')} />
+      <View onLayout={(e) => setBarH(e.nativeEvent.layout.height)}>
+        <BottomBar onPost={() => notYet('Post your truck')} />
+      </View>
+      <LiveChatTeaser tabBarHeight={barH} />
       <Drawer open={drawer} onClose={() => setDrawer(false)} />
       <ToastHost />
     </View>
