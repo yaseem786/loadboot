@@ -3,9 +3,10 @@
 // app/carrier/availability.js (:137, :183, :215). Same server calls, same rules, same words.
 // Like the web, the form opens over whatever screen is showing: call openQuickPost() /
 // openPostingForm() from anywhere; <PostTruckHost /> is mounted once in the shell.
-// Not copied: the 60-minute unfinished-form recovery (attachDraft) and the form telemetry (fpWatch).
+// Not copied: the form telemetry (fpWatch).
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
 
 import { CpBtn, RowS, RowT } from '@/components/cp';
@@ -19,6 +20,7 @@ import { useCp, w } from '@/theme/cp';
 
 export { onPosted, openPostingForm, openQuickPost, type PostPreset };
 
+const DRAFT = 'lb:draft:avail:'; // PREFIX + key in shared/ui/formDraft.js
 const soft = <T,>(pr: Promise<T>, fb: T) => pr.catch(() => fb);
 const isoDay = (plus = 0) => new Date(Date.now() + plus * 864e5).toISOString().slice(0, 10);
 
@@ -354,6 +356,58 @@ function Full({ d, existing, kindPreset, preset, close, goFleet }: { d: FleetDat
   const [busy, setBusy] = useState(false);
   const [cover, setCover] = useState<{ vin: string; state: string } | null>(null);
 
+  // Unfinished-post recovery (attachDraft :4492, shared/ui/formDraft.js). 60 minutes only: this form says
+  // where the truck is RIGHT NOW, and an hours-old answer would bring back a stale window. Kept on the phone only.
+  const dkey = DRAFT + (existing ? existing.id : 'new');
+  const [restored, setRestored] = useState(0); // minutes since the draft was typed; 0 = nothing restored
+  const [draftReady, setDraftReady] = useState(false);
+  const base = useRef<string | null>(null);
+  useEffect(() => {
+    let on = true;
+    AsyncStorage.getItem(dkey).then((raw) => {
+      if (!on) return;
+      let dr: { at: number; v: Record<string, any> } | null = null;
+      try {
+        dr = raw ? JSON.parse(raw) : null;
+      } catch {}
+      if (dr && typeof dr.at === 'number' && dr.v && Date.now() - dr.at <= 60 * 60000) {
+        const v = dr.v;
+        if (v.kind) setKind(v.kind);
+        if (v.truck) setTruckId(v.truck);
+        if (v.place) setPlace(v.place);
+        if (v.radius) setRad(v.radius);
+        if (v.dest) setDest(v.dest);
+        if (v.from) setFrom(v.from);
+        if (v.to) setTo(v.to);
+        if (v.eq) setEq(v.eq);
+        if (v.rpm) setRpm(v.rpm);
+        if (v.hos) setHos(v.hos);
+        if (v.notes) setNotes(v.notes);
+        if (v.auto) setAuto(true);
+        setRestored(Math.max(1, Math.round((Date.now() - dr.at) / 60000)));
+      } else if (raw) AsyncStorage.removeItem(dkey).catch(() => {});
+      setDraftReady(true);
+    }, () => on && setDraftReady(true));
+    return () => {
+      on = false;
+    };
+  }, [dkey]);
+  const snap = JSON.stringify({ kind, truck: truckId, place, radius: rad, dest, from, to, eq, rpm, hos, notes, auto });
+  useEffect(() => {
+    if (!draftReady) return;
+    if (base.current == null) {
+      base.current = snap; // what the form opened with (or what was restored): only a change after this is a draft
+      return;
+    }
+    if (snap === base.current) return;
+    const id = setTimeout(() => AsyncStorage.setItem(dkey, JSON.stringify({ at: Date.now(), v: JSON.parse(snap) })).catch(() => {}), 400);
+    return () => clearTimeout(id);
+  }, [snap, draftReady, dkey]);
+  const clearDraft = () => {
+    base.current = snap;
+    AsyncStorage.removeItem(dkey).catch(() => {});
+  };
+
   const bh = kind === 'backhaul';
   const t9 = trucks.find((t) => t.id === truckId) || null;
   const vin = t9 && t9.vin && String(t9.vin).length === 17 ? String(t9.vin) : '';
@@ -422,7 +476,8 @@ function Full({ d, existing, kindPreset, preset, close, goFleet }: { d: FleetDat
         await soft(rpc('cc_set_posting_hos', { p_id: existing.id, p_hours: hosV === '' ? null : Number(hosV), p_source: 'carrier' }), null);
         close();
         toast(r2 && r2.matches ? r2.matches + ' matching load(s) on the board right now.' : 'Posted for today — your dispatcher is working it again.', 'success', existing.status === 'paused' ? '🚛 Available again' : '🚛 Availability updated');
-        afterPost();
+        clearDraft();
+      afterPost();
         return;
       }
       const r = await rpc<any>('cc_post_truck', { p: { origin: pl.text, origin_city: pl.city, origin_state: pl.state, origin_zip: pl.zip || null, post_kind: kind, dest_pref: destGet(dest) || null, ...common } });
@@ -430,6 +485,7 @@ function Full({ d, existing, kindPreset, preset, close, goFleet }: { d: FleetDat
       if (hosV !== '' && r && r.id) await soft(rpc('cc_set_posting_hos', { p_id: r.id, p_hours: Number(hosV), p_source: 'carrier' }), null);
       close();
       toast(((r && r.matches) || 0) + ' matching load(s) on the board right now. Your dispatcher is working this post — it expires in 24h, confirm it again tomorrow.' + (r && r.geocoded === false ? ' (Pinpointing your location — a minute.)' : ''), 'success', bh ? '🚛 Backhaul posted' : '🚛 Availability posted');
+      clearDraft();
       afterPost();
     } catch (e: any) {
       setBusy(false);
@@ -443,6 +499,15 @@ function Full({ d, existing, kindPreset, preset, close, goFleet }: { d: FleetDat
   return (
     <Sheet title={existing ? (existing.status === 'paused' ? 'Available again — check and post' : 'Edit availability') : 'Post your availability'} onClose={close}>
       <RowS style={{ marginTop: 0, marginBottom: 8, fontSize: 12.8, color: x('ink3', '#94a3b8') }}>Fields marked * are required — we will not post a truck a dispatcher cannot act on.</RowS>
+      {restored ? (
+        <View style={{ marginBottom: 9, paddingVertical: 9, paddingHorizontal: 11, borderRadius: 10, borderWidth: 1, borderColor: 'rgba(74,222,128,0.30)', backgroundColor: 'rgba(74,222,128,0.07)', flexDirection: 'row', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
+          <Text style={{ flex: 1, minWidth: 180, fontFamily: w[400], fontSize: 13.12, lineHeight: 20.3, color: p.ink2 }}>
+            <Text style={{ fontFamily: w[700], color: x('ok', '#4ade80') }}>Picked up where you left off</Text>
+            {' — restored what you had typed ' + (restored < 60 ? restored + ' minute' + (restored === 1 ? '' : 's') : Math.round(restored / 60) + ' hour' + (Math.round(restored / 60) === 1 ? '' : 's')) + ' ago. Nothing was sent.'}
+          </Text>
+          <MiniGhost title="Start fresh" onPress={() => { clearDraft(); openPostingForm(existing, kindPreset, preset); }} />
+        </View>
+      ) : null}
       {preset ? (
         <View style={{ marginBottom: 8, paddingVertical: 9, paddingHorizontal: 11, borderRadius: 10, backgroundColor: 'rgba(8,131,247,0.1)', borderWidth: 1, borderColor: 'rgba(8,131,247,0.35)' }}>
           <RowS style={{ marginTop: 0, fontSize: 13.44, lineHeight: 20.16 }}>🔔 Filled in from your board filters. Pick the truck and the dates, then post. Every new load that fits this post reaches you in the app and by email.</RowS>

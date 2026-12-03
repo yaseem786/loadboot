@@ -105,8 +105,10 @@ sheets. Native-only: the "Approved" card is compact and has a × (owner request)
   screen (`openQuickPost()` / `openPostingForm()`), from: the bottom-bar Post button, the Dashboard availability card and
   COI banner, the Load Board (gate card, availability card, "+ Post availability", "Need a backhaul", ✎, "Available",
   "🔔 Alert me"). Matched to the web in the browser preview, both themes, with canned answers (`nat.mjs post`,
-  `steps4.mjs`); NOT yet run against the real staging server or on the phone. Open: the 60-minute unfinished-form
-  recovery, "Add them now" / "Add VIN" open the Fleet tab only (truck form not built), broker packet preview.
+  `steps4.mjs`); NOT yet run against the real staging server or on the phone. Added later on 3 Dec: the 60-minute
+  unfinished-form recovery ("Picked up where you left off" + "Start fresh"; kept on the phone under `lb:draft:avail:<id|new>`;
+  `node nat.mjs draft off`) and the broker packet preview. Open: "Add them now" / "Add VIN" open the Fleet tab only
+  (truck form not built), the form telemetry (fpWatch).
 
 ### 2.3 Load Board (`loadLoads` :4525)
 - Gate cards: turn on location, set dispatch preferences, all trucks booked, complete your setup,
@@ -133,8 +135,14 @@ sheets. Native-only: the "Approved" card is compact and has a × (owner request)
   size, min $/mi, min $, sort), Saved, Trip Builder, setup banner, load cards with every badge, lane
   rate, Request to book / Propose rate / Details sheets, the booking gates. Phone check pending.
   Added later on 3 Dec: the posting form (2.2), "🔔 Alert me", the availability status card.
-  STILL OPEN (the buttons say "not copied yet"): radius search ("within N mi"), decision engine (:5227–5477), broker
-  packet preview, stop-by-stop modal, dispatcher-posted load actions, toasts.
+  Added in the evening of 3 Dec (`src/screens/loads-extra.tsx`, `src/lib/us-geo.ts`): radius search ("Within 25–250 mi"
+  on origin and destination, with the 📍 hint line; offline city table first, then Photon through the `geo` function),
+  the broker packet preview, the stop-by-stop route popup, and a dispatcher-posted load ("Posted by your dispatcher <name>"
+  badge, ⏳ countdown, "✅ I'll take it" / "Decline" with a required reason, the orange block in Load overview, the "seen"
+  pings); the board's alerts are toasts now. Checked in the browser preview, light theme, canned answers
+  (`node nat.mjs radius|dispost off`); not compared side by side with the web, not on staging or a phone.
+  NOT COPIED ON PURPOSE: the decision engine (`buildAdvisor` :5227–5477). On the web it is defined but never called and
+  its box is never put on the page, so no carrier sees it today — copying it would be a new feature. Owner to decide.
 - "Load overview" modal (`showLoadDetail` :5587), stops modal.
 
 ### 2.4 My Loads (`loadTrips` :5747)

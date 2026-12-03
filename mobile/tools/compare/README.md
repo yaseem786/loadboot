@@ -17,6 +17,8 @@ How each native screen is checked against the web portal (used for part 1, 2 Dec
   (quick post, full form, backhaul, edit, and one post through to the toast).
 - My Loads: `STEPS=./steps5.mjs node web.mjs trips <off|on> '#trips'` then `node nat.mjs trips <off|on>`
   (list, a card with its panels open, POD + rating, and every popup).
+- Native-only checks (no web twin yet): `node nat.mjs radius off` (radius search), `node nat.mjs dispost off`
+  (dispatcher-posted load, stops popup, broker packet), `node nat.mjs draft off` (posting-form draft recovery).
 - `python3 side.py ref/x.png nat/x.png out.png [scale]` — web left, native right.
 
 Run from a folder where `playwright` resolves (e.g. a scratch folder with

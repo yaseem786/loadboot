@@ -60,6 +60,49 @@ if (mode === 'auth') {
   await page.getByText('+ Post availability', { exact: true }).first().click(); await page.waitForTimeout(1500);
   await page.getByText('Post availability', { exact: true }).last().click(); await page.waitForTimeout(1500);
   await page.screenshot({ path: out('post-done') });
+} else if (mode === 'radius') {
+  // Load Board radius search: "within N mi of <place>" on the origin
+  await page.mouse.click(309, 745); await page.waitForTimeout(400);
+  await page.getByText('Load Board').last().click(); await page.waitForTimeout(4500);
+  await page.getByText('Available loads').click(); await page.waitForTimeout(500);
+  await page.getByText(/Filters/).first().click(); await page.waitForTimeout(500);
+  await page.getByPlaceholder('Origin (city, ST or ZIP)').fill(process.argv[4] || 'Dallas, TX'); await page.waitForTimeout(300);
+  await page.getByText('Exact text').first().click(); await page.waitForTimeout(500);
+  await page.getByText('Within 100 mi').last().click(); await page.waitForTimeout(2500);
+  await page.setViewportSize({ width: 360, height: 2600 }); await page.waitForTimeout(700);
+  await page.screenshot({ path: out('loads-radius') });
+} else if (mode === 'dispost') {
+  // A dispatcher-posted load (card + decline popup), the stop-by-stop route and the broker-packet preview
+  await page.mouse.click(309, 745); await page.waitForTimeout(400);
+  await page.getByText('Load Board').last().click(); await page.waitForTimeout(4500);
+  await page.getByText('Available loads').click(); await page.waitForTimeout(800);
+  await page.getByText(/Posted by your dispatcher/).first().scrollIntoViewIfNeeded(); await page.waitForTimeout(400);
+  await page.setViewportSize({ width: 360, height: 1500 }); await page.waitForTimeout(600);
+  await page.getByText(/Posted by your dispatcher/).first().scrollIntoViewIfNeeded(); await page.waitForTimeout(400);
+  await page.screenshot({ path: out('disp-card') });
+  await page.setViewportSize({ width: 360, height: 780 }); await page.waitForTimeout(300);
+  const shut = async () => { await page.getByLabel('Close').last().click(); await page.waitForTimeout(500); };
+  await page.getByText('Decline', { exact: true }).first().click(); await page.waitForTimeout(900);
+  await page.screenshot({ path: out('disp-decline') }); await shut();
+  await page.getByText(/STOP/).first().click(); await page.waitForTimeout(900);
+  await page.screenshot({ path: out('loads-stops') }); await shut();
+  await page.getByText(/Broker packet/).first().click(); await page.waitForTimeout(900);
+  await page.screenshot({ path: out('loads-packet') }); await shut();
+  await page.getByText('✅ I’ll take it').first().click(); await page.waitForTimeout(1500);
+  await page.screenshot({ path: out('disp-taken') });
+} else if (mode === 'draft') {
+  // Posting form: type something, close, open again -> "Picked up where you left off" + Start fresh
+  await page.mouse.click(309, 745); await page.waitForTimeout(400);
+  await page.getByText('Load Board').last().click(); await page.waitForTimeout(4500);
+  await page.getByText('Available loads').click(); await page.waitForTimeout(500);
+  const open = async () => { await page.getByText('+ Post availability', { exact: true }).first().click(); await page.waitForTimeout(1500); await page.getByText('More details', { exact: true }).click(); await page.waitForTimeout(1500); };
+  await open();
+  await page.getByPlaceholder('Min $/mi (optional)').fill('3.33'); await page.waitForTimeout(900);
+  await page.getByLabel('Close').last().click(); await page.waitForTimeout(600);
+  await open();
+  await page.screenshot({ path: out('post-draft') });
+  await page.getByText('Start fresh', { exact: true }).click(); await page.waitForTimeout(1500);
+  await page.screenshot({ path: out('post-draft-fresh') });
 } else if (mode === 'tripmap') {
   // The trip map's hand-offs to My Loads (docs / POD / emergency), driven through trip-map.stub.tsx
   await page.mouse.click(309, 745); await page.waitForTimeout(400);

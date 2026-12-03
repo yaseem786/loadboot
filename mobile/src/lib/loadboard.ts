@@ -2,6 +2,7 @@
 // equipment, trailer length, freight dimensions, syndication notices, the "can I make it"
 // arithmetic (lbFeas :549) and the board's sort (:4910). No screen code here.
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { geo, geocodePlace, isStateFallback, type Pt } from './us-geo';
 import * as Location from 'expo-location';
 
 export type Load = Record<string, any>;
@@ -174,13 +175,52 @@ export function feasChips(l: Load, dp: Record<string, any> | null): FeasChip[] {
   return out;
 }
 
-export type Filters = { o: string; d: string; e: string; r: string; m: string; s: string; tl: string };
-export const NO_FILTERS: Filters = { o: '', d: '', e: '', r: '', m: '', s: '', tl: '' };
+export type Filters = { o: string; d: string; e: string; r: string; m: string; s: string; tl: string; or: string; dr: string };
+export const NO_FILTERS: Filters = { o: '', d: '', e: '', r: '', m: '', s: '', tl: '', or: '', dr: '' };
 
-/** applyFilters :4988 (text match; the "within N mi" radius search is not in the native app yet) */
-export function applyFilters(list: Load[], f: Filters, favOnly: boolean, favs: Set<string>) {
+// "within N mi of <place>" (:4861). The typed place resolves offline (the usGeo city table) first, then
+// Photon; a load's pickup uses its board pin or else its origin city, the drop its delivery pin or else
+// its destination city. Straight-line miles. Unknown locations are hidden while a radius is on, and the
+// hint line says how many.
+type PlacePt = Pt | null | 'wait';
+const placeMemo: Record<string, PlacePt> = {};
+let placeTimer: ReturnType<typeof setTimeout> | null = null;
+function placePt(raw: unknown, redraw: () => void): PlacePt {
+  const t = String(raw || '').trim(), k = t.toLowerCase().replace(/\s+/g, ' ');
+  if (!k) return null;
+  if (k in placeMemo) return placeMemo[k];
+  const c = t.replace(/\s+\d{5}(-\d{4})?$/, '').trim(); // "Dallas, TX 75201" -> "Dallas, TX"
+  const g = !isStateFallback(c) && geo(c);
+  if (g) return (placeMemo[k] = g);
+  placeMemo[k] = 'wait';
+  geocodePlace(t).then((pt) => {
+    placeMemo[k] = pt ? [pt.lat, pt.lng] : null;
+    if (placeTimer) clearTimeout(placeTimer);
+    placeTimer = setTimeout(redraw, 120);
+  });
+  return 'wait';
+}
+const pinPt = (la: unknown, ln: unknown): Pt | null => (la != null && ln != null && isFinite(Number(la)) && isFinite(Number(ln)) ? [Number(la), Number(ln)] : null);
+
+/** applyFilters :4988 — the rows that pass, and the "📍 Pickup within 50 mi of …" hint line ('' when no radius is on) */
+export function applyFilters(list: Load[], f: Filters, favOnly: boolean, favs: Set<string>, redraw: () => void) {
+  const ctr = (txt: string, rad: string) => {
+    const r = Number(rad) || 0, t = txt.trim();
+    return r && t ? { t, r, c: placePt(t, redraw) } : null;
+  };
+  const oC = ctr(f.o, f.or), dC = ctr(f.d, f.dr);
+  const oR = oC && Array.isArray(oC.c) ? oC : null, dR = dC && Array.isArray(dC.c) ? dC : null; // 'wait' / not found -> text match
+  const miss = new Set<string>(), wait = new Set<string>();
+  const inRad = (C: { c: PlacePt; r: number }, pt: PlacePt, id: string) => {
+    if (pt === 'wait') return wait.add(id), false;
+    if (!pt) return miss.add(id), false;
+    const c = C.c as Pt;
+    return havMi(c[0], c[1], pt[0], pt[1]) <= C.r;
+  };
   const has = (hay: unknown, needle: string) => !needle.trim() || String(hay || '').toLowerCase().includes(needle.trim().toLowerCase());
-  return (list || []).filter((l) => {
+  const rows = (list || []).filter((l) => {
+    const okO = oR ? inRad(oR, pinPt(l.pickup_lat, l.pickup_lng) || placePt(l.origin, redraw), String(l.id)) : has(l.origin, f.o);
+    const okD = dR ? inRad(dR, pinPt(l.delivery_lat, l.delivery_lng) || placePt(l.destination, redraw), String(l.id)) : has(l.destination, f.d);
     const eqQ = f.e.trim().toLowerCase();
     const okE = !eqQ || [l.equipment].concat(altEq(l)).some((e) => String(e || '').toLowerCase().includes(eqQ));
     const okL = !f.tl || !trailerFt(l) || trailerFt(l)! <= Number(f.tl);
@@ -189,8 +229,14 @@ export function applyFilters(list: Load[], f: Filters, favOnly: boolean, favs: S
     const sz = String((l.details || {}).load_size || '').toLowerCase();
     const okS = !f.s || (f.s === 'partial' ? /partial|ltl/.test(sz) : !!sz && !/partial|ltl/.test(sz));
     const okF = !favOnly || favs.has(String(l.id));
-    return okF && has(l.origin, f.o) && has(l.destination, f.d) && okE && okL && okR && okM && okS;
+    return okF && okO && okD && okE && okL && okR && okM && okS;
   });
+  const bits = ([[oC, 'Pickup'], [dC, 'Drop']] as const)
+    .filter(([c]) => c)
+    .map(([c, n]) => (c!.c === 'wait' ? 'Finding “' + c!.t + '”…' : !c!.c ? '“' + c!.t + '” not found — matching the text instead' : n + ' within ' + c!.r + ' mi of ' + c!.t));
+  if (wait.size) bits.push('locating ' + wait.size + ' load' + (wait.size === 1 ? '' : 's') + '…');
+  if (miss.size) bits.push(miss.size + ' load' + (miss.size === 1 ? '' : 's') + ' with no known location hidden');
+  return { rows, hint: bits.length ? '📍 ' + bits.join(' · ') + ' (straight-line)' : '' };
 }
 
 /** sortRows :4910 — the dispatcher's own posts lead, then direct requests, then the chosen order; unknowns sink */

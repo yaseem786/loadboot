@@ -1,14 +1,15 @@
 // Load Board — a native copy of loadLoads() and showLoadDetail() in app/carrier/app.js (:4528, :5590).
-// Same server calls, same cards, same words. Not copied yet (CARRIER-PORTAL-CHECKLIST.md 2.3): the posting
-// form / quick post, the availability status card, "within N mi" radius search, the decision engine,
-// the broker-packet preview, the stops sheet and the actions on a dispatcher-posted load.
+// Same server calls, same cards, same words. The posting form is in ./post-truck.tsx; the broker-packet
+// preview, the stops sheet and the dispatcher-posted-load actions are in ./loads-extra.tsx; the "within N mi"
+// search uses lib/us-geo.ts. The decision engine (buildAdvisor :5227) is never shown on the web — dead code — so it is not here.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Alert, Linking, Pressable, RefreshControl, ScrollView, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { CpBtn, CpCard, Grad, Icon, money, Pill, RowS, RowT } from '@/components/cp';
 import { Chip, Field, KV, Row, Select, Sheet } from '@/components/cpx';
-import { notYet } from '@/components/shell';
+import { toast } from '@/components/toast';
 import { AvailabilityCard } from '@/screens/dash/availability';
+import { BrokerPacketSheet, DispActions, DispBadge, DispBlock, DispCountdown, dispSeen, StopsSheet } from '@/screens/loads-extra';
 import { onPosted, openPostingForm, openQuickPost } from '@/screens/post-truck';
 import { rpc, useCarrier } from '@/lib/carrier';
 import {
@@ -19,7 +20,8 @@ import { tones, useCp, w } from '@/theme/cp';
 
 const PAGE = 50;
 const soft = <T,>(pr: Promise<T>, fallback: T) => pr.catch(() => fallback);
-const say = (title: string, msg: string) => Alert.alert(title, msg);
+// alert() on the web portal is a toast (:367); a failure is 'urgent', everything else 'success'
+const say = (title: string, msg: string) => toast(msg, !title || /fail/i.test(title) ? 'urgent' : title === 'Declined' || title === 'Not available' ? 'info' : 'success', title || undefined);
 
 type Data = {
   dp: Record<string, any> | null; cap: any; offers: any[]; postings: any[]; rows: Load[]; more: boolean; gate: any;
@@ -57,6 +59,8 @@ type SheetState =
   | { k: 'info'; title: string; emoji?: string; head?: string; body: string; body2?: string; ok?: string; cta?: [label: string, tab: string]; foot?: string }
   | null;
 
+const RADII: [string, string][] = [['', 'Exact text'], ['25', 'Within 25 mi'], ['50', 'Within 50 mi'], ['100', 'Within 100 mi'], ['150', 'Within 150 mi'], ['250', 'Within 250 mi']];
+
 export default function Loads() {
   const { p, x } = useCp();
   const { ov, go, refreshUnread } = useCarrier();
@@ -65,7 +69,7 @@ export default function Loads() {
   const [which, setWhich] = useState<'req' | 'av'>('av');
   const [sheet, setSheet] = useState<SheetState>(null);
   const [pulling, setPulling] = useState(false);
-  const [, bump] = useState(0);
+  const [tick, bump] = useState(0);
   const [f, setF] = useState<Filters>(NO_FILTERS);
   const [fOpen, setFOpen] = useState(false);
   const [sort, setSort] = useState('newest');
@@ -117,10 +121,16 @@ export default function Loads() {
     return next;
   });
 
-  const shown = useMemo(
-    () => (data ? sortRows(applyFilters(data.rows, f, favOnly, favs), sort).filter((l) => !dispOnly || dispPost(l)) : []),
-    // live.dh is read inside sortRows; `bump` redraws when it fills
-    [data, f, favOnly, favs, sort, dispOnly],
+  const redraw = useCallback(() => bump((n) => n + 1), []);
+  const { shown, radHint } = useMemo(
+    () => {
+      if (!data) return { shown: [] as Load[], radHint: '' };
+      const fl = applyFilters(data.rows, f, favOnly, favs, redraw);
+      return { shown: sortRows(fl.rows, sort).filter((l) => !dispOnly || dispPost(l)), radHint: fl.hint };
+    },
+    // live.dh (sortRows) and the looked-up places (applyFilters) are read inside; `bump` redraws when they fill
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [data, f, favOnly, favs, sort, dispOnly, tick],
   );
 
   if (!data)
@@ -134,7 +144,7 @@ export default function Loads() {
   // "🔔 Alert me" (bl_board_0459): the filters become a truck posting — only 'City, ST' / 'ST' text carries over as a place
   const alertMe = () => {
     const cityRe = /^[^,]+,\s*[A-Za-z]{2}$/, o = f.o.trim(), dd = f.d.trim();
-    openPostingForm(null, 'empty', { origin: cityRe.test(o) ? o : '', radius: '', dest: cityRe.test(dd) || /^[A-Za-z]{2}$/.test(dd) ? dd : '', equipment: f.e.trim(), min_rpm: f.r || '' });
+    openPostingForm(null, 'empty', { origin: cityRe.test(o) ? o : '', radius: f.or || '', dest: cityRe.test(dd) || /^[A-Za-z]{2}$/.test(dd) ? dd : '', equipment: f.e.trim(), min_rpm: f.r || '' });
   };
   const loadMore = async () => {
     setMoreBusy('busy');
@@ -269,7 +279,9 @@ export default function Loads() {
                 {fOpen ? (
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 10 }}>
                     <Field placeholder="Origin (city, ST or ZIP)" value={f.o} onChangeText={(v) => setFilter({ o: v })} style={{ width: '100%' }} />
+                    <Select title="Search around the origin" value={f.or} onChange={(v) => setFilter({ or: v })} style={{ width: 150 }} options={RADII} />
                     <Field placeholder="Destination" value={f.d} onChangeText={(v) => setFilter({ d: v })} style={{ width: '100%' }} />
+                    <Select title="Search around the destination" value={f.dr} onChange={(v) => setFilter({ dr: v })} style={{ width: 150 }} options={RADII} />
                     <Field placeholder="Equipment" value={f.e} onChangeText={(v) => setFilter({ e: v })} style={{ width: '100%' }} />
                     <Select title="My trailer length" value={f.tl} onChange={(v) => setFilter({ tl: v })} style={{ width: 150 }}
                       options={[['', 'Trailer: any'], ['53', 'My trailer 53 ft'], ['48', 'My trailer 48 ft'], ['40', 'My trailer 40 ft'], ['35', 'My trailer 35 ft'], ['30', 'My trailer 30 ft'], ['26', 'My truck 26 ft'], ['24', 'My truck 24 ft'], ['20', 'My truck 20 ft'], ['16', 'My truck 16 ft'], ['14', 'My van 14 ft'], ['12', 'My van 12 ft'], ['10', 'My van 10 ft']]} />
@@ -278,6 +290,7 @@ export default function Loads() {
                     <Field placeholder="Min $" keyboardType="number-pad" value={f.m} onChangeText={(v) => setFilter({ m: v })} style={{ width: 110 }} />
                     <CpBtn size="sm" title="Apply" onPress={() => bump((n) => n + 1)} />
                     <CpBtn size="sm" ghost title="Clear" onPress={() => setFilter(NO_FILTERS)} />
+                    {radHint ? <Text style={{ width: '100%', fontFamily: w[400], fontSize: 12.8, lineHeight: 19, color: p.ink3 }}>{radHint}</Text> : null}
                   </View>
                 ) : null}
               </CpCard>
@@ -312,7 +325,7 @@ export default function Loads() {
             ) : (
               <View style={{ gap: 14 }}>
                 {shown.map((l) => (
-                  <LoadCard key={String(l.id)} l={l} dp={data.dp} fav={favs.has(String(l.id))} onFav={() => toggleFav(String(l.id))} asked={asked[String(l.id)]}
+                  <LoadCard key={String(l.id)} l={l} dp={data.dp} onGone={() => setData((cur) => (cur ? { ...cur, rows: cur.rows.filter((r) => r.id !== l.id) } : cur))} fav={favs.has(String(l.id))} onFav={() => toggleFav(String(l.id))} asked={asked[String(l.id)]}
                     onBook={() => onBook(l)} onCounter={() => onCounter(l)} onDetail={() => setSheet({ k: 'detail', id: String(l.id) })} />
                 ))}
                 {!shown.length ? <Text style={{ fontFamily: w[400], fontSize: 12.8, lineHeight: 19.84, color: p.ink2 }}>No loads match your filters.</Text> : null}
@@ -323,7 +336,7 @@ export default function Loads() {
         )}
       </ScrollView>
 
-      {sheet?.k === 'detail' ? <DetailSheet id={sheet.id} onClose={() => setSheet(null)} /> : null}
+      {sheet?.k === 'detail' ? <DetailSheet id={sheet.id} onClose={() => setSheet(null)} onChanged={() => setTimeout(() => load(), 1500)} /> : null}
       {sheet?.k === 'book' ? <BookSheet l={sheet.l} dp={data.dp} onClose={() => setSheet(null)} onSent={() => { setAsked((a) => ({ ...a, [String(sheet.l.id)]: 'req' })); setSheet(null); say('🎯 Requested', 'Request sent — pending broker approval. You’ll be notified the moment they respond.'); }} /> : null}
       {sheet?.k === 'counter' ? <CounterSheet l={sheet.l} onClose={() => setSheet(null)} onSent={() => { setAsked((a) => ({ ...a, [String(sheet.l.id)]: 'counter' })); setSheet(null); }} /> : null}
       {sheet?.k === 'decline' ? <DeclineSheet o={sheet.o} onClose={() => setSheet(null)} onDone={() => { setSheet(null); setData({ ...data, offers: data.offers.filter((x) => x.id !== sheet.o.id) }); say('Declined', 'Request declined.'); }} /> : null}
@@ -550,6 +563,7 @@ function OfferBox({ o, dp, onDetail, onDecline, onAccepted }: { o: any; dp: Reco
   const [dead, setDead] = useState(false);
   const [busy, setBusy] = useState(false);
   const [acc, setAcc] = useState<Record<string, any> | null | undefined>(undefined);
+  const [pop, setPop] = useState<'' | 'packet' | 'stops'>('');
   useEffect(() => {
     rpc('cc_offer_respond', { p_offer: o.id, p_action: 'view', p_reason: null, p_counter: null, p_message: null }).catch(() => {});
     rpc<any>('cc_load_detail', { p_load: o.load_id }).then((d) => setAcc((d && d.terms && d.terms.accessorials) || {}), () => setAcc({}));
@@ -586,9 +600,9 @@ function OfferBox({ o, dp, onDetail, onDecline, onAccepted }: { o: any; dp: Reco
   const dh = live.dh[o.load_id] ?? null;
   return (
     <View style={{ borderWidth: 1, borderColor: p.line, borderRadius: 14, paddingVertical: 13, paddingHorizontal: 14, marginBottom: 10, opacity: dead ? 0.5 : 1 }}>
-      <GhostSm size={11.52} onPress={() => notYet('Broker packet')} style={{ minHeight: 0, paddingVertical: 4, paddingHorizontal: 11, marginTop: 2, marginBottom: 6 }}>🏢 Broker packet 🔒 — what you get once accepted</GhostSm>
+      <GhostSm size={11.52} onPress={() => setPop('packet')} style={{ minHeight: 0, paddingVertical: 4, paddingHorizontal: 11, marginTop: 2, marginBottom: 6 }}>🏢 Broker packet 🔒 — what you get once accepted</GhostSm>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 2, marginBottom: 6 }}>
-        {Array.isArray(dx.stops) && dx.stops.length ? <Chip heavy bg="rgba(139,92,246,0.16)" fg={x('violet', '#c4b5fd')} line="rgba(139,92,246,0.35)" onPress={() => notYet('Stop-by-stop route')}>{'🟣 +' + dx.stops.length + ' STOP' + (dx.stops.length > 1 ? 'S' : '') + ' · ' + dx.stops.map((s: any) => s.city || '?').join(' → ') + ' ›'}</Chip> : null}
+        {Array.isArray(dx.stops) && dx.stops.length ? <Chip heavy bg="rgba(139,92,246,0.16)" fg={x('violet', '#c4b5fd')} line="rgba(139,92,246,0.35)" onPress={() => setPop('stops')}>{'🟣 +' + dx.stops.length + ' STOP' + (dx.stops.length > 1 ? 'S' : '') + ' · ' + dx.stops.map((s: any) => s.city || '?').join(' → ') + ' ›'}</Chip> : null}
         {dx.team_required ? <Chip heavy bg="rgba(245,158,11,0.18)" fg={x('gold', '#fbbf24')} line="rgba(245,158,11,0.35)">⚠ 👥 TEAM DRIVERS REQUIRED</Chip> : <Chip bg="rgba(148,163,184,0.12)" fg={x('ink3', '#94a3b8')}>👤 Solo OK</Chip>}
         {dx.driver_assist_required ? <Chip heavy bg="rgba(245,158,11,0.16)" fg={x('gold', '#fbbf24')}>⚠ DRIVER ASSIST REQUIRED</Chip> : null}
         {o.hazmat ? <Chip heavy bg="rgba(239,68,68,0.15)" fg={x('danger', '#f87171')}>☢ HAZMAT</Chip> : null}
@@ -651,6 +665,8 @@ function OfferBox({ o, dp, onDetail, onDecline, onAccepted }: { o: any; dp: Reco
         <CpBtn size="sm" ghost title="Decline" onPress={() => onDecline(o)} />
       </View>
       <RowS style={{ marginTop: 8, textAlign: 'center' }}>Accepting books this load instantly — rate confirmation and dispatch sheet are issued to your Documents automatically.</RowS>
+      {pop === 'packet' ? <BrokerPacketSheet onClose={() => setPop('')} /> : null}
+      {pop === 'stops' ? <StopsSheet l={{ ...o, details: dx }} onClose={() => setPop('')} /> : null}
     </View>
   );
 }
@@ -672,11 +688,14 @@ function DeclineSheet({ o, onClose, onDone }: { o: any; onClose: () => void; onD
 }
 
 /** one load on the board (loadCard :5085) */
-function LoadCard({ l, dp, fav, onFav, asked, onBook, onCounter, onDetail }: { l: Load; dp: Record<string, any> | null; fav: boolean; onFav: () => void; asked?: 'req' | 'counter'; onBook: () => void; onCounter: () => void; onDetail: () => void }) {
+function LoadCard({ l, dp, fav, onFav, asked, onBook, onCounter, onDetail, onGone }: { l: Load; dp: Record<string, any> | null; fav: boolean; onFav: () => void; asked?: 'req' | 'counter'; onBook: () => void; onCounter: () => void; onDetail: () => void; onGone: () => void }) {
   const { p, x, dark } = useCp();
   const dx = l.details || {};
   const rpm = l.rpm ? '$' + Number(l.rpm).toFixed(2) + '/mi' : '';
   const dpost = dispPost(l);
+  const [pop, setPop] = useState<'' | 'packet' | 'stops'>('');
+  const dpId = dpost ? l.id : null;
+  useEffect(() => { if (dpId) dispSeen(dpId, 'board'); }, [dpId]);
   const alt = altEq(l), tft = trailerFt(l), dims = dimsTxt(l), age = ageMin(l), notice = sourceNotice(l);
   const cpm = dp && Number(dp.cost_per_mile) > 0 ? Number(dp.cost_per_mile) : null;
   const profit = cpm && l.rate && Number(l.miles) > 0 ? Math.round(Number(l.rate) - Number(l.miles) * cpm) : null;
@@ -721,8 +740,9 @@ function LoadCard({ l, dp, fav, onFav, asked, onBook, onCounter, onDetail }: { l
         </Pressable>
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-        {dpost ? <Chip heavy bg="rgba(252,83,5,0.16)" fg={x('warn', '#FC5305')}>📋 From your dispatcher</Chip> : null}
+        {dpost ? <DispBadge dp={dpost} /> : null}
         {dpost ? <Chip heavy bg="rgba(8,131,247,0.14)" fg={link}>{'🔎 Found on ' + (dpost.board_label || 'a load board')}</Chip> : null}
+        {dpost ? <Chip heavy bg="rgba(252,83,5,0.12)" fg={x('warn', '#FC5305')}>⏳ <DispCountdown iso={dpost.expires_at} /></Chip> : null}
         {dpost && dx.below_min ? <Chip heavy bg="rgba(245,158,11,0.18)" fg={gold} line="rgba(245,158,11,0.35)">⚠ BELOW YOUR MINIMUM — see why</Chip> : null}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 99, paddingVertical: 4, paddingHorizontal: 10, backgroundColor: dark ? 'rgba(249,115,22,0.2)' : 'rgba(252,83,5,0.13)', maxWidth: '100%' }}>
           <Icon name="truck" size={15} color={dark ? '#FDBA74' : '#C2540A'} />
@@ -734,7 +754,7 @@ function LoadCard({ l, dp, fav, onFav, asked, onBook, onCounter, onDetail }: { l
         {l.pickup_date ? <Chip>{'🕐 Pickup: ' + l.pickup_date}</Chip> : null}
         {age != null ? (age < 60 ? <Chip heavy bg="rgba(34,197,94,0.16)" fg={ok}>{'🆕 Posted ' + ageTxt(age)}</Chip> : <Chip>{'Posted ' + ageTxt(age)}</Chip>) : null}
         {l.direct_to_you ? (l.direct_offer_expired ? <Chip heavy bg="rgba(148,163,184,0.18)" fg={ink3}>🎯 DIRECT REQUEST — expired · still bookable</Chip> : <Chip heavy bg="rgba(139,92,246,0.2)" fg={violet}>🎯 DIRECT REQUEST — reserved for you</Chip>) : null}
-        {Array.isArray(dx.stops) && dx.stops.length ? <Chip heavy bg="rgba(139,92,246,0.16)" fg={violet} line="rgba(139,92,246,0.35)" onPress={() => notYet('Stop-by-stop route')}>{'🟣 +' + dx.stops.length + ' STOP' + (dx.stops.length > 1 ? 'S' : '') + ' · ' + dx.stops.map((s: any) => s.city || '?').join(' → ') + ' ›'}</Chip> : null}
+        {Array.isArray(dx.stops) && dx.stops.length ? <Chip heavy bg="rgba(139,92,246,0.16)" fg={violet} line="rgba(139,92,246,0.35)" onPress={() => setPop('stops')}>{'🟣 +' + dx.stops.length + ' STOP' + (dx.stops.length > 1 ? 'S' : '') + ' · ' + dx.stops.map((s: any) => s.city || '?').join(' → ') + ' ›'}</Chip> : null}
         {dx.team_required ? <Chip heavy bg="rgba(245,158,11,0.18)" fg={gold} line="rgba(245,158,11,0.35)">⚠ 👥 TEAM DRIVERS REQUIRED</Chip> : <Chip bg="rgba(148,163,184,0.12)" fg={x('ink3', '#94a3b8')}>👤 Solo OK</Chip>}
         {dx.driver_assist_required ? <Chip heavy bg="rgba(245,158,11,0.16)" fg={gold}>⚠ DRIVER ASSIST REQUIRED</Chip> : null}
         {expired(l) ? <Chip heavy bg="rgba(239,68,68,0.2)" fg={danger} line="rgba(239,68,68,0.45)">⏰ EXPIRED — pickup date passed, waiting on broker</Chip> : null}
@@ -758,7 +778,7 @@ function LoadCard({ l, dp, fav, onFav, asked, onBook, onCounter, onDetail }: { l
           {dpost.note ? <RowS style={{ marginTop: 3, fontStyle: 'italic' }}>{'💬 “' + dpost.note + '”'}</RowS> : null}
         </View>
       ) : null}
-      <GhostSm size={11.84} onPress={() => notYet('Broker packet')} style={{ alignSelf: 'flex-start', minHeight: 0, paddingVertical: 5, paddingHorizontal: 12, marginVertical: 4 }}>
+      <GhostSm size={11.84} onPress={() => setPop('packet')} style={{ alignSelf: 'flex-start', minHeight: 0, paddingVertical: 5, paddingHorizontal: 12, marginVertical: 4 }}>
         {dx.poster_kind === 'shipper' ? '📦 Shipper’s own load — you contract with the shipper 🔒 what you get on booking' : '🏢 Broker packet 🔒 — what you get on booking'}
       </GhostSm>
       {a && (a.detention_per_hr || a.tonu) ? (
@@ -768,7 +788,7 @@ function LoadCard({ l, dp, fav, onFav, asked, onBook, onCounter, onDetail }: { l
       ) : null}
       <View style={{ marginTop: 4, gap: 10 }}>
         {dpost ? (
-          <RowS style={{ marginTop: 0 }}>Your dispatcher posted this one for you. Taking or declining it is still being moved into the new app — open it at loadboot.com/app for now.</RowS>
+          <DispActions l={l} onDone={(what) => { if (what === 'declined') setTimeout(onGone, 1200); }} />
         ) : asked ? (
           <View>
             <RowS style={{ color: '#d97706', fontFamily: w[700], marginBottom: 4, marginTop: 0 }}>{asked === 'req' ? '⏳ Requested — pending broker approval' : '↩ Counter sent — pending broker approval'}</RowS>
@@ -782,6 +802,8 @@ function LoadCard({ l, dp, fav, onFav, asked, onBook, onCounter, onDetail }: { l
           <ActBtn ghost title="Details" onPress={onDetail} style={{ flex: 1 }} />
         </View>
       </View>
+      {pop === 'packet' ? <BrokerPacketSheet onClose={() => setPop('')} /> : null}
+      {pop === 'stops' ? <StopsSheet l={l} onClose={() => setPop('')} /> : null}
     </View>
   );
 }
@@ -934,7 +956,7 @@ const DETAIL_ROWS: [string, string][] = [
 ];
 
 /** "Load overview" (showLoadDetail :5590) */
-export function DetailSheet({ id, onClose }: { id: string; onClose: () => void }) {
+export function DetailSheet({ id, onClose, onChanged }: { id: string; onClose: () => void; onChanged?: () => void }) {
   const { p, x, dark } = useCp();
   const [d, setD] = useState<any>(undefined);
   const [err, setErr] = useState('');
@@ -980,7 +1002,7 @@ export function DetailSheet({ id, onClose }: { id: string; onClose: () => void }
     const brate = Number((ps && ps.broker_rating) || 0);
     body = (
       <View>
-        {dispPost(d) ? <RowS style={{ marginTop: 0, marginBottom: 10 }}>📋 Your dispatcher posted this load for you. Taking or declining it is still being moved into the new app — open it at loadboot.com/app for now.</RowS> : null}
+        <DispBlock d={d} onDone={onChanged} />
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 6 }}>
           <Text style={{ fontFamily: w[700], fontSize: 16.8, lineHeight: 26, color: p.ink }}>{(d.origin || '—') + ' → ' + (d.destination || '—')}</Text>
           <Text style={{ fontFamily: w[700], fontSize: 16, color: '#16a34a' }}>
