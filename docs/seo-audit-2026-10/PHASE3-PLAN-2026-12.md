@@ -142,6 +142,7 @@ food and beverage shipping 104 @ 14.7 · freight protection 83 @ 21.4 · partial
 
 Rules carried over from Phase 2: one page per session where the change is a test; never re-edit a page inside 28 days;
 a page whose clicks grow week over week is **locked**; revert line = impressions −15 % or position +5 at the 28-day read.
+**Amended 3 Dec 2026 (after item 2):** the revert line counts only *relative to same-age unedited control pages*, and never on a window that overlaps a confirmed Google ranking update (status.search.google.com). Item 2 ended with no revert for that reason; see LEDGER.
 
 ## 5. Owner actions (Claude cannot do these for you)
 

@@ -99,12 +99,32 @@ Queue status after today: #1 done 12-03 · #9, #10, #12 done 12-03 · #11 detent
 
 **2026-12-03, site-wide (technical, not a page test).** Every deploy from 2b0c4eb to 8935aac failed on Netlify's secret scan (`mobile/google-services.json`), so today's batch went live only at about 21:50 UTC. The 31 Dec re-check stands. Fixed in `netlify.toml`: the scan now skips that one file (owner chose option A). Also `[build.processing.html] pretty_urls = false`: Netlify had been rewriting every internal `href="x.html"` to `/x`, which 301s back to `/x.html`. Live market-rates went from 0 links with the `.html` form to 180, so internal links no longer pass through a redirect. Expect the `/x` duplicates in GSC to fade over the next weeks. IndexNow was pinged for the six batch-1 URLs.
 
-**2026-12-03, plan item 2 — the three pages past the revert line.** Decided at query level, not page level:
+**2026-12-03, plan item 2 — the three pages "past the revert line": NOT reverted after a proper check.** (A revert of #24 was pushed at 0ad70b9 on a query-level read alone and undone the same evening, before Google recrawled, once the check below showed that read was confounded.)
 
-| Date | URL | BEFORE — page 28 d (11-03→12-01) clicks / impr / pos | Query evidence (Sep 1–28 → Nov 28 d, impr @ pos) | Decision and what changed | Re-check date | Re-check result |
-|---|---|---|---|---|---|---|
-| 2026-12-03 | freight-broker-software-cost.html (#24) | 0 / 291 / 51.4 | freight broker software cost 46 @ 32.8 → 141 @ 67.0 · freight brokerage software cost 9 @ 53.3 → 36 @ 77.2. No other LoadBoot page ranks for them (not cannibalisation). | **Reverted** d91d48d for this page in `broker_growth_module.py`: desc back to the 241-char original, FAQs "What is freight broker software?" and "Is a TMS cheaper than using a freight broker?" removed (7 → 5). Title untouched. | 2026-12-31 | |
-| 2026-12-03 | freight-agent-vs-freight-broker.html (#24) | 1 / 35 / 35.5 | freight broker vs agent 42 @ 18.6 → 84.5 · freight agent vs freight broker 20 @ 15.9 → 52. No cannibalisation. | **Reverted** d91d48d for this page: desc back to the 201-char original, the 44-word bold definition-first paragraph and FAQ "What is a freight agent?" removed. Title untouched. | 2026-12-31 | |
-| 2026-12-03 | detention-pay-policy.html (#11) | 0 / 315 / 22.3 | how much is detention pay 33.4 → 30.6 (better); own head-query impressions 83 → 126 (up). The page-level drop is new long-tail queries at deep positions, not the edit. | **Not reverted.** Left as is; re-read with the batch-1 pages. | 2026-12-31 | |
+What the first read missed:
+1. **Confirmed Google update on the same day.** Google Search Status Dashboard: September 2026 spam update started **24 Sep**, ran 13 d 16 h (to ~7 Oct). Our edits (d91d48d, f5af007) went live **25 Sep**. Dates alone cannot separate "our edit" from "the update". Also on the dashboard: November 2026 core update 10 Nov (13 d 20 h, to ~23 Nov) and **December 2026 core update from 24 Nov, still rolling out on 3 Dec**.
+2. **Same-age control pages.** All six broker pages were published the same day (13 Sep); only two were edited. Page-level impr @ pos by update window (`data/phase3-revert-check-cluster-2026-12-03.csv`):
 
-Note for the re-check: if the two reverted pages do not recover toward their September positions by 12-31, the 25 Sep edit was not the cause (a site-wide or algorithm move was) and the 25 Sep wording can be considered again.
+| Page | Sep 14–27 (pre) | Sep 28–Oct 11 (spam update) | Oct 12–Nov 9 | Nov 10–Dec 1 (core updates) |
+|---|---|---|---|---|
+| freight-broker-software-cost **(edited)** | 158 @ 22.9 | 75 @ 39.9 | 145 @ 49.8 | 256 @ 52.5 |
+| freight-agent-vs-freight-broker **(edited)** | 120 @ 14.4 | 22 @ 18.0 | 39 @ 30.4 | 21 @ 39.5 |
+| how-to-become-a-freight-broker (not edited) | 68 @ 18.4 | 58 @ 42.1 | 52 @ 52.9 | 25 @ 38.5 |
+| where-freight-brokers-get-loads (not edited) | 92 @ 17.0 | 120 @ 24.5 | 322 @ 28.9 | 373 @ 26.2 |
+| how-new-freight-brokers-find-carriers (not edited) | 77 @ 15.8 | 22 @ 17.0 | 106 @ 16.8 | 126 @ 16.5 |
+| freight-broker-startup-checklist (not edited) | 24 @ 16.0 | 5 @ 12.0 | 73 @ 16.8 | 98 @ 22.6 |
+
+   An **unedited** sibling (how-to-become-a-freight-broker) fell exactly as far, in the same weeks, as the edited software-cost page. The edit is not what separates the pages that fell from the pages that held.
+3. **Site-wide position held** (weekly ~13.5–15.0 from Sep 7 to Nov 16; 18.1 only in the core-update week of Nov 23). No site-level action.
+4. **The edited versions have ranked well since.** agent-vs-broker week of Oct 26: 15.0; software-cost week of Nov 9: 29.0, with the 25 Sep text in place. A page Google rejected for its text would not do that.
+5. **The "September" baseline was the first two weeks of a new page** (published 13 Sep). That is the most generous window a new page gets; it is not a fair BEFORE.
+
+What is proven: the 25 Sep edit is not the cause. What GSC cannot show (no rank tracker): which sites took the positions. The pages that fell target competitive head terms (how to become a freight broker, freight broker software cost, broker vs agent); the two that held target long-tail questions. That pattern points at authority/competition (plan item 6, backlinks), not wording. That last sentence is an inference from the pattern, not a measurement.
+
+| Date | URL | BEFORE — page 28 d (11-03→12-01) clicks / impr / pos | Decision | Re-check date | Re-check result |
+|---|---|---|---|---|---|
+| 2026-12-03 | freight-broker-software-cost.html (#24) | 0 / 291 / 51.4 | **Kept** (25 Sep text restored; was live again before any recrawl) | after the Dec core update completes, against controls | |
+| 2026-12-03 | freight-agent-vs-freight-broker.html (#24) | 1 / 35 / 35.5 | **Kept**, same | same | |
+| 2026-12-03 | detention-pay-policy.html (#11) | 0 / 315 / 22.3 | **Kept**: head query improved (how much is detention pay 33.4 → 30.6, own impr 83 → 126); same spam-update confound | same | |
+
+**New re-check rule (applies to every row in this ledger from today, batch 1 included):** a page is past the revert line only if it fell **relative to same-age, unedited control pages over the same weeks**, and the read window does not start inside a confirmed Google ranking update (check status.search.google.com first). If an update overlaps, wait for it to finish and read again; never revert on a window that an update explains. The 2026-12-31 re-check of batch 1 overlaps the December core update: read it against controls, or move it to 28 days after the update ends.
