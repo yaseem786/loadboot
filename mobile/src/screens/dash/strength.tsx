@@ -4,7 +4,7 @@
 // section (chain) → 🎉 when nothing is missing.
 // Backend: cc_prefs_profile_strength() + cc_prefs_save_section() + cc_get_dispatch_prefs().
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import { Pressable, Text, TextInput, View, type TextInputProps, type TextStyle } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 
@@ -85,17 +85,6 @@ export function StrengthCard({ autoAsk = true, reloadKey }: { autoAsk?: boolean;
     [org],
   );
 
-  const fetchStrength = useCallback(async () => {
-    let v: any = null;
-    try {
-      v = await rpc('cc_prefs_profile_strength');
-    } catch {
-      v = null;
-    }
-    setS(v);
-    return v;
-  }, [setS]);
-
   const fetchPrefs = async () => {
     if (prefsRef.current) return prefsRef.current;
     try {
@@ -106,19 +95,22 @@ export function StrengthCard({ autoAsk = true, reloadKey }: { autoAsk?: boolean;
     return prefsRef.current || {};
   };
 
-  const openAsk = useCallback(async (sec: string, opts: { back?: boolean; gain?: boolean }) => {
+  const openAsk = useCallback(async (sec: string, opts: { back?: boolean }) => {
     if (!SEC[sec]) return;
     const prev = (sRef.current && sRef.current.score) || 0;
-    const scoreNow = prev;
     const p = await fetchPrefs();
-    show({ k: 'ask', n: ++nRef.current, sec, back: !!opts.back, prefs: p, prev, gain: opts.gain ? String(scoreNow) : undefined });
+    show({ k: 'ask', n: ++nRef.current, sec, back: !!opts.back, prefs: p, prev });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
     let alive = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const got = fetchStrength();
+    const got: Promise<any> = rpc('cc_prefs_profile_strength').then(
+      (v) => v,
+      () => null,
+    );
+    got.then((v) => alive && setS(v));
     if (autoAsk)
       timer = setTimeout(async () => {
         const v = await got;
@@ -283,6 +275,19 @@ export function StrengthCard({ autoAsk = true, reloadKey }: { autoAsk?: boolean;
   );
 }
 
+/** .mx-in — the text box inside a section sheet */
+function MxIn({ style, ref, ...rest }: TextInputProps & { ref?: Ref<ComponentRef<typeof TextInput>> }) {
+  const { x } = useCp();
+  return (
+    <TextInput
+      ref={ref}
+      placeholderTextColor={x('ink3', '#8ea2c3')}
+      {...rest}
+      style={[{ backgroundColor: x('field', '#0a1322'), borderWidth: 1.5, borderColor: x('line', 'rgba(255,255,255,0.14)'), borderRadius: 10, color: x('ink', '#eaf1fb'), paddingVertical: 10, paddingHorizontal: 12, fontFamily: w[400], fontSize: 14.72 }, style]}
+    />
+  );
+}
+
 /** one section popup — openMicroAsk(key) with bodyFor() + collect() */
 function Ask(props: {
   sec: string;
@@ -326,11 +331,10 @@ function Ask(props: {
   const [eqDetail, setEqDetail] = useState(String((p.equipment_detail && p.equipment_detail.note) || ''));
   const [rpm, setRpm] = useState(rpmCur && !RPM_STD.includes(rpmCur) ? rpmCur : '');
   const [btn, setBtn] = useState<'Save' | 'Pick one first' | 'Saving…' | 'Retry'>('Save');
-  const fromRef = useRef<TextInput>(null);
+  const fromRef = useRef<ComponentRef<typeof TextInput>>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
 
-  const ink = x('ink', '#eaf1fb');
   const ink3 = x('ink3', '#8ea2c3');
   const link = x('link', '#7cc0ff');
   const warn = x('warn', '#ff8a50');
@@ -359,14 +363,6 @@ function Ask(props: {
     </View>
   );
   const subT = (t: string, top = 0) => <Text style={{ fontFamily: w[400], fontSize: 13.44, lineHeight: 20.8, color: ink3, marginBottom: 6, marginTop: top }}>{t}</Text>;
-  const input = (rest: TextInputProps, ref?: React.Ref<TextInput>) => (
-    <TextInput
-      ref={ref}
-      placeholderTextColor={ink3}
-      {...rest}
-      style={[{ backgroundColor: x('field', '#0a1322'), borderWidth: 1.5, borderColor: x('line', 'rgba(255,255,255,0.14)'), borderRadius: 10, color: ink, paddingVertical: 10, paddingHorizontal: 12, fontFamily: w[400], fontSize: 14.72 }, rest.style]}
-    />
-  );
   const same = (list: string[]): [string, string][] => list.map((v) => [v, v]);
   // the chips that are on, in the order they are drawn (the web reads them from the page, not in tap order)
   const picked = (g: string, order: string[]) => order.filter((v) => (sel[g] || []).includes(v));
@@ -390,8 +386,8 @@ function Ask(props: {
       body = (
         <>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {input({ value: from, onChangeText: setFrom, placeholder: 'From (City, ST)', style: { flex: 1, minWidth: 130 } }, fromRef)}
-            {input({ value: to, onChangeText: setTo, placeholder: 'To (City, ST)', style: { flex: 1, minWidth: 130 }, onSubmitEditing: addLane })}
+            <MxIn ref={fromRef} value={from} onChangeText={setFrom} placeholder="From (City, ST)" style={{ flex: 1, minWidth: 130 }} />
+            <MxIn value={to} onChangeText={setTo} placeholder="To (City, ST)" style={{ flex: 1, minWidth: 130 }} onSubmitEditing={addLane} />
             <Pressable accessibilityRole="button" onPress={addLane} style={{ backgroundColor: '#0883F7', borderRadius: 10, paddingVertical: 9, paddingHorizontal: 16, justifyContent: 'center' }}>
               <Text style={{ fontFamily: w[800], fontSize: 13.33, color: '#fff' }}>Add</Text>
             </Pressable>
@@ -409,7 +405,7 @@ function Ask(props: {
     case 'home_base':
       body = (
         <>
-          {input({ value: city, onChangeText: setCity, placeholder: 'Home city (City, ST)', style: { marginBottom: 10 } })}
+          <MxIn value={city} onChangeText={setCity} placeholder="Home city (City, ST)" style={{ marginBottom: 10 }} />
           {subT('How far out will you run?')}
           {chips('radius', [...[100, 250, 500, 750, 1000].map((r): [string, string] => [String(r), r + ' mi']), ['', 'Anywhere']])}
         </>
@@ -419,7 +415,7 @@ function Ask(props: {
       body = (
         <>
           {chips('equip', same(equipAll), true)}
-          {input({ value: eqDetail, onChangeText: setEqDetail, placeholder: 'Detail (optional): 53ft, air-ride, tarps, temp range…', style: { marginTop: 10 } })}
+          <MxIn value={eqDetail} onChangeText={setEqDetail} placeholder="Detail (optional): 53ft, air-ride, tarps, temp range…" style={{ marginTop: 10 }} />
         </>
       );
       break;
@@ -428,7 +424,7 @@ function Ask(props: {
         <>
           {subT('Never show me below…')}
           {chips('rpm', RPM_STD.map((r): [string, string] => [r, '$' + r + '/mi']))}
-          {input({ value: rpm, onChangeText: setRpm, placeholder: 'Custom $/mi', keyboardType: 'decimal-pad', inputMode: 'decimal', style: { width: 160, marginTop: 10 } })}
+          <MxIn value={rpm} onChangeText={setRpm} placeholder="Custom $/mi" keyboardType="decimal-pad" inputMode="decimal" style={{ width: 160, marginTop: 10 }} />
         </>
       );
       break;

@@ -127,7 +127,7 @@ export function DispatcherCard({ reloadKey }: { reloadKey?: unknown }) {
 
   // the ONE next thing
   const nextT: TextStyle = { flex: 1, fontFamily: w[400], fontSize: 13.44, lineHeight: 20.8, color: x('ink', '#dfe9fb') };
-  const B = ({ children }: { children: ReactNode }) => <Text style={{ fontFamily: w[700], color: ink }}>{children}</Text>;
+  const b = (t: string) => <Text style={{ fontFamily: w[700], color: ink }}>{t}</Text>;
   const nextRow = (hot: boolean, ic: string, body: ReactNode) => (
     <View
       style={{
@@ -147,7 +147,7 @@ export function DispatcherCard({ reloadKey }: { reloadKey?: unknown }) {
       true,
       'alert',
       <>
-        <B>{hard.length === 1 ? '1 thing is stopping your dispatcher: ' : hard.length + ' things are stopping your dispatcher: '}</B>
+        {b(hard.length === 1 ? '1 thing is stopping your dispatcher: ' : hard.length + ' things are stopping your dispatcher: ')}
         {hard[0].label + (hard[0].detail ? ' — ' + hard[0].detail : '')}
         {hard.length > 1 ? ' +' + (hard.length - 1) + ' more' : ''}
       </>,
@@ -157,7 +157,7 @@ export function DispatcherCard({ reloadKey }: { reloadKey?: unknown }) {
       false,
       'chat',
       <>
-        <B>{unread + ' new message' + (unread > 1 ? 's' : '')}</B>
+        {b(unread + ' new message' + (unread > 1 ? 's' : ''))}
         {' from ' + (dp.first_name || 'your dispatcher')}
       </>,
     );
@@ -166,7 +166,7 @@ export function DispatcherCard({ reloadKey }: { reloadKey?: unknown }) {
       false,
       'check',
       <>
-        <B>All set. </B>
+        {b('All set. ')}
         {'Keep availability current — ' + (dp.first_name || 'your dispatcher') + ' plans from it every morning.'}
       </>,
     );

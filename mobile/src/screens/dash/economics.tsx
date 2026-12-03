@@ -1,7 +1,7 @@
 // "Know your number" / "Your break-even" — a native copy of app/carrier/economics.js (mountBreakevenCard).
 // The weekly figure is volunteered, never required; it stays on the carrier's account.
 // Backend: cc_breakeven() / cc_set_cost_and_lanes().
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, Text, TextInput, View, type TextStyle, type ViewStyle } from 'react-native';
 
 import { rpc } from '@/lib/carrier';
@@ -29,7 +29,7 @@ export function BreakevenCard({ reloadKey }: { reloadKey?: unknown }) {
   const [pay, setPay] = useState(true);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
-  const inp = useRef<TextInput>(null);
+  const inp = useRef<ComponentRef<typeof TextInput>>(null);
 
   useEffect(() => {
     let alive = true;
@@ -150,7 +150,6 @@ export function BreakevenCard({ reloadKey }: { reloadKey?: unknown }) {
             setErr('');
             setEditing(true);
           }}
-          hitSlop={10}
           style={{ fontFamily: w[700], fontSize: 13.12, color: link }}>
           edit ›
         </Text>

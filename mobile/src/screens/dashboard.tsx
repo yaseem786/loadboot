@@ -1,7 +1,7 @@
 // Dashboard — a native copy of loadDashboard() in app/carrier/app.js (:3729).
 // Same server calls, same order of cards, same words. Cards that live in sibling web
 // modules (availability, COI trucks, phone verify, NOA upload, profile strength, break-even,
-// dispatcher card, permission prompts) are listed in CARRIER-PORTAL-CHECKLIST.md as still to copy.
+// dispatcher card, permission prompts) are in ./dash/.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Location from 'expo-location';
 import { router } from 'expo-router';
@@ -12,6 +12,14 @@ import Svg, { Circle, Defs, LinearGradient, RadialGradient, Rect, Stop } from 'r
 
 import { BoxSvg, CardHead, CpBtn, CpCard, Grad, Icon, money, Pill, RowS, RowT, StatusPill } from '@/components/cp';
 import { rpc, useCarrier } from '@/lib/carrier';
+import { AvailabilityCard } from '@/screens/dash/availability';
+import { CoiBanner } from '@/screens/dash/coi-banner';
+import { DispatcherCard } from '@/screens/dash/dispatcher-card';
+import { BreakevenCard } from '@/screens/dash/economics';
+import { NoaBanner } from '@/screens/dash/noa-banner';
+import { PhoneVerifyCard } from '@/screens/dash/phone-verify';
+import { Prompts } from '@/screens/dash/prompts';
+import { StrengthCard } from '@/screens/dash/strength';
 import { tones, useCp, w } from '@/theme/cp';
 
 type Data = { dash: any; comp: any; anns: any[]; invs: any[]; trips: any[]; rateables: any[] };
@@ -127,7 +135,7 @@ export default function Dashboard() {
         />
       }>
       {data ? (
-        <Body d={data} />
+        <Body d={data} reload={load} />
       ) : (
         [120, 94, 94, 160].map((h, i) => <View key={i} style={{ height: h, borderRadius: 18, backgroundColor: p.line, opacity: 0.7 }} />)
       )}
@@ -135,7 +143,7 @@ export default function Dashboard() {
   );
 }
 
-function Body({ d: all }: { d: Data }) {
+function Body({ d: all, reload }: { d: Data; reload: () => unknown }) {
   const { p, x } = useCp();
   const { ov, go } = useCarrier();
   const TONE = tones(x);
@@ -321,6 +329,8 @@ function Body({ d: all }: { d: Data }) {
       {activeTrip ? <TripHero t={activeTrip} /> : null}
       {all.rateables.length ? <RateCard key={all.rateables[0].trip_id} r={all.rateables[0]} /> : null}
       {hero}
+      <NoaBanner />
+      <CoiBanner />
 
       {expGaps.map((g) => (
         <View key={g.key} style={[st.banner, { backgroundColor: p.banner.amber[0] }]}>
@@ -353,6 +363,7 @@ function Body({ d: all }: { d: Data }) {
           <Text style={[st.bannerT, { fontFamily: w[800], color: x('ok', '#4ade80') }]}>›</Text>
         </Pressable>
       ) : null}
+      <PhoneVerifyCard />
 
       {dispLoads.length ? (
         <CpCard onPress={() => go('loads')} style={{ borderLeftWidth: 4, borderLeftColor: '#FC5305', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
@@ -372,6 +383,8 @@ function Body({ d: all }: { d: Data }) {
         <StatTile label="Delivered this week" value={String(k.delivered_this_week ?? 0)} icon="dash" tone="green" onPress={() => go('trips')} />
         <StatTile label="Revenue this week" value={money(k.revenue_this_week ?? 0)} icon="finance" tone="amber" onPress={() => go('finance')} />
       </View>
+
+      <AvailabilityCard onChanged={reload} />
 
       <CpCard onPress={() => go('account')} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
         <View>
@@ -421,6 +434,10 @@ function Body({ d: all }: { d: Data }) {
         </CpCard>
       ) : null}
 
+      <StrengthCard reloadKey={all} />
+      <BreakevenCard reloadKey={all} />
+      <DispatcherCard reloadKey={all} />
+      <Prompts />
       {anns.map((a, i) => {
         const [bg, edge] = p.ann[a.kind] || p.ann.info;
         return (
