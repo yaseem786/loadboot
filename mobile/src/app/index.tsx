@@ -18,6 +18,7 @@ import { useAuth } from '@/lib/auth';
 import { registerPush } from '@/lib/push';
 import { CarrierProvider, useCarrier } from '@/lib/carrier';
 import Account from '@/screens/account';
+import Settings from '@/screens/settings';
 import Dashboard from '@/screens/dashboard';
 import Documents from '@/screens/documents';
 import Onboarding from '@/screens/onboarding';
@@ -170,6 +171,7 @@ function Shell() {
   else if (tab === 'documents' && !drv) page = <Documents />;
   else if (tab === 'onboarding' && !drv) page = <Onboarding />;
   else if (tab === 'account') page = <Account />;
+  else if (tab === 'settings') page = <Settings />;
   else page = <Pending title={title} />;
 
   return (

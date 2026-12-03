@@ -362,6 +362,16 @@ Payments & payouts ("Payout & bank details" form, auto-pay), Support, Legal & po
 Theme (Light / Dark / System), push, Online / Offline, cost per mile, bottom-bar shortcuts, 2FA
 set-up / turn off, "Sign out everywhere", "Download my data", devices, "🎁 Invite & earn", delete
 account / cancel deletion.
+**Native: done (3 Dec 2026)** — `src/screens/settings.tsx`, opened from the drawer (☰ → Settings; the top bar has no
+account menu). Same nine cards, words and server calls; Account-page card look (navy icon tiles). On the owner's word
+(premium, aligned, "inDrive/Uber"): the theme switch is one track with a sliding thumb, and the shortcut picker is a live
+copy of the bottom bar + every tab as an equal tile in a 3-column grid (place number 1–4 on picked tiles), instead of the
+web's wrapping chips. Shortcuts are saved in `lb_tabs` and the bar changes at once (`setTabs` in `lib/carrier.tsx`).
+The phone now pings `device_seen` (start, every 2 min, on resume — `lib/device.ts`) so "Devices signed in" marks
+"this device". 2FA: QR drawn from Supabase's SVG + "Copy the key" (the phone cannot scan its own screen). "Download my
+data" goes to the share sheet; the referral link is copied / shared through the phone. Push card only on Android.
+Checked: browser preview light + dark (`node nat.mjs sett <off|on>`, web twin `steps12.mjs`). Not yet run against real
+staging (2FA enroll/verify and the deletion request need a real login).
 
 ### 2.11 Ratings (`loadHealth` :3249)
 Tier banner, account health score, performance breakdown with fix buttons, "What to fix today",

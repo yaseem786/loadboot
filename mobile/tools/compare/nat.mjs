@@ -36,7 +36,7 @@ await page.route('**/*', async (route) => {
 page.on('pageerror', (e) => console.log('PAGEERR', e.message.slice(0, 300)));
 page.on('console', (m) => { if (m.type() === 'error') console.log('ERR', m.text().slice(0, 300)); });
 await page.addInitScript(({ key, session, mode, theme }) => {
-  try { localStorage.setItem('lb_theme', theme); if (mode !== 'tour') localStorage.setItem('lb_tour.carrier.v1', JSON.stringify({ status: 'done' })); if (mode !== 'auth') localStorage.setItem(key, JSON.stringify(session)); if (mode === 'auth') localStorage.setItem('lb_last_portal', 'carrier'); } catch (_) {}
+  try { localStorage.setItem('lb_theme', theme); if (mode === 'sett') localStorage.setItem('lb_device_key', 'dev-this'); if (mode !== 'tour') localStorage.setItem('lb_tour.carrier.v1', JSON.stringify({ status: 'done' })); if (mode !== 'auth') localStorage.setItem(key, JSON.stringify(session)); if (mode === 'auth') localStorage.setItem('lb_last_portal', 'carrier'); } catch (_) {}
 }, { key: 'sb-' + REF + '-auth-token', session, mode, theme });
 await page.goto('http://localhost:8081/', { waitUntil: 'load', timeout: 180000 });
 await page.waitForTimeout(mode === 'auth' ? 6000 : mode === 'smooth' ? 0 : 7000);
@@ -165,6 +165,17 @@ if (mode === 'auth') {
     await page.waitForTimeout(round === 'first' ? 4500 : 1200);
     await page.screenshot({ path: out('tb-' + round + '-' + t.replace(/ /g, '') + '-b') });
   }
+} else if (mode === 'sett') {
+  // Settings (web twin: steps12.mjs): through the drawer, the page, a shortcut picked, Dark picked, the delete sheet
+  const tall = async (n, h) => { await page.setViewportSize({ width: 360, height: h }); await page.waitForTimeout(1200); await page.screenshot({ path: out(n) }); await page.setViewportSize({ width: 360, height: 780 }); await page.waitForTimeout(500); };
+  await page.getByLabel('Menu').click(); await page.waitForTimeout(700);
+  await page.getByText('Settings', { exact: true }).last().click(); await page.waitForTimeout(2500);
+  await page.screenshot({ path: out('sett-top') });
+  await tall('sett-0', 3300);
+  await page.getByRole('checkbox', { name: 'Finance' }).click(); await page.waitForTimeout(600);
+  await page.screenshot({ path: out('sett-pick') });
+  await page.getByText('Delete my account', { exact: true }).click(); await page.waitForTimeout(800);
+  await page.screenshot({ path: out('sett-del') });
 } else if (mode === 'acct') {
   // Account (web twin: steps11.mjs): the page, the dispatch form open, the payout sheet, the auto-pay confirm
   const tall = async (n, h) => { await page.setViewportSize({ width: 360, height: h }); await page.waitForTimeout(1200); await page.screenshot({ path: out(n) }); await page.setViewportSize({ width: 360, height: 780 }); await page.waitForTimeout(500); };
