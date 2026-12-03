@@ -10,6 +10,7 @@ import { useAuth } from '@/lib/auth';
 import { CarrierProvider, useCarrier } from '@/lib/carrier';
 import Account from '@/screens/account';
 import Dashboard from '@/screens/dashboard';
+import Loads from '@/screens/loads';
 import Trips from '@/screens/trips';
 import { useCp, w } from '@/theme/cp';
 
@@ -127,6 +128,7 @@ function Shell() {
 
   let page: ReactNode;
   if (tab === 'dashboard' && !drv) page = <Dashboard />;
+  else if (tab === 'loads') page = <Loads />;
   else if (tab === 'trips') page = <Trips />;
   else if (tab === 'account') page = <Account />;
   else page = <Pending title={title} />;

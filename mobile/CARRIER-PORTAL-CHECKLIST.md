@@ -110,6 +110,15 @@ strength, break-even, dispatcher card), 13 (notification + location prompts). Dr
 - Booking modals: location required, verify account, hazmat certificate, equipment required, not
   bookable, expired, can't deliver on time, shipper-terms signature, "🎯 Request to book",
   "Propose your rate".
+- **Native state (3 Dec 2026, `src/screens/loads.tsx` + `components/cpx.tsx` + `lib/loadboard.ts`):**
+  DONE and matched to web in the browser preview (both themes) — GPS banner, capacity nudge, both tabs,
+  request cards (countdown, protections, Accept / Decline with reason / counter), truck posting cards
+  (Repost, +3 days, Available / Not available, delete, matches + Request), filters (text match, trailer,
+  size, min $/mi, min $, sort), Saved, Trip Builder, setup banner, load cards with every badge, lane
+  rate, Request to book / Propose rate / Details sheets, the booking gates. Phone check pending.
+  STILL OPEN (the buttons say "not copied yet"): posting form / quick post / backhaul / edit, "🔔 Alert
+  me", availability status card, radius search ("within N mi"), decision engine (:5227–5477), broker
+  packet preview, stop-by-stop modal, dispatcher-posted load actions, toasts.
 - "Load overview" modal (`showLoadDetail` :5587), stops modal.
 
 ### 2.4 My Loads (`loadTrips` :5747)

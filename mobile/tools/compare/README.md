@@ -10,6 +10,8 @@ How each native screen is checked against the web portal (used for part 1, 2 Dec
   preview (`CI=1 npx expo start --web --port 8081` in `mobile/`; restart it after every file
   change; swap `src/app/trip-map.tsx` for a stub while it runs — MapLibre has no web build —
   and put the real file back before committing). Screenshots go to `nat/`.
+- Load Board: `STEPS=./steps3.mjs node web.mjs loads <off|on>` then `node nat.mjs loads <off|on>`
+  (Requests tab, Available tab with filters open, the Details sheet).
 - `python3 side.py ref/x.png nat/x.png out.png [scale]` — web left, native right.
 
 Run from a folder where `playwright` resolves (e.g. a scratch folder with

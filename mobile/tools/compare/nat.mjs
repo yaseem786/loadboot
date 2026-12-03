@@ -5,7 +5,7 @@ const src = fs.readFileSync('./web.mjs', 'utf8');
 const REF = 'snslhvmkjusozgjelghi';
 // reuse the canned data block from web.mjs
 const block = src.slice(src.indexOf('const b64'), src.indexOf('const mode'));
-const { RPC, user, session } = await (new Function(block.replace(/const (RPC|user|session|b64|now|jwt|soon)/g, 'var $1') + '; return { RPC, user, session };'))();
+const { RPC, user, session } = await (new Function(block.replace(/const (RPC|user|session|b64|now|jwt|soon|day)/g, 'var $1') + '; return { RPC, user, session };'))();
 const mode = process.argv[2] || 'auth'; const theme = process.argv[3] || 'off';
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 360, height: 780 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
@@ -38,6 +38,15 @@ if (mode === 'auth') {
   await page.screenshot({ path: out('auth-signin') });
   await page.getByText('Create an account').click(); await page.waitForTimeout(500);
   await page.screenshot({ path: out('auth-signup'), fullPage: true });
+} else if (mode === 'loads') {
+  await page.getByText('Load Board').last().click(); await page.waitForTimeout(4500);
+  const tall = async (n) => { await page.setViewportSize({ width: 360, height: 5200 }); await page.waitForTimeout(700); await page.screenshot({ path: out(n) }); await page.setViewportSize({ width: 360, height: 780 }); await page.waitForTimeout(300); };
+  await tall('loads-req');
+  await page.getByText('Available loads').click(); await page.waitForTimeout(500);
+  await page.getByText('⚙ Filters ▾').click(); await page.waitForTimeout(300);
+  await tall('loads-av');
+  await page.getByText('Details', { exact: true }).first().click(); await page.waitForTimeout(1200);
+  await page.screenshot({ path: out('loads-detail') });
 } else {
   await page.screenshot({ path: out('dash-1') });
   const sc = page.locator('div').filter({ hasText: 'Account status' }).last();

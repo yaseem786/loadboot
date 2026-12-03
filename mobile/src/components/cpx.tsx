@@ -1,0 +1,137 @@
+// More carrier-portal building blocks, first needed by the Load Board: the bottom sheet
+// (openModal() in app/carrier/app.js :391 → .cp-modal), chips (.cpx-chip), list rows (.cp-row),
+// text fields (.cp-in) and a picker that stands in for the web's <select class="cp-in">.
+// Sizes and colours were measured from the web portal in both themes (tools/compare/steps3.mjs).
+import { useState, type ReactNode } from 'react';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { Grad } from '@/components/cp';
+import { useCp, w } from '@/theme/cp';
+
+/** openModal(title, children) — a sheet that rises from the bottom; ×, the dim area and Android back close it */
+export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  const { p, dark } = useCp();
+  const ins = useSafeAreaInsets();
+  return (
+    <Modal visible transparent statusBarTranslucent navigationBarTranslucent animationType="fade" onRequestClose={onClose}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+        <Pressable accessibilityLabel="Close" onPress={onClose} style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: dark ? 'rgba(2,6,15,0.7)' : 'rgba(15,23,42,0.55)' }}>
+          <Pressable
+            accessibilityRole="none"
+            onPress={() => {}}
+            style={{ maxHeight: '92%', borderTopLeftRadius: 18, borderTopRightRadius: 18, overflow: 'hidden', backgroundColor: dark ? '#101A2E' : '#FFFFFF', boxShadow: '0px -20px 60px -20px rgba(0,0,0,0.4)' }}>
+            {dark ? <Grad colors={p.card} /> : null}
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 18, paddingHorizontal: 20, backgroundColor: dark ? '#111C31' : '#FFFFFF', borderBottomWidth: 1, borderBottomColor: p.line }}>
+              <Text accessibilityRole="header" style={{ flex: 1, fontFamily: w[700], fontSize: 16.8, lineHeight: 19.8, letterSpacing: -0.336, color: p.ink }}>
+                {title}
+              </Text>
+              <Text accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={{ fontFamily: w[400], fontSize: 26, lineHeight: 28, color: dark ? '#8EA2C3' : '#64748B', paddingHorizontal: 6 }}>
+                ×
+              </Text>
+            </View>
+            <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: 18, paddingHorizontal: 20, paddingBottom: 24 + ins.bottom, gap: 12 }}>
+              {children}
+            </ScrollView>
+          </Pressable>
+        </Pressable>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+}
+
+/** .cpx-chip — pale blue (carrier.css:431) unless a background / text colour is given; `line` adds the 1px border some chips carry */
+export function Chip({ children, bg, fg, line, heavy, onPress, style }: { children: ReactNode; bg?: string; fg?: string; line?: string; heavy?: boolean; onPress?: () => void; style?: StyleProp<ViewStyle> }) {
+  const { dark } = useCp();
+  const st: StyleProp<ViewStyle> = [{ borderRadius: 99, paddingVertical: 4, paddingHorizontal: 10, backgroundColor: bg ?? (dark ? 'rgba(8,131,247,0.2)' : 'rgba(8,131,247,0.12)'), maxWidth: '100%' }, line ? { borderWidth: 1, borderColor: line } : null, style];
+  const txt = <Text style={{ fontFamily: heavy ? w[800] : w[700], fontSize: 12, lineHeight: 18.6, color: fg ?? (dark ? '#93c5fd' : '#1d4ed8') }}>{children}</Text>;
+  return onPress ? (
+    <Pressable accessibilityRole="button" onPress={onPress} style={st}>
+      {txt}
+    </Pressable>
+  ) : (
+    <View style={st}>{txt}</View>
+  );
+}
+
+/** .cp-row — light: a line under each row; dark: each row is its own soft box */
+export function Row({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  const { p, dark } = useCp();
+  return (
+    <View
+      style={[
+        { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+        dark
+          ? { paddingVertical: 13, paddingHorizontal: 15, marginBottom: 10, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,0.07)', backgroundColor: 'rgba(255,255,255,0.024)' }
+          : { paddingVertical: 11, borderBottomWidth: 1, borderBottomColor: p.line },
+        style,
+      ]}>
+      {children}
+    </View>
+  );
+}
+
+/** a label on the left, its value on the right (the `line(k, v)` rows of the load overview); nothing when the value is empty */
+export function KV({ k, v, vStyle }: { k: string; v?: unknown; vStyle?: StyleProp<TextStyle> }) {
+  const { p } = useCp();
+  if (v == null || v === '') return null;
+  return (
+    <Row>
+      <Text style={{ fontFamily: w[700], fontSize: 14.4, lineHeight: 22.32, letterSpacing: -0.144, color: p.ink }}>{k}</Text>
+      <Text style={[{ flexShrink: 1, textAlign: 'right', fontFamily: w[400], fontSize: 16, lineHeight: 24.8, color: p.ink }, vStyle]}>{String(v)}</Text>
+    </Row>
+  );
+}
+
+/** .cp-in */
+export function Field({ style, ...rest }: TextInputProps) {
+  const { p } = useCp();
+  return (
+    <TextInput
+      placeholderTextColor={p.placeholder}
+      {...rest}
+      style={[{ height: 46, borderWidth: 1, borderColor: p.fieldLine, borderRadius: 11, paddingHorizontal: 12, paddingVertical: 0, backgroundColor: p.field, color: p.fieldInk, fontFamily: w[400], fontSize: 14.72 }, style]}
+    />
+  );
+}
+
+/** <select class="cp-in"> — the closed box looks like the web's; tapping it lists the choices in a sheet */
+export function Select({ value, options, onChange, title, style }: { value: string; options: [value: string, label: string][]; onChange: (v: string) => void; title: string; style?: StyleProp<ViewStyle> }) {
+  const { p } = useCp();
+  const [open, setOpen] = useState(false);
+  const cur = options.find((o) => o[0] === value) ?? options[0];
+  return (
+    <>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={title}
+        onPress={() => setOpen(true)}
+        style={[{ height: 46, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, borderWidth: 1, borderColor: p.fieldLine, borderRadius: 11, paddingHorizontal: 12, backgroundColor: p.field }, style]}>
+        <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: w[400], fontSize: 14.72, color: p.fieldInk }}>
+          {cur[1]}
+        </Text>
+        <Text style={{ fontFamily: w[700], fontSize: 11, color: p.fieldInk }}>▾</Text>
+      </Pressable>
+      {open ? (
+        <Sheet title={title} onClose={() => setOpen(false)}>
+          <View>
+            {options.map(([v, label]) => (
+              <Pressable
+                key={v}
+                accessibilityRole="button"
+                accessibilityState={{ selected: v === value }}
+                onPress={() => {
+                  setOpen(false);
+                  onChange(v);
+                }}
+                style={{ paddingVertical: 13, borderBottomWidth: 1, borderBottomColor: p.line, flexDirection: 'row', justifyContent: 'space-between' }}>
+                <Text style={{ fontFamily: v === value ? w[800] : w[400], fontSize: 15, color: v === value ? '#0883F7' : p.ink }}>{label}</Text>
+                {v === value ? <Text style={{ fontFamily: w[800], fontSize: 15, color: '#0883F7' }}>✓</Text> : null}
+              </Pressable>
+            ))}
+          </View>
+        </Sheet>
+      ) : null}
+    </>
+  );
+}

@@ -9,6 +9,7 @@ const now = Math.floor(Date.now() / 1000);
 const user = { id: '11111111-1111-1111-1111-111111111111', aud: 'authenticated', role: 'authenticated', email: 'owner@truckingenterprise.com', user_metadata: { name: 'Sam Carter', company: 'TRUCKING ENTERPRISE INC' }, app_metadata: {}, identities: [], factors: [] };
 const jwt = b64({ alg: 'HS256', typ: 'JWT' }) + '.' + b64({ sub: user.id, aud: 'authenticated', role: 'authenticated', email: user.email, exp: now + 86400, aal: 'aal1', amr: [{ method: 'password', timestamp: now }] }) + '.sig';
 const session = { access_token: jwt, refresh_token: 'r', token_type: 'bearer', expires_in: 86400, expires_at: now + 86400, user };
+const day = (n) => new Date(Date.now() + n * 86400e3).toISOString().slice(0, 10);
 const soon = new Date(Date.now() + 5 * 3600e3).toISOString();
 const RPC = {
   cc_pocket_overview: { carrier: 'TRUCKING ENTERPRISE INC', compliance_ok: false, org_id: 'o1', onboarding_stage: 'in_review', trips_active: 1 },
@@ -23,7 +24,27 @@ const RPC = {
   cc_pocket_announcements: [{ title: 'Holiday hours', body: 'Dispatch is open 24/7 through the holidays.', kind: 'info' }],
   cc_get_dispatch_prefs: { available: true },
   cc_pocket_notifications: [{ id: 'n1' }, { id: 'n2' }],
-  cc_carrier_offers: [{ status: 'sent' }, { status: 'viewed' }],
+  cc_carrier_offers: [
+    { id: 'of1', load_id: 'L9', status: 'sent', expiry_at: new Date(Date.now() + 47 * 60e3).toISOString(), broker: 'Summit Logistics', origin: 'Houston, TX', destination: 'Memphis, TN', pickup_date: day(1), pickup_time: '08:00', delivery_date: day(2), offered_rate: 2100, rpm: 3.6, miles: 583, equipment: 'Dry Van', commodity: 'Paper rolls', weight: '38,000 lbs', deadhead: 42, requirements: 'Straps x4', message: 'Can you cover this one tomorrow?', details: {} },
+    { id: 'of2', load_id: 'L8', status: 'viewed', expiry_at: null, broker: null, origin: 'Austin, TX', destination: 'Tulsa, OK', pickup_date: day(2), offered_rate: 1500, miles: 450, equipment: 'Reefer', hazmat: true, details: { team_required: true } },
+  ],
+  // ---- Load Board (mode "loads") ----
+  cc_my_capacity: { at_capacity: false, active_trips: 1, capacity: 2 },
+  cc_my_truck_postings: [
+    { id: 'p1', origin: 'Dallas, TX', dest_pref: 'Atlanta, GA', from: day(0), to: day(2), equipment: ['Dry Van'], min_rpm: 2.5, status: 'active', is_live: true, is_fresh: false, matches: 3, unit_no: 'T-101', post_kind: 'empty' },
+    { id: 'p2', origin: 'Memphis, TN', dest_pref: null, from: day(-3), to: day(-1), equipment: ['Reefer'], status: 'paused', is_live: false, is_fresh: false, matches: 0, post_kind: 'backhaul' },
+  ],
+  cc_truck_posting_matches: [{ load_id: 'L1', origin: 'Dallas, TX', destination: 'Atlanta, GA', rate: 2850, miles: 781, pickup_date: day(1), still_available: true, requested: false }],
+  cc_my_onboarding_packet: { items: [] },
+  cc_fleet_maintenance: [{ equipment: 'Dry Van' }],
+  cc_account_health: { deductions: [] },
+  cc_pocket_available_loads: [
+    { id: 'L1', origin: 'Dallas, TX', destination: 'Atlanta, GA', rate: 2850, rpm: 3.65, miles: 781, equipment: 'Dry Van', pickup_date: day(1), delivery_date: day(2), posted_at: new Date(Date.now() - 25 * 60e3).toISOString(), commodity: 'Packaged goods', weight: '42,000 lbs', deadhead: 38, requirements: 'Straps x4 · no double brokering', accessorials: { detention_per_hr: 60, detention_free_hours: 2, tonu: 250, layover_per_day: 250 }, details: { load_size: 'Full', pallets: 22, broker_pay: { eligible: true, median_days: 21, paid_n: 14, carriers_n: 6 } } },
+    { id: 'L2', origin: 'Houston, TX', destination: 'Phoenix, AZ', rate: 3900, rpm: 3.31, miles: 1178, equipment: 'Reefer', pickup_date: day(2), delivery_date: day(4), posted_at: new Date(Date.now() - 5 * 3600e3).toISOString(), commodity: 'Frozen food', weight: '40,000 lbs', hazmat: true, direct_to_you: true, details: { team_required: true, temperature: -10, alt_equipment: ['Dry Van'], trailer_length_ft: 53, stops: [{ city: 'El Paso, TX' }] } },
+    { id: 'L3', origin: 'Chicago, IL', destination: 'Nashville, TN', rate: 1400, miles: 470, equipment: 'Flatbed', pickup_date: day(-2), posted_at: new Date(Date.now() - 3 * 86400e3).toISOString(), details: { driver_assist_required: true, load_size: 'Partial' } },
+  ],
+  cc_load_detail: { load_id: 'L1', origin: 'Dallas, TX', destination: 'Atlanta, GA', rate: 2850, rpm: 3.65, miles: 781, equipment: 'Dry Van', deadhead: 38, posted_by: 'Verified broker', commodity: 'Packaged goods', weight: '42,000 lbs', pickup_date: day(1), delivery_date: day(2),
+    terms: { scheduling: 'Appointment', pickup_window: '08:00-12:00', delivery_window: '09:00-15:00', reference: 'REF-1042', instructions: 'Check in at gate 3. No overnight parking.', tracking_note: 'Location tracking is on from booking until delivery.', accessorials: { detention_per_hr: 60, detention_free_hours: 2, tonu: 250 }, details: { load_size: 'Full', pallets: 22, cargo_value: 85000 } } },
   cc_my_rating: { avg: 4.8, count: 12 },
   cc_carrier_rateable_trips: [{ trip_id: 'r1', broker: 'Summit Logistics', origin: 'Dallas, TX', destination: 'Atlanta, GA' }],
 };
