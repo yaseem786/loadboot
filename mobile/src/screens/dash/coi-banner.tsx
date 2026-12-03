@@ -10,6 +10,7 @@ import Svg, { Path } from 'react-native-svg';
 
 import { Grad } from '@/components/cp';
 import { rpc, useCarrier } from '@/lib/carrier';
+import { peekRpc, rpcCached } from '@/lib/rcache';
 import { w } from '@/theme/cp';
 
 const INK = '#FFFFFF';
@@ -23,12 +24,12 @@ const MONO = Platform.select({ ios: 'Menlo', default: 'monospace' });
  */
 export function CoiBanner({ openAvail }: { openAvail?: () => void }) {
   const { go } = useCarrier();
-  const [b, setB] = useState<any>(null);
+  const [b, setB] = useState<any>(() => peekRpc('carrier_coi_trucks_banner') ?? null);
   const [gone, setGone] = useState(false);
 
   useEffect(() => {
     let alive = true;
-    rpc('carrier_coi_trucks_banner').then((r) => alive && setB(r), () => {});
+    rpcCached('carrier_coi_trucks_banner').then((r) => alive && setB(r), () => {});
     return () => {
       alive = false;
     };

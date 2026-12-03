@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, Text, TextInput, View, type TextStyle, type ViewStyle } from 'react-native';
 
 import { rpc } from '@/lib/carrier';
+import { peekRpc, rpcCached } from '@/lib/rcache';
 import { useCp, w } from '@/theme/cp';
 
 const money = (n: unknown) => '$' + Math.round(Math.abs(Number(n) || 0)).toLocaleString('en-US');
@@ -23,7 +24,7 @@ const RT: [value: string, label: string, sub: string][] = [
 export function BreakevenCard({ reloadKey }: { reloadKey?: unknown }) {
   const { x, dark } = useCp();
   // undefined = not answered yet / the first read failed → nothing is drawn (the web empties its host)
-  const [data, setData] = useState<any>(undefined);
+  const [data, setData] = useState<any>(() => peekRpc('cc_breakeven', { p_weekly_cost: null, p_rpm: null }));
   const [editing, setEditing] = useState(false);
   const [cost, setCost] = useState('');
   const [pay, setPay] = useState(true);
@@ -33,7 +34,7 @@ export function BreakevenCard({ reloadKey }: { reloadKey?: unknown }) {
 
   useEffect(() => {
     let alive = true;
-    rpc<any>('cc_breakeven', { p_weekly_cost: null, p_rpm: null }).then(
+    rpcCached<any>('cc_breakeven', { p_weekly_cost: null, p_rpm: null }).then(
       (v) => {
         if (!alive) return;
         setData(v ?? null);

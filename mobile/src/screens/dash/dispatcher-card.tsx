@@ -7,7 +7,8 @@ import { Pressable, Text, View, type TextStyle, type ViewStyle } from 'react-nat
 import Svg, { Defs, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { Grad } from '@/components/cp';
-import { rpc, useCarrier } from '@/lib/carrier';
+import { useCarrier } from '@/lib/carrier';
+import { peekRpc, rpcCached } from '@/lib/rcache';
 import { useCp, w } from '@/theme/cp';
 
 // icon() in app/shared/ui/icons.js — 24-box, stroke 2, round (not the portal's ic() set in cp.tsx)
@@ -44,11 +45,11 @@ const initials = (n?: string) =>
 export function DispatcherCard({ reloadKey }: { reloadKey?: unknown }) {
   const { p, x, dark } = useCp();
   const { go } = useCarrier();
-  const [d, setD] = useState<any>(null);
+  const [d, setD] = useState<any>(() => peekRpc('carrier_dispatcher_desk', {}) ?? null);
 
   useEffect(() => {
     let alive = true;
-    rpc<any>('carrier_dispatcher_desk', {}).then((v) => alive && setD(v), () => alive && setD(null));
+    rpcCached<any>('carrier_dispatcher_desk', {}).then((v) => alive && setD(v), () => alive && setD(null));
     return () => {
       alive = false;
     };

@@ -2,6 +2,7 @@
 // derives (role line, verification pill, rating tile), the shared Dispatch-preferences card's fields
 // (app/shared/ui/prefs-card.js) and every save the page makes. Server calls and arguments are the web's.
 import { rpc } from '@/lib/carrier';
+import { peekRpc, rpcCached } from '@/lib/rcache';
 import { supabase } from '@/lib/supabase';
 
 export type Acct = {
@@ -13,23 +14,42 @@ export type Sug = { id: number; field: string; tbl?: string; status?: string; ol
 
 const safe = <T,>(p: Promise<T>, d: T) => p.then((v) => (v == null ? d : v), () => d);
 
+let lastAvatar: { path: string | null; url: string | null } | null = null;
+const ACCT_READS: [string, Record<string, unknown>?][] = [
+  ['cc_account_health', { p_org: null }], ['cc_pocket_compliance'], ['cc_pocket_get_preferences'], ['cc_my_payment_profile'], ['pay_autopay_status'],
+  ['cc_my_trust_profile'], ['cc_pocket_get_profile'], ['cc_get_dispatch_prefs'], ['cc_pocket_field_sources', {}], ['cc_pocket_field_suggestions', {}],
+  ['cc_my_avatar'], ['cc_my_business'],
+];
+/** the page from the kept answers (lib/rcache) so it opens filled; null when any read has no answer yet */
+export function keptAccount(): Acct | null {
+  const v = ACCT_READS.map(([n, a]) => peekRpc(n, a));
+  if (v.some((x) => x === undefined)) return null;
+  const [health, comp, prefs, pay, autopay, trust, prof, dp, s9, g9, a0, biz] = v as any[];
+  const path = (a0 && a0.avatar_path) || null;
+  return {
+    health, comp: comp || { requirements: [] }, prefs: prefs || {}, pay, autopay, trust, prof: prof || {}, dp: dp || {},
+    sources: sourcesMap((s9 && s9.rows) || []), sugs: ((g9 && g9.rows) || []) as Sug[], avatarUrl: lastAvatar && lastAvatar.path === path ? lastAvatar.url : null, biz: biz || {},
+  };
+}
+
 /** the Promise.all at the top of renderPremiumAccount + the dispatch prefs + the prefs card's sources / suggestions + the photo */
 export async function loadAccount(): Promise<Acct> {
   const [health, comp, prefs, pay, autopay, trust, prof, dp, s9, g9, a0, biz] = await Promise.all([
-    safe(rpc('cc_account_health', { p_org: null }), null),
-    safe(rpc('cc_pocket_compliance'), { requirements: [] }),
-    safe(rpc('cc_pocket_get_preferences'), {}),
-    safe(rpc('cc_my_payment_profile'), null),
-    safe(rpc('pay_autopay_status'), null),
-    safe(rpc('cc_my_trust_profile'), null),
-    safe(rpc('cc_pocket_get_profile'), {}),
-    safe(rpc('cc_get_dispatch_prefs'), {}),
-    safe(rpc('cc_pocket_field_sources', {}), null),
-    safe(rpc('cc_pocket_field_suggestions', {}), null),
-    safe(rpc('cc_my_avatar'), null),
-    safe(rpc('cc_my_business'), {}),
+    safe(rpcCached('cc_account_health', { p_org: null }), null),
+    safe(rpcCached('cc_pocket_compliance'), { requirements: [] }),
+    safe(rpcCached('cc_pocket_get_preferences'), {}),
+    safe(rpcCached('cc_my_payment_profile'), null),
+    safe(rpcCached('pay_autopay_status'), null),
+    safe(rpcCached('cc_my_trust_profile'), null),
+    safe(rpcCached('cc_pocket_get_profile'), {}),
+    safe(rpcCached('cc_get_dispatch_prefs'), {}),
+    safe(rpcCached('cc_pocket_field_sources', {}), null),
+    safe(rpcCached('cc_pocket_field_suggestions', {}), null),
+    safe(rpcCached('cc_my_avatar'), null),
+    safe(rpcCached('cc_my_business'), {}),
   ]);
   const avatarUrl = await avatarSigned(a0);
+  lastAvatar = { path: (a0 && (a0 as any).avatar_path) || null, url: avatarUrl };
   return { health, comp: comp as any, prefs: prefs as any, pay, autopay, trust, prof: prof as any, dp: (dp as any) || {}, sources: sourcesMap((s9 && (s9 as any).rows) || []), sugs: ((g9 && (g9 as any).rows) || []) as Sug[], avatarUrl, biz: (biz as any) || {} };
 }
 

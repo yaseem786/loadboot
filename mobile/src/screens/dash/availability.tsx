@@ -12,6 +12,7 @@ import { toast } from '@/components/toast';
 import { notYet } from '@/components/shell';
 import { onPosted } from '@/lib/post-truck';
 import { rpc, useCarrier } from '@/lib/carrier';
+import { peekRpc, rpcCached } from '@/lib/rcache';
 import { useCp, w } from '@/theme/cp';
 
 export const AVAIL_RULE = 'Your dedicated LoadBoot dispatcher works your loads only while an availability post is confirmed within the last 24 hours. Posts expire daily — confirm every morning, or post the backhaul the moment you are booked.';
@@ -54,11 +55,11 @@ type Act = { title: string; ghost?: boolean; disabled?: boolean; onPress: () => 
 export function AvailabilityCard({ variant = 'dashboard', status, onPost, onReactivate, onFleet, onChanged }: AvailabilityCardProps) {
   const { p, x } = useCp();
   const { go } = useCarrier();
-  const [own, setOwn] = useState<any>(null);
+  const [own, setOwn] = useState<any>(() => peekRpc('cc_my_availability_status') ?? null);
   const [busy, setBusy] = useState(false);
 
   const read = useCallback(() => {
-    rpc('cc_my_availability_status').then((v) => setOwn(v || null), () => setOwn(null));
+    rpcCached('cc_my_availability_status').then((v) => setOwn(v || null), () => setOwn(null));
   }, []);
   useEffect(() => {
     if (status === undefined) read();

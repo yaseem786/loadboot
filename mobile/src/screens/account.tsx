@@ -11,8 +11,10 @@ import Svg, { Circle, Defs, RadialGradient, Stop, Text as SvgText } from 'react-
 
 import { Grad } from '@/components/cp';
 import { Glyph } from '@/components/glyph';
+import { FadeIn, Skel, SkelCard } from '@/components/skeleton';
+import { hydrate } from '@/lib/rcache';
 import { toast } from '@/components/toast';
-import { autopayStart, dispOf, ENTITY_TYPES, IN_REVIEW, loadAccount, saveBusiness, saveProfileKeeping, prefsAnswered, roleLabel, saveDisp, shortDay, st, stageInReview, vpill, type Acct, type DispForm } from '@/lib/account';
+import { autopayStart, dispOf, ENTITY_TYPES, IN_REVIEW, keptAccount, loadAccount, saveBusiness, saveProfileKeeping, prefsAnswered, roleLabel, saveDisp, shortDay, st, stageInReview, vpill, type Acct, type DispForm } from '@/lib/account';
 import { useAuth } from '@/lib/auth';
 import { rpc, useCarrier } from '@/lib/carrier';
 import { confirmAsk, uploadDocument } from '@/lib/documents';
@@ -43,18 +45,21 @@ export default function Account() {
   const { ov: ov0, go } = useCarrier();
   const ov = ov0 as Record<string, any>;
   const { session, signOut } = useAuth();
-  const [d, setD] = useState<Acct | null>(null);
+  const [d, setD] = useState<Acct | null>(() => keptAccount());
   const [round, setRound] = useState(0);
   const [pulling, setPulling] = useState(false);
   const reload = useCallback(() => setRound((n) => n + 1), []);
 
   useEffect(() => {
     let on = true;
-    loadAccount().then((r) => {
+    (async () => {
+      await hydrate();
+      if (on) setD((cur) => cur ?? keptAccount()); // opens filled from the kept answers, then refreshes quietly
+      const r = await loadAccount();
       if (!on) return;
       setD(r);
       setPulling(false);
-    });
+    })();
     return () => {
       on = false;
     };
@@ -62,11 +67,18 @@ export default function Account() {
 
   if (!d)
     return (
-      <View style={{ padding: 40, alignItems: 'center' }}>
-        <Text style={{ fontFamily: w[400], fontSize: 14, color: '#9AA7BD' }}>Loading your account…</Text>
+      <View style={{ paddingTop: 16, paddingHorizontal: 14, gap: 14 }}>
+        <Skel h={250} r={0} />
+        <SkelCard lines={3} />
+        <SkelCard lines={2} tall={74} />
+        <SkelCard lines={3} />
       </View>
     );
-  return <Page key={round} d={d} ov={ov} go={go} email={session?.user.email || ''} meta={(session?.user.user_metadata || {}) as Record<string, any>} signOut={signOut} reload={reload} pulling={pulling} setPulling={setPulling} dark={dark} />;
+  return (
+    <FadeIn style={{ flex: 1 }}>
+      <Page key={round} d={d} ov={ov} go={go} email={session?.user.email || ''} meta={(session?.user.user_metadata || {}) as Record<string, any>} signOut={signOut} reload={reload} pulling={pulling} setPulling={setPulling} dark={dark} />
+    </FadeIn>
+  );
 }
 
 function Page({ d, ov, go, email, meta, signOut, reload, pulling, setPulling, dark }: { d: Acct; ov: Record<string, any>; go: (id: string) => void; email: string; meta: Record<string, any>; signOut: (scope?: 'global' | 'local') => Promise<void>; reload: () => void; pulling: boolean; setPulling: (v: boolean) => void; dark: boolean }) {

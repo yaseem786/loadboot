@@ -14,6 +14,8 @@ import Svg, { Circle, Defs, LinearGradient, RadialGradient, Rect, Stop } from 'r
 import { BoxSvg, CardHead, CpBtn, CpCard, Grad, Icon, money, Pill, RowS, RowT, StatusPill } from '@/components/cp';
 import { TourTarget } from '@/components/tour';
 import { rpc, useCarrier } from '@/lib/carrier';
+import { hydrate, peekRpc, rpcCached, warm } from '@/lib/rcache';
+import { FadeIn, SkelCard } from '@/components/skeleton';
 import { openFinanceOn } from '@/lib/finance';
 import { AvailabilityCard } from '@/screens/dash/availability';
 import { CoiBanner } from '@/screens/dash/coi-banner';
@@ -30,16 +32,32 @@ import { tones, useCp, w } from '@/theme/cp';
 type Data = { dash: any; comp: any; anns: any[]; invs: any[]; trips: any[]; rateables: any[] };
 let cache: Data | null = null; // the last answer, so coming back to the tab draws at once
 
+// Every read the dashboard's cards make. The first visit fetches them all together and reveals the page in one piece
+// (a card no longer pops in on its own); later visits — and a cold start — draw from the kept answers at once and
+// refresh quietly behind (lib/rcache).
+const CARD_READS: [string, Record<string, unknown>?][] = [
+  ['cc_pocket_get_profile'], ['pay_due_items', {}], ['cc_pocket_available_loads', { p_limit: 12, p_offset: 0 }], ['cc_pocket_field_suggestions', {}],
+  ['cc_my_availability_status'], ['carrier_coi_trucks_banner'], ['carrier_dispatcher_desk', {}], ['cc_breakeven', { p_weekly_cost: null, p_rpm: null }],
+  ['cc_prefs_profile_strength'], ['cc_my_payment_profile'], ['carrier_phone_status', {}],
+];
+/** the dashboard from the kept answers alone (null until there is one); trips to rate wait for the live read */
+function fromKept(ok: boolean | undefined): Data | null {
+  const dash = peekRpc('cc_carrier_dashboard');
+  if (dash === undefined) return null;
+  return { dash, comp: peekRpc('cc_pocket_compliance') ?? { requirements: [], mandatory_ok: ok }, anns: peekRpc('cc_pocket_announcements') ?? [], invs: peekRpc('cc_pocket_invoices', { p_limit: 50 }) ?? [], trips: peekRpc('cc_pocket_trips', { p_limit: 10 }) ?? [], rateables: [] };
+}
+const nap = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
 const soft = <T,>(pr: Promise<T>, fallback: T) => pr.catch(() => fallback);
 
 async function fetchAll(complianceOk: boolean | undefined): Promise<Data> {
   const [dash, comp, anns, invs, trips, rate] = await Promise.all([
-    soft(rpc('cc_carrier_dashboard'), null),
-    soft(rpc('cc_pocket_compliance'), { requirements: [], mandatory_ok: complianceOk }),
-    soft(rpc<any[]>('cc_pocket_announcements'), []),
-    soft(rpc<any[]>('cc_pocket_invoices', { p_limit: 50 }), []),
-    soft(rpc<any[]>('cc_pocket_trips', { p_limit: 10 }), []),
-    soft(rpc<any[]>('cc_carrier_rateable_trips', { p_limit: 5 }), []),
+    soft(rpcCached('cc_carrier_dashboard'), null),
+    soft(rpcCached('cc_pocket_compliance'), { requirements: [], mandatory_ok: complianceOk }),
+    soft(rpcCached<any[]>('cc_pocket_announcements'), []),
+    soft(rpcCached<any[]>('cc_pocket_invoices', { p_limit: 50 }), []),
+    soft(rpcCached<any[]>('cc_pocket_trips', { p_limit: 10 }), []),
+    soft(rpcCached<any[]>('cc_carrier_rateable_trips', { p_limit: 5 }), []),
   ]);
   const rateables: any[] = [];
   for (const r of rate || []) {
@@ -82,15 +100,21 @@ const teamOf = (txt?: string) => {
   const t = m[1].toLowerCase();
   return t.charAt(0).toUpperCase() + t.slice(1);
 };
+/** money owed to you / in flight, from pay_due_items (null until it answers) */
+function owedOf(r: any): { amt: number; fly: number } | null {
+  if (r === undefined) return null;
+  const o = ((r && r.receivables) || []).filter((v: any) => v.transfer_status !== 'received' && v.kind !== 'platform_fee');
+  const sum = (a: any[]) => a.reduce((t, v) => t + (Number(v.amount) || 0), 0);
+  return { amt: sum(o.filter((v: any) => !v.transfer_status)), fly: sum(o.filter((v: any) => v.transfer_status === 'sent')) };
+}
 const dispPost = (l: any) => {
   const d = l && (l.dispatcher_post || (l.details && l.details.dispatcher_post));
   return d && typeof d === 'object' ? d : null;
 };
 
 export default function Dashboard() {
-  const { p } = useCp();
   const { ov, refreshUnread } = useCarrier();
-  const [data, setData] = useState<Data | null>(cache);
+  const [data, setData] = useState<Data | null>(() => cache ?? fromKept(ov.compliance_ok));
   const [pulling, setPulling] = useState(false);
 
   const load = useCallback(async () => {
@@ -100,10 +124,15 @@ export default function Dashboard() {
   }, [ov.compliance_ok]);
   useEffect(() => {
     let alive = true;
-    fetchAll(ov.compliance_ok).then((d) => {
+    (async () => {
+      await hydrate();
+      const kept = cache ?? fromKept(ov.compliance_ok);
+      if (kept && alive) setData((cur) => cur ?? kept);
+      // the cards' reads go out with the main one; the first reveal waits for them (at most 2.5 s) so it lands whole
+      const [d] = await Promise.all([fetchAll(ov.compliance_ok), Promise.race([warm(CARD_READS), nap(2500)])]);
       cache = d;
       if (alive) setData(d);
-    });
+    })();
     return () => {
       alive = false;
     };
@@ -128,9 +157,16 @@ export default function Dashboard() {
         />
       }>
       {data ? (
-        <Body d={data} reload={load} />
+        <FadeIn style={{ gap: 14 }}>
+          <Body d={data} reload={load} />
+        </FadeIn>
       ) : (
-        [120, 94, 94, 160].map((h, i) => <View key={i} style={{ height: h, borderRadius: 18, backgroundColor: p.line, opacity: 0.7 }} />)
+        <>
+          <SkelCard lines={1} tall={64} />
+          <SkelCard lines={2} />
+          <SkelCard lines={2} />
+          <SkelCard lines={3} tall={90} />
+        </>
       )}
     </ScrollView>
   );
@@ -149,10 +185,13 @@ function Body({ d: all, reload }: { d: Data; reload: () => unknown }) {
 
   // ---- lazy extras, each one its own request like the web ----
   const [dismissed, setDismissed] = useState<Record<string, boolean>>({});
-  const [profile, setProfile] = useState<any>(undefined);
-  const [owed, setOwed] = useState<{ amt: number; fly: number } | null>(null);
-  const [dispLoads, setDispLoads] = useState<any[]>([]);
-  const [sugs, setSugs] = useState<any[]>([]);
+  const [profile, setProfile] = useState<any>(() => {
+    const v = peekRpc('cc_pocket_get_profile');
+    return v === undefined ? undefined : v || {};
+  });
+  const [owed, setOwed] = useState<{ amt: number; fly: number } | null>(() => owedOf(peekRpc('pay_due_items', {})));
+  const [dispLoads, setDispLoads] = useState<any[]>(() => (peekRpc<any[]>('cc_pocket_available_loads', { p_limit: 12, p_offset: 0 }) || []).filter(dispPost));
+  const [sugs, setSugs] = useState<any[]>(() => (peekRpc('cc_pocket_field_suggestions', {}) || {}).rows || []);
   const [readIds, setReadIds] = useState<string[]>([]);
   // the "approved" card is a one-glance notice: once closed with × it stays closed on this phone
   const approvedKey = 'lb:approved:seen:' + (ov.org_id || '');
@@ -179,16 +218,12 @@ function Body({ d: all, reload }: { d: Data; reload: () => unknown }) {
       if (alive) setTourOver(s === 'done' || s === 'skipped');
     }, () => {});
     AsyncStorage.getItem(approvedKey).then((v) => alive && setApprovedSeen(!!v), () => alive && setApprovedSeen(false));
-    rpc('cc_pocket_get_profile').then((v) => alive && setProfile(v || {}), () => alive && setProfile(null));
-    rpc<any>('pay_due_items', {})
-      .then((r) => {
-        const o = ((r && r.receivables) || []).filter((v: any) => v.transfer_status !== 'received' && v.kind !== 'platform_fee');
-        const sum = (a: any[]) => a.reduce((t, v) => t + (Number(v.amount) || 0), 0);
-        if (alive) setOwed({ amt: sum(o.filter((v: any) => !v.transfer_status)), fly: sum(o.filter((v: any) => v.transfer_status === 'sent')) });
-      })
+    rpcCached('cc_pocket_get_profile').then((v) => alive && setProfile(v || {}), () => alive && setProfile((cur: any) => (cur === undefined ? null : cur)));
+    rpcCached<any>('pay_due_items', {})
+      .then((r) => alive && setOwed(owedOf(r)))
       .catch(() => {});
-    rpc<any[]>('cc_pocket_available_loads', { p_limit: 12, p_offset: 0 }).then((rows) => alive && setDispLoads((rows || []).filter(dispPost)), () => {});
-    rpc<any>('cc_pocket_field_suggestions', {}).then((r) => alive && setSugs((r && r.rows) || []), () => {});
+    rpcCached<any[]>('cc_pocket_available_loads', { p_limit: 12, p_offset: 0 }).then((rows) => alive && setDispLoads((rows || []).filter(dispPost)), () => {});
+    rpcCached<any>('cc_pocket_field_suggestions', {}).then((r) => alive && setSugs((r && r.rows) || []), () => {});
     return () => {
       alive = false;
     };

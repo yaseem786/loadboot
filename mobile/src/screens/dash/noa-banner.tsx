@@ -17,7 +17,8 @@ import { Pressable, Text, View } from 'react-native';
 
 import { CpBtn, Icon, RowS } from '@/components/cp';
 import { useDocGates } from '@/components/doc-gates';
-import { rpc, useCarrier } from '@/lib/carrier';
+import { useCarrier } from '@/lib/carrier';
+import { rpcFast } from '@/lib/rcache';
 import { listDocuments, saveDocument, uploadDocument, type Picked } from '@/lib/documents';
 import { useCp, w } from '@/theme/cp';
 
@@ -41,7 +42,7 @@ export function NoaBanner() {
     alive.current = true;
     (async () => {
       try {
-        const prof = await rpc<any>('cc_my_payment_profile');
+        const prof = await rpcFast<any>('cc_my_payment_profile');
         if (!(prof && prof.factoring_noa)) return;
         let docs: any[] = [];
         try {

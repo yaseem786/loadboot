@@ -10,6 +10,7 @@ import Svg, { Circle } from 'react-native-svg';
 
 import { Sheet } from '@/components/cpx';
 import { rpc, useCarrier } from '@/lib/carrier';
+import { peekRpc, rpcCached } from '@/lib/rcache';
 import { useCp, w } from '@/theme/cp';
 
 const SEC: Record<string, { icon: string; title: string; sub: string; pct: number }> = {
@@ -66,7 +67,7 @@ export function StrengthCard({ autoAsk = true, reloadKey }: { autoAsk?: boolean;
   const { x } = useCp();
   const { ov } = useCarrier();
   const org = ov.org_id;
-  const [s, setS0] = useState<any>(cache && cache.org === org ? cache.s : null);
+  const [s, setS0] = useState<any>(() => (cache && cache.org === org ? cache.s : (peekRpc('cc_prefs_profile_strength') ?? null)));
   const sRef = useRef<any>(s);
   const prefsRef = useRef<any>(null);
   const [sheet, setSheet] = useState<SheetState>(null);
@@ -106,7 +107,7 @@ export function StrengthCard({ autoAsk = true, reloadKey }: { autoAsk?: boolean;
   useEffect(() => {
     let alive = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const got: Promise<any> = rpc('cc_prefs_profile_strength').then(
+    const got: Promise<any> = rpcCached('cc_prefs_profile_strength').then(
       (v) => v,
       () => null,
     );

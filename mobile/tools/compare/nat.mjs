@@ -23,6 +23,7 @@ await page.route('**/*', async (route) => {
     if (u.pathname.startsWith('/auth/v1/factors')) return route.fulfill({ headers: cors, contentType: 'application/json', body: '[]' });
     const m = u.pathname.match(/\/rest\/v1\/rpc\/(.+)$/);
     if (m && process.env.RPCLOG && /update_my_carrier_profile|cc_set_my_business|cc_carrier_request_reverify/.test(m[1])) console.log('RPC', m[1], route.request().postData());
+    if (m && process.env.SLOW) await new Promise((r) => setTimeout(r, 300 + Math.random() * 1200)); // a phone network, not localhost
     if (m) return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify(m[1] in RPC ? RPC[m[1]] : null) });
     if (u.pathname.includes('/rest/v1/profiles')) return route.fulfill({ headers: cors, contentType: 'application/json', body: 'null' });
     if (mode === 'onb' && u.pathname.endsWith('/functions/v1/fmcsa-verify')) return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify(ONB_FMCSA) });
@@ -37,7 +38,7 @@ await page.addInitScript(({ key, session, mode, theme }) => {
   try { localStorage.setItem('lb_theme', theme); if (mode !== 'tour') localStorage.setItem('lb_tour.carrier.v1', JSON.stringify({ status: 'done' })); if (mode !== 'auth') localStorage.setItem(key, JSON.stringify(session)); if (mode === 'auth') localStorage.setItem('lb_last_portal', 'carrier'); } catch (_) {}
 }, { key: 'sb-' + REF + '-auth-token', session, mode, theme });
 await page.goto('http://localhost:8081/', { waitUntil: 'load', timeout: 180000 });
-await page.waitForTimeout(mode === 'auth' ? 6000 : 7000);
+await page.waitForTimeout(mode === 'auth' ? 6000 : mode === 'smooth' ? 0 : 7000);
 const out = (n) => `nat/${n}-${theme}.png`;
 if (mode === 'auth') {
   await page.screenshot({ path: out('auth-roles') });
@@ -140,6 +141,18 @@ if (mode === 'auth') {
   await tall('docs-agr', 1400); await x();
   await page.getByText('Change', { exact: true }).first().click(); await page.waitForTimeout(1000);
   await tall('docs-fmcsa', 1200); await x();
+} else if (mode === 'smooth') {
+  // SLOW=1 node nat.mjs smooth on — the first dashboard (placeholders, then the whole page at once), then a revisit of
+  // Account and Dashboard, which should draw at once from the kept answers (lib/rcache)
+  for (let i = 0; i < 12; i++) { await page.screenshot({ path: out('sm-dash-' + i) }); await page.waitForTimeout(500); }
+  await page.getByLabel('Menu').click(); await page.waitForTimeout(600);
+  await page.getByLabel('Open your account').click(); await page.waitForTimeout(150);
+  await page.screenshot({ path: out('sm-acct-first') }); await page.waitForTimeout(4000);
+  await page.getByText('Dashboard', { exact: true }).last().click(); await page.waitForTimeout(150);
+  await page.screenshot({ path: out('sm-dash-back') }); await page.waitForTimeout(3000);
+  await page.getByLabel('Menu').click(); await page.waitForTimeout(600);
+  await page.getByLabel('Open your account').click(); await page.waitForTimeout(150);
+  await page.screenshot({ path: out('sm-acct-back') });
 } else if (mode === 'acct') {
   // Account (web twin: steps11.mjs): the page, the dispatch form open, the payout sheet, the auto-pay confirm
   const tall = async (n, h) => { await page.setViewportSize({ width: 360, height: h }); await page.waitForTimeout(1200); await page.screenshot({ path: out(n) }); await page.setViewportSize({ width: 360, height: 780 }); await page.waitForTimeout(500); };

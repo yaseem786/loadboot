@@ -9,6 +9,7 @@ import { Linking, Platform, Pressable, Text, View, type TextStyle } from 'react-
 import { CpBtn, Grad, RowS, RowT } from '@/components/cp';
 import { Field } from '@/components/cpx';
 import { rpc } from '@/lib/carrier';
+import { rpcFast } from '@/lib/rcache';
 import { useCp, w } from '@/theme/cp';
 
 const fmt = (ph: unknown) => {
@@ -56,7 +57,7 @@ export function PhoneVerifyCard() {
     (async () => {
       let s: any = null;
       try {
-        s = await rpc('carrier_phone_status', {});
+        s = await rpcFast('carrier_phone_status', {});
       } catch {
         s = null;
       }
