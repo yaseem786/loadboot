@@ -12,3 +12,9 @@
   # APK and are protected by key restrictions in Google Cloud, not by hiding them; the file is never
   # published (publish = "site"). Only this one path is skipped; the scan still covers everything else.
   SECRETS_SCAN_OMIT_PATHS = "mobile/google-services.json"
+
+# SEO Phase 3 (2026-12-03): Netlify "Pretty URLs" post-processing rewrote every internal link
+# (href="x.html") to href='/x', and _redirects 301s /x -> /x.html, so every internal link cost a
+# redirect and Google indexed both forms. The build already writes the canonical .html links.
+[build.processing.html]
+  pretty_urls = false
