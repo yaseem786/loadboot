@@ -1,5 +1,6 @@
 // The carrier / driver portal: one frame (top bar, drawer, bottom bar) and the page of the
 // chosen tab inside it — the native copy of appView() in app/carrier/app.js (:2576).
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState, type ReactNode } from 'react';
 import { ActivityIndicator, BackHandler, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,6 +9,7 @@ import { CpBtn } from '@/components/cp';
 import { BottomBar, Drawer, notYet, TopBar } from '@/components/shell';
 import { LiveChatTeaser } from '@/components/live-chat';
 import { ToastHost } from '@/components/toast';
+import { Tour, TourTarget } from '@/components/tour';
 import { TrainingBanner, useDemoState } from '@/components/training-banner';
 import { useAuth } from '@/lib/auth';
 import { CarrierProvider, useCarrier } from '@/lib/carrier';
@@ -121,6 +123,17 @@ function Shell() {
   const demo = useDemoState();
   const [stripH, setStripH] = useState(0);
   const [barH, setBarH] = useState(0);
+  // the chat teaser must not pop over the guided tour (liveChatCore.js :650) — only once the tour is done or skipped
+  const [tourOver, setTourOver] = useState(false);
+  useEffect(() => {
+    AsyncStorage.getItem('lb_tour.carrier.v1').then((v) => {
+      let s = '';
+      try {
+        s = (v && JSON.parse(v).status) || '';
+      } catch {}
+      setTourOver(s === 'done' || s === 'skipped');
+    }, () => {});
+  }, []);
 
   // Android back: from any tab → Dashboard first; only from Dashboard does it leave the app.
   useEffect(() => {
@@ -149,14 +162,15 @@ function Shell() {
         <TrainingBanner state={demo} />
       </View>
       <TopBar onMenu={() => setDrawer(true)} above={demo?.is_demo ? stripH : 0} />
-      <View key={tab} style={{ flex: 1 }}>
+      <TourTarget id="content" key={tab} style={{ flex: 1 }}>
         {page}
-      </View>
+      </TourTarget>
       <View onLayout={(e) => setBarH(e.nativeEvent.layout.height)}>
         <BottomBar onPost={() => notYet('Post your truck')} />
       </View>
-      <LiveChatTeaser tabBarHeight={barH} />
+      {tourOver ? <LiveChatTeaser tabBarHeight={barH} /> : null}
       <Drawer open={drawer} onClose={() => setDrawer(false)} />
+      <Tour />
       <ToastHost />
     </View>
   );

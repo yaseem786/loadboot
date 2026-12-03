@@ -11,6 +11,7 @@ import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInp
 import Svg, { Circle, Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { BoxSvg, CardHead, CpBtn, CpCard, Grad, Icon, money, Pill, RowS, RowT, StatusPill } from '@/components/cp';
+import { TourTarget } from '@/components/tour';
 import { rpc, useCarrier } from '@/lib/carrier';
 import { AvailabilityCard } from '@/screens/dash/availability';
 import { CoiBanner } from '@/screens/dash/coi-banner';
@@ -164,6 +165,7 @@ function Body({ d: all, reload }: { d: Data; reload: () => unknown }) {
   // the "approved" card is a one-glance notice: once closed with × it stays closed on this phone
   const approvedKey = 'lb:approved:seen:' + (ov.org_id || '');
   const [approvedSeen, setApprovedSeen] = useState<boolean | undefined>(undefined);
+  const [tourOver, setTourOver] = useState(false);
 
   const gapsAll: any[] = Array.isArray(d.setup_gaps) ? d.setup_gaps : [];
   const isExp = (g: any) => /^doc_expiring:/.test(String(g.key || ''));
@@ -176,6 +178,14 @@ function Body({ d: all, reload }: { d: Data; reload: () => unknown }) {
     Promise.all(gapsAll.filter(isExp).map(async (g) => [g.key, Number(await AsyncStorage.getItem('lb:dismiss:' + g.key).catch(() => 0)) || 0] as const)).then((rows) => {
       if (alive) setDismissed(Object.fromEntries(rows.map(([key, t]) => [key, t > 0 && Date.now() - t < 2 * 86400000])));
     });
+    // the profile question sheet must not open over the guided tour (app.js :4167)
+    AsyncStorage.getItem('lb_tour.carrier.v1').then((v) => {
+      let s = '';
+      try {
+        s = (v && JSON.parse(v).status) || '';
+      } catch {}
+      if (alive) setTourOver(s === 'done' || s === 'skipped');
+    }, () => {});
     AsyncStorage.getItem(approvedKey).then((v) => alive && setApprovedSeen(!!v), () => alive && setApprovedSeen(false));
     rpc('cc_pocket_get_profile').then((v) => alive && setProfile(v || {}), () => alive && setProfile(null));
     rpc<any>('pay_due_items', {})
@@ -377,12 +387,12 @@ function Body({ d: all, reload }: { d: Data; reload: () => unknown }) {
         </CpCard>
       ) : null}
 
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14 }}>
+      <TourTarget id="dash-kpis" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14 }}>
         <StatTile label="Active trips" value={String(k.active_trips ?? ov.trips_active ?? 0)} icon="trips" tone="blue" onPress={() => go('trips')} />
         <StatTile label="Offers for you" value={String(k.open_offers ?? 0)} icon="docs" tone="violet" onPress={() => go('loads')} />
         <StatTile label="Delivered this week" value={String(k.delivered_this_week ?? 0)} icon="dash" tone="green" onPress={() => go('trips')} />
         <StatTile label="Revenue this week" value={money(k.revenue_this_week ?? 0)} icon="finance" tone="amber" onPress={() => go('finance')} />
-      </View>
+      </TourTarget>
 
       <AvailabilityCard onChanged={reload} />
 
@@ -434,7 +444,7 @@ function Body({ d: all, reload }: { d: Data; reload: () => unknown }) {
         </CpCard>
       ) : null}
 
-      <StrengthCard reloadKey={all} />
+      <StrengthCard reloadKey={all} autoAsk={tourOver} />
       <BreakevenCard reloadKey={all} />
       <DispatcherCard reloadKey={all} />
       <Prompts />
