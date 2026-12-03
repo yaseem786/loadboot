@@ -308,8 +308,11 @@ preferences → Documents → Review & submit. "← Back" / "Save & continue", d
   Checked: side by side with the web in the browser preview, light and dark (`node nat.mjs onb`, web twin
   `steps10.mjs`), walking every step with Save & continue incl. two refused continues (remit-to missing, required
   documents missing) and the done card; the 9 server functions' argument names read from the STAGING database and
-  matched. Not checked: a real submit on staging (it would change the test account's onboarding stage), and on a
-  phone: file picker, NOA upload, the real AI pre-check and FMCSA call — on the owner's A-to-Z list.
+  matched. Real staging run (3 Dec 2026, `LB_PASS=… node live.mjs onb off` as carrier-owner@lb.test): real FMCSA
+  verify, every step saved through the real RPCs, Submit → stage `submitted` + the welcome/ops emails queued + NOA
+  `pending` — all as the web does. The account was restored from a snapshot afterwards (stage `approved`, NOA
+  `verified`, the run's notifications and queued emails deleted); `live.mjs onb` needs that snapshot/restore every time.
+  Not checked on a phone: file picker, NOA upload, the real AI pre-check — on the owner's A-to-Z list.
   Different from the web on purpose: line icons instead of emoji (ℹ️, 🏦, 💡, 📋, ✉, ⚠); a checklist row's pill sits
   top right with its button under the name (as on the Documents page); the stretched "Haul hazmat" chip centres its word.
 
