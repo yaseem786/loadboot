@@ -7,6 +7,7 @@ import { Text, View } from 'react-native';
 
 import { CpBtn, RowS, RowT } from '@/components/cp';
 import { tourRefFor } from '@/components/tour';
+import { onFleetSaved, openDriverForm, openTruckForm } from '@/lib/fleet-forms';
 import { toast } from '@/components/toast';
 import { notYet } from '@/components/shell';
 import { onPosted } from '@/lib/post-truck';
@@ -64,12 +65,14 @@ export function AvailabilityCard({ variant = 'dashboard', status, onPost, onReac
   }, [status, read]);
   // a post made from the form (which opens over this screen) redraws the card
   useEffect(() => (status === undefined ? onPosted(read) : undefined), [status, read]);
+  useEffect(() => (status === undefined ? onFleetSaved(read) : undefined), [status, read]);
 
   const s = status === undefined ? own : status;
   if (!s) return null; // app.js :4130 — no status, no card
 
   const post = (mode: string, label: string) => (onPost ? onPost(mode) : notYet(label));
-  const fleet = (which: 'truck' | 'driver') => (onFleet ? onFleet(which) : go('fleet'));
+  // goFleet(which) in availability.js → #fleet/add-truck: the form itself opens (the Fleet page is not built yet)
+  const fleet = (which: 'truck' | 'driver') => (onFleet ? onFleet(which) : which === 'truck' ? openTruckForm(null) : openDriverForm(null));
 
   // onConfirm in app.js :4134
   const confirm = async () => {

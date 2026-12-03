@@ -14,6 +14,7 @@ import { Field, Select, Sheet } from '@/components/cpx';
 import { toast } from '@/components/toast';
 import { US_CITIES, US_STATES } from '@/data/us-places';
 import { rpc, useCarrier } from '@/lib/carrier';
+import { openDriverForm, openTruckForm } from '@/lib/fleet-forms';
 import { afterPost, current, onPosted, openPostingForm, openQuickPost, setReq as set, subscribe, type PostPreset } from '@/lib/post-truck';
 import { AVAIL_RULE, fleetGap } from '@/screens/dash/availability';
 import { useCp, w } from '@/theme/cp';
@@ -107,7 +108,7 @@ const fromIso = (s: string) => {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
   return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : new Date();
 };
-function DateField({ value, onChange, label, style }: { value: string; onChange: (iso: string) => void; label: string; style?: object }) {
+export function DateField({ value, onChange, label, style }: { value: string; onChange: (iso: string) => void; label: string; style?: object }) {
   const { p } = useCp();
   const [iosOpen, setIosOpen] = useState(false);
   if (Platform.OS === 'web') return <Field accessibilityLabel={label} placeholder="yyyy-mm-dd" value={value} onChangeText={onChange} style={style} />; // browser preview only
@@ -141,7 +142,7 @@ function Chip2({ on, onPress, children, sub }: { on: boolean; onPress: () => voi
 }
 
 /** the small ghost button inside a sentence ("More details", "Booked? Post a backhaul →") */
-function MiniGhost({ title, onPress, style }: { title: string; onPress: () => void; style?: object }) {
+export function MiniGhost({ title, onPress, style }: { title: string; onPress: () => void; style?: object }) {
   const { p } = useCp();
   return (
     <Pressable accessibilityRole="button" onPress={onPress} hitSlop={10} style={[{ alignSelf: 'flex-start', borderRadius: 12, borderWidth: 1, borderColor: p.ghostLine, backgroundColor: p.ghost, paddingVertical: 3, paddingHorizontal: 9 }, style]}>
@@ -151,7 +152,7 @@ function MiniGhost({ title, onPress, style }: { title: string; onPress: () => vo
 }
 
 /** fleetGateBody() :215 */
-function FleetGate({ trucks, drivers, onFleet }: { trucks: number; drivers: number; onFleet: () => void }) {
+function FleetGate({ trucks, drivers, onFleet }: { trucks: number; drivers: number; onFleet: (which: 'truck' | 'driver') => void }) {
   const { x } = useCp();
   const st = { has_truck: trucks > 0, has_driver: drivers > 0 };
   return (
@@ -161,8 +162,8 @@ function FleetGate({ trucks, drivers, onFleet }: { trucks: number; drivers: numb
         <RowS style={{ marginTop: 4, lineHeight: 19.34 }}>Availability is posted per truck, and a dispatcher only sells a unit with a driver behind it. Add at least one truck (with its VIN) and one driver under Fleet — then come back here; it takes a minute.</RowS>
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {!st.has_truck ? <CpBtn title="+ Add truck" onPress={onFleet} /> : null}
-        {!st.has_driver ? <CpBtn ghost={!st.has_truck} title="+ Add driver" onPress={onFleet} /> : null}
+        {!st.has_truck ? <CpBtn title="+ Add truck" onPress={() => onFleet('truck')} /> : null}
+        {!st.has_driver ? <CpBtn ghost={!st.has_truck} title="+ Add driver" onPress={() => onFleet('driver')} /> : null}
       </View>
       <RowS style={{ marginTop: 12, fontSize: 12.8, lineHeight: 19.2, color: x('ink3', '#94a3b8') }}>{AVAIL_RULE}</RowS>
     </View>
@@ -211,7 +212,7 @@ export function PostTruckHost() {
   if (!d.trucks.length || !d.drivers.length)
     return (
       <Sheet title={req.k === 'quick' ? 'Post your truck' : 'Post your availability'} onClose={close}>
-        <FleetGate trucks={d.trucks.length} drivers={d.drivers.length} onFleet={goFleet} />
+        <FleetGate trucks={d.trucks.length} drivers={d.drivers.length} onFleet={(which) => { close(); if (which === 'truck') openTruckForm(null); else openDriverForm(null); }} />
       </Sheet>
     );
   return req.k === 'quick' ? <Quick key={req.n} d={d} close={close} goFleet={goFleet} /> : <Full key={req.n} d={d} existing={req.existing} kindPreset={req.kind} preset={req.preset || null} close={close} goFleet={goFleet} />;
@@ -523,12 +524,12 @@ function Full({ d, existing, kindPreset, preset, close, goFleet }: { d: FleetDat
           <Note tone="ok">
             <Text style={[noteTxt, { fontFamily: w[800], color: x('ok', '#4ade80'), marginBottom: 2 }]}>Your dispatcher and brokers will see</Text>
             <Text style={[noteTxt, { color: x('ink3', '#94a3b8') }]}>{bits.length ? bits.join(' · ') : 'No capacity details on this truck yet — add them and you will match far more loads.'}</Text>
-            {bits.length ? null : <CpBtn size="sm" ghost title="Add them now" onPress={goFleet} style={{ marginTop: 6 }} />}
+            {bits.length ? null : <CpBtn size="sm" ghost title="Add them now" onPress={() => { close(); openTruckForm(t9); }} style={{ marginTop: 6 }} />}
           </Note>
           {!vin ? (
             <Note tone="danger">
               <Text style={[noteTxt, { color: x('danger', '#fca5a5') }]}>This truck has no valid VIN on file — it cannot be posted until it does.</Text>
-              <CpBtn size="sm" ghost title="Add VIN" onPress={goFleet} style={{ marginTop: 6 }} />
+              <CpBtn size="sm" ghost title="Add VIN" onPress={() => { close(); openTruckForm(t9); }} style={{ marginTop: 6 }} />
             </Note>
           ) : cv === 'not_covered' ? (
             <Note tone="danger"><Text style={[noteTxt, { color: x('danger', '#fca5a5') }]}>This truck is not listed on your certificate of insurance, so we cannot dispatch it. Ask your agent to add the VIN and upload the updated certificate — then post it.</Text></Note>

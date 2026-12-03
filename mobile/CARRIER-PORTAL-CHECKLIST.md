@@ -73,7 +73,7 @@ mode, `unlinked` → 0.7, otherwise owner via `cc_pocket_overview`.
 ### 2.1 Dashboard (`loadDashboard` :3729) — native: `src/screens/dashboard.tsx`
 Done (3 Dec 2026): all 14 items + the driver "Today" page (`src/screens/today.tsx`); the sibling-module
 cards are in `src/screens/dash/`. Checked in the browser preview against staging, light theme; phone and
-dark theme still to check. Open inside them: "+ Add truck / driver" opens the Fleet tab only, push registration (the "Enable" prompt
+dark theme still to check. Open inside them: push registration (the "Enable" prompt
 asks the phone's permission only), NOA upload never run end to end, city suggestions in the strength
 sheets. Native-only: the "Approved" card is compact and has a × (owner request).
 1. Active-trip hero ("ON THE ROAD — tracking live" / "At pickup" / "Booked — ready to start"),
@@ -114,8 +114,7 @@ sheets. Native-only: the "Approved" card is compact and has a × (owner request)
   "🔔 Alert me"). Matched to the web in the browser preview, both themes, with canned answers (`nat.mjs post`,
   `steps4.mjs`); NOT yet run against the real staging server or on the phone. Added later on 3 Dec: the 60-minute
   unfinished-form recovery ("Picked up where you left off" + "Start fresh"; kept on the phone under `lb:draft:avail:<id|new>`;
-  `node nat.mjs draft off`) and the broker packet preview. Open: "Add them now" / "Add VIN" open the Fleet tab only
-  (truck form not built), the form telemetry (fpWatch).
+  `node nat.mjs draft off`) and the broker packet preview. Open: the form telemetry (fpWatch). ("Add them now" / "Add VIN" open the truck form since the night of 3 Dec.)
 
 ### 2.3 Load Board (`loadLoads` :4525)
 - Gate cards: turn on location, set dispatch preferences, all trucks booked, complete your setup,
@@ -198,6 +197,19 @@ sheets. Native-only: the "Approved" card is compact and has a × (owner request)
   capacity, doors & deck, loading equipment, trailer, temperature, certifications & crew, where it
   runs, maintenance; "Save truck".
 - "Services you offer" chips; "Service & maintenance" ("+ Log service", "Delete").
+- **Native state (3 Dec 2026, night — `src/screens/fleet-forms.tsx` + `src/lib/fleet-forms.ts`):** only the two forms are
+  built, not the Fleet page. "Add / Edit driver" (name, phone, email, licence # + state, licence and medical expiry, the
+  FMCSA date checks) and "Add / Edit truck" (all 10 sections, required marks that change with the equipment, the red ring
+  on missing fields, live COI match on leaving the VIN field, U.S. DOT VIN decode at Save, payload-vs-GVWR hint,
+  posting-ready line, every server refusal LB001–LB004 / 22023 / 42501 and the plain-words database errors, next service /
+  inspection dates). Both keep an unfinished form on the phone for 7 days. They open over any screen with
+  `openDriverForm(d)` / `openTruckForm(t)`, from: the "add your truck and driver first" gate of the Post button, the
+  availability card's "+ Add truck" / "+ Add driver", the Load Board's "+ Add a truck", and "Add them now" / "Add VIN" in
+  the posting form (opens that truck for editing). The driver form's phone/email labels and the truck form's first section
+  (listed under "Not verified yet") were read line by line for this. Matched to the web in the browser preview, both
+  themes, canned answers (`STEPS=./steps6.mjs node web.mjs fleet off '#fleet'`, `node nat.mjs fleet off`). NOT yet: a real
+  save on staging or a phone; the form telemetry. Note for the owner's review: on the web this form's rows touch each other
+  and the three-across boxes cut their hints short ("Door openi…") — copied as it is.
 
 ### 2.6 Finance (`loadFinance` :7500) — six sub-tabs
 - 💰 Earnings: net profit, 5 KPIs, per-trip statement with "+ Add" lines, "⚙ Cost model".

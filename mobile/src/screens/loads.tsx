@@ -7,6 +7,7 @@ import { Alert, Linking, Pressable, RefreshControl, ScrollView, Text, View, type
 
 import { CpBtn, CpCard, Grad, Icon, money, Pill, RowS, RowT } from '@/components/cp';
 import { tourRefFor } from '@/components/tour';
+import { openTruckForm } from '@/lib/fleet-forms';
 import { Chip, Field, KV, Row, Select, Sheet } from '@/components/cpx';
 import { toast } from '@/components/toast';
 import { AvailabilityCard } from '@/screens/dash/availability';
@@ -257,7 +258,7 @@ export default function Loads() {
           <Requests offers={data.offers} dp={data.dp} onDetail={(id) => setSheet({ k: 'detail', id })} onDecline={(o) => setSheet({ k: 'decline', o })} onAccepted={() => go('trips')} />
         ) : (
           <View>
-            <Gate gate={data.gate} onFleet={() => go('fleet')} />
+            <Gate gate={data.gate} onFleet={() => openTruckForm(null)} />
             <AvailabilityCard variant="board" onChanged={reload} onPost={(k) => openPostingForm(null, k)}
               onReactivate={() => { const pz = data.postings.find((r) => r.status === 'paused'); if (pz) openPostingForm(pz); else openPostingForm(null, 'empty'); }} />
             <TruckCard postings={data.postings} reload={reload} />

@@ -7,6 +7,7 @@ const REF = 'snslhvmkjusozgjelghi';
 const block = src.slice(src.indexOf('const b64'), src.indexOf('const mode'));
 const { RPC, user, session } = await (new Function(block.replace(/const (RPC|user|session|b64|now|jwt|soon|day)/g, 'var $1') + '; return { RPC, user, session };'))();
 const mode = process.argv[2] || 'auth'; const theme = process.argv[3] || 'off';
+if (mode === 'fleet') { RPC.cc_pocket_trucks = []; RPC.cc_pocket_drivers = []; } // no fleet yet: the Post button shows the "add your truck and driver first" gate
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 360, height: 780 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
 const page = await ctx.newPage();
@@ -69,6 +70,30 @@ if (mode === 'auth') {
     if (!(await nx.count())) break;
     await nx.last().click(); await page.waitForTimeout(4200);
   }
+} else if (mode === 'fleet') {
+  // Fleet forms (web twin: steps6.mjs): Add driver, Add truck, the Hotshot + Frozen + Liftgate variant, a refused save
+  const tall = async (n, h = 3600) => { await page.setViewportSize({ width: 360, height: h }); await page.waitForTimeout(700); await page.screenshot({ path: out(n) }); await page.setViewportSize({ width: 360, height: 780 }); await page.waitForTimeout(300); };
+  const post = async () => { await page.mouse.click(180, 745); await page.waitForTimeout(2500); };
+  await page.mouse.click(309, 745); await page.waitForTimeout(400); // the dev-only error strip of the browser preview covers the bottom bar
+  await post();
+  await page.getByText('+ Add driver', { exact: true }).click(); await page.waitForTimeout(1000);
+  await tall('fleet-driver', 900);
+  await page.getByText('Save', { exact: true }).click(); await page.waitForTimeout(800);
+  await page.screenshot({ path: out('fleet-driver-refused') });
+  await page.getByLabel('Close').last().click(); await page.waitForTimeout(500);
+  await post();
+  await page.getByText('+ Add truck', { exact: true }).click(); await page.waitForTimeout(1000);
+  await tall('fleet-truck');
+  await page.getByText('Equipment…').click(); await page.waitForTimeout(500);
+  await page.getByText('Hotshot', { exact: true }).click(); await page.waitForTimeout(500);
+  await page.getByText('No temperature control').click(); await page.waitForTimeout(500);
+  await page.getByText('Frozen', { exact: true }).click(); await page.waitForTimeout(500);
+  await page.getByText('Liftgate', { exact: true }).click(); await page.waitForTimeout(300);
+  await page.getByPlaceholder('Unit number *').fill('T-9');
+  await page.getByPlaceholder('VIN (17 characters) *').fill('1FUJGLDR5CLBP8834'); await page.getByPlaceholder('Unit number *').focus(); await page.waitForTimeout(1200);
+  await tall('fleet-truck-hotshot');
+  await page.getByText('Save truck', { exact: true }).click(); await page.waitForTimeout(1000);
+  await tall('fleet-truck-refused');
 } else if (mode === 'radius') {
   // Load Board radius search: "within N mi of <place>" on the origin
   await page.mouse.click(309, 745); await page.waitForTimeout(400);
