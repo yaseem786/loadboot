@@ -20,7 +20,7 @@ demo/training strip, toasts (`toast()` exists; most screens still call `Alert.al
 Later on 3 Dec (night): the tour targets that exist on built screens are registered — `dash-setup`, `loads-list`,
 `loads-empty`, `loads-filters`, `loads-post`, `avail`, `tabbar-fab`, `top-bell`, `tabbar-notifications`, `tabbar-safety`,
 `today` (`tourRefFor(id)` / `<CpCard tour="…">`; walk it with `node nat.mjs tour off`). Still missing because their
-screens are not built: `docs-list`, `fin-summary`, `disp-hero`, `fleet-list`, and the drawer's `nav-*`. Error and notice
+screens are not built: `docs-list`, `fin-summary`, `disp-hero`, and the drawer's `nav-*`. Error and notice
 alerts on the dashboard, NOA banner, prompts and the Online switch are toasts now; the `Alert.alert` calls that remain are
 real yes/no questions (trip map, delete a posting, replace an approved document) and the launch page. The chat teaser no
 longer draws over the "?" help panel.
@@ -210,6 +210,17 @@ sheets. Native-only: the "Approved" card is compact and has a × (owner request)
   themes, canned answers (`STEPS=./steps6.mjs node web.mjs fleet off '#fleet'`, `node nat.mjs fleet off`). NOT yet: a real
   save on staging or a phone; the form telemetry. Note for the owner's review: on the web this form's rows touch each other
   and the three-across boxes cut their hints short ("Door openi…") — copied as it is.
+- **Native state (3 Dec 2026, later — `src/screens/fleet.tsx`, `src/screens/fleet/access.tsx`, `src/screens/fleet/eld.tsx`):** the
+  Fleet page itself is built for the owner login: FMCSA / maintenance banners + "Compliance alerts", "🎯 Fleet plan —
+  optimized", fleet optimization (90 days), the ELD card (provider, steps, "Test & connect", webhook copy / rotate /
+  disconnect, WhatsApp help), capacity line, Drivers with the driver-access panel (tiles, bulk invite, "Require the app on
+  Android", invite + invite-ready with Copy / WhatsApp / Share, "Manage access" with pause / resume / remove, driver
+  documents approve / reject), Trucks (Edit, loading chip, driver-on-truck select), "Services you offer", "Service &
+  maintenance" with "+ Log service" / Delete. Matched to the web in the browser preview, both themes, canned answers
+  (`STEPS=./steps7.mjs node web.mjs fleetpage off '#fleet'`, `node nat.mjs fleetpage off`). Two deliberate differences:
+  the banners stay on screen together with the compliance card (on the web whichever answer lands last wipes the other),
+  and truck / service rows have side padding (web text touches the edge). The web's `prompt()` for a reject reason is a
+  small sheet here. NOT yet: a run on staging or a phone; `#fleet/driver/<id>` deep links; the driver-mode Fleet page.
 
 ### 2.6 Finance (`loadFinance` :7500) — six sub-tabs
 - 💰 Earnings: net profit, 5 KPIs, per-trip statement with "+ Add" lines, "⚙ Cost model".

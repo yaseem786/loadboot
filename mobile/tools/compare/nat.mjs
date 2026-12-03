@@ -94,6 +94,25 @@ if (mode === 'auth') {
   await tall('fleet-truck-hotshot');
   await page.getByText('Save truck', { exact: true }).click(); await page.waitForTimeout(1000);
   await tall('fleet-truck-refused');
+} else if (mode === 'fleetpage') {
+  // The Fleet page (web twin: steps7.mjs): the page, invite + its result, manage access, driver documents, log service
+  const tall = async (n, h = 9000) => { await page.setViewportSize({ width: 360, height: h }); await page.waitForTimeout(900); await page.screenshot({ path: out(n) }); await page.setViewportSize({ width: 360, height: 780 }); await page.waitForTimeout(300); };
+  const shut = async () => { await page.getByLabel('Close').last().click(); await page.waitForTimeout(500); };
+  await page.mouse.click(309, 745); await page.waitForTimeout(400); // the dev-only error strip of the browser preview covers the bottom bar
+  await page.getByText('Fleet', { exact: true }).last().click(); await page.waitForTimeout(5000);
+  await tall('fleetpage');
+  await page.getByText('Invite & set permissions', { exact: true }).first().click(); await page.waitForTimeout(1500);
+  await tall('fleetpage-invite', 2600);
+  await page.getByText('Send invite', { exact: true }).click(); await page.waitForTimeout(1500);
+  await tall('fleetpage-invite-ready', 900); await shut();
+  await page.getByText('Manage access', { exact: true }).first().click(); await page.waitForTimeout(1500);
+  await tall('fleetpage-access', 2600); await shut();
+  await page.getByText('Documents · 1 to review', { exact: true }).click(); await page.waitForTimeout(1500);
+  await tall('fleetpage-docs', 900); await shut();
+  await page.getByText('+ Log service', { exact: true }).click(); await page.waitForTimeout(1000);
+  await tall('fleetpage-service', 900); await shut();
+  await page.getByText('How to get your Samsara token (6 steps)').click(); await page.waitForTimeout(400);
+  await tall('fleetpage-eld-open');
 } else if (mode === 'radius') {
   // Load Board radius search: "within N mi of <place>" on the origin
   await page.mouse.click(309, 745); await page.waitForTimeout(400);

@@ -108,13 +108,13 @@ const fromIso = (s: string) => {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
   return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : new Date();
 };
-export function DateField({ value, onChange, label, style }: { value: string; onChange: (iso: string) => void; label: string; style?: object }) {
+export function DateField({ value, onChange, label, style, past }: { value: string; onChange: (iso: string) => void; label: string; style?: object; /** allow dates before today (a service already done) */ past?: boolean }) {
   const { p } = useCp();
   const [iosOpen, setIosOpen] = useState(false);
   if (Platform.OS === 'web') return <Field accessibilityLabel={label} placeholder="yyyy-mm-dd" value={value} onChangeText={onChange} style={style} />; // browser preview only
   const shown = /^(\d{4})-(\d{2})-(\d{2})$/.test(value) ? value.slice(5, 7) + '/' + value.slice(8, 10) + '/' + value.slice(0, 4) : '';
   const open = () => {
-    if (Platform.OS === 'android') DateTimePickerAndroid.open({ value: fromIso(value), mode: 'date', minimumDate: new Date(), onValueChange: (_e, d) => onChange(localIso(d)) });
+    if (Platform.OS === 'android') DateTimePickerAndroid.open({ value: fromIso(value), mode: 'date', minimumDate: past ? undefined : new Date(), onValueChange: (_e, d) => onChange(localIso(d)) });
     else setIosOpen(!iosOpen);
   };
   return (
@@ -123,13 +123,13 @@ export function DateField({ value, onChange, label, style }: { value: string; on
         <Text style={{ fontFamily: w[400], fontSize: 14.72, color: shown ? p.fieldInk : p.placeholder }}>{shown || 'mm/dd/yyyy'}</Text>
         <Text style={{ fontSize: 14, color: p.fieldInk }}>📅</Text>
       </Pressable>
-      {iosOpen ? <DateTimePicker value={fromIso(value)} mode="date" display="inline" minimumDate={new Date()} onValueChange={(_e, d) => { onChange(localIso(d)); setIosOpen(false); }} /> : null}
+      {iosOpen ? <DateTimePicker value={fromIso(value)} mode="date" display="inline" minimumDate={past ? undefined : new Date()} onValueChange={(_e, d) => { onChange(localIso(d)); setIosOpen(false); }} /> : null}
     </View>
   );
 }
 
 /** .cp-chip2 (carrier.css :259, carrier-dark.css :57) */
-function Chip2({ on, onPress, children, sub }: { on: boolean; onPress: () => void; children: ReactNode; sub?: string }) {
+export function Chip2({ on, onPress, children, sub }: { on: boolean; onPress: () => void; children: ReactNode; sub?: string }) {
   const { dark } = useCp();
   const fg = on ? '#FFFFFF' : dark ? '#b9c6db' : '#475569';
   return (

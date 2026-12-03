@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CpBtn } from '@/components/cp';
 import { BottomBar, Drawer, notYet, TopBar } from '@/components/shell';
 import { openQuickPost, PostTruckHost } from '@/screens/post-truck';
+import Fleet from '@/screens/fleet';
 import { FleetFormsHost } from '@/screens/fleet-forms';
 import { LiveChatHost, LiveChatTeaser } from '@/components/live-chat';
 import { ToastHost } from '@/components/toast';
@@ -155,6 +156,7 @@ function Shell() {
   else if (tab === 'dashboard') page = <Dashboard />;
   else if (tab === 'loads') page = <Loads />;
   else if (tab === 'trips') page = <Trips />;
+  else if (tab === 'fleet' && !drv) page = <Fleet />;
   else if (tab === 'account') page = <Account />;
   else page = <Pending title={title} />;
 
