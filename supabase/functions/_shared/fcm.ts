@@ -46,14 +46,17 @@ async function accessToken(a: Sa): Promise<string> {
 export async function sendFcm(token: string, title: string, body: string, url: string, tag: string): Promise<{ ok: boolean; dead: boolean; status: number; reason?: string }> {
   const a = sa();
   if (!a) return { ok: false, dead: false, status: 0, reason: "FCM not configured" };
+  let at = "";
+  try { at = await accessToken(a); } catch (e) { const m = String((e as Error)?.message ?? e); console.warn("[fcm] no access token:", m); return { ok: false, dead: false, status: 0, reason: m }; }
   const r = await fetch(`https://fcm.googleapis.com/v1/projects/${a.project_id}/messages:send`, {
     method: "POST",
-    headers: { authorization: `Bearer ${await accessToken(a)}`, "content-type": "application/json" },
+    headers: { authorization: `Bearer ${at}`, "content-type": "application/json" },
     body: JSON.stringify({ message: { token, notification: { title, body }, data: { url, tag }, android: { priority: "high", collapse_key: tag.slice(0, 64), notification: { channel_id: "default" } } } }),
   });
   if (r.ok) return { ok: true, dead: false, status: r.status };
   let reason = ""; try { const j = await r.json() as { error?: { status?: string; details?: { errorCode?: string }[] } }; reason = j.error?.details?.find((d) => d.errorCode)?.errorCode || j.error?.status || ""; } catch { /* no body */ }
   if (r.status === 401) _tok = null;
+  console.warn("[fcm] send refused:", r.status, reason); // never the token or the key
   // UNREGISTERED (404): the app was removed or the token replaced — the row is dead.
   return { ok: false, dead: r.status === 404 || reason === "UNREGISTERED", status: r.status, reason };
 }
