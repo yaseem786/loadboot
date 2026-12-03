@@ -21,7 +21,8 @@ type AuthState = {
   /** email a reset link; the link opens the web portal's "Set a new password" page */
   resetPassword: (email: string) => Promise<string | null>;
   verifyMfa: (code: string) => Promise<string | null>;
-  signOut: () => Promise<void>;
+  /** 'local' (default) = this phone only; 'global' = every device (Account → Active sessions → Sign out everywhere) */
+  signOut: (scope?: 'global' | 'local') => Promise<void>;
 };
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -151,12 +152,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setNeedsMfa(false);
       return null;
     },
-    async signOut() {
+    async signOut(scope = 'local') {
       // The running trip belongs to this account: stop its GPS before the session goes.
       await endTrip().catch(() => {});
       // …and this phone stops getting the account's notifications (needs the session, so first).
       await unregisterPush();
-      await supabase.auth.signOut({ scope: 'local' });
+      await supabase.auth.signOut({ scope });
     },
   };
 

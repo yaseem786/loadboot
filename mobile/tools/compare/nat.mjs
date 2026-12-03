@@ -5,8 +5,9 @@ const src = fs.readFileSync('./web.mjs', 'utf8');
 const REF = 'snslhvmkjusozgjelghi';
 // reuse the canned data block from web.mjs
 const block = src.slice(src.indexOf('const b64'), src.indexOf('const mode'));
-const { RPC, user, session, DOCS_REQS, DOCS_ROWS, ONB_PROFILE, ONB_PREFS, ONB_FMCSA } = await (new Function(block.replace(/const (RPC|user|session|b64|now|jwt|soon|day|DOCS_REQS|DOCS_ROWS|ONB_PROFILE|ONB_PREFS|ONB_FMCSA)/g, 'var $1') + '; return { RPC, user, session, DOCS_REQS, DOCS_ROWS, ONB_PROFILE, ONB_PREFS, ONB_FMCSA };'))();
+const { RPC, user, session, DOCS_REQS, DOCS_ROWS, ONB_PROFILE, ONB_PREFS, ONB_FMCSA, ACCT } = await (new Function(block.replace(/const (RPC|user|session|b64|now|jwt|soon|day|DOCS_REQS|DOCS_ROWS|ONB_PROFILE|ONB_PREFS|ONB_FMCSA|ACCT)/g, 'var $1') + '; return { RPC, user, session, DOCS_REQS, DOCS_ROWS, ONB_PROFILE, ONB_PREFS, ONB_FMCSA, ACCT };'))();
 const mode = process.argv[2] || 'auth'; const theme = process.argv[3] || 'off';
+if (mode === 'acct') Object.assign(RPC, ACCT);
 if (mode === 'fleet') { RPC.cc_pocket_trucks = []; RPC.cc_pocket_drivers = []; }
 if (mode === 'docs') { RPC.cc_pocket_compliance = DOCS_REQS; RPC.cc_pocket_get_profile = { company: 'TRUCKING ENTERPRISE INC', legal_owner_name: 'Sam Carter' }; RPC.cc_carrier_agreement_signature = null; } // no fleet yet: the Post button shows the "add your truck and driver first" gate
 if (mode === 'onb') { RPC.cc_pocket_overview = { ...RPC.cc_pocket_overview, onboarding_stage: 'pending' }; RPC.cc_carrier_dashboard = { ...RPC.cc_carrier_dashboard, account: { onboarding_complete: false, onboarding_stage: 'pending' } }; RPC.cc_pocket_compliance = DOCS_REQS; RPC.cc_pocket_get_profile = ONB_PROFILE; RPC.cc_get_dispatch_prefs = ONB_PREFS; }
@@ -138,6 +139,27 @@ if (mode === 'auth') {
   await tall('docs-agr', 1400); await x();
   await page.getByText('Change', { exact: true }).first().click(); await page.waitForTimeout(1000);
   await tall('docs-fmcsa', 1200); await x();
+} else if (mode === 'acct') {
+  // Account (web twin: steps11.mjs): the page, the dispatch form open, the payout sheet, the auto-pay confirm
+  const tall = async (n, h) => { await page.setViewportSize({ width: 360, height: h }); await page.waitForTimeout(1200); await page.screenshot({ path: out(n) }); await page.setViewportSize({ width: 360, height: 780 }); await page.waitForTimeout(500); };
+  page.on('dialog', (d) => d.accept());
+  // the way in is the drawer's top section (the top bar has no account button)
+  await page.getByLabel('Menu').click(); await page.waitForTimeout(900);
+  await page.screenshot({ path: out('acct-drawer') });
+  await page.getByLabel('Open your account').click(); await page.waitForTimeout(3500);
+  await page.screenshot({ path: out('acct-top') });
+  await tall('acct-0', 6200);
+  await page.getByText('Edit', { exact: true }).click(); await page.waitForTimeout(600);
+  await tall('acct-1', 8400);
+  await page.getByText('Update payout details', { exact: true }).click(); await page.waitForTimeout(800);
+  await page.getByPlaceholder('Routing / ABA number *').fill('021000021'); await page.waitForTimeout(300);
+  await page.screenshot({ path: out('acct-pay') });
+  await page.getByLabel('Close').last().click(); await page.waitForTimeout(500);
+  await page.getByText('Set up auto-pay', { exact: true }).click(); await page.waitForTimeout(600);
+  await page.screenshot({ path: out('acct-ap') });
+  await page.getByText('Cancel', { exact: true }).click(); await page.waitForTimeout(400);
+  await page.getByText('Security', { exact: true }).click(); await page.waitForTimeout(900);
+  await page.screenshot({ path: out('acct-chip') });
 } else if (mode === 'onb') {
   // Onboarding (web twin: steps10.mjs): every step walked with Save & continue, the FMCSA result, factoring "interested", the done card
   const tall = async (n, h = 3200) => { await page.setViewportSize({ width: 360, height: h }); await page.waitForTimeout(900); await page.screenshot({ path: out(n) }); await page.setViewportSize({ width: 360, height: 780 }); await page.waitForTimeout(300); };

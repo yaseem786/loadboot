@@ -2,14 +2,16 @@
 // button. A native copy of the shell in app/carrier/app.js (:2641–2812) at phone width.
 import * as Haptics from 'expo-haptics';
 import { useEffect, useState, type ReactNode } from 'react';
-import { Animated, Easing, Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Animated, Easing, Image, Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { toast } from '@/components/toast';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
 import { Grad, Icon, money } from '@/components/cp';
 import { tourRefFor } from '@/components/tour';
+import { Glyph } from '@/components/glyph';
 import { WaSupport } from '@/components/wa-support';
+import { myAvatarUrl } from '@/lib/account';
 import { useAuth } from '@/lib/auth';
 import { rpc, useCarrier } from '@/lib/carrier';
 import { useCp, w } from '@/theme/cp';
@@ -145,6 +147,7 @@ export function Drawer({ open, onClose }: { open: boolean; onClose: () => void }
   const [rating, setRating] = useState('New — no ratings yet');
   const [k, setK] = useState<Kpis | null>(null);
   const [busy, setBusy] = useState(false);
+  const [photo, setPhoto] = useState<string | null>(null);
   const isDriver = !!drv;
 
   if (open && !shown) setShown(true); // mount first, then slide in
@@ -160,6 +163,7 @@ export function Drawer({ open, onClose }: { open: boolean; onClose: () => void }
         if (r && r.avg != null) setRating('★ ' + r.avg + '  (' + (r.count || 0) + ')');
       })
       .catch(() => {});
+    myAvatarUrl().then(setPhoto);
     if (!isDriver)
       rpc<{ kpis?: Kpis }>('cc_carrier_dashboard')
         .then((d) => setK(d?.kpis || {}))
@@ -192,11 +196,12 @@ export function Drawer({ open, onClose }: { open: boolean; onClose: () => void }
       </Animated.View>
       <Animated.View
         style={[s.drawer, { width: W, paddingTop: 18 + insets.top, transform: [{ translateX: t.interpolate({ inputRange: [0, 1], outputRange: [-W * 1.02, 0] }) }] }]}>
-        <Pressable onPress={() => to('account')} style={({ pressed }) => [s.dHead, pressed && { backgroundColor: 'rgba(255,255,255,0.04)' }]}>
+        <Pressable onPress={() => to('account')} accessibilityRole="button" accessibilityLabel="Open your account" style={({ pressed }) => [s.dHead, pressed && { backgroundColor: 'rgba(255,255,255,0.05)' }]}>
           <View>
             <View style={s.dAva}>
               <Grad colors={['#0883F7', '#1D4ED8']} angle={135} />
               <Text style={{ fontFamily: w[800], fontSize: 20, color: '#FFFFFF' }}>{(ov.carrier || 'C').trim().charAt(0).toUpperCase()}</Text>
+              {photo ? <Image source={{ uri: photo }} style={StyleSheet.absoluteFill} /> : null}
             </View>
             <View style={[s.dDot, { backgroundColor: on ? '#22C55E' : '#64748B' }]} />
           </View>
@@ -207,7 +212,9 @@ export function Drawer({ open, onClose }: { open: boolean; onClose: () => void }
               {session?.user.email || ''}
             </Text>
           </View>
-          <Text style={{ fontFamily: w[600], fontSize: 28, lineHeight: 28, color: '#64748B', paddingLeft: 4 }}>›</Text>
+          <View style={s.dGo}>
+            <Glyph name="chevron" size={16} color="#C3D1E6" sw={2.2} />
+          </View>
         </Pressable>
 
         <View style={s.dStats}>
@@ -276,6 +283,7 @@ const s = StyleSheet.create({
 
   drawer: { position: 'absolute', top: 0, bottom: 0, left: 0, backgroundColor: '#0B1220', paddingBottom: 12, boxShadow: '24px 0px 60px -30px rgba(2,6,23,0.8)' },
   dHead: { flexDirection: 'row', alignItems: 'center', gap: 13, paddingTop: 12, paddingHorizontal: 18, paddingBottom: 16, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.08)' },
+  dGo: { width: 30, height: 30, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.06)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)' },
   dAva: { width: 52, height: 52, borderRadius: 26, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   dDot: { position: 'absolute', right: -1, bottom: -1, width: 14, height: 14, borderRadius: 7, borderWidth: 2, borderColor: '#0B1220' },
   dStats: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, paddingTop: 12, paddingHorizontal: 12, paddingBottom: 4 },

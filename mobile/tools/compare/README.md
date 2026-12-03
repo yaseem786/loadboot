@@ -28,6 +28,8 @@ How each native screen is checked against the web portal (used for part 1, 2 Dec
 - Onboarding: `STEPS=./steps10.mjs node web.mjs onb <off|on> '#onboarding'` then `node nat.mjs onb <off|on>` (each step;
   the web jumps with `lb:onb:jump`, the native run enters through "Fix now →" on the Documents step, goes Back to step 1
   and walks forward with Save & continue, incl. two refused continues and the done card).
+- Account: `STEPS=./steps11.mjs node web.mjs acct <off|on> '#account'` then `node nat.mjs acct <off|on>` (enters
+  through the drawer head, the page, the dispatch form open, the payout sheet, the auto-pay confirm, a chip jump).
   `NEST=1 node nat.mjs docs off` also lists any button inside a button (a web-only warning).
   `lib.mjs` holds the screenshot/CSS-dump helpers for new step files; `trim.py` / `cut.py` shrink tall screenshots for reading.
 - Real staging: `LB_PASS=… node live.mjs <finance|fleet|dash|docs> <off|on>` signs in as `carrier-owner@lb.test` (or

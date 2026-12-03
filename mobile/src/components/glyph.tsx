@@ -1,0 +1,98 @@
+// Premium duotone glyphs: a soft filled body (accent, low opacity) under a crisp round-cap line, drawn on one
+// 24-unit grid so every icon has the same weight and optical size. `GlyphTile` is the matching icon tile: one deep
+// navy squircle (red only for the danger zone) with a top gloss and a hairline edge — the same tile on every card,
+// so the page reads as one colour, not a rainbow.
+import { View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
+
+import { Grad } from '@/components/cp';
+
+const SHIELD = 'M12 3l7 2.6v5.6c0 4.6-3 8.2-7 9.8-4-1.6-7-5.2-7-9.8V5.6z';
+const HEAD = 'M15.6 7.8a3.6 3.6 0 1 1-7.2 0 3.6 3.6 0 0 1 7.2 0z';
+const BELL = 'M6 16.5v-5a6 6 0 0 1 12 0v5l1.5 1.8a.4.4 0 0 1-.3.7H4.8a.4.4 0 0 1-.3-.7z';
+const LOCKBODY = 'M6.5 10.5h11A1.5 1.5 0 0 1 19 12v7a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19v-7a1.5 1.5 0 0 1 1.5-1.5z';
+const CARD = 'M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z';
+const CUPS = 'M4.5 14.5h1.2A1.3 1.3 0 0 1 7 15.8v2.4a1.3 1.3 0 0 1-1.3 1.3H5.5a1 1 0 0 1-1-1z M19.5 14.5h-1.2a1.3 1.3 0 0 0-1.3 1.3v2.4a1.3 1.3 0 0 0 1.3 1.3h.2a1 1 0 0 0 1-1z';
+const PANS = 'M2.5 13a2.5 2.5 0 0 0 5 0z M16.5 13a2.5 2.5 0 0 0 5 0z';
+const TRI = 'M10.3 4.6a2 2 0 0 1 3.4 0l7.6 13.2a2 2 0 0 1-1.7 3H4.4a2 2 0 0 1-1.7-3z';
+const CIRC = 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z';
+const BOARD = 'M7.5 4.5h9A1.5 1.5 0 0 1 18 6v13.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 19.5V6a1.5 1.5 0 0 1 1.5-1.5z';
+const PIN = 'M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z';
+const LENS = 'M15.5 13a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0z';
+const BUBBLE = 'M20.5 11.5a8.5 8.5 0 0 1-12.4 7.6L3.5 20.5l1.4-4.4A8.5 8.5 0 1 1 20.5 11.5z';
+const ENV = 'M5 5.5h14A2 2 0 0 1 21 7.5v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2z';
+const DOC = 'M14 3H7.5A1.5 1.5 0 0 0 6 4.5v15A1.5 1.5 0 0 0 7.5 21h10a1.5 1.5 0 0 0 1.5-1.5V8z';
+const PHONE = 'M5 4h3.2l1.6 4-2 1.3a11 11 0 0 0 4.9 4.9l1.3-2 4 1.6V17a2 2 0 0 1-2 2A15 15 0 0 1 3 6a2 2 0 0 1 2-2z';
+
+/** f = the soft filled body, l = the line on top */
+export const GLYPHS: Record<string, { f?: string; l: string }> = {
+  user: { f: HEAD + ' M4.5 20c.7-3.6 3.7-5.8 7.5-5.8s6.8 2.2 7.5 5.8z', l: HEAD + ' M4.5 20c.7-3.6 3.7-5.8 7.5-5.8s6.8 2.2 7.5 5.8' },
+  shield: { f: SHIELD, l: SHIELD + ' M8.8 12.2l2.2 2.2 4.3-4.5' },
+  building: {
+    f: 'M5 20.5V5.5a1 1 0 0 1 .7-1l6-2a1 1 0 0 1 1.3 1v17z',
+    l: 'M3 20.5h18 M5 20.5V5.5a1 1 0 0 1 .7-1l6-2a1 1 0 0 1 1.3 1v17 M13 9h5a1 1 0 0 1 1 1v10.5 M8 8h1.5 M8 11.5h1.5 M8 15h1.5 M15.5 13h1 M15.5 16.5h1',
+  },
+  truck: {
+    f: 'M3.5 5.5h9a1 1 0 0 1 1 1v10h-11v-10a1 1 0 0 1 1-1z',
+    l: 'M13.5 16.5V6.5a1 1 0 0 0-1-1h-9a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h1 M13.5 9h3.8l3.2 3.6v3a1 1 0 0 1-1 1h-.8 M8.5 16.5h6.5 M8.5 17a2 2 0 1 1-4 0 2 2 0 0 1 4 0z M19 17a2 2 0 1 1-4 0 2 2 0 0 1 4 0z',
+  },
+  lock: { f: LOCKBODY, l: LOCKBODY + ' M8 10.5V7.5a4 4 0 0 1 8 0v3 M12 14.5v2.2' },
+  bell: { f: BELL, l: BELL + ' M10 21h4' },
+  card: { f: CARD, l: CARD + ' M3 9.5h18 M7 15h3' },
+  support: { f: CUPS, l: 'M4.5 15v-3a7.5 7.5 0 0 1 15 0v3 M19.5 18.5c0 1.2-1.4 2-3 2h-3 ' + CUPS },
+  scale: { f: PANS, l: 'M12 3.5v17 M8 20.5h8 M5 6.5h14 M5 6.5L2.5 13 M5 6.5L7.5 13 M19 6.5L16.5 13 M19 6.5L21.5 13 ' + PANS },
+  alert: { f: TRI, l: TRI + ' M12 9.5v4.2 M12 17v.1' },
+  'alert-circle': { f: CIRC, l: CIRC + ' M12 7.8v5 M12 16.2v.1' },
+  clock: { f: CIRC, l: CIRC + ' M12 7.5V12l3 2' },
+  clipboard: {
+    f: BOARD,
+    l: BOARD + ' M9.5 3h5a.5.5 0 0 1 .5.5V5a.5.5 0 0 1-.5.5h-5A.5.5 0 0 1 9 5V3.5a.5.5 0 0 1 .5-.5z M9 11h6 M9 14.5h6 M9 18h3.5',
+  },
+  pin: { f: PIN, l: PIN + ' M14.5 10a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z' },
+  wallet: { f: 'M4 8h16v12H6.5A2.5 2.5 0 0 1 4 17.5z', l: 'M18 5H6.5A2.5 2.5 0 0 0 4 7.5v10A2.5 2.5 0 0 0 6.5 20H20V8H6.5 M15.5 14h1.5' },
+  sliders: {
+    f: 'M17 7a2 2 0 1 1-4 0 2 2 0 0 1 4 0z M11 17a2 2 0 1 1-4 0 2 2 0 0 1 4 0z',
+    l: 'M4 7h9 M17 7h3 M4 17h3 M11 17h9 M17 7a2 2 0 1 1-4 0 2 2 0 0 1 4 0z M11 17a2 2 0 1 1-4 0 2 2 0 0 1 4 0z',
+  },
+  camera: { f: LENS, l: 'M4.5 8h2.6l1.6-2.5h6.6L16.9 8h2.6A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5v-8A1.5 1.5 0 0 1 4.5 8z ' + LENS },
+  chat: { f: BUBBLE, l: BUBBLE + ' M8.5 11.5h.01 M12 11.5h.01 M15.5 11.5h.01' },
+  mail: { f: ENV, l: ENV + ' M3.5 7l8.5 6 8.5-6' },
+  phone: { f: PHONE, l: PHONE },
+  doc: { f: DOC, l: DOC + ' M14 3v5h5 M9 13h7 M9 16.5h5' },
+  download: { l: 'M12 4v11 M7.5 10.5L12 15l4.5-4.5 M5 19.5h14' },
+  check: { l: 'M5 12.5l4.5 4.5L19 7.5' },
+  chevron: { l: 'M9 6l6 6-6 6' },
+  logout: { f: 'M4 5.5A1.5 1.5 0 0 1 5.5 4H13v16H5.5A1.5 1.5 0 0 1 4 18.5z', l: 'M13 4H5.5A1.5 1.5 0 0 0 4 5.5v13A1.5 1.5 0 0 0 5.5 20H13 M16 8l4 4-4 4 M9.5 12H20' },
+};
+
+export function Glyph({ name, size = 20, color, accent, sw = 1.7, fill = 0.26 }: { name: string; size?: number; color: string; accent?: string; sw?: number; fill?: number }) {
+  const g = GLYPHS[name];
+  if (!g) return null;
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      {g.f ? <Path d={g.f} fill={accent || color} fillOpacity={fill} /> : null}
+      <Path d={g.l} fill="none" stroke={color} strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round" />
+    </Svg>
+  );
+}
+
+/** the one icon tile: deep navy (or red for danger), top gloss, hairline edge, soft lift; white line + blue body */
+export function GlyphTile({ name, dark, danger, size = 40 }: { name: string; dark: boolean; danger?: boolean; size?: number }) {
+  const r = Math.round(size * 0.32);
+  const bg = danger ? (dark ? ['#5A1626', '#330C16'] : ['#F0445E', '#B4193A']) : dark ? ['#21406F', '#102140'] : ['#18355C', '#0A1830'];
+  const edge = danger ? (dark ? 'rgba(248,113,113,0.32)' : 'rgba(255,255,255,0.16)') : dark ? 'rgba(130,185,255,0.26)' : 'rgba(255,255,255,0.12)';
+  const glow = danger ? 'rgba(224,48,74,0.55)' : dark ? 'rgba(8,131,247,0.5)' : 'rgba(10,24,48,0.55)';
+  const ink = danger && dark ? '#FCA5A5' : '#FFFFFF';
+  const acc = danger ? (dark ? '#F87171' : '#FFFFFF') : '#4DA8FF';
+  return (
+    <View style={{ width: size, height: size, borderRadius: r, boxShadow: `0px 8px 18px -9px ${glow}` }}>
+      <View style={{ flex: 1, borderRadius: r, borderWidth: 1, borderColor: edge, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
+        <Grad colors={bg} angle={155} />
+        <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, height: size * 0.5 }}>
+          <Grad colors={['rgba(255,255,255,0.16)', 'rgba(255,255,255,0)']} />
+        </View>
+        <Glyph name={name} size={Math.round(size * 0.5)} color={ink} accent={acc} sw={1.8} fill={danger ? 0.3 : 0.55} />
+      </View>
+    </View>
+  );
+}

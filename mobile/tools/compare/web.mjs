@@ -155,9 +155,26 @@ const DOCS_ROWS = [
 const ONB_PROFILE = { company: 'TRUCKING ENTERPRISE INC', contact_name: 'Sam Carter', phone: '(214) 555-0142', mc: '1234567', dot: '3456789', home_base: 'Dallas, TX', radius_miles: 300, equipment_types: ['Dry Van', 'Reefer'], truck_count: '2', owner_drives: 'employed', hazmat: true, weekend_ok: null, factoring_status: 'yes', factoring_company: 'OTR Capital', contact_method: 'whatsapp', whatsapp: '+1 214 555 0142', legal_owner_name: 'Sam Carter' };
 const ONB_PREFS = { available: true, min_rpm: 2.25, preferred_equipment: ['Dry Van', 'Reefer'], preferred_lanes: ['TX', 'Atlanta', 'Midwest'], max_deadhead_miles: 250, home_base: 'Dallas, TX', haul_types: ['regional'] };
 const ONB_FMCSA = { carrier: { legalName: 'TRUCKING ENTERPRISE INC', dotNumber: '3456789', mcNumber: '1234567', authority: 'active', authorityVerified: true, carrierAuthority: true, brokerAuthority: true, safety_rating: 'Satisfactory', phone: '(214) 555-0142' } };
+// ---- Account (mode "acct"): a fleet owner in review, bank pending, auto-pay off, a dispatcher suggestion waiting ----
+const ACCT_PREFS = { available: true, min_rpm: 2.25, target_rpm: 2.9, cost_per_mile: 1.85, preferred_equipment: ['Dry Van', 'Reefer'], preferred_lanes: ['TX', 'Atlanta', 'Midwest'], avoid_states: ['NY'], max_deadhead_miles: 250, home_base: 'Dallas, TX', haul_types: ['regional'], min_trip_miles: 150, max_trip_miles: 900, max_weight_lbs: 44000, min_notice_hours: 4, home_time: 'weekly', round_trip_pref: 'prefer', min_rpm_basis: 'loaded', dat_seat: 'yes', hazmat: false, team_drivers: false, weekend_ok: null, updated_at: '2026-11-28T12:00:00Z' };
+const ACCT = {
+  cc_pocket_overview: { carrier: 'TRUCKING ENTERPRISE INC', compliance_ok: false, org_id: 'o1', onboarding_stage: 'docs_review', trips_active: 1, week_net: 4380, address: '1200 Commerce St, Dallas, TX 75201', mc_number: '1234567', dot_number: '3456789' },
+  cc_account_health: { score: 82, deductions: [] },
+  cc_pocket_compliance: DOCS_REQS,
+  cc_pocket_get_preferences: { load_offers: true, weekly_summaries: true, sms: false, marketing_email: false, product_announcements: true, unsubscribed_all: false },
+  cc_my_payment_profile: { exists: true, bank_name: 'JPMorgan Chase', account_type: 'checking', account_last4: '4821', account_title: 'TRUCKING ENTERPRISE INC', verified: false },
+  pay_autopay_status: { enabled: false },
+  cc_my_trust_profile: { rating: null, rating_state: 'new', ratings_needed: 3 },
+  cc_pocket_get_profile: { company: 'TRUCKING ENTERPRISE INC', contact_name: 'Sam Carter', phone: '(214) 555-0142', mc: '1234567', dot: '3456789', truck_count: '2', owner_drives: 'employed' },
+  cc_get_dispatch_prefs: ACCT_PREFS,
+  cc_pocket_field_sources: { rows: [{ tbl: 'prefs', field: 'min_rpm', role: 'dispatcher', by_name: 'Sara Khan', at: '2026-11-27T12:00:00Z' }] },
+  cc_pocket_field_suggestions: { rows: [{ id: 7, tbl: 'prefs', field: 'max_deadhead_miles', status: 'pending', old_text: '250 mi', new_text: '300 mi', reason: 'More Dallas reloads inside 300', label: 'Max deadhead' }] },
+  cc_my_avatar: null,
+};
 const mode = process.argv[2] || 'auth';
 const theme = process.argv[3] || 'off';
 if (mode === 'docs') { RPC.cc_pocket_compliance = DOCS_REQS; RPC.cc_pocket_get_profile = { company: 'TRUCKING ENTERPRISE INC', legal_owner_name: 'Sam Carter' }; RPC.cc_carrier_agreement_signature = null; }
+if (mode === 'acct') Object.assign(RPC, ACCT);
 if (mode === 'onb') { RPC.cc_pocket_compliance = DOCS_REQS; RPC.cc_pocket_get_profile = ONB_PROFILE; RPC.cc_get_dispatch_prefs = ONB_PREFS; }
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 360, height: 780 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, serviceWorkers: 'block' });

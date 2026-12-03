@@ -321,6 +321,26 @@ Hero + metric strip; sections Profile, Verification, Business, Dispatch preferen
 fields), Security (change email, reset password, "Sign out everywhere"), Notifications (7 toggles),
 Payments & payouts ("Payout & bank details" form, auto-pay), Support, Legal & policies, Danger zone
 ("Request pause", "Request closure").
+- **Native state (3 Dec 2026 — `src/screens/account.tsx`, `src/screens/account/{kit,prefs,payout}.tsx`,
+  `src/lib/account.ts`):** all ten sections copied with the web's words and server calls (11 read RPCs in one load;
+  `cc_set_dispatch_prefs` + `cc_set_dispatch_terms`, `cc_pocket_save_preferences`, `cc_set_my_payment_profile`,
+  `cc_carrier_request_reverify`, `cc_pocket_field_suggestion_decide`, `cc_set_my_avatar`, `pay_autopay_disable` /
+  `stripe-autopay`, `cc_request_account_action`). Hero with photo upload, metric strip, sticky section chips that
+  scroll to each card and follow the scroll (edge fade + round arrows show the row slides; it peeks once on open), the dark dispatch-preferences card with dispatcher provenance and
+  Accept / Keep mine, the ~20-field form, the "Payout & bank details" sheet (holder match + free ABA check), the
+  auto-pay and danger-zone confirms, W-9 / agreement download or Sign.
+  The way in: the top bar has no account button, so the drawer's top section (photo, name, rating, email, ›) opens
+  Account; the drawer now shows the real profile photo when one is set.
+  Checked: side by side with the web in the browser preview, light and dark (`node nat.mjs acct`, web twin
+  `steps11.mjs`), incl. entering through the drawer head, the form open, the payout sheet and the auto-pay confirm;
+  argument names read from the STAGING database. Not yet run against real staging.
+  Different from the web on purpose: one premium duotone icon set (`src/components/glyph.tsx`) and one deep-navy icon
+  tile on every card (red only for Danger zone) instead of the web's seven coloured tiles and emoji (🎯, 🚛, 📍, 💰, ⚙,
+  💬, ✉, ⏳, ⏰, ✎); the avatar badge is a camera; Manrope in both themes; footer "Sign out" signs out this phone
+  only while Security → "Sign out everywhere" is global; auto-pay opens Stripe in an in-app browser and reloads after;
+  push shows "Not supported" off Android.
+  Web flaws copied as they are (owner to decide): Profile "Save changes" only shows "Profile saved" and saves nothing;
+  Entity type and Business address are never saved (Save only sends a changed MC/DOT/entity for re-review).
 
 ### 2.10 Settings (`loadSettings` :3507)
 Theme (Light / Dark / System), push, Online / Offline, cost per mile, bottom-bar shortcuts, 2FA
