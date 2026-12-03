@@ -339,7 +339,7 @@ Payments & payouts ("Payout & bank details" form, auto-pay), Support, Legal & po
   💬, ✉, ⏳, ⏰, ✎); the avatar badge is a camera; Manrope in both themes; footer "Sign out" signs out this phone
   only while Security → "Sign out everywhere" is global; auto-pay opens Stripe in an in-app browser and reloads after;
   push shows "Not supported" off Android.
-  Fixed on the owner's word (3 Dec 2026), web AND native, migration `bl_acct_0624` (STAGING only so far):
+  Fixed on the owner's word (3 Dec 2026), web AND native, migration `bl_acct_0624` (staging, and PROD on 3 Dec 2026 with the owner's go-ahead — anon SECURITY DEFINER names unchanged, 36):
   Profile "Save changes" really saves contact name + phone (a new display name = the verified legal name goes through
   "Change a verified detail?" + re-verification); Business "Save" stores Entity type + Business address
   (`cc_set_my_business`, read back with `cc_my_business`) and now also SAVES a changed MC / USDOT / legal name before
