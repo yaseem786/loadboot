@@ -31,7 +31,7 @@ const IC: Record<string, string> = {
   tag: 'M12.6 2.6l8.8 8.8a2 2 0 010 2.8l-6.2 6.2a2 2 0 01-2.8 0L3.6 11.6V3.6a1 1 0 011-1zM8 8h.01',
   logout: 'M15 4h3a2 2 0 012 2v12a2 2 0 01-2 2h-3M10 17l-5-5 5-5M5 12h11',
   plus: 'M12 5v14M5 12h14',
-  // 'handshake' (the Dispatcher menu item) has no path on the web either — it draws nothing there too.
+  handshake: 'M11 17l2 2a2 2 0 0 0 3-3l-4-4M14 14l2.5 2.5a2 2 0 0 0 3-3L15 9l-2-2-3 1-3-1-5 5 3 3 2-2 3 3',
 };
 
 export function Icon({ name, size = 20, color, sw = 1.8 }: { name: string; size?: number; color: string; sw?: number }) {

@@ -149,7 +149,7 @@ export function BottomBar({ onPost }: { onPost: () => void }) {
             <Icon name="plus" size={24} color="#FFFFFF" />
           </View>
         </View>
-        <Text style={{ fontFamily: w[700], fontSize: 10.24, lineHeight: 12.29, letterSpacing: 0.123, color: p.fabLabel }}>Post</Text>
+        <Text style={{ fontFamily: w[700], fontSize: 10.24, lineHeight: 12.29, letterSpacing: 0.123, color: p.fabLabel, includeFontPadding: false }}>Post</Text>
       </Pressable>,
     );
   }
@@ -299,7 +299,7 @@ const s = StyleSheet.create({
   tab: { flex: 1, minWidth: 0, alignItems: 'center', gap: 3, paddingVertical: 6, paddingHorizontal: 4, borderRadius: 12 },
   tabBadge: { position: 'absolute', top: 1, left: '50%', marginLeft: 2, minWidth: 17, height: 17, paddingHorizontal: 3, borderRadius: 99, borderWidth: 2, backgroundColor: '#FC5305', alignItems: 'center', justifyContent: 'center', boxShadow: '0px 2px 6px -2px rgba(252,83,5,0.7)' },
   tabBadgeT: { fontSize: 10, lineHeight: 13, fontWeight: '800', color: '#FFFFFF' },
-  fab: { width: 52, height: 52, borderRadius: 26, borderWidth: 3, marginTop: -22, marginBottom: -7, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', boxShadow: '0px 10px 20px -8px rgba(8,131,247,0.75), 0px 2px 5px -1px rgba(2,6,23,0.28)' },
+  fab: { width: 52, height: 52, borderRadius: 26, borderWidth: 3, marginTop: -26, marginBottom: -3, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', boxShadow: '0px 10px 20px -8px rgba(8,131,247,0.75), 0px 2px 5px -1px rgba(2,6,23,0.28)' },
 
   drawer: { position: 'absolute', top: 0, bottom: 0, left: 0, backgroundColor: '#0B1220', paddingBottom: 12, boxShadow: '24px 0px 60px -30px rgba(2,6,23,0.8)' },
   dHead: { flexDirection: 'row', alignItems: 'center', gap: 13, paddingTop: 12, paddingHorizontal: 18, paddingBottom: 16, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.08)' },

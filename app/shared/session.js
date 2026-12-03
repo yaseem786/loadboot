@@ -125,6 +125,14 @@ export async function signUp(email, password, meta = {}) {
   // silently registered every agent-portal signup as a carrier instead of an agent.
   const data = { company: meta.company || '', name: meta.name || '', partner_kind: meta.partner_kind || '', phone: meta.phone || '' };
   if (meta.role) data.role = meta.role;
+  // 10DLC: the signup checkbox. sms_consent_self_sync() reads these three keys from the user's metadata on first
+  // boot and files the consent; they were being dropped here, so a ticked box was never recorded (fixed 3 Dec 2026).
+  // Only a ticked box is forwarded — an unticked one stores nothing, exactly as before.
+  if (meta.sms_consent === true) {
+    data.sms_consent = true;
+    data.sms_consent_at = meta.sms_consent_at || new Date().toISOString();
+    data.sms_consent_source = meta.sms_consent_source || 'carrier_portal_signup_checkbox';
+  }
   // bl_agent_0402 — the track the person chose on the agent portal (dispatcher | referral) and the
   // ?ref= code captured before signup, stored server-side so the referral survives a device change.
   if (meta.intent) data.intent = meta.intent;

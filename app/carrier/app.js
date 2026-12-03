@@ -653,6 +653,9 @@ const ic = (name) => ({
   pin: 'M12 21s6.5-6 6.5-10.5a6.5 6.5 0 10-13 0C5.5 15 12 21 12 21zM12 12.6a2.4 2.4 0 100-4.8 2.4 2.4 0 000 4.8',
   plus: 'M12 5v14M5 12h14',
   ship: 'M4 7h16v13H4zM4 7l2-3h12l2 3M9.5 11h5',
+  // the Dispatcher menu item called icon('handshake') with no path behind it and drew an empty gap (3 Dec 2026);
+  // same glyph as app/shared/ui/icons.js.
+  handshake: 'M11 17l2 2a2 2 0 0 0 3-3l-4-4M14 14l2.5 2.5a2 2 0 0 0 3-3L15 9l-2-2-3 1-3-1-5 5 3 3 2-2 3 3',
 }[name] || '');
 const icon = (name, size = 20) => h('span', { class: 'cp-ic', html: '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="' + ic(name) + '"/></svg>' });
 // Official LoadBoot mark (the "L" + orange arrow), same as the marketing site.

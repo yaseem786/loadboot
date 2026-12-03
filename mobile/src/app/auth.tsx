@@ -130,7 +130,8 @@ export default function Auth() {
       if (signup) {
         const r = await signUp(em, pass, {
           company: company.trim(), name: name.trim(), partner_kind: '', phone: joinPhone(cc, phone),
-          sms_consent: smsOk, sms_consent_at: smsOk ? new Date().toISOString() : null, sms_consent_source: 'carrier_portal_signup_checkbox',
+          // only a ticked box is sent; sms_consent_self_sync() files it on first boot
+          ...(smsOk ? { sms_consent: true, sms_consent_at: new Date().toISOString(), sms_consent_source: 'carrier_portal_signup_checkbox' } : {}),
         });
         if (r.error) throw new Error(r.error);
         if (r.exists) {

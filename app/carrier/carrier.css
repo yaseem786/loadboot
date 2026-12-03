@@ -227,7 +227,8 @@ textarea.cp-in { resize: vertical; }
      ambient shadow under it and a ring in the bar's own colour so it reads as cut into the
      bar rather than stuck on top. It presses DOWN (scale + the shadow collapsing), which is
      the cue that tells a thumb the tap registered. */
-  .cp-tabbar .cp-fab .cp-fab-in { width: 52px; height: 52px; margin-top: -22px; margin-bottom: -7px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #fff; background: radial-gradient(120% 120% at 50% 0%, #3AA0FF 0%, #0883F7 48%, #0568CD 100%); border: 3px solid #fff; box-shadow: 0 10px 20px -8px rgba(8,131,247,.75), 0 2px 5px -1px rgba(2,6,23,.28), inset 0 1px 0 rgba(255,255,255,.45); transition: transform .13s cubic-bezier(.2,.8,.3,1), box-shadow .13s ease; }
+  /* 3 Dec 2026: was -22/-7 — the word "Post" sat 4px inside the circle's ring. Same bar height, label now clear of it. */
+  .cp-tabbar .cp-fab .cp-fab-in { width: 52px; height: 52px; margin-top: -26px; margin-bottom: -3px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #fff; background: radial-gradient(120% 120% at 50% 0%, #3AA0FF 0%, #0883F7 48%, #0568CD 100%); border: 3px solid #fff; box-shadow: 0 10px 20px -8px rgba(8,131,247,.75), 0 2px 5px -1px rgba(2,6,23,.28), inset 0 1px 0 rgba(255,255,255,.45); transition: transform .13s cubic-bezier(.2,.8,.3,1), box-shadow .13s ease; }
   .cp-tabbar .cp-fab span:not(.cp-fab-in):not(.cp-ic) { white-space: nowrap; }
   .cp-tabbar .cp-fab:active .cp-fab-in { transform: translateY(2px) scale(.93); box-shadow: 0 4px 10px -6px rgba(8,131,247,.8), inset 0 1px 0 rgba(255,255,255,.3); }
   .cp-tabbar .cp-fab:focus-visible { outline: 2px solid #0883F7; outline-offset: -2px; border-radius: 12px; }
