@@ -6,6 +6,7 @@ import { Alert, Animated, Easing, Modal, Pressable, ScrollView, StyleSheet, Text
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Grad, Icon, money } from '@/components/cp';
+import { WaSupport } from '@/components/wa-support';
 import { useAuth } from '@/lib/auth';
 import { rpc, useCarrier } from '@/lib/carrier';
 import { useCp, w } from '@/theme/cp';
@@ -15,7 +16,8 @@ type Kpis = { active_trips?: number; delivered_this_week?: number; revenue_this_
 const badgeText = (n: number) => String(n > 9 ? '9+' : n);
 
 /** .cp-top */
-export function TopBar({ onMenu }: { onMenu: () => void }) {
+/** `above` = height of the demo/training strip drawn over the bar (it already covers the status-bar inset) */
+export function TopBar({ onMenu, above = 0 }: { onMenu: () => void; above?: number }) {
   const { p, dark } = useCp();
   const insets = useSafeAreaInsets();
   const { title, unread, go, ov } = useCarrier();
@@ -26,7 +28,7 @@ export function TopBar({ onMenu }: { onMenu: () => void }) {
   const iconBtn = [s.iconBtn, { backgroundColor: p.iconBtn, borderColor: p.line }];
 
   return (
-    <View style={[s.top, { paddingTop: 12 + insets.top, backgroundColor: p.topBg, borderBottomColor: p.line }]}>
+    <View style={[s.top, { paddingTop: 12 + (above ? 0 : insets.top), backgroundColor: p.topBg, borderBottomColor: p.line }]}>
       <View style={s.topLeft}>
         <Pressable onPress={onMenu} accessibilityRole="button" accessibilityLabel="Menu" style={s.burger}>
           <Icon name="menu" size={24} color={p.ink} />
@@ -51,6 +53,7 @@ export function TopBar({ onMenu }: { onMenu: () => void }) {
           <Grad colors={['#0883F7', '#1D4ED8']} angle={135} />
           <Text style={{ fontFamily: w[800], fontSize: 15, color: '#FFFFFF' }}>{(mail || '?').trim().charAt(0).toUpperCase()}</Text>
         </Pressable>
+        <WaSupport />
       </View>
 
       {/* avatar dropdown (.cp-menu): identity + Account & settings + Documents + Sign out */}
@@ -59,7 +62,7 @@ export function TopBar({ onMenu }: { onMenu: () => void }) {
           <View
             style={[
               s.menu,
-              { top: insets.top + 12 + 46, backgroundColor: dark ? '#111C31' : '#FFFFFF', borderColor: dark ? 'rgba(255,255,255,0.09)' : '#E2E8F0' },
+              { top: (above || insets.top) + 12 + 46, backgroundColor: dark ? '#111C31' : '#FFFFFF', borderColor: dark ? 'rgba(255,255,255,0.09)' : '#E2E8F0' },
             ]}>
             <View style={[s.menuId, { borderBottomColor: dark ? 'rgba(255,255,255,0.07)' : '#F1F5F9' }]}>
               <Text style={{ fontFamily: w[800], fontSize: 15.2, color: p.ink }}>{ov.carrier || 'Carrier account'}</Text>

@@ -6,11 +6,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CpBtn } from '@/components/cp';
 import { BottomBar, Drawer, notYet, TopBar } from '@/components/shell';
+import { ToastHost } from '@/components/toast';
+import { TrainingBanner, useDemoState } from '@/components/training-banner';
 import { useAuth } from '@/lib/auth';
 import { CarrierProvider, useCarrier } from '@/lib/carrier';
 import Account from '@/screens/account';
 import Dashboard from '@/screens/dashboard';
 import Loads from '@/screens/loads';
+import Today from '@/screens/today';
 import Trips from '@/screens/trips';
 import { useCp, w } from '@/theme/cp';
 
@@ -113,6 +116,9 @@ function Shell() {
   const { p } = useCp();
   const { tab, go, drv, title } = useCarrier();
   const [drawer, setDrawer] = useState(false);
+  // demo / training strip above the top bar (app.js :2820)
+  const demo = useDemoState();
+  const [stripH, setStripH] = useState(0);
 
   // Android back: from any tab → Dashboard first; only from Dashboard does it leave the app.
   useEffect(() => {
@@ -127,7 +133,9 @@ function Shell() {
   }, [tab, go]);
 
   let page: ReactNode;
-  if (tab === 'dashboard' && !drv) page = <Dashboard />;
+  // driver login: the web draws the Today page for these four tabs (app.js :2869)
+  if (drv && ['dashboard', 'onboarding', 'reinstate', 'health'].includes(tab)) page = <Today />;
+  else if (tab === 'dashboard') page = <Dashboard />;
   else if (tab === 'loads') page = <Loads />;
   else if (tab === 'trips') page = <Trips />;
   else if (tab === 'account') page = <Account />;
@@ -135,12 +143,16 @@ function Shell() {
 
   return (
     <View style={{ flex: 1, backgroundColor: p.bg }}>
-      <TopBar onMenu={() => setDrawer(true)} />
+      <View onLayout={(e) => setStripH(e.nativeEvent.layout.height)}>
+        <TrainingBanner state={demo} />
+      </View>
+      <TopBar onMenu={() => setDrawer(true)} above={demo?.is_demo ? stripH : 0} />
       <View key={tab} style={{ flex: 1 }}>
         {page}
       </View>
       <BottomBar onPost={() => notYet('Post your truck')} />
       <Drawer open={drawer} onClose={() => setDrawer(false)} />
+      <ToastHost />
     </View>
   );
 }
