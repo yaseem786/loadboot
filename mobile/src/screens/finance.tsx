@@ -28,35 +28,75 @@ import { useCp, w } from '@/theme/cp';
 const SECS: [string, string, string][] = [['earn', 'Earnings', 'chart'], ['in', 'Money in', 'inbox'], ['cost', 'Costs', 'card'], ['acct', 'Accounting', 'clipboard'], ['tax', 'Taxes', 'receipt'], ['pay', 'Payroll', 'users']];
 
 /** The six sections as one sliding strip: line icons in one colour, the open one filled (owner's ask, 3 Dec 2026 —
- *  the web shows the same six as emoji buttons on two rows). The open tab slides into view. */
+ *  the web shows the same six as emoji buttons on two rows). The open tab slides into view. Where more tabs sit
+ *  off screen the edge fades out and a round arrow button shows, so nobody misses that the strip slides
+ *  (owner's ask, 3 Dec 2026); tapping it slides one screen on. */
 function SecTabs({ sec, onPick }: { sec: string; onPick: (k: string) => void }) {
   const { p, dark } = useCp();
   const strip = useRef<ComponentRef<typeof ScrollView>>(null);
   const xs = useRef<Record<string, number>>({});
+  const [m, setM] = useState({ x: 0, w: 0, cw: 0 });
   useEffect(() => {
     strip.current?.scrollTo({ x: Math.max(0, (xs.current[sec] ?? 0) - 60), animated: true });
   }, [sec]);
   const onBg = dark ? '#FFFFFF' : '#0B1220';
   const onInk = dark ? '#0B1220' : '#FFFFFF';
+  const more = { l: m.x > 4, r: m.cw > 0 && m.x + m.w < m.cw - 4 };
+  const slide = (dir: 1 | -1) => strip.current?.scrollTo({ x: Math.max(0, Math.min(m.cw - m.w, m.x + dir * m.w * 0.7)), animated: true });
+  const edge = (side: 'l' | 'r') => (
+    <View pointerEvents="box-none" style={{ position: 'absolute', top: 0, bottom: 0, [side === 'l' ? 'left' : 'right']: -14, width: 64, justifyContent: 'center', alignItems: side === 'l' ? 'flex-start' : 'flex-end', paddingHorizontal: 8 }}>
+      <View pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0 }}>
+        <Grad colors={['transparent', p.bg, p.bg]} stops={[0, 0.55, 1]} angle={side === 'l' ? 270 : 90} />
+      </View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={side === 'l' ? 'Earlier sections' : 'More sections'}
+        hitSlop={8}
+        onPress={() => slide(side === 'l' ? -1 : 1)}
+        style={({ pressed }) => ({ width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: p.ghost, borderWidth: 1, borderColor: p.ghostLine, opacity: pressed ? 0.8 : 1, boxShadow: dark ? undefined : '0px 2px 8px rgba(15,23,42,0.12)' })}>
+        <Icon name={side === 'l' ? 'chevL' : 'chevR'} size={16} color={p.ghostInk} sw={2.2} />
+      </Pressable>
+    </View>
+  );
   return (
-    <ScrollView ref={strip} horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ marginHorizontal: -14, marginBottom: -4 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 14, paddingVertical: 2 }}>
-      {SECS.map(([k, lbl, ic]) => {
-        const on = sec === k;
-        return (
-          <Pressable
-            key={k}
-            accessibilityRole="tab"
-            accessibilityLabel={lbl}
-            accessibilityState={{ selected: on }}
-            onLayout={(e) => (xs.current[k] = e.nativeEvent.layout.x)}
-            onPress={() => onPick(k)}
-            style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 7, height: 42, paddingHorizontal: 15, borderRadius: 99, borderWidth: 1, borderColor: on ? onBg : p.ghostLine, backgroundColor: on ? onBg : p.ghost, opacity: pressed ? 0.85 : 1 })}>
-            <Icon name={ic} size={16} color={on ? onInk : p.ghostInk} sw={2} />
-            <Text style={{ fontFamily: w[700], fontSize: 13.6, letterSpacing: -0.1, color: on ? onInk : p.ghostInk }}>{lbl}</Text>
-          </Pressable>
-        );
-      })}
-    </ScrollView>
+    <View style={{ marginBottom: -4 }}>
+      <ScrollView
+        ref={strip}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        scrollEventThrottle={32}
+        onLayout={(e) => {
+          const w2 = e.nativeEvent.layout.width;
+          setM((o) => (o.w === w2 ? o : { ...o, w: w2 }));
+        }}
+        onContentSizeChange={(cw) => setM((o) => (o.cw === cw ? o : { ...o, cw }))}
+        onScroll={(e) => {
+          const x2 = e.nativeEvent.contentOffset.x;
+          setM((o) => (Math.abs(o.x - x2) < 2 ? o : { ...o, x: x2 }));
+        }}
+        style={{ marginHorizontal: -14 }}
+        contentContainerStyle={{ gap: 8, paddingHorizontal: 14, paddingVertical: 2 }}>
+        {SECS.map(([k, lbl, ic]) => {
+          const on = sec === k;
+          return (
+            <Pressable
+              key={k}
+              accessibilityRole="tab"
+              accessibilityLabel={lbl}
+              accessibilityState={{ selected: on }}
+              onLayout={(e) => (xs.current[k] = e.nativeEvent.layout.x)}
+              onPress={() => onPick(k)}
+              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 7, height: 42, paddingHorizontal: 15, borderRadius: 99, borderWidth: 1, borderColor: on ? onBg : p.ghostLine, backgroundColor: on ? onBg : p.ghost, opacity: pressed ? 0.85 : 1 })}>
+              <Icon name={ic} size={16} color={on ? onInk : p.ghostInk} sw={2} />
+              <Text style={{ fontFamily: w[700], fontSize: 13.6, letterSpacing: -0.1, color: on ? onInk : p.ghostInk }}>{lbl}</Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+      {more.l ? edge('l') : null}
+      {more.r ? edge('r') : null}
+    </View>
   );
 }
 

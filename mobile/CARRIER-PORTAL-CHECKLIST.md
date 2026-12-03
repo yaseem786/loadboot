@@ -278,7 +278,9 @@ sheets. Native-only: the "Approved" card is compact and has a × (owner request)
   problem" (fix first / upload anyway). The dashboard NOA banner now uses the same gates.
   Checked: side by side with the web in the browser preview, light and dark (`node nat.mjs docs`, web twin
   `steps9.mjs`); the 9 server functions + the `documents` columns read from the STAGING database and matched.
-  Not checked: real staging sign-in (live.mjs has no docs mode yet — needs the owner's password), and anything
+  Signed in as `carrier-owner@lb.test` on real staging (`live.mjs docs`): page and My uploads load with no server
+  error (that account's W-9 and agreement are already approved, so the wizard and the signing sheet were only
+  checked on canned data). Not checked: anything
   that needs a phone — file picker, camera, Scan to PDF share sheet, print/share of W-9 and agreement, the real
   AI pre-check and FMCSA calls. Those go on the owner's A-to-Z list.
   Different from the web on purpose: (1) the web's Share-Target card ("share a file to LoadBoot") is a browser

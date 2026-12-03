@@ -1,5 +1,5 @@
 // The native browser preview against the REAL staging server, signed in as a staging test account:
-//   LB_EMAIL=carrier-owner@lb.test LB_PASS=… node live.mjs <finance|fleet|dash> <off|on>
+//   LB_EMAIL=carrier-owner@lb.test LB_PASS=… node live.mjs <finance|fleet|dash|docs> <off|on>
 // The browser here cannot reach Supabase itself, so every Supabase request is relayed through curl.
 // Staging only (never a real customer account). Read-only walk: it opens pages and takes screenshots, it saves nothing.
 import { chromium } from 'playwright';
@@ -51,6 +51,15 @@ if (mode === 'finance') {
   await menu('Finance');
   await tall('fin-earn');
   for (const [k, lbl] of [['in', 'Money in'], ['cost', 'Costs'], ['acct', 'Accounting'], ['tax', 'Taxes'], ['pay', 'Payroll']]) { await page.getByRole('tab', { name: lbl }).click(); await page.waitForTimeout(3500); await tall('fin-' + k); }
+}
+if (mode === 'docs') {
+  // read-only walk: the page, My uploads, the W-9 wizard's first step and the agreement — nothing is submitted
+  await menu('Documents');
+  await tall('docs', 9000);
+  const closeSheet = async () => { await page.getByLabel('Close').last().click().catch(() => {}); await page.waitForTimeout(800); };
+  await page.getByText('My uploads — review status').click().catch(() => {}); await page.waitForTimeout(3500); await tall('docs-uploads', 9000);
+  const open = async (lbl, n) => { const b = page.getByText(lbl, { exact: true }).first(); if (await b.count()) { await b.click(); await page.waitForTimeout(3000); await page.screenshot({ path: `live/${n}-${theme}.png` }); await closeSheet(); } else console.log('no "' + lbl + '" button on this account'); };
+  await open('Start your W-9', 'docs-w9'); await open('Sign', 'docs-agr');
 }
 console.log(bad.length ? 'server errors:\n' + bad.join('\n') : 'no server errors');
 await browser.close();
