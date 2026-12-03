@@ -533,10 +533,15 @@ _BEACON = ("<script>(function(){try{"
   "function send(p){try{fetch(EP,{method:'POST',headers:{'apikey':AK,'Content-Type':'application/json'},body:JSON.stringify({p:p}),keepalive:true}).catch(function(){});}catch(e){}}"
   "send({anon_id:aid,type:'pageview',page:location.pathname,referrer:ref,referrer_host:rh,utm_source:q.get('utm_source'),utm_medium:q.get('utm_medium'),utm_campaign:q.get('utm_campaign'),oc:oc,device:dev,browser:br,os:os,language:navigator.language,timezone:(Intl.DateTimeFormat().resolvedOptions().timeZone||''),ua:ua,internal:internal});"
   "window.lbTrack=function(t,x){var b=Object.assign({anon_id:aid,type:t,page:location.pathname},x||{});send(b);};"
-  "window.lbSubmitLead=function(fk,d){var b=Object.assign({form_key:fk,anon_id:aid,page:location.pathname,referrer:ref,utm_source:q.get('utm_source'),utm_medium:q.get('utm_medium'),utm_campaign:q.get('utm_campaign'),oc:oc},d||{});return fetch(EP.replace('track_web_event','submit_web_form'),{method:'POST',headers:{'apikey':AK,'Content-Type':'application/json'},body:JSON.stringify({p:b})});};"
+  # GA4 conversion events (3 Dec 2026): GA's automatic form tracking never saw our JS forms (90 d: form_start 156,
+  # form_submit 3). lbGa fires a GA4 recommended event, and only from a SUCCESSFUL server answer, never on click.
+  # generate_lead = every lead/newsletter/call form on the marketing site; sign_up = an account actually created
+  # (lcOnboard.js). The owner marks both as key events in GA4 -> Admin -> Events.
+  "window.lbGa=function(e,x){try{if(typeof gtag==='function')gtag('event',e,x||{});}catch(_){}};"
+  "window.lbSubmitLead=function(fk,d){var b=Object.assign({form_key:fk,anon_id:aid,page:location.pathname,referrer:ref,utm_source:q.get('utm_source'),utm_medium:q.get('utm_medium'),utm_campaign:q.get('utm_campaign'),oc:oc},d||{});return fetch(EP.replace('track_web_event','submit_web_form'),{method:'POST',headers:{'apikey':AK,'Content-Type':'application/json'},body:JSON.stringify({p:b})}).then(function(r){if(r&&r.ok)window.lbGa('generate_lead',{form:fk});return r;});};"
   # bl_comm_0447: the newsletter form asks for a double opt-in (public.newsletter_request). A 404 means the project
   # does not have the RPC yet (prod before the 0447 rollout) - the caller falls back to the old lead form.
-  "window.lbNewsletter=function(em,x){var b=Object.assign({email:em,anon_id:aid,page:location.pathname,referrer:ref,utm_source:q.get('utm_source'),utm_medium:q.get('utm_medium'),utm_campaign:q.get('utm_campaign')},x||{});return fetch(EP.replace('track_web_event','newsletter_request'),{method:'POST',headers:{'apikey':AK,'Content-Type':'application/json'},body:JSON.stringify({p:b})}).then(function(r){if(r.status===404)return {legacy:true};return r.json();});};"
+  "window.lbNewsletter=function(em,x){var b=Object.assign({email:em,anon_id:aid,page:location.pathname,referrer:ref,utm_source:q.get('utm_source'),utm_medium:q.get('utm_medium'),utm_campaign:q.get('utm_campaign')},x||{});return fetch(EP.replace('track_web_event','newsletter_request'),{method:'POST',headers:{'apikey':AK,'Content-Type':'application/json'},body:JSON.stringify({p:b})}).then(function(r){if(r.status===404)return {legacy:true};return r.json();}).then(function(d){if(d&&d.ok)window.lbGa('generate_lead',{form:'newsletter'});return d;});};"
   "}catch(e){}})();</script>") % (APP_REF, APP_ANON)
 HEADX = HEADX + _BEACON
 
@@ -808,7 +813,7 @@ def page(fname, title, desc, active, body, schema=''):
 %s
 <script>%s</script>
 <script src="app.js?v=6"></script>
-%s<script defer src="/app/shared/ui/backToTop.js?v=1"></script><script defer src="/app/shared/ui/iosInstall.js?v=1"></script><script defer src="/app/shared/ui/visitor-key.js?v=1"></script><script defer src="/app/shared/ui/liveChatCore.js?v=5"></script><script defer src="/app/shared/ui/lcOnboard.js?v=3"></script><script defer src="/lc-init.js?v=2"></script></body></html>''' % (title, desc, ('' if fname=='index.html' else fname), title, desc, ('' if fname=='index.html' else fname), title, desc, (HEADX+schema), header(active), body, footer(), (ANNOUNCE_JS + CONFIRM_JS), REF_GLOBAL_JS)
+%s<script defer src="/app/shared/ui/backToTop.js?v=1"></script><script defer src="/app/shared/ui/iosInstall.js?v=1"></script><script defer src="/app/shared/ui/visitor-key.js?v=1"></script><script defer src="/app/shared/ui/liveChatCore.js?v=5"></script><script defer src="/app/shared/ui/lcOnboard.js?v=5"></script><script defer src="/lc-init.js?v=2"></script></body></html>''' % (title, desc, ('' if fname=='index.html' else fname), title, desc, ('' if fname=='index.html' else fname), title, desc, (HEADX+schema), header(active), body, footer(), (ANNOUNCE_JS + CONFIRM_JS), REF_GLOBAL_JS)
     with open(os.path.join(OUT, fname), 'w', encoding='utf-8') as f:
         f.write(deglyph(doc))
 
@@ -2359,7 +2364,7 @@ btn.disabled=true;btn.textContent='Requesting…';
 fetch('https://""" + APP_REF + """.supabase.co/rest/v1/rpc/lc_request_call',{method:'POST',headers:{'Content-Type':'application/json','apikey':'""" + (APP_ANON or '') + """','Authorization':'Bearer """ + (APP_ANON or '') + """'},body:JSON.stringify({p_visitor_key:visitorKey,p_name:name,p_phone:phone,p_role:role,p_topic:document.getElementById('cwTopic').value.trim()||null,p_when:when})})
 .then(function(r){return r.json();}).then(function(d){
 if(d&&d.error){msg.textContent=d.error;msg.style.color='#dc2626';btn.disabled=false;btn.textContent='📞 Call me';return;}
-btn.textContent='✅ Done!';msg.style.color='#16a34a';msg.textContent=d&&d.scheduled?'Scheduled! Riley, our AI assistant, will call you at your picked time.':'Riley, our AI assistant, is calling you right now — your phone should ring in ~30 seconds!';
+btn.textContent='✅ Done!';msg.style.color='#16a34a';if(window.lbGa)window.lbGa('generate_lead',{form:'call_request'});msg.textContent=d&&d.scheduled?'Scheduled! Riley, our AI assistant, will call you at your picked time.':'Riley, our AI assistant, is calling you right now — your phone should ring in ~30 seconds!';
 }).catch(function(){msg.textContent='Something went wrong — call us directly or use live chat.';msg.style.color='#dc2626';btn.disabled=false;btn.textContent='📞 Call me';});
 });})();</script>"""
 )
@@ -10093,7 +10098,7 @@ document.getElementById('lbform').addEventListener('submit',function(e){e.preven
 var raw={};(def.fields||[]).forEach(function(fl){var el=document.getElementById('fld_'+fl.key);raw[fl.key]=el?(fl.type==='checkbox'?(el.checked?'yes':'no'):el.value):'';});
 var u=new URLSearchParams(location.search);
 var payload={form_key:def.form_key,name:raw.name||raw.full_name||null,email:raw.email||null,phone:raw.phone||null,company:raw.company||null,message:raw.message||raw.notes||null,raw:raw,source_page:'/forms/?f='+def.form_key,referrer:document.referrer||null,utm_source:u.get('utm_source'),utm_medium:u.get('utm_medium'),utm_campaign:u.get('utm_campaign')};
-post('submit_web_form',{p:payload}).then(function(r){if(r.ok){host.innerHTML='<div class="lbf-msg"><h2>✓ Thank you</h2><p>'+esc(def.thank_you||'We received your submission and will be in touch.')+'</p></div>';if(def.redirect_url)setTimeout(function(){location.href=def.redirect_url;},1600);}else{alert('Submission failed. Please try again.');}}).catch(function(){alert('Submission failed.');});
+post('submit_web_form',{p:payload}).then(function(r){if(r.ok){if(window.lbGa)window.lbGa('generate_lead',{form:def.form_key});host.innerHTML='<div class="lbf-msg"><h2>✓ Thank you</h2><p>'+esc(def.thank_you||'We received your submission and will be in touch.')+'</p></div>';if(def.redirect_url)setTimeout(function(){location.href=def.redirect_url;},1600);}else{alert('Submission failed. Please try again.');}}).catch(function(){alert('Submission failed.');});
 });
 }).catch(function(){host.innerHTML='<div class="lbf-msg">This form is temporarily unavailable.</div>';});})();""").replace('__SB__', _BOARD_SB).replace('__KEY__', _BOARD_KEY)
 
