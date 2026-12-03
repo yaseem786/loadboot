@@ -6,7 +6,7 @@ import { nativeApplicationVersion } from 'expo-application';
 import * as ImagePicker from 'expo-image-picker';
 import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Image, Linking, Platform, Pressable, RefreshControl, ScrollView, Text, View, type NativeScrollEvent, type ScrollViewInstance, type NativeSyntheticEvent } from 'react-native';
+import { Animated, Image, Linking, Platform, Pressable, RefreshControl, ScrollView, Text, View, type NativeScrollEvent, type ScrollViewInstance, type NativeSyntheticEvent } from 'react-native';
 import Svg, { Circle, Defs, RadialGradient, Stop, Text as SvgText } from 'react-native-svg';
 
 import { Grad } from '@/components/cp';
@@ -106,8 +106,9 @@ function Page({ d, ov, go, email, meta, signOut, reload, pulling, setPulling, da
   const [cw, setCw] = useState(0);
   const [vw, setVw] = useState(0);
   const moreR = cw > 0 && cx + vw < cw - 4;
-  const moreL = cx > 4;
-  const slide = (dir: 1 | -1) => chipRow.current?.scrollTo({ x: Math.max(0, Math.min(cw - vw, cx + dir * vw * 0.7)), animated: true });
+  // the arrow is a first-look hint only: it shows each time the page opens and goes the moment the row is touched
+  const [hint, setHint] = useState(true);
+  const slideOn = () => (setHint(false), chipRow.current?.scrollTo({ x: Math.max(0, Math.min(cw - vw, cx + vw * 0.7)), animated: true }));
   useEffect(() => {
     const a1 = setTimeout(() => chipRow.current?.scrollTo({ x: 56, animated: true }), 900);
     const a2 = setTimeout(() => chipRow.current?.scrollTo({ x: 0, animated: true }), 1500);
@@ -410,21 +411,22 @@ function Page({ d, ov, go, email, meta, signOut, reload, pulling, setPulling, da
             showsHorizontalScrollIndicator={false}
             scrollEventThrottle={32}
             onScroll={(e) => setCx(e.nativeEvent.contentOffset.x)}
+            onScrollBeginDrag={() => setHint(false)}
+            onTouchStart={() => setHint(false)}
             onContentSizeChange={(wd) => setCw(wd)}
             onLayout={(e) => setVw(e.nativeEvent.layout.width)}
             contentContainerStyle={{ gap: 7, paddingVertical: 12, paddingLeft: 14, paddingRight: 48 }}>
             {CHIPS.map(([l, id]) => {
               const on = onChip === id;
               return (
-                <Pressable key={id} accessibilityRole="tab" accessibilityState={{ selected: on }} onLayout={(e) => (chipX.current[id] = e.nativeEvent.layout.x)} onPress={() => jump(id)} style={{ borderRadius: 99, paddingVertical: 8, paddingHorizontal: 13, borderWidth: 1, overflow: 'hidden', borderColor: on ? 'transparent' : dark ? 'rgba(255,255,255,0.09)' : '#EAF0F7', backgroundColor: on ? undefined : dark ? '#111C31' : '#FFFFFF', boxShadow: on && dark ? '0px 8px 20px -8px rgba(8,131,247,0.65)' : undefined }}>
+                <Pressable key={id} accessibilityRole="tab" accessibilityState={{ selected: on }} onLayout={(e) => (chipX.current[id] = e.nativeEvent.layout.x)} onPress={() => (setHint(false), jump(id))} style={{ borderRadius: 99, paddingVertical: 8, paddingHorizontal: 13, borderWidth: 1, overflow: 'hidden', borderColor: on ? 'transparent' : dark ? 'rgba(255,255,255,0.09)' : '#EAF0F7', backgroundColor: on ? undefined : dark ? '#111C31' : '#FFFFFF', boxShadow: on && dark ? '0px 8px 20px -8px rgba(8,131,247,0.65)' : undefined }}>
                   {on ? <Grad colors={dark ? ['#0883F7', '#0A6FD6'] : ['#0B1B33', '#123A5C']} angle={135} /> : null}
                   <Text style={{ fontFamily: w[700], fontSize: 12, lineHeight: 18.6, color: on ? '#FFFFFF' : dark ? '#B9C6DB' : '#51617A' }}>{l}</Text>
                 </Pressable>
               );
             })}
           </ScrollView>
-          {moreL ? <ChipEdge side="left" dark={dark} onPress={() => slide(-1)} /> : null}
-          {moreR ? <ChipEdge side="right" dark={dark} onPress={() => slide(1)} /> : null}
+          {moreR ? <ChipEdge dark={dark} arrow={hint} onPress={slideOn} /> : null}
         </View>
 
         {/* the section cards */}
@@ -634,23 +636,29 @@ function Page({ d, ov, go, email, meta, signOut, reload, pulling, setPulling, da
   );
 }
 
-/** the chip row's edge: a fade into the bar plus a small round arrow that slides the row on */
-function ChipEdge({ side, dark, onPress }: { side: 'left' | 'right'; dark: boolean; onPress: () => void }) {
+/** the chip row's right edge: a soft fade while more chips sit off screen, and — on first look only — a round arrow
+ * that fades away once the row is touched */
+function ChipEdge({ dark, arrow, onPress }: { dark: boolean; arrow: boolean; onPress: () => void }) {
   const bg = dark ? '7,11,20' : '238,243,249';
-  const r = side === 'right';
+  const [op] = useState(() => new Animated.Value(arrow ? 1 : 0));
+  useEffect(() => {
+    Animated.timing(op, { toValue: arrow ? 1 : 0, duration: 260, useNativeDriver: true }).start();
+  }, [arrow, op]);
   return (
-    <View pointerEvents="box-none" style={{ position: 'absolute', top: 0, bottom: 0, width: 70, [side]: 0, justifyContent: 'center', alignItems: r ? 'flex-end' : 'flex-start', paddingHorizontal: 8 }}>
+    <View pointerEvents="box-none" style={{ position: 'absolute', top: 0, bottom: 0, right: 0, width: 70, justifyContent: 'center', alignItems: 'flex-end', paddingHorizontal: 8 }}>
       <View pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0 }}>
-        <Grad colors={r ? [`rgba(${bg},0)`, `rgba(${bg},0.97)`] : [`rgba(${bg},0.97)`, `rgba(${bg},0)`]} stops={r ? [0, 0.55] : [0.45, 1]} angle={90} />
+        <Grad colors={[`rgba(${bg},0)`, `rgba(${bg},0.97)`]} stops={[0, 0.55]} angle={90} />
       </View>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={r ? 'More sections' : 'Previous sections'}
-        onPress={onPress}
-        hitSlop={8}
-        style={({ pressed }) => ({ width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: dark ? 'rgba(255,255,255,0.14)' : '#DCE5F0', backgroundColor: dark ? '#16243F' : '#FFFFFF', boxShadow: dark ? '0px 6px 14px -6px rgba(0,0,0,0.7)' : '0px 6px 14px -6px rgba(2,12,30,0.3)', opacity: pressed ? 0.8 : 1, transform: r ? undefined : [{ rotate: '180deg' }] })}>
-        <Glyph name="chevron" size={15} color={dark ? '#EAF1FB' : '#0B1B33'} sw={2.4} />
-      </Pressable>
+      <Animated.View pointerEvents={arrow ? 'auto' : 'none'} style={{ opacity: op, transform: [{ translateX: op.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) }] }}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="More sections"
+          onPress={onPress}
+          hitSlop={8}
+          style={({ pressed }) => ({ width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: dark ? 'rgba(255,255,255,0.14)' : '#DCE5F0', backgroundColor: dark ? '#16243F' : '#FFFFFF', boxShadow: dark ? '0px 6px 14px -6px rgba(0,0,0,0.7)' : '0px 6px 14px -6px rgba(2,12,30,0.3)', opacity: pressed ? 0.8 : 1 })}>
+          <Glyph name="chevron" size={15} color={dark ? '#EAF1FB' : '#0B1B33'} sw={2.4} />
+        </Pressable>
+      </Animated.View>
     </View>
   );
 }

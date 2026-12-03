@@ -326,7 +326,7 @@ Payments & payouts ("Payout & bank details" form, auto-pay), Support, Legal & po
   `cc_set_dispatch_prefs` + `cc_set_dispatch_terms`, `cc_pocket_save_preferences`, `cc_set_my_payment_profile`,
   `cc_carrier_request_reverify`, `cc_pocket_field_suggestion_decide`, `cc_set_my_avatar`, `pay_autopay_disable` /
   `stripe-autopay`, `cc_request_account_action`). Hero with photo upload, metric strip, sticky section chips that
-  scroll to each card and follow the scroll (edge fade + round arrows show the row slides; it peeks once on open), the dark dispatch-preferences card with dispatcher provenance and
+  scroll to each card and follow the scroll (a right-edge fade while more chips are off screen; on each open the row peeks once and a round › arrow shows on the side it slides to, fading away the moment the row is swiped or tapped), the dark dispatch-preferences card with dispatcher provenance and
   Accept / Keep mine, the ~20-field form, the "Payout & bank details" sheet (holder match + free ABA check), the
   auto-pay and danger-zone confirms, W-9 / agreement download or Sign.
   The way in: the top bar has no account button, so the drawer's top section (photo, name, rating, email, ›) opens
