@@ -739,21 +739,27 @@ function RateCard({ r }: { r: any }) {
 
 /** miniBars() — the small bar chart of recent dispatch fees */
 function MiniBars({ data, to }: { data: number[]; to: string }) {
+  const [wide, setWide] = useState(0);
   const max = Math.max(1, ...data);
   const W = 100, H = 40, gap = 1.6, n = data.length || 1, bw = (W - gap * (n - 1)) / n;
+  // Android gives an SVG no size from "100%", so the chart is drawn at its measured width (see BoxSvg).
   return (
-    <Svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" width="100%" height={70}>
-      <Defs>
-        <LinearGradient id="cpg" x1="0" y1="0" x2="0" y2="1">
-          <Stop offset="0" stopColor="#0883F7" />
-          <Stop offset="1" stopColor={to} />
-        </LinearGradient>
-      </Defs>
-      {data.map((v, i) => {
-        const hh = (v / max) * (H - 4);
-        return <Rect key={i} x={i * (bw + gap)} y={H - hh} width={bw} height={Math.max(hh, 0.8)} rx={1} fill="url(#cpg)" />;
-      })}
-    </Svg>
+    <View style={{ height: 70 }} onLayout={(e) => setWide(e.nativeEvent.layout.width)}>
+      {wide ? (
+        <Svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" width={wide} height={70}>
+          <Defs>
+            <LinearGradient id="cpg" x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor="#0883F7" />
+              <Stop offset="1" stopColor={to} />
+            </LinearGradient>
+          </Defs>
+          {data.map((v, i) => {
+            const hh = (v / max) * (H - 4);
+            return <Rect key={i} x={i * (bw + gap)} y={H - hh} width={bw} height={Math.max(hh, 0.8)} rx={1} fill="url(#cpg)" />;
+          })}
+        </Svg>
+      ) : null}
+    </View>
   );
 }
 
