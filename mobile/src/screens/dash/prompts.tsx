@@ -1,0 +1,145 @@
+// The two on-open prompts of the dashboard — a native copy of openPrompts() in
+// app/carrier/app.js (:2914): "Turn on notifications" and "Share your location".
+// Same words, same 14-day "×" memory under the same keys (lb_hide_push / lb_hide_geo;
+// localStorage → AsyncStorage). The browser's Notification / geolocation permission becomes the
+// phone's own permission (expo-notifications / expo-location).
+//
+// NOTE: the native app has no push registration yet (nothing saves a device token with
+// cc_save_push_subscription), so "Enable" asks the phone's permission only.
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Location from 'expo-location';
+import * as Notifications from 'expo-notifications';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Alert, Text, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
+
+import { CpBtn, Grad, Icon } from '@/components/cp';
+import { useCp, w } from '@/theme/cp';
+
+const HIDE_MS = 14 * 864e5;
+const hidden = async (key: string) => {
+  try {
+    return Date.now() - Number((await AsyncStorage.getItem(key)) || 0) < HIDE_MS;
+  } catch {
+    return false;
+  }
+};
+const hide = (key: string) => AsyncStorage.setItem(key, String(Date.now())).catch(() => {});
+
+// ic().pin in app.js :653 (not in the shared IC table of components/cp.tsx)
+const PIN = 'M12 21s6.5-6 6.5-10.5a6.5 6.5 0 10-13 0C5.5 15 12 21 12 21zM12 12.6a2.4 2.4 0 100-4.8 2.4 2.4 0 000 4.8';
+
+type Push = 'none' | 'ask' | 'blocked';
+
+export function Prompts() {
+  const [push, setPush] = useState<Push>('none');
+  const [geo, setGeo] = useState(false);
+  const [pushBusy, setPushBusy] = useState(false);
+  const [geoBusy, setGeoBusy] = useState(false);
+  const { dark, x } = useCp();
+  const ic = dark ? '#3b9dff' : x('link', '#0883F7');
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const pm = await Notifications.getPermissionsAsync();
+        if (pm.granted) return; // web: isPushEnabled()
+        if (await hidden('lb_hide_push')) return;
+        // web: Notification.permission === 'denied' — the phone will not show its question again
+        if (alive) setPush(pm.status === 'denied' && !pm.canAskAgain ? 'blocked' : 'ask');
+      } catch {}
+    })();
+    hidden('lb_hide_geo').then((h) => alive && !h && setGeo(true));
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const enable = async () => {
+    setPushBusy(true);
+    try {
+      const pm = await Notifications.requestPermissionsAsync();
+      if (!pm.granted) throw new Error('Notification permission was not granted.');
+      setPush('none');
+    } catch (e) {
+      Alert.alert('', (e as Error)?.message || 'Could not enable.');
+    }
+    setPushBusy(false);
+  };
+
+  const allow = async () => {
+    setGeoBusy(true);
+    try {
+      const pm = await Location.requestForegroundPermissionsAsync();
+      if (pm.granted) setGeo(false);
+    } catch {}
+    setGeoBusy(false);
+  };
+
+  if (push === 'none' && !geo) return null;
+
+  // On the web the location card is added at once and the notification card after its check
+  // answers, so location sits above notifications.
+  return (
+    <View style={{ gap: 10 }}>
+      {geo ? (
+        <Card
+          icon={
+            <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke={ic} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+              <Path d={PIN} />
+            </Svg>
+          }
+          title="Share your location"
+          text="Let dispatch see your position while a load is active. You stay in control."
+          onClose={() => {
+            hide('lb_hide_geo');
+            setGeo(false);
+          }}>
+          <CpBtn size="sm" title="Allow" disabled={geoBusy} onPress={allow} />
+        </Card>
+      ) : null}
+      {push === 'blocked' ? (
+        <Card
+          icon={<Icon name="bell" size={22} color={ic} />}
+          title="Notifications are blocked"
+          text="Turn them on in your phone Settings → Apps → LoadBoot → Notifications to get load offers and payment alerts."
+          onClose={() => {
+            hide('lb_hide_push');
+            setPush('none');
+          }}
+        />
+      ) : push === 'ask' ? (
+        <Card
+          icon={<Icon name="bell" size={22} color={ic} />}
+          title="Turn on notifications"
+          text="Get alerts for new loads, payments and dispatcher messages."
+          onClose={() => {
+            hide('lb_hide_push');
+            setPush('none');
+          }}>
+          <CpBtn size="sm" title={pushBusy ? '…' : 'Enable'} disabled={pushBusy} onPress={enable} />
+        </Card>
+      ) : null}
+    </View>
+  );
+}
+
+/** .cp-prompt — icon, two lines of text, optional button, × */
+function Card({ icon, title, text, onClose, children }: { icon: ReactNode; title: string; text: string; onClose: () => void; children?: ReactNode }) {
+  const { p, x, dark } = useCp();
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 13, borderWidth: 1, borderColor: dark ? 'rgba(59,157,255,0.25)' : '#cfe0ff', backgroundColor: dark ? 'rgba(8,131,247,0.08)' : undefined, borderRadius: 14, paddingVertical: 13, paddingHorizontal: 16, overflow: 'hidden' }}>
+      {dark ? null : <Grad colors={['#eff6ff', '#ffffff']} angle={135} />}
+      {icon}
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={{ fontFamily: w[700], fontSize: 14.4, lineHeight: 22.3, color: p.ink }}>{title}</Text>
+        <Text style={{ fontFamily: w[400], fontSize: 12.8, lineHeight: 19.84, color: p.sub }}>{text}</Text>
+      </View>
+      {children}
+      <Text accessibilityRole="button" accessibilityLabel="Close" hitSlop={10} onPress={onClose} style={{ fontSize: 20.8, lineHeight: 20.8, color: x('ink3', '#94a3b8'), paddingHorizontal: 4 }}>
+        ×
+      </Text>
+    </View>
+  );
+}
