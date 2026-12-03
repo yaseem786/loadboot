@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "388409650423",
+    "project_id": "loadboot-14e70",
+    "storage_bucket": "loadboot-14e70.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:388409650423:android:480e27630f9dc46e8177f2",
+        "android_client_info": {
+          "package_name": "com.loadboot.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAHqme0NCDac1LjyqBx80FIM3PcACtmK9Q"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:388409650423:android:159d1c3ea7b8add18177f2",
+        "android_client_info": {
+          "package_name": "com.loadboot.app.dev"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAHqme0NCDac1LjyqBx80FIM3PcACtmK9Q"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
