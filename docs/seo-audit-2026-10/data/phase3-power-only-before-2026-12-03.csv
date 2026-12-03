@@ -1,0 +1,97 @@
+section,page_or_query,week_start_or_page,clicks,impressions,position
+page_weekly,power-only-freight-rates,2026-10-07,0,15,2.5
+page_weekly,power-only-freight-rates,2026-10-14,0,7,2.3
+page_weekly,power-only-freight-rates,2026-10-21,0,6,2.2
+page_weekly,power-only-freight-rates,2026-10-28,0,5,3.2
+page_weekly,power-only-freight-rates,2026-11-04,0,5,3.2
+page_weekly,power-only-freight-rates,2026-11-11,0,4,5.0
+page_weekly,power-only-freight-rates,2026-11-18,3,90,2.8
+page_weekly,power-only-freight-rates,2026-11-25,6,293,4.2
+page_weekly,market-rates,2026-10-07,7,1393,12.0
+page_weekly,market-rates,2026-10-14,8,1210,13.7
+page_weekly,market-rates,2026-10-21,7,1294,11.3
+page_weekly,market-rates,2026-10-28,6,1024,8.7
+page_weekly,market-rates,2026-11-04,9,865,9.4
+page_weekly,market-rates,2026-11-11,6,1168,10.7
+page_weekly,market-rates,2026-11-18,6,936,9.5
+page_weekly,market-rates,2026-11-25,6,1009,16.7
+page_weekly,dry-van-freight-rates,2026-10-07,3,506,9.6
+page_weekly,dry-van-freight-rates,2026-10-14,3,675,8.1
+page_weekly,dry-van-freight-rates,2026-10-21,8,895,7.7
+page_weekly,dry-van-freight-rates,2026-10-28,15,1283,4.9
+page_weekly,dry-van-freight-rates,2026-11-04,13,856,6.3
+page_weekly,dry-van-freight-rates,2026-11-11,10,1548,5.6
+page_weekly,dry-van-freight-rates,2026-11-18,15,865,5.9
+page_weekly,dry-van-freight-rates,2026-11-25,10,738,9.4
+page_weekly,reefer-freight-rates,2026-10-07,0,37,14.3
+page_weekly,reefer-freight-rates,2026-10-14,3,260,7.2
+page_weekly,reefer-freight-rates,2026-10-21,8,535,7.9
+page_weekly,reefer-freight-rates,2026-10-28,6,554,5.2
+page_weekly,reefer-freight-rates,2026-11-04,14,632,6.4
+page_weekly,reefer-freight-rates,2026-11-11,12,742,6.2
+page_weekly,reefer-freight-rates,2026-11-18,8,771,4.6
+page_weekly,reefer-freight-rates,2026-11-25,13,690,6.9
+page_weekly,step-deck-freight-rates,2026-10-07,8,128,5.7
+page_weekly,step-deck-freight-rates,2026-10-14,1,171,5.3
+page_weekly,step-deck-freight-rates,2026-10-21,3,179,3.6
+page_weekly,step-deck-freight-rates,2026-10-28,3,221,3.7
+page_weekly,step-deck-freight-rates,2026-11-04,9,180,3.5
+page_weekly,step-deck-freight-rates,2026-11-11,5,290,3.6
+page_weekly,step-deck-freight-rates,2026-11-18,5,316,3.6
+page_weekly,step-deck-freight-rates,2026-11-25,5,292,4.8
+page_weekly,power-only-dispatch,2026-10-07,0,19,23.1
+page_weekly,power-only-dispatch,2026-10-14,0,27,30.1
+page_weekly,power-only-dispatch,2026-10-21,1,23,39.2
+page_weekly,power-only-dispatch,2026-10-28,2,40,17.1
+page_weekly,power-only-dispatch,2026-11-04,1,37,45.3
+page_weekly,power-only-dispatch,2026-11-11,0,39,45.5
+page_weekly,power-only-dispatch,2026-11-18,0,36,69.6
+page_weekly,power-only-dispatch,2026-11-25,0,38,44.7
+query_28d,power only dispatch services,power-only-dispatch.html,0,50,73.8
+query_28d,power only trucking rates,market-rates.html,0,29,19.3
+query_28d,power only trucking rates,power-only-freight-rates.html,0,24,11.4
+query_28d,power only dispatcher,power-only-dispatch.html,0,13,41.8
+query_28d,power only dispatch service,power-only-dispatch.html,0,8,76
+query_28d,power only dispatch,power-only-dispatch.html,0,4,76.8
+query_28d,power only dispatch in usa,power-only-dispatch.html,0,4,66.5
+query_28d,power only rates,power-only-freight-rates.html,0,4,5.2
+query_28d,power only trucking rates,power-only-rates-week-30-2026.html,0,4,4.5
+query_28d,power only units dispatch services,power-only-dispatch.html,0,4,69.8
+query_28d,power only,market-rates.html,0,3,2.3
+query_28d,power only,power-only-freight-rates.html,0,2,1
+query_28d,power only loads pay,power-only-freight-rates.html,0,2,9.5
+query_28d,power only,power-only-rates-week-30-2026.html,0,1,2
+query_28d,power only brokers,power-only-freight-rates.html,0,1,40
+query_28d,power only loads,power-only-dispatch.html,0,1,28
+query_28d,power only rates,power-only-rates-week-30-2026.html,0,1,83
+query_28d,power only truck price in usa,power-only-freight-rates.html,0,1,1
+query_28d,power only trucking rates,power-only-rates-week-38-2026.html,0,1,1
+query_90d,power only dispatch services,power-only-dispatch.html,0,84,73.8
+query_90d,power only trucking rates,market-rates.html,0,82,22.7
+query_90d,power only dispatcher,power-only-dispatch.html,0,61,26.6
+query_90d,power only trucking rates,power-only-freight-rates.html,0,42,19.3
+query_90d,power only dispatch service,power-only-dispatch.html,0,29,71.1
+query_90d,power only dispatch in usa,power-only-dispatch.html,0,18,45.2
+query_90d,power only rates per mile,power-only-freight-rates.html,0,18,5.8
+query_90d,power only dispatch,power-only-dispatch.html,0,15,77.2
+query_90d,power only rates per mile,power-only-rates-week-30-2026.html,0,15,5.3
+query_90d,power only units dispatch services,power-only-dispatch.html,0,12,74.2
+query_90d,power only rates,power-only-freight-rates.html,0,6,8.3
+query_90d,power only truck price in usa,power-only-freight-rates.html,0,6,4.5
+query_90d,power only trucking rates,power-only-rates-week-30-2026.html,0,5,6.8
+query_90d,power only,market-rates.html,0,4,2.2
+query_90d,power only,power-only-freight-rates.html,0,4,2.8
+query_90d,power only trucking rates,truckload-freight-rates.html,0,3,35.3
+query_90d,power only freight rates,power-only-freight-rates.html,0,2,17
+query_90d,power only loads pay,power-only-freight-rates.html,0,2,9.5
+query_90d,power only price in usa,power-only-freight-rates.html,0,2,3
+query_90d,power only rates,power-only-rates-week-30-2026.html,0,2,46.5
+query_90d,power only rates per mile,market-rates.html,0,2,11
+query_90d,power only,power-only-rates-week-30-2026.html,0,1,2
+query_90d,power only brokers,power-only-freight-rates.html,0,1,40
+query_90d,power only freight rates,market-rates.html,0,1,54
+query_90d,power only loads,power-only-dispatch.html,0,1,28
+query_90d,power only rates,market-rates.html,0,1,53
+query_90d,power only truck loads,market-rates.html,0,1,3
+query_90d,power only truck price in usa,market-rates.html,0,1,11
+query_90d,power only trucking rates,power-only-rates-week-38-2026.html,0,1,1
