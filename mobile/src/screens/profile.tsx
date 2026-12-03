@@ -8,10 +8,10 @@
 // 🛡️ 🚦 🧰), the FMCSA tables as phone rows, the 5 BASIC tiles wrap; the truck card follows the app theme (the web
 // draws it with dark-theme colours even in light, which leaves its text white on white).
 import * as ImagePicker from 'expo-image-picker';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Image, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 
-import { Grad } from '@/components/cp';
+import { Grad, Icon } from '@/components/cp';
 import { Glyph, GlyphTile } from '@/components/glyph';
 import { FadeIn, Skel, SkelCard } from '@/components/skeleton';
 import { toast } from '@/components/toast';
@@ -391,18 +391,63 @@ function TruckCard({ eq }: { eq: NonNullable<ReturnType<typeof eqDetail>> }) {
 // ------------------------------------------------------------------ the seven FMCSA tabs (fpanel)
 function FmcsaTabs({ D }: { D: Fmcsa }) {
   const a = useAx();
-  const { x } = useCp();
+  const { p, x, dark } = useCp();
   const [cur, setCur] = useState(0);
   const link = x('link', '#3b9dff');
+  // the strip slides: where tabs sit off screen the edge fades out and a round arrow shows (the Finance tabs' pattern)
+  const strip = useRef<ComponentRef<typeof ScrollView>>(null);
+  const xs = useRef<number[]>([]);
+  const [m, setM] = useState({ x: 0, w: 0, cw: 0 });
+  const more = { l: m.x > 4, r: m.cw > 0 && m.x + m.w < m.cw - 4 };
+  const slide = (dir: 1 | -1) => strip.current?.scrollTo({ x: Math.max(0, Math.min(m.cw - m.w, m.x + dir * m.w * 0.7)), animated: true });
+  const pick = (i: number) => {
+    setCur(i);
+    strip.current?.scrollTo({ x: Math.max(0, (xs.current[i] ?? 0) - 60), animated: true });
+  };
+  const bg = a.card[1];
+  const edge = (side: 'l' | 'r') => (
+    <View pointerEvents="box-none" style={{ position: 'absolute', top: 0, bottom: 1, [side === 'l' ? 'left' : 'right']: -17, width: 64, justifyContent: 'center', alignItems: side === 'l' ? 'flex-start' : 'flex-end', paddingHorizontal: 8 }}>
+      <View pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0 }}>
+        <Grad colors={['transparent', bg, bg]} stops={[0, 0.55, 1]} angle={side === 'l' ? 270 : 90} />
+      </View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={side === 'l' ? 'Earlier tabs' : 'More tabs'}
+        hitSlop={8}
+        onPress={() => slide(side === 'l' ? -1 : 1)}
+        style={({ pressed }) => ({ width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: p.ghost, borderWidth: 1, borderColor: p.ghostLine, opacity: pressed ? 0.8 : 1, boxShadow: dark ? undefined : '0px 2px 8px rgba(15,23,42,0.12)' })}>
+        <Icon name={side === 'l' ? 'chevL' : 'chevR'} size={16} color={p.ghostInk} sw={2.2} />
+      </Pressable>
+    </View>
+  );
   return (
     <View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -17, marginTop: 4, marginBottom: 14, borderBottomWidth: 1, borderBottomColor: a.line }} contentContainerStyle={{ paddingHorizontal: 13, gap: 2 }}>
-        {PTABS.map((t, i) => (
-          <Pressable key={t} accessibilityRole="tab" accessibilityState={{ selected: i === cur }} onPress={() => setCur(i)} style={{ paddingVertical: 11, paddingHorizontal: 13, borderBottomWidth: 2, borderBottomColor: i === cur ? link : 'transparent' }}>
-            <Text style={{ fontFamily: w[700], fontSize: 13.4, color: i === cur ? link : a.rs }}>{t}</Text>
-          </Pressable>
-        ))}
-      </ScrollView>
+      <View style={{ marginTop: 4, marginBottom: 14 }}>
+        <ScrollView
+          ref={strip}
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          scrollEventThrottle={32}
+          onLayout={(e) => {
+            const w2 = e.nativeEvent.layout.width;
+            setM((o) => (o.w === w2 ? o : { ...o, w: w2 }));
+          }}
+          onContentSizeChange={(cw) => setM((o) => (o.cw === cw ? o : { ...o, cw }))}
+          onScroll={(e) => {
+            const x2 = e.nativeEvent.contentOffset.x;
+            setM((o) => (Math.abs(o.x - x2) < 2 ? o : { ...o, x: x2 }));
+          }}
+          style={{ marginHorizontal: -17, borderBottomWidth: 1, borderBottomColor: a.line }}
+          contentContainerStyle={{ paddingHorizontal: 13, gap: 2 }}>
+          {PTABS.map((t, i) => (
+            <Pressable key={t} accessibilityRole="tab" accessibilityState={{ selected: i === cur }} onLayout={(e) => (xs.current[i] = e.nativeEvent.layout.x)} onPress={() => pick(i)} style={{ paddingVertical: 11, paddingHorizontal: 13, borderBottomWidth: 2, borderBottomColor: i === cur ? link : 'transparent' }}>
+              <Text style={{ fontFamily: w[700], fontSize: 13.4, color: i === cur ? link : a.rs }}>{t}</Text>
+            </Pressable>
+          ))}
+        </ScrollView>
+        {more.l ? edge('l') : null}
+        {more.r ? edge('r') : null}
+      </View>
       <Panel D={D} cur={cur} />
     </View>
   );

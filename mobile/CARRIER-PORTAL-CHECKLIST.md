@@ -428,6 +428,7 @@ Banking / "in review"), then the 7-tab Full FMCSA profile read straight from dat
 and arithmetic; kept on the phone trimmed, so a revisit opens filled). "⬇ Download full report" is NOT on the carrier page
 on the web — it lives only in `renderFmcsaOnly` (Command Center), so it is not copied.
 Different on purpose: Account card look (navy tiles, line icons — new glyphs eye, folder), FMCSA tables as phone rows,
+the 7-tab strip slides with edge fades + round arrows (owner's ask, 3 Dec 2026 — the Finance tabs' pattern),
 the 5 BASIC tiles wrap 3+2, the truck card follows the app theme (the web paints it with dark colours in light theme too,
 so its text is white on white there).
 Checked: browser preview light + dark (`node nat.mjs prof|profn <off|on>`, web twin `steps16.mjs`, canned FMCSA rows);
