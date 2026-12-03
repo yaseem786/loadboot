@@ -67,6 +67,22 @@ export function BoxSvg({ children, style }: { children: ReactNode; style?: Style
 }
 
 /** a CSS linear-gradient(angle, from, to) painted behind its parent (parent needs overflow: hidden) */
+/**
+ * On the phone react-native-svg takes a stop's transparency only from `stopOpacity` and drops the
+ * alpha inside `stopColor`, so "rgba(52,211,153,.08) -> transparent" was drawn as solid green ->
+ * solid black (the approved card on the itel A60s). Split every colour into rgb + opacity, and let
+ * a fully transparent stop borrow its neighbour's rgb so the fade never passes through black.
+ */
+const RGBA = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*(?:,\s*([\d.]+)\s*)?\)$/;
+function stopOf(c: string, neighbour?: string): [string, number] {
+  if (c === 'transparent') c = 'rgba(0,0,0,0)';
+  const m = RGBA.exec(c);
+  if (!m) return [c, 1];
+  const a = m[4] === undefined ? 1 : Number(m[4]);
+  if (a === 0 && neighbour) return [stopOf(neighbour)[0], 0];
+  return [`rgb(${m[1]},${m[2]},${m[3]})`, a];
+}
+
 export function Grad({ colors, angle = 180, stops }: { colors: string[]; angle?: number; stops?: number[] }) {
   const id = useId().replace(/[^a-zA-Z0-9]/g, '');
   const r = (angle * Math.PI) / 180;
@@ -76,9 +92,10 @@ export function Grad({ colors, angle = 180, stops }: { colors: string[]; angle?:
     <BoxSvg style={{ zIndex: -1 }}>
       <Defs>
         <LinearGradient id={id} x1={0.5 - sx} y1={0.5 + cy} x2={0.5 + sx} y2={0.5 - cy}>
-          {colors.map((c, i) => (
-            <Stop key={i} offset={stops ? stops[i] : i / (colors.length - 1)} stopColor={c} />
-          ))}
+          {colors.map((c, i) => {
+            const [rgb, a] = stopOf(c, colors[i ? i - 1 : 1]);
+            return <Stop key={i} offset={stops ? stops[i] : i / (colors.length - 1)} stopColor={rgb} stopOpacity={a} />;
+          })}
         </LinearGradient>
       </Defs>
       <Rect width="100%" height="100%" fill={`url(#${id})`} />

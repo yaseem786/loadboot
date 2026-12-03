@@ -153,6 +153,9 @@ function Body({ d: all }: { d: Data }) {
   const [dispLoads, setDispLoads] = useState<any[]>([]);
   const [sugs, setSugs] = useState<any[]>([]);
   const [readIds, setReadIds] = useState<string[]>([]);
+  // the "approved" card is a one-glance notice: once closed with × it stays closed on this phone
+  const approvedKey = 'lb:approved:seen:' + (ov.org_id || '');
+  const [approvedSeen, setApprovedSeen] = useState<boolean | undefined>(undefined);
 
   const gapsAll: any[] = Array.isArray(d.setup_gaps) ? d.setup_gaps : [];
   const isExp = (g: any) => /^doc_expiring:/.test(String(g.key || ''));
@@ -165,6 +168,7 @@ function Body({ d: all }: { d: Data }) {
     Promise.all(gapsAll.filter(isExp).map(async (g) => [g.key, Number(await AsyncStorage.getItem('lb:dismiss:' + g.key).catch(() => 0)) || 0] as const)).then((rows) => {
       if (alive) setDismissed(Object.fromEntries(rows.map(([key, t]) => [key, t > 0 && Date.now() - t < 2 * 86400000])));
     });
+    AsyncStorage.getItem(approvedKey).then((v) => alive && setApprovedSeen(!!v), () => alive && setApprovedSeen(false));
     rpc('cc_pocket_get_profile').then((v) => alive && setProfile(v || {}), () => alive && setProfile(null));
     rpc<any>('pay_due_items', {})
       .then((r) => {
@@ -239,12 +243,15 @@ function Body({ d: all }: { d: Data }) {
       </Hero>
     );
   else if (obDone && compOk)
-    hero = (
-      <Hero border="rgba(52,211,153,0.45)" tint="rgba(52,211,153,0.08)" circle={['rgba(52,211,153,0.16)', '🎉']} glow="rgba(52,211,153,0.6)" title="Approved — booking is unlocked"
-        sub={['Your documents are verified and your account is live. Direct broker requests and the load board are open for you.']}>
-        <CpBtn title="Start booking loads →" fill={['#16A34A', '#34D399']} onPress={() => go('loads')} />
-      </Hero>
-    );
+    hero = approvedSeen === false ? (
+      <Approved
+        onGo={() => go('loads')}
+        onClose={() => {
+          AsyncStorage.setItem(approvedKey, '1').catch(() => {});
+          setApprovedSeen(true);
+        }}
+      />
+    ) : null;
   else if (compOk && obSubmitted)
     hero = (
       <Hero border="rgba(59,157,255,0.35)" circle={['rgba(59,157,255,0.14)', '🔎']} title="Documents verified ✓ — final approval in progress"
@@ -546,6 +553,36 @@ function StatTile({ label, value, icon, tone, onPress }: { label: string; value:
 }
 
 /** the one status card at the top: round badge (or the % ring), title, explanation, button(s) */
+/**
+ * "Approved — booking is unlocked". Native-only polish asked for by the owner (3 Dec 2026): a compact
+ * card with a × so the carrier can put it away after one look (the web card has no close).
+ */
+function Approved({ onGo, onClose }: { onGo: () => void; onClose: () => void }) {
+  const { p, x, dark } = useCp();
+  const ok = x('ok', '#34d399');
+  return (
+    <CpCard style={{ borderColor: 'rgba(52,211,153,0.45)', padding: 16 }}>
+      <Grad colors={[dark ? 'rgba(52,211,153,0.14)' : 'rgba(52,211,153,0.16)', 'rgba(52,211,153,0)']} angle={135} />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <View style={{ width: 44, height: 44, borderRadius: 22, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', boxShadow: '0px 8px 20px -8px rgba(22,163,74,0.7)' }}>
+          <Grad colors={['#16A34A', '#34D399']} angle={135} />
+          <Icon name="check" size={22} color="#FFFFFF" sw={2.6} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={{ fontFamily: w[800], fontSize: 10.5, letterSpacing: 1.1, color: ok }}>ACCOUNT APPROVED</Text>
+          <RowT style={{ fontSize: 16.5, lineHeight: 23 }}>Booking is unlocked</RowT>
+        </View>
+        <Pressable accessibilityRole="button" accessibilityLabel="Close" hitSlop={10} onPress={onClose}
+          style={({ pressed }) => ({ width: 30, height: 30, borderRadius: 15, alignSelf: 'flex-start', alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? 'rgba(52,211,153,0.28)' : 'rgba(52,211,153,0.14)' })}>
+          <Text style={{ fontFamily: w[700], fontSize: 18, lineHeight: 20, color: p.ink2 }}>×</Text>
+        </Pressable>
+      </View>
+      <RowS style={{ marginTop: 10 }}>Your documents are verified and your account is live. Direct broker requests and the load board are open for you.</RowS>
+      <CpBtn title="Start booking loads →" fill={['#16A34A', '#34D399']} shadow="0px 10px 22px -10px rgba(22,163,74,0.7)" onPress={onGo} style={{ marginTop: 14, alignSelf: 'stretch' }} />
+    </CpCard>
+  );
+}
+
 function Hero(props: { border: string; tint?: string; circle?: [string, string]; circleInk?: string; glow?: string; ring?: number | string; title: string; titleColor?: string; sub: string[]; children: ReactNode }) {
   const { p, x } = useCp();
   const pct = typeof props.ring === 'number' ? props.ring : 0;

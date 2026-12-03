@@ -15,7 +15,7 @@ import { Opening } from '@/components/opening';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { useTheme } from '@/theme/tokens';
 
-export const unstable_settings = { initialRouteName: 'index' };
+export const unstable_settings = { anchor: 'index' };
 
 SplashScreen.preventAutoHideAsync();
 
