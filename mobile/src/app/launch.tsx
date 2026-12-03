@@ -3,11 +3,12 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
-import { Alert, Animated, Easing, Linking, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { BoxSvg } from '@/components/cp';
+import { BootMark } from '@/components/mark';
 import { lastPortal, rememberPortal, type Portal } from '@/lib/portal';
 import { font } from '@/theme/tokens';
 
@@ -34,49 +35,6 @@ function Backdrop() {
       <Rect width={w} height={h} fill="url(#top)" />
       <Rect width={w} height={h} fill="url(#corner)" />
     </Svg>
-  );
-}
-
-// The logo mark, 54 x 58, with the two "boots" sliding in every 3.2 s like the web page.
-const MARK = { w: 54, h: 58, box: '16 14 68 72' };
-const SLIDE = -20 * (MARK.w / 68);
-
-function Boot({ d, fill, delay }: { d: string; fill: string; delay: number }) {
-  const [t] = useState(() => new Animated.Value(0));
-  useEffect(() => {
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.delay(delay),
-        Animated.timing(t, { toValue: 1, duration: 512, easing: Easing.out(Easing.ease), useNativeDriver: true }),
-        Animated.delay(2688 - delay),
-        Animated.timing(t, { toValue: 0, duration: 0, useNativeDriver: true }),
-      ]),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [t, delay]);
-  return (
-    <Animated.View
-      style={[
-        StyleSheet.absoluteFill,
-        { opacity: t, transform: [{ translateX: t.interpolate({ inputRange: [0, 1], outputRange: [SLIDE, 0] }) }] },
-      ]}>
-      <Svg width={MARK.w} height={MARK.h} viewBox={MARK.box}>
-        <Path d={d} fill={fill} />
-      </Svg>
-    </Animated.View>
-  );
-}
-
-function Mark() {
-  return (
-    <View style={{ width: MARK.w, height: MARK.h }} accessibilityRole="image" accessibilityLabel="LoadBoot">
-      <Svg width={MARK.w} height={MARK.h} viewBox={MARK.box}>
-        <Path d="M16 14 H34 V68 H84 V86 H16 Z" fill="#FFFFFF" />
-      </Svg>
-      <Boot d="M34 14 H58 Q76 14 76 24 Q76 34 58 34 H34 Z" fill="#F97316" delay={0} />
-      <Boot d="M34 40 H64 Q84 40 84 51 Q84 62 64 62 H34 Z" fill="#FFFFFF" delay={180} />
-    </View>
   );
 }
 
@@ -172,7 +130,7 @@ export default function Launch() {
           }}>
           <View style={{ width: '100%', maxWidth: 430 }}>
             <View style={s.lockup}>
-              <Mark />
+              <BootMark height={58} width={54} />
               <Image source={require('@/assets/images/logo-text-dark.png')} style={{ height: 32, width: 136 }} contentFit="contain" accessibilityLabel="LoadBoot" />
             </View>
             <Text style={s.tag}>THE OPERATING SYSTEM FOR TRUCKING</Text>
