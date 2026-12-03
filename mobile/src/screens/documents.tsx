@@ -24,6 +24,8 @@ import { Muted } from '@/components/cpk';
 import { useDocGates } from '@/components/doc-gates';
 import { toast } from '@/components/toast';
 import { rpc, useCarrier } from '@/lib/carrier';
+import { hydrate, keepLocal, peekLocal } from '@/lib/rcache';
+import { FadeIn, Skel, SkelCard } from '@/components/skeleton';
 import {
   confirmAsk, DOC_CHOICES, DOC_GUIDE, DOC_TRUST_ALWAYS, docFmt, docLabel, docTrust, extOf, fdate, fmcsaScreen, fmcsaVerify, kb, listDocuments, optionalHelp, pickDoc,
   PRIVACY_DOCS_URL, reqDocType, reqTone, saveDocument, snapDoc, TONE_ORDER, uploadDocument, type Doc, type Picked, type Req,
@@ -381,7 +383,7 @@ function FmcsaSheet({ onClose, onUpload }: { onClose: () => void; onUpload: () =
 export default function Documents() {
   const { p } = useCp();
   const { ov } = useCarrier();
-  const [data, setData] = useState<Data | null>(null);
+  const [data, setData] = useState<Data | null>(() => peekLocal<Data>('documents') ?? null);
   const [round, setRound] = useState(0);
   const [pulling, setPulling] = useState(false);
   const [open, setOpen] = useState<Open>(null);
@@ -389,6 +391,7 @@ export default function Documents() {
 
   useEffect(() => {
     let on = true;
+    hydrate().then(() => on && setData((cur) => cur ?? peekLocal<Data>('documents') ?? null));
     (async () => {
       let c: any;
       try {
@@ -413,7 +416,9 @@ export default function Documents() {
         reqs.push({ name: 'Factoring NOA (Notice of Assignment) — ' + (pp.factoring_company || 'your factor'), doc_type: 'noa', mandatory: true, status: nd ? (nd.status === 'approved' ? 'valid' : nd.status === 'rejected' ? 'rejected' : 'pending') : 'missing' });
       }
       if (on) {
-        setData({ reqs, att, ok: !!(c && c.mandatory_ok), docs, pp, carrier: (c && c.carrier) || '' });
+        const d: Data = { reqs, att, ok: !!(c && c.mandatory_ok), docs, pp, carrier: (c && c.carrier) || '' };
+        keepLocal('documents', d);
+        setData(d);
         setPulling(false);
       }
     })();
@@ -423,7 +428,14 @@ export default function Documents() {
   }, [round]);
 
   const refresh = <RefreshControl refreshing={pulling} onRefresh={() => (setPulling(true), reload())} />;
-  if (!data) return <View style={{ flex: 1, backgroundColor: p.bg }} />;
+  if (!data)
+    return (
+      <View style={{ flex: 1, backgroundColor: p.bg, padding: 14, gap: 14 }}>
+        <SkelCard lines={1} tall={44} />
+        <SkelCard lines={5} />
+        <SkelCard lines={2} />
+      </View>
+    );
 
   const latest = (t: string) => data.docs.find((d) => d.type === t) || null; // the list is newest-first
   const needAttention = data.att;
@@ -456,6 +468,7 @@ export default function Documents() {
 
   return (
     <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 28, gap: 14 }} keyboardShouldPersistTaps="handled" refreshControl={refresh}>
+      <FadeIn style={{ gap: 14 }}>
       {data.pp && data.pp.factoring_noa && !latest('noa') ? (
         <View style={{ borderRadius: 18, padding: 18, borderWidth: 1.5, borderColor: 'rgba(139,92,246,0.5)', backgroundColor: 'rgba(139,92,246,0.08)' }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
@@ -496,6 +509,7 @@ export default function Documents() {
       <ExtraUpload key={'x' + round} docs={data.docs} carrier={ov.carrier || data.carrier} reload={reload} />
 
       <MyUploads key={'u' + round} />
+      </FadeIn>
 
       {open && open.k === 'upload' ? <UploadSheet r={open.r} carrier={ov.carrier || data.carrier} onClose={() => setOpen(null)} onDone={reload} /> : null}
       {open && open.k === 'fmcsa' ? <FmcsaSheet onClose={() => setOpen(null)} onUpload={() => setOpen({ k: 'upload', r: open.r })} /> : null}
@@ -662,7 +676,10 @@ function MyUploads() {
       </Pressable>
       {show ? (
         docs === null ? (
-          <Muted>Loading…</Muted>
+          <View style={{ gap: 9 }}>
+            <Skel h={11} w="92%" r={5} />
+            <Skel h={11} w="70%" r={5} />
+          </View>
         ) : docs === 'err' ? (
           <Muted>Could not load.</Muted>
         ) : docs.length ? (

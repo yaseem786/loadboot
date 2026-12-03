@@ -349,8 +349,11 @@ Payments & payouts ("Payout & bank details" form, auto-pay), Support, Legal & po
   Smooth loading (owner request, 3 Dec 2026): `src/lib/rcache.ts` keeps every read's last answer (memory + the
   phone, per signed-in user, wiped on sign-out) and `components/skeleton.tsx` gives placeholder cards + one FadeIn.
   Done on Dashboard (all 11 card reads fetched together, the page revealed in one piece; revisits and cold starts draw
-  at once and refresh quietly) and Account. Still to do the same way: Today, Loads, Trips, Fleet, Finance, Documents
-  and the boot spinner before the dashboard.
+  at once and refresh quietly), Account, Today, Load Board, My Loads, Fleet (9 card reads warmed together), Finance
+  (invoices + Earnings 30d + payment profile; the cards' "Loading…" lines are placeholder lines now) and Documents
+  (its shaped page kept via `keepLocal`). Checked with `SLOW=1 node tools/compare/nat.mjs tabs on`: first visit =
+  placeholders then the whole page, revisit = filled in 150 ms. Still open: the boot spinner before the dashboard
+  (carrier context), and the smaller cards inside Settings/Health/Dispatcher when those tabs are built.
   Metric strip: four equal tiles, one-line value + label ("Rating", "Week net", money shortened to $12.4k).
   Every bottom sheet (`cpx` Sheet): the dim area and the sheet are siblings now, so the sheet scrolls wherever the
   finger lands; it slides up with a grab handle.

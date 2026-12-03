@@ -9,7 +9,9 @@ import Svg, { Path } from 'react-native-svg';
 
 import { CardHead, CpBtn, CpCard, Grad, RowS, RowT } from '@/components/cp';
 import { tourRefFor } from '@/components/tour';
-import { rpc, useCarrier } from '@/lib/carrier';
+import { useCarrier } from '@/lib/carrier';
+import { hydrate, peekRpc, rpcCached } from '@/lib/rcache';
+import { FadeIn, SkelCard } from '@/components/skeleton';
 import { useCp, w } from '@/theme/cp';
 
 /** the fields of cc_my_driver_context() this page reads (DriverCtx in lib/carrier.tsx does not list them all yet) */
@@ -39,12 +41,11 @@ const PIN = 'M12 21s6.5-6 6.5-10.5a6.5 6.5 0 10-13 0C5.5 15 12 21 12 21zM12 12.6
 let cache: TodayTrip[] | null = null; // the last answer, so coming back to the tab draws at once
 
 // pocketTrips(20); a failed call draws the page with no trips, like the web (:134)
-const fetchTrips = () => rpc<TodayTrip[]>('cc_pocket_trips', { p_limit: 20 }).then((r) => r || [], () => [] as TodayTrip[]);
+const fetchTrips = () => rpcCached<TodayTrip[]>('cc_pocket_trips', { p_limit: 20 }).then((r) => r || [], () => [] as TodayTrip[]);
 
 export default function Today() {
-  const { p } = useCp();
   const { refreshUnread } = useCarrier();
-  const [trips, setTrips] = useState<TodayTrip[] | null>(cache);
+  const [trips, setTrips] = useState<TodayTrip[] | null>(() => cache ?? peekRpc<TodayTrip[]>('cc_pocket_trips', { p_limit: 20 }) ?? null);
   const [pulling, setPulling] = useState(false);
 
   const load = useCallback(async () => {
@@ -54,10 +55,14 @@ export default function Today() {
   }, []);
   useEffect(() => {
     let alive = true;
-    fetchTrips().then((t) => {
+    (async () => {
+      await hydrate();
+      const kept = peekRpc<TodayTrip[]>('cc_pocket_trips', { p_limit: 20 });
+      if (kept && alive) setTrips((cur) => cur ?? kept);
+      const t = await fetchTrips();
       cache = t;
       if (alive) setTrips(t);
-    });
+    })();
     return () => {
       alive = false;
     };
@@ -81,12 +86,15 @@ export default function Today() {
         />
       }>
       {trips ? (
-        <Body trips={trips} />
+        <FadeIn>
+          <Body trips={trips} />
+        </FadeIn>
       ) : (
         <View style={{ gap: 14 }}>
-          {[56, 150, 130, 120].map((h, i) => (
-            <View key={i} style={{ height: h, borderRadius: 18, backgroundColor: p.line, opacity: 0.7 }} />
-          ))}
+          <SkelCard lines={0} />
+          <SkelCard lines={2} tall={70} />
+          <SkelCard lines={2} tall={50} />
+          <SkelCard lines={2} />
         </View>
       )}
     </ScrollView>

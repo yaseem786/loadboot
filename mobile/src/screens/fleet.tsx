@@ -13,6 +13,8 @@ import { CardHead, CpBtn, CpCard, Icon, money, Pill, RowS, RowT } from '@/compon
 import { Field, Row as CpRow, Select, Sheet } from '@/components/cpx';
 import { alertToast, toast } from '@/components/toast';
 import { rpc, useCarrier } from '@/lib/carrier';
+import { hydrate, peekRpc, rpcCached, warm } from '@/lib/rcache';
+import { FadeIn, SkelCard } from '@/components/skeleton';
 import { onFleetSaved, openDriverForm, openTruckForm } from '@/lib/fleet-forms';
 import { ask, DriverAccess } from '@/screens/fleet/access';
 import { EldCard } from '@/screens/fleet/eld';
@@ -53,10 +55,13 @@ function Item({ children }: { children: ReactNode }) {
 function FleetPlan() {
   const { p, x } = useCp();
   const { go } = useCarrier();
-  const [st, setSt] = useState<{ d?: Row; err?: string }>({});
+  const [st, setSt] = useState<{ d?: Row; err?: string }>(() => {
+    const v = peekRpc<Row>('carrier_fleet_plan', {});
+    return v === undefined ? {} : { d: v || {} };
+  });
   useEffect(() => {
     let on = true;
-    rpc<Row>('carrier_fleet_plan', {}).then((d) => on && setSt({ d: d || {} }), (e) => on && setSt({ err: errOf(e, 'Could not build the plan.') }));
+    rpcCached<Row>('carrier_fleet_plan', {}).then((d) => on && setSt({ d: d || {} }), (e) => on && setSt({ err: errOf(e, 'Could not build the plan.') }));
     return () => {
       on = false;
     };
@@ -167,10 +172,13 @@ function IconHead({ icon, title, sub }: { icon: string; title: string; sub?: str
 
 function Optimization() {
   const { p, x } = useCp();
-  const [st, setSt] = useState<{ d?: Row; gone?: boolean }>({});
+  const [st, setSt] = useState<{ d?: Row; gone?: boolean }>(() => {
+    const v = peekRpc<Row>('carrier_fleet_optimization', { p_days: 90 });
+    return v === undefined ? {} : { d: v || {} };
+  });
   useEffect(() => {
     let on = true;
-    rpc<Row>('carrier_fleet_optimization', { p_days: 90 }).then((d) => on && setSt({ d: d || {} }), () => on && setSt({ gone: true }));
+    rpcCached<Row>('carrier_fleet_optimization', { p_days: 90 }).then((d) => on && setSt({ d: d || {} }), () => on && setSt({ gone: true }));
     return () => {
       on = false;
     };
@@ -219,14 +227,14 @@ function Optimization() {
 // ---------------------------------------------------------------- alerts (:7144)
 
 function Alerts({ trucks }: { trucks: Row[] }) {
-  const [ck, setCk] = useState<Row | null>(null);
-  const [mt, setMt] = useState<Row[]>([]);
-  const [alerts, setAlerts] = useState<Row[]>([]);
+  const [ck, setCk] = useState<Row | null>(() => peekRpc<Row>('cc_fleet_fmcsa_check') ?? null);
+  const [mt, setMt] = useState<Row[]>(() => peekRpc<Row[]>('cc_fleet_maintenance') || []);
+  const [alerts, setAlerts] = useState<Row[]>(() => peekRpc<Row[]>('cc_pocket_fleet_alerts') || []);
   useEffect(() => {
     let on = true;
-    rpc<Row>('cc_fleet_fmcsa_check').then((v) => on && setCk(v), () => {});
-    rpc<Row[]>('cc_fleet_maintenance').then((v) => on && setMt(v || []), () => {});
-    rpc<Row[]>('cc_pocket_fleet_alerts').then((v) => on && setAlerts(v || []), () => {});
+    rpcCached<Row>('cc_fleet_fmcsa_check').then((v) => on && setCk(v), () => {});
+    rpcCached<Row[]>('cc_fleet_maintenance').then((v) => on && setMt(v || []), () => {});
+    rpcCached<Row[]>('cc_pocket_fleet_alerts').then((v) => on && setAlerts(v || []), () => {});
     return () => {
       on = false;
     };
@@ -267,11 +275,14 @@ function Alerts({ trucks }: { trucks: Row[] }) {
 const SERVICES = ['Hazmat', 'Team drivers', 'Liftgate', 'Tarping', 'TWIC', 'Drop and hook', 'Expedited', 'White glove', 'Multi-stop', 'Pallet jack'];
 
 function Services() {
-  const [cur, setCur] = useState<string[] | null>(null);
+  const [cur, setCur] = useState<string[] | null>(() => {
+    const v = peekRpc<Row>('cc_my_services');
+    return v === undefined ? null : (v && v.services) || [];
+  });
   const [msg, setMsg] = useState('');
   useEffect(() => {
     let on = true;
-    soft(rpc<Row>('cc_my_services'), {}).then((v) => on && setCur((v && v.services) || []));
+    soft(rpcCached<Row>('cc_my_services'), {}).then((v) => on && setCur((v && v.services) || []));
     return () => {
       on = false;
     };
@@ -359,10 +370,10 @@ function ServiceForm({ trucks, onClose, onSaved }: { trucks: Row[]; onClose: () 
 }
 
 function ServiceLog({ trucks }: { trucks: Row[] }) {
-  const [recs, setRecs] = useState<Row[] | null>(null);
+  const [recs, setRecs] = useState<Row[] | null>(() => peekRpc<Row[]>('cc_fleet_service_list', { p_truck: null, p_limit: 100 }) ?? null);
   const [form, setForm] = useState(false);
   const load = useCallback(() => {
-    soft(rpc<Row[]>('cc_fleet_service_list', { p_truck: null, p_limit: 100 }), []).then(setRecs);
+    soft(rpcCached<Row[]>('cc_fleet_service_list', { p_truck: null, p_limit: 100 }), []).then(setRecs);
   }, []);
   useEffect(() => {
     queueMicrotask(load);
@@ -418,20 +429,26 @@ function LoadingChip({ prof }: { prof: Row }) {
   );
 }
 
+function profilesOf(rows: Row[] | null | undefined) {
+  const o: Record<string, Row> = {};
+  (rows || []).forEach((r) => {
+    if (r && r.id) o[r.id] = r.profile;
+  });
+  return o;
+}
+
 function Trucks({ trucks, drivers }: { trucks: Row[]; drivers: Row[] }) {
   const { p } = useCp();
-  const [profiles, setProfiles] = useState<Record<string, Row>>({});
-  const [map, setMap] = useState<Record<string, string>>({});
+  const [profiles, setProfiles] = useState<Record<string, Row>>(() => profilesOf(peekRpc<Row[]>('cc_truck_loading_profiles')));
+  const [map, setMap] = useState<Record<string, string>>(() => peekRpc<Record<string, string>>('cc_pocket_truck_drivers') || {});
   const [saving, setSaving] = useState('');
   useEffect(() => {
     let on = true;
-    rpc<Row[]>('cc_truck_loading_profiles').then((rows) => {
+    rpcCached<Row[]>('cc_truck_loading_profiles').then((rows) => {
       if (!on) return;
-      const o: Record<string, Row> = {};
-      (rows || []).forEach((r) => { if (r && r.id) o[r.id] = r.profile; });
-      setProfiles(o);
+      setProfiles(profilesOf(rows));
     }, () => {});
-    rpc<Record<string, string>>('cc_pocket_truck_drivers').then((v) => on && setMap(v || {}), () => {});
+    rpcCached<Record<string, string>>('cc_pocket_truck_drivers').then((v) => on && setMap(v || {}), () => {});
     return () => {
       on = false;
     };
@@ -499,10 +516,26 @@ function Trucks({ trucks, drivers }: { trucks: Row[]; drivers: Row[] }) {
 
 // ---------------------------------------------------------------- the page
 
+// every read the Fleet page's cards make — fetched together on the first visit so the page arrives whole
+const FLEET_CARD_READS: [string, Record<string, unknown>?][] = [
+  ['carrier_fleet_plan', {}], ['carrier_fleet_optimization', { p_days: 90 }], ['cc_fleet_fmcsa_check'], ['cc_fleet_maintenance'], ['cc_pocket_fleet_alerts'],
+  ['cc_my_services'], ['cc_fleet_service_list', { p_truck: null, p_limit: 100 }], ['cc_truck_loading_profiles'], ['cc_pocket_truck_drivers'],
+];
+function shapeFleet(drivers: Row[] | null, trucks: Row[] | null, sd: Record<string, boolean> | null) {
+  const tr = (trucks || []).map((r) => (r && sd && sd[r.id] !== undefined ? { ...r, has_side_door: sd[r.id] } : r));
+  return { drivers: drivers || [], trucks: tr };
+}
+/** the page from the kept answers (lib/rcache); null until drivers and trucks have one */
+function keptFleet() {
+  const d = peekRpc<Row[]>('cc_pocket_drivers'), t = peekRpc<Row[]>('cc_pocket_trucks');
+  if (d === undefined || t === undefined) return null;
+  return shapeFleet(d, t, peekRpc<Record<string, boolean>>('cc_pocket_truck_side_doors') ?? null);
+}
+
 export default function Fleet() {
   const { p } = useCp();
   const { ov } = useCarrier();
-  const [data, setData] = useState<{ drivers: Row[]; trucks: Row[] } | null>(null);
+  const [data, setData] = useState<{ drivers: Row[]; trucks: Row[] } | null>(() => keptFleet());
   const [failed, setFailed] = useState('');
   const [pulling, setPulling] = useState(false);
   const [round, setRound] = useState(0);
@@ -511,18 +544,23 @@ export default function Fleet() {
 
   const load = useCallback(async () => {
     try {
-      const [drivers, trucks] = await Promise.all([rpc<Row[]>('cc_pocket_drivers'), rpc<Row[]>('cc_pocket_trucks')]);
+      // the cards' reads go out with the main ones; the first reveal waits for them (at most 2.5 s) so it lands whole
+      const first = !keptFleet();
+      const [[drivers, trucks]] = await Promise.all([
+        Promise.all([rpcCached<Row[]>('cc_pocket_drivers'), rpcCached<Row[]>('cc_pocket_trucks')]),
+        first ? Promise.race([warm(FLEET_CARD_READS), new Promise((r) => setTimeout(r, 2500))]) : null,
+      ]);
       // has_side_door comes from its own small call and is merged in (bl_fleet_0511)
-      const sd = await rpc<Record<string, boolean>>('cc_pocket_truck_side_doors').catch(() => null);
-      const tr = (trucks || []).map((r) => (r && sd && sd[r.id] !== undefined ? { ...r, has_side_door: sd[r.id] } : r));
+      const sd = await rpcCached<Record<string, boolean>>('cc_pocket_truck_side_doors').catch(() => null);
       if (!alive.current) return;
       setFailed('');
-      setData({ drivers: drivers || [], trucks: tr });
+      setData(shapeFleet(drivers, trucks, sd));
     } catch (e) {
       if (alive.current) setFailed(errOf(e, 'Failed to load.'));
     }
   }, []);
   useEffect(() => {
+    hydrate().then(() => alive.current && setData((cur) => cur ?? keptFleet()));
     queueMicrotask(load);
   }, [load]);
   useEffect(() => onFleetSaved(load), [load]);
@@ -542,11 +580,19 @@ export default function Fleet() {
         </CpCard>
       </ScrollView>
     );
-  if (!data) return <View style={{ flex: 1, backgroundColor: p.bg }} />;
+  if (!data)
+    return (
+      <View style={{ flex: 1, backgroundColor: p.bg, padding: 14, gap: 14 }}>
+        <SkelCard lines={2} />
+        <SkelCard lines={2} tall={70} />
+        <SkelCard lines={3} />
+      </View>
+    );
   const { drivers, trucks } = data;
   const n = Math.max(trucks.length, 1);
   return (
     <ScrollView key={round} contentContainerStyle={{ padding: 14, paddingBottom: 28, gap: 14 }} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={pulling} onRefresh={pull} />}>
+      <FadeIn style={{ gap: 14 }}>
       <Alerts trucks={trucks} />
       <FleetPlan />
       <Optimization />
@@ -571,6 +617,7 @@ export default function Fleet() {
       </CpCard>
       <Services />
       <ServiceLog trucks={trucks} />
+      </FadeIn>
     </ScrollView>
   );
 }

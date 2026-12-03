@@ -14,6 +14,8 @@ import { AvailabilityCard } from '@/screens/dash/availability';
 import { BrokerPacketSheet, DispActions, DispBadge, DispBlock, DispCountdown, dispSeen, StopsSheet } from '@/screens/loads-extra';
 import { onPosted, openPostingForm, openQuickPost } from '@/screens/post-truck';
 import { rpc, useCarrier } from '@/lib/carrier';
+import { hydrate, peekRpc, rpcCached } from '@/lib/rcache';
+import { FadeIn, SkelCard } from '@/components/skeleton';
 import {
   ageMin, ageTxt, altEq, applyFilters, dimsTxt, dispPost, expired, feas, feasChips, fillDeadhead, live, NO_FILTERS, readJson, readPos, rnd, setLivePos, sortRows, sourceBlocked,
   sourceNotice, sourceProvider, stOf, trailerFt, tripCombos, writeJson, type Filters, type Load,
@@ -32,12 +34,23 @@ type Data = {
 
 async function fetchBoard(): Promise<Data> {
   rpc('cc_scan_truck_matches').catch(() => {}); // silent background scan for new matches (:4711)
-  const [dp, cap, offersRaw, postings, pk, rows, fm, ah, gate] = await Promise.all([
-    soft(rpc('cc_get_dispatch_prefs'), null), soft(rpc('cc_my_capacity'), null), soft(rpc<any[]>('cc_carrier_offers', { p_limit: 50 }), []),
-    soft(rpc<any[]>('cc_my_truck_postings'), []), soft(rpc('cc_my_onboarding_packet'), null),
-    soft(rpc<Load[]>('cc_pocket_available_loads', { p_limit: PAGE, p_offset: 0 }), []),
-    soft(rpc<any>('cc_fleet_maintenance'), undefined), soft(rpc<any>('cc_account_health', { p_org: null }), null), soft(rpc('carrier_availability_gate'), null),
-  ]);
+  const raw = await Promise.all(BOARD_READS.map(([n, a, d]) => soft(rpcCached(n, a), d)));
+  return shapeBoard(raw);
+}
+// the board's reads (name, args, what a failed read counts as) — kept by lib/rcache so the tab opens filled
+const BOARD_READS: [string, Record<string, unknown> | undefined, unknown][] = [
+  ['cc_get_dispatch_prefs', undefined, null], ['cc_my_capacity', undefined, null], ['cc_carrier_offers', { p_limit: 50 }, []], ['cc_my_truck_postings', undefined, []],
+  ['cc_my_onboarding_packet', undefined, null], ['cc_pocket_available_loads', { p_limit: PAGE, p_offset: 0 }, []], ['cc_fleet_maintenance', undefined, undefined],
+  ['cc_account_health', { p_org: null }, null], ['carrier_availability_gate', undefined, null],
+];
+/** the board from the kept answers alone; null until every read has one */
+function keptBoard(): Data | null {
+  const raw = BOARD_READS.map(([n, a]) => peekRpc(n, a));
+  if (raw.some((v, i) => v === undefined && i !== 6)) return null;
+  return shapeBoard(raw);
+}
+function shapeBoard(raw: any[]): Data {
+  const [dp, cap, offersRaw, postings, pk, rows, fm, ah, gate] = raw as [any, any, any[], any[], any, Load[], any, any, any];
   const now = Date.now();
   const offers = (offersRaw || []).filter((o) => (o.status === 'sent' || o.status === 'viewed') && (!o.expiry_at || new Date(o.expiry_at).getTime() > now));
   const haz = ((pk && pk.items) || []).filter((x: any) => /^hazmat/i.test(String(x.key || '')));
@@ -51,6 +64,11 @@ async function fetchBoard(): Promise<Data> {
     compOk: !((ah && ah.deductions) || []).some((x: any) => /mandatory compliance/i.test(x.label || '')),
   };
 }
+
+const data0Offers = () => {
+  const k = keptBoard();
+  return !!(k && k.offers.length);
+};
 
 type SheetState =
   | { k: 'detail'; id: string }
@@ -66,9 +84,9 @@ const RADII: [string, string][] = [['', 'Exact text'], ['25', 'Within 25 mi'], [
 export default function Loads() {
   const { p, x } = useCp();
   const { ov, go, refreshUnread } = useCarrier();
-  const [data, setData] = useState<Data | null>(null);
+  const [data, setData] = useState<Data | null>(() => keptBoard());
   const [gps, setGps] = useState<'wait' | 'on' | 'off'>('wait');
-  const [which, setWhich] = useState<'req' | 'av'>('av');
+  const [which, setWhich] = useState<'req' | 'av'>(() => (data0Offers() ? 'req' : 'av'));
   const [sheet, setSheet] = useState<SheetState>(null);
   const [pulling, setPulling] = useState(false);
   const [tick, bump] = useState(0);
@@ -100,6 +118,7 @@ export default function Loads() {
   }, [refreshUnread]);
 
   useEffect(() => {
+    hydrate().then(() => alive.current && setData((cur) => cur ?? keptBoard()));
     queueMicrotask(() => load());
     readJson<string[]>('lb_fav_loads', []).then((a) => alive.current && setFavs(new Set(a.map(String))));
     readJson<Partial<Filters> | null>('lb_lb_filters', null).then((s) => {
@@ -138,7 +157,10 @@ export default function Loads() {
   if (!data)
     return (
       <View style={{ flex: 1, paddingTop: 16, paddingHorizontal: 14, gap: 14 }}>
-        {[120, 94, 94, 160, 160].map((h, i) => <View key={i} style={{ height: h, borderRadius: 18, backgroundColor: p.line, opacity: 0.7 }} />)}
+        <SkelCard lines={1} tall={44} />
+        <SkelCard lines={2} />
+        <SkelCard lines={3} tall={60} />
+        <SkelCard lines={3} tall={60} />
       </View>
     );
 
@@ -227,7 +249,7 @@ export default function Loads() {
   );
 
   return (
-    <>
+    <FadeIn style={{ flex: 1 }}>
       <ScrollView
         style={{ flex: 1 }}
         keyboardShouldPersistTaps="handled"
@@ -356,7 +378,7 @@ export default function Loads() {
           </View>
         </Sheet>
       ) : null}
-    </>
+    </FadeIn>
   );
 }
 

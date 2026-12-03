@@ -12,6 +12,7 @@ import { Chip, Field, Row as CpRow, Select } from '@/components/cpx';
 import { Dashed, InlineForm, Muted, Note, Tag, XBtn } from '@/components/cpk';
 import { alertToast, toast } from '@/components/toast';
 import { rpc } from '@/lib/carrier';
+import { Skel } from '@/components/skeleton';
 import { ENV } from '@/lib/env';
 import { errOf, fuelRows, pickCsv, saveText, soft, toCsv, type CsvPick, type Row } from '@/lib/finance';
 import { supabase } from '@/lib/supabase';
@@ -213,7 +214,7 @@ export function QboCard({ reload }: { reload: () => void }) {
     return (
       <CpCard>
         <CardHead title="🟢 QuickBooks Online" sub="two-way sync" />
-        <Muted>Loading…</Muted>
+        <View style={{ gap: 9 }}><Skel h={11} w="92%" r={5} /><Skel h={11} w="70%" r={5} /><Skel h={11} w="85%" r={5} /></View>
       </CpCard>
     );
   const s = st.s;
@@ -337,7 +338,7 @@ export function TaxCenter() {
   if (!d)
     return (
       <CpCard>
-        <Muted>Loading tax centre…</Muted>
+        <View style={{ gap: 9 }}><Skel h={11} w="92%" r={5} /><Skel h={11} w="70%" r={5} /><Skel h={11} w="85%" r={5} /></View>
       </CpCard>
     );
   const PD_RATE = 80, PD_PCT = 0.8;
@@ -478,7 +479,7 @@ export function Payroll() {
     return (
       <CpCard>
         <CardHead title="Payroll" />
-        <Muted>{st.err || 'Loading…'}</Muted>
+        {st.err ? <Muted>{st.err}</Muted> : <View style={{ gap: 9 }}><Skel h={11} w="92%" r={5} /><Skel h={11} w="70%" r={5} /><Skel h={11} w="85%" r={5} /></View>}
       </CpCard>
     );
   const pr = st.d;

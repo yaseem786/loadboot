@@ -36,7 +36,8 @@ export function hydrate(): Promise<void> {
   hydrated = (async () => {
     const { data } = await supabase.auth.getSession();
     const uid = data.session?.user.id || null;
-    if (uid !== owner) mem.clear();
+    // (answers that came in before this first look belong to the user signed in now — a sign-out already wiped the last one's)
+    if (owner && uid !== owner) mem.clear();
     owner = uid;
     if (!uid) return;
     try {
@@ -90,6 +91,13 @@ export function rpcCached<T = any>(name: string, args?: Record<string, unknown>)
   inflight.set(k, p);
   return p;
 }
+
+/** keep a screen's own shaped answer (not a single RPC) with the same per-user lifetime as the RPC answers */
+export function keepLocal(key: string, v: unknown) {
+  mem.set('local:' + key, { v, at: Date.now() });
+  persistSoon();
+}
+export const peekLocal = <T = any>(key: string) => mem.get('local:' + key)?.v as T | undefined;
 
 /** fetch a screen's reads together; resolves when all have answered (errors are swallowed — each card handles its own) */
 export function warm(reads: [name: string, args?: Record<string, unknown>][]) {

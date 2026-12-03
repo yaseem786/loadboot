@@ -17,6 +17,8 @@ import { alertToast, toast } from '@/components/toast';
 import { tourRefFor } from '@/components/tour';
 import { useAuth } from '@/lib/auth';
 import { rpc, useCarrier } from '@/lib/carrier';
+import { hydrate, peekRpc, rpcCached, warm } from '@/lib/rcache';
+import { FadeIn, Skel, SkelCard } from '@/components/skeleton';
 import { dstr, errOf, openInvoicePdf, soft, takeFinanceSection, type Row } from '@/lib/finance';
 import { pickFile, type Picked } from '@/lib/my-loads';
 import { uploadDocument } from '@/lib/documents';
@@ -181,7 +183,10 @@ function Inp({ label, value, onChange, placeholder }: { label: string; value: st
 
 function Factoring({ reload }: { reload: () => void }) {
   const { p, x } = useCp();
-  const [st, setSt] = useState<{ pp?: Row | null }>({});
+  const [st, setSt] = useState<{ pp?: Row | null }>(() => {
+    const pp = peekRpc<Row>('cc_my_payment_profile');
+    return pp === undefined ? {} : { pp };
+  });
   const [f, setF] = useState<Record<string, string>>({ factoring_company: '', account_title: '', bank_name: '', account_number: '', routing_number: '', remittance_email: '', advance_pct: '', fee_pct: '', terms_days_broker: '30' });
   const [g, setG] = useState<Record<string, string>>({ account_title: '', bank_name: '', account_number: '', routing_number: '', remittance_email: '', source: '' });
   const [remitOpen, setRemitOpen] = useState(false);
@@ -191,7 +196,7 @@ function Factoring({ reload }: { reload: () => void }) {
   const [bl, setBl] = useState<{ d?: Row | null; gone?: boolean }>({});
   useEffect(() => {
     let on = true;
-    soft<Row | null>(rpc('cc_my_payment_profile'), null).then((pp) => {
+    soft<Row | null>(rpcCached('cc_my_payment_profile'), null).then((pp) => {
       if (!on) return;
       const fr: Row = (pp && pp.factor_remit) || {};
       setF((v) => ({ ...v, factoring_company: (pp && pp.factoring_company) || '' }));
@@ -214,7 +219,7 @@ function Factoring({ reload }: { reload: () => void }) {
     return (
       <CpCard>
         {head}
-        <Muted>Loading…</Muted>
+        <View style={{ gap: 9 }}><Skel h={11} w="92%" r={5} /><Skel h={11} w="70%" r={5} /></View>
       </CpCard>
     );
   const pp = st.pp;
@@ -652,9 +657,18 @@ function FeeInvoices({ rows, reload }: { rows: Row[]; reload: () => void }) {
 
 // ---------------------------------------------------------------- the page
 
+// what the Finance page shows on arrival (Earnings, 30 days, is the default section) — fetched together on the first visit
+const FIN_READS = (): [string, Record<string, unknown>?][] => [
+  ['cc_carrier_earnings', { p_from: new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10), p_to: null }],
+  ['cc_my_payment_profile'],
+];
+
 export default function Finance() {
   const { p } = useCp();
-  const [st, setSt] = useState<{ rows?: Row[]; failed?: boolean }>({});
+  const [st, setSt] = useState<{ rows?: Row[]; failed?: boolean }>(() => {
+    const rows = peekRpc<Row[]>('cc_pocket_invoices', { p_limit: 100 });
+    return rows === undefined ? {} : { rows: rows || [] };
+  });
   const [round, setRound] = useState(0);
   const [pulling, setPulling] = useState(false);
   const [sec, setSec] = useState(() => takeFinanceSection() || 'earn');
@@ -663,7 +677,16 @@ export default function Finance() {
   const reload = useCallback(() => setRound((n) => n + 1), []);
   useEffect(() => {
     let on = true;
-    rpc<Row[]>('cc_pocket_invoices', { p_limit: 100 }).then((rows) => on && (setSt({ rows: rows || [] }), setPulling(false)), () => on && (setSt({ failed: true }), setPulling(false)));
+    // the first visit waits (at most 2.5 s) for the cards on screen too, so the page lands as one piece
+    const first = peekRpc('cc_pocket_invoices', { p_limit: 100 }) === undefined;
+    hydrate().then(() => {
+      const kept = peekRpc<Row[]>('cc_pocket_invoices', { p_limit: 100 });
+      if (on && kept !== undefined) setSt((cur) => (cur.rows ? cur : { rows: kept || [] }));
+    });
+    Promise.all([rpcCached<Row[]>('cc_pocket_invoices', { p_limit: 100 }), first ? Promise.race([warm(FIN_READS()), new Promise((r) => setTimeout(r, 2500))]) : null]).then(
+      ([rows]) => on && (setSt({ rows: rows || [] }), setPulling(false)),
+      () => on && (setSt((cur) => (cur.rows ? cur : { failed: true })), setPulling(false)),
+    );
     return () => {
       on = false;
     };
@@ -678,7 +701,14 @@ export default function Finance() {
         </CpCard>
       </ScrollView>
     );
-  if (!st.rows) return <View style={{ flex: 1, backgroundColor: p.bg }} />;
+  if (!st.rows)
+    return (
+      <View style={{ flex: 1, backgroundColor: p.bg, padding: 14, gap: 14 }}>
+        <Skel h={40} r={12} />
+        <SkelCard lines={2} tall={80} />
+        <SkelCard lines={3} />
+      </View>
+    );
   const rows = st.rows;
   const jump = (s: string) => {
     setSec(s);
@@ -686,6 +716,7 @@ export default function Finance() {
   };
   return (
     <ScrollView ref={scroll} contentContainerStyle={{ padding: 14, paddingBottom: 28, gap: 14 }} keyboardShouldPersistTaps="handled" refreshControl={refresh}>
+      <FadeIn style={{ gap: 14 }}>
       <SecTabs sec={sec} onPick={setSec} />
       <BookIntro key={'bi' + round} jump={jump} />
       <View key={sec + round} ref={tourRefFor('fin-summary')} collapsable={false} onLayout={(e) => (secY.current = e.nativeEvent.layout.y)} style={{ gap: 14 }}>
@@ -721,6 +752,7 @@ export default function Finance() {
       </View>
       <Factoring key={'fc' + round} reload={reload} />
       <FeeInvoices key={'fi' + round} rows={rows} reload={reload} />
+      </FadeIn>
     </ScrollView>
   );
 }

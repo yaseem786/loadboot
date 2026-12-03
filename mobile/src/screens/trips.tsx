@@ -12,6 +12,8 @@ import { CardHead, CpBtn, CpCard, Grad, money, RowS, RowT, StatusPill } from '@/
 import { toast } from '@/components/toast';
 import { TourTarget } from '@/components/tour';
 import { rpc, useCarrier } from '@/lib/carrier';
+import { hydrate, peekRpc, rpcCached } from '@/lib/rcache';
+import { FadeIn, SkelCard } from '@/components/skeleton';
 import { ensureLive, errMsg, fmtT, hereNow, isActive, liveTrip, onLive, postLoc, stopLive, toggleLive, type Trip } from '@/lib/my-loads';
 import { clearTripIntent, onTripIntent, tripIntent, type TripIntent } from '@/lib/trip-intent';
 import { DetailSheet } from '@/screens/loads';
@@ -27,11 +29,14 @@ type Popup =
   | { k: 'detail'; id: string }
   | null;
 
+/** a dispatcher load the carrier accepted that is not a trip yet (its rate confirmation is still being approved) */
+const pendOf = (v: any[] | undefined) => (v || []).filter((b) => !b.trip_id && ['carrier_accepted', 'pending_rc', 'rc_received'].includes(String(b.status || '')));
+
 export default function Trips() {
   const { p } = useCp();
   const { go } = useCarrier();
-  const [rows, setRows] = useState<Trip[] | null>(null);
-  const [pend, setPend] = useState<any[]>([]);
+  const [rows, setRows] = useState<Trip[] | null>(() => peekRpc<Trip[]>('cc_pocket_trips', { p_limit: 80 }) ?? null);
+  const [pend, setPend] = useState<any[]>(() => pendOf(peekRpc<any[]>('carrier_my_dispatcher_bookings', { p_limit: 20 })));
   const [failed, setFailed] = useState(false);
   const [pulling, setPulling] = useState(false);
   const [popup, setPopup] = useState<Popup>(null);
@@ -41,7 +46,7 @@ export default function Trips() {
   const load = useCallback(async () => {
     let list: Trip[];
     try {
-      list = (await rpc<Trip[]>('cc_pocket_trips', { p_limit: 80 })) || [];
+      list = (await rpcCached<Trip[]>('cc_pocket_trips', { p_limit: 80 })) || [];
     } catch {
       if (alive.current) setFailed(true);
       return;
@@ -51,13 +56,18 @@ export default function Trips() {
     if (act) ensureLive(String(act.id));
     else stopLive();
     // a dispatcher load the carrier accepted is not a trip until its rate confirmation is approved (:5758)
-    const pd = await rpc<any[]>('carrier_my_dispatcher_bookings', { p_limit: 20 }).then((v) => (v || []).filter((b) => !b.trip_id && ['carrier_accepted', 'pending_rc', 'rc_received'].includes(String(b.status || ''))), () => []);
+    const pd = await rpcCached<any[]>('carrier_my_dispatcher_bookings', { p_limit: 20 }).then(pendOf, () => []);
     if (!alive.current) return;
     setFailed(false);
     setPend(pd);
     setRows(list);
   }, []);
   useEffect(() => {
+    hydrate().then(() => {
+      if (!alive.current) return;
+      setRows((cur) => cur ?? peekRpc<Trip[]>('cc_pocket_trips', { p_limit: 80 }) ?? null);
+      setPend((cur) => (cur.length ? cur : pendOf(peekRpc<any[]>('carrier_my_dispatcher_bookings', { p_limit: 20 }))));
+    });
     queueMicrotask(load);
   }, [load]);
 
@@ -100,13 +110,13 @@ export default function Trips() {
             <CpBtn size="sm" title="Retry" onPress={() => { setFailed(false); load(); }} style={{ marginTop: 8 }} />
           </CpCard>
         ) : !rows ? (
-          <CpCard style={{ gap: 12 }}>
-            {[0, 1, 2].map((i) => (
-              <View key={i} style={{ height: 74, borderRadius: 14, backgroundColor: p.line, opacity: 0.6 }} />
-            ))}
-          </CpCard>
+          <View style={{ gap: 14 }}>
+            <SkelCard lines={2} tall={60} />
+            <SkelCard lines={2} tall={60} />
+            <SkelCard lines={2} />
+          </View>
         ) : (
-          <>
+          <FadeIn style={{ gap: 14 }}>
             {pend.length ? (
               <CpCard style={{ borderColor: '#f59e0b' }}>
                 <CardHead title="⏳ Booked — waiting for approval" sub={pend.length + (pend.length === 1 ? ' load' : ' loads')} />
@@ -151,7 +161,7 @@ export default function Trips() {
               </TourTarget>
               </View>
             )}
-          </>
+          </FadeIn>
         )}
       </ScrollView>
 

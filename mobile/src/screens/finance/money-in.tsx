@@ -10,6 +10,8 @@ import { Row as CpRow } from '@/components/cpx';
 import { Muted, Note, PromptSheet, Tag, Tile } from '@/components/cpk';
 import { toast } from '@/components/toast';
 import { rpc } from '@/lib/carrier';
+import { peekRpc, rpcCached } from '@/lib/rcache';
+import { Skel } from '@/components/skeleton';
 import { dstr, errOf, saveText, signedUrl, soft, type Row } from '@/lib/finance';
 import { openPrintable } from '@/lib/my-loads';
 import { useCp, w } from '@/theme/cp';
@@ -61,7 +63,7 @@ export function PayFlight({ reload }: { reload: () => void }) {
     return (
       <CpCard>
         <IconHead icon="finance" title="Payments in flight" />
-        <Muted>{st.err || 'Loading…'}</Muted>
+        {st.err ? <Muted>{st.err}</Muted> : <View style={{ gap: 9 }}><Skel h={11} w="92%" r={5} /><Skel h={11} w="70%" r={5} /><Skel h={11} w="85%" r={5} /></View>}
       </CpCard>
     );
   const fb = st.fb, owed = st.owed || [];
@@ -285,10 +287,13 @@ export function StatusCard({ rows }: { rows: Row[] }) {
 
 export function StatementCard({ rows }: { rows: Row[] }) {
   const { p } = useCp();
-  const [st, setSt] = useState<{ s?: Row; err?: string }>({});
+  const [st, setSt] = useState<{ s?: Row; err?: string }>(() => {
+    const s = peekRpc<Row>('cc_pocket_statement');
+    return s === undefined ? {} : { s: s || {} };
+  });
   useEffect(() => {
     let on = true;
-    rpc<Row>('cc_pocket_statement').then((s) => on && setSt({ s: s || {} }), (e) => on && setSt({ err: errOf(e, 'Could not load.') }));
+    rpcCached<Row>('cc_pocket_statement').then((s) => on && setSt({ s: s || {} }), (e) => on && setSt({ err: errOf(e, 'Could not load.') }));
     return () => {
       on = false;
     };
@@ -297,7 +302,7 @@ export function StatementCard({ rows }: { rows: Row[] }) {
     return (
       <CpCard>
         <CardHead title="Account statement" />
-        <Muted>{st.err || 'Loading…'}</Muted>
+        {st.err ? <Muted>{st.err}</Muted> : <View style={{ gap: 9 }}><Skel h={11} w="92%" r={5} /><Skel h={11} w="70%" r={5} /><Skel h={11} w="85%" r={5} /></View>}
       </CpCard>
     );
   const s = st.s;

@@ -153,6 +153,17 @@ if (mode === 'auth') {
   await page.getByLabel('Menu').click(); await page.waitForTimeout(600);
   await page.getByLabel('Open your account').click(); await page.waitForTimeout(150);
   await page.screenshot({ path: out('sm-acct-back') });
+} else if (mode === 'tabs') {
+  // SLOW=1 node nat.mjs tabs on — each tab's first visit (placeholders, then the page at once) and its revisit (at once)
+  const T = ['Load Board', 'My Loads', 'Fleet', 'Finance', 'Documents'];
+  await page.waitForTimeout(6000);
+  for (const round of ['first', 'back']) for (const t of T) {
+    await page.getByLabel('Menu').click(); await page.waitForTimeout(600);
+    await page.getByText(t, { exact: true }).last().click(); await page.waitForTimeout(150);
+    await page.screenshot({ path: out('tb-' + round + '-' + t.replace(/ /g, '') + '-a') });
+    await page.waitForTimeout(round === 'first' ? 4500 : 1200);
+    await page.screenshot({ path: out('tb-' + round + '-' + t.replace(/ /g, '') + '-b') });
+  }
 } else if (mode === 'acct') {
   // Account (web twin: steps11.mjs): the page, the dispatch form open, the payout sheet, the auto-pay confirm
   const tall = async (n, h) => { await page.setViewportSize({ width: 360, height: h }); await page.waitForTimeout(1200); await page.screenshot({ path: out(n) }); await page.setViewportSize({ width: 360, height: 780 }); await page.waitForTimeout(500); };

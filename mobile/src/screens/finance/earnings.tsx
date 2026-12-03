@@ -11,6 +11,8 @@ import { Field, Select } from '@/components/cpx';
 import { Dashed, InlineForm, Muted, Tag, Tile } from '@/components/cpk';
 import { toast } from '@/components/toast';
 import { rpc } from '@/lib/carrier';
+import { peekRpc, rpcCached } from '@/lib/rcache';
+import { Skel } from '@/components/skeleton';
 import { dstr, errOf, type Row } from '@/lib/finance';
 import { useCp, w } from '@/theme/cp';
 
@@ -161,7 +163,10 @@ function TripRow({ pt, reload }: { pt: Row; reload: () => void }) {
 export function EarningsHub() {
   const { p, x } = useCp();
   const [days, setDays] = useState(30);
-  const [st, setSt] = useState<{ d?: Row; err?: string; k?: string }>({});
+  const [st, setSt] = useState<{ d?: Row; err?: string; k?: string }>(() => {
+    const d = peekRpc<Row>('cc_carrier_earnings', { p_from: new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10), p_to: null });
+    return d === undefined ? {} : { d: d || {}, k: '30:0' };
+  });
   const [model, setModel] = useState(false);
   const [round, setRound] = useState(0);
   const load = useCallback(() => setRound((n) => n + 1), []);
@@ -169,14 +174,15 @@ export function EarningsHub() {
     let on = true;
     const k = days + ':' + round;
     const from = new Date(Date.now() - days * 864e5).toISOString().slice(0, 10);
-    rpc<Row>('cc_carrier_earnings', { p_from: from, p_to: null }).then((d) => on && setSt({ d: d || {}, k }), (e) => on && setSt({ err: errOf(e, 'Could not load.'), k }));
+    rpcCached<Row>('cc_carrier_earnings', { p_from: from, p_to: null }).then((d) => on && setSt({ d: d || {}, k }), (e) => on && setSt({ err: errOf(e, 'Could not load.'), k }));
     return () => {
       on = false;
     };
   }, [days, round]);
 
   // an answer for an older range / round counts as still loading (the web blanks the card on every change)
-  const cur: { d?: Row; err?: string } = st.k === days + ':' + round ? st : {};
+  // (the kept answer for the same range stays on screen while a pull-to-refresh round fetches)
+  const cur: { d?: Row; err?: string } = st.k === days + ':' + round || (st.d && st.k && st.k.split(':')[0] === String(days) && !st.err) ? st : {};
   if (cur.err)
     return (
       <CpCard>
@@ -190,7 +196,7 @@ export function EarningsHub() {
   if (!cur.d)
     return (
       <CpCard>
-        <Muted>Loading earnings…</Muted>
+        <View style={{ gap: 9 }}><Skel h={16} w="40%" r={6} /><Skel h={60} r={12} /><Skel h={11} w="92%" r={5} /><Skel h={11} w="70%" r={5} /><Skel h={11} w="85%" r={5} /><Skel h={11} w="60%" r={5} /></View>
       </CpCard>
     );
   const t: Row = cur.d.totals || {}, trips: Row[] = cur.d.trips || [];
