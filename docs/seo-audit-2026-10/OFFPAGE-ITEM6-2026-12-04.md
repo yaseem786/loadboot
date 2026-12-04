@@ -122,14 +122,19 @@ Values come from the live site and the repo (`terms_module.py`, `about_module.py
 | Long description | LoadBoot is a US trucking platform for owner-operators and small fleets. A dedicated dispatcher finds and negotiates loads for a flat 5% of the load when LoadBoot books it. Carriers get one portal for rate confirmations, GPS pickup and delivery proof, documents and settlement statements. Detention, layover, TONU and lumper terms are published and fixed rather than renegotiated per load. Brokers post loads free to FMCSA-verified carriers, and shippers can ship direct. |
 | Categories to choose | Logistics · Freight / Trucking · Transportation software (pick the closest each site offers) |
 
-### Per site
+### Per site — what ALREADY exists (checked 4 Dec, after the owner said most were done)
 
-| Site | Status | Steps | Watch out for |
+| Site | Status | Evidence | Next |
 |---|---|---|---|
-| **Crunchbase** | Do it | Add a new organization with the values above, then claim it with a `@loadboot.com` email. | I could not read Crunchbase's help pages (403), so the exact verification steps are **unverified**. Location: enter where the company really operates, not just the registered-agent city, if the form asks for HQ. |
-| **G2** | Do it | sell.g2.com → "Create a Profile" → request form. G2 says the product is conditionally approved, its research team verifies it in about 3–5 business days, then you claim the listing (approval within 1–3 business days). Free: "You can claim your profile for free." Log in with Google, LinkedIn or the business email. | Category is G2's call. Ask for trucking dispatch / freight software. G2 lists software, so describe the carrier portal, not just the dispatch service. |
-| **Capterra** (Gartner Digital Markets; the same vendor account also covers GetApp and Software Advice, from memory, not checked) | Do it after G2 | Vendor sign-up on Capterra's "for vendors" page. | Capterra's and Gartner's pages did not load from this session (403 / DNS), so whether the basic listing is free and what it requires are **unverified**. |
-| **Google Business Profile** | **Do not create** with today's facts | — | Google's guidelines (support.google.com/business/answer/3038177): "If your business rents a physical mailing address but doesn't operate out of that location, also known as a virtual office, that location isn't eligible", and "Service-area businesses can't list a 'virtual' office unless that office is staffed during business hours." Eligibility needs a location customers can visit, or a business that travels to customers. LoadBoot serves carriers remotely from the Sheridan registered-agent address, so a profile on it would break the rules and risk suspension. Revisit only if there is a real, staffed US office. |
+| **Crunchbase** | Live since 28 Jul | `docs/seo/OFF-PAGE-PACK-2026-08-28.md`: crunchbase.com/organization/loadboot, verified 28 Aug. A web search on 4 Dec did not return it, and Crunchbase blocks automated fetches. | Owner: open it in a browser and check that the description and logo match the shared values above |
+| **Capterra / GetApp / Software Advice** | **Live** | capterra.com/p/10050953/LoadBoot, getapp.com/all-software/a/loadboot, softwareadvice.co.uk/software/558515/LoadBoot (plus capterra.in/.ca/.co.uk/.com.au and getapp.ca/.co.uk). All show **0 reviews**. | Reviews, not a new listing |
+| **AlternativeTo** | Live since 29 Jul | OFF-PAGE-PACK, verified 28 Aug | — |
+| **Trustpilot** | Live, **0 reviews** | trustpilot.com/review/loadboot.com | Reviews |
+| **G2** | **Not found** | Two web searches on 4 Dec returned no LoadBoot page on G2, and g2.com blocks automated fetches. | Owner: search "LoadBoot" on g2.com. If it is missing: sell.g2.com → Create a Profile → request form (free; G2 verifies it in about 3–5 business days, then you claim it) |
+| **SaaSHub** | Unknown since Aug | Blocks automated fetches | Owner: check in a browser |
+| **Google Business Profile** | **Do not create** with today's facts | Google's guidelines (support.google.com/business/answer/3038177): "If your business rents a physical mailing address but doesn't operate out of that location, also known as a virtual office, that location isn't eligible", and "Service-area businesses can't list a 'virtual' office unless that office is staffed during business hours." The Sheridan WY address is a registered agent's, and LoadBoot serves carriers remotely. | Revisit only if there is a real, staffed US office |
+
+**What is actually missing is reviews, not listings.** Every profile shows 0 reviews. Ask real customers (carriers who have hauled a load through LoadBoot) to leave an honest review on Capterra or Trustpilot. Never write reviews yourself, never pay for them, and never ask staff or friends. Both sites remove those, and fabricated reviews are against FTC rules.
 
 ## 4. What is NOT done here and needs another session
 
