@@ -354,7 +354,9 @@ const mode = process.argv[2] || 'auth';
 const theme = process.argv[3] || 'off';
 if (mode === 'docs') { RPC.cc_pocket_compliance = DOCS_REQS; RPC.cc_pocket_get_profile = { company: 'TRUCKING ENTERPRISE INC', legal_owner_name: 'Sam Carter' }; RPC.cc_carrier_agreement_signature = null; }
 if (mode === 'acct') Object.assign(RPC, ACCT);
-if (mode === 'drv') Object.assign(RPC, DRV);
+if (mode === 'drv' || mode === 'drvbook') Object.assign(RPC, DRV);
+// "Driver + book loads" preset (cc_my_driver_context catalog presets.book): the core 11 + the five load permissions
+if (mode === 'drvbook') RPC.cc_my_driver_context = { ...DRV.cc_my_driver_context, perms: DRV.cc_my_driver_context.perms.slice(0, 11).concat(['loads.view_board', 'loads.see_rates', 'loads.request_book', 'loads.respond_offers', 'loads.review_facility']).filter((k, i, a) => a.indexOf(k) === i) };
 if (mode === 'sett') Object.assign(RPC, SETT);
 if (mode === 'rate') Object.assign(RPC, RATE);
 if (mode === 'mkt') Object.assign(RPC, MKT);
@@ -404,7 +406,7 @@ await page.route('**/*', async (route) => {
 });
 page.on('pageerror', (e) => console.log('PAGEERR', e.message.slice(0, 200)));
 await page.addInitScript(({ key, session, mode, theme }) => {
-  try { localStorage.setItem('lb_theme', theme); if (mode === 'sett') localStorage.setItem('lb_device_key', 'dev-this'); localStorage.setItem('lb_tour.carrier.v1', JSON.stringify({ done: true })); if (mode !== 'auth' && !/^inv/.test(mode)) localStorage.setItem(key, JSON.stringify(session)); } catch (_) {}
+  try { localStorage.setItem('lb_theme', theme); if (mode === 'sett') localStorage.setItem('lb_device_key', 'dev-this'); localStorage.setItem('lb_tour.carrier.v1', JSON.stringify({ status: 'done' })); if (mode !== 'auth' && !/^inv/.test(mode)) localStorage.setItem(key, JSON.stringify(session)); } catch (_) {}
 }, { key: 'lb-auth-preview-' + REF, session, mode, theme });
 await page.goto('http://lb.test/app/carrier/' + (process.argv[4] || ''));
 await page.waitForTimeout(3500);

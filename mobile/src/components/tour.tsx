@@ -881,7 +881,9 @@ function placeSheet(R: TourRect, ch: number, vh: number, topH: number, barH: num
   return { top, hole };
 }
 
-const roleOf = (drv: { perms?: string[] } | null): TourRole => (drv ? ((drv.perms || []).includes('loads.view_board') ? 'dispatcher' : 'driver') : 'owner');
+// every driver login gets the driver flow — the web's tourRole (app.js :2842), fixed there the same day (4 Dec 2026): the
+// dispatcher flow it used to pick for a driver with loads.view_board talks to a fleet owner (assign, post a truck, add a driver)
+const roleOf = (drv: { perms?: string[] } | null): TourRole => (drv ? 'driver' : 'owner');
 
 /**
  * The guided tour and the floating "?" help button. Mount once inside the carrier shell, as the LAST child of

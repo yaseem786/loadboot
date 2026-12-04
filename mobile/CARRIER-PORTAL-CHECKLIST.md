@@ -560,6 +560,13 @@ Checked: browser preview light + dark against the web (`STEPS=./steps24.mjs node
 drv <off|on>`; `RPCLOG=1` also shows Save phone and a CDL upload going out with the right path, kind and expiry); staging reads
 as driver@lb.test in a rolled-back transaction with the optional permissions granted (earnings, settlements, compliance,
 trucks, drivers — shapes match the canned ones). Not yet with a real login on a phone; no upload or phone change sent on staging.
+Tour fix (4 Dec 2026, web AND app): a driver with `loads.view_board` ("Driver + book loads") got the DISPATCHER tour —
+"Welcome to the dispatch seat", "The fleet at a glance", "Post an empty truck", "Assign a driver and a truck", a stop on #fleet
+("Add your trucks and drivers", a tab that driver does not have) and "Add a driver" — and no Safety / check-in / POD stops. Proven by
+walking it in the web portal (`web.mjs drvbook`). Now every driver login gets the DRIVER flow (6 stops): `tourRole` in
+app/carrier/app.js and `roleOf` in `src/components/tour.tsx`. The owner flow is unchanged (11 stops). The DISPATCHER flow stays in
+tour-content (preview harness) but no carrier login uses it. The compare harness also set the tour as `{done:true}` (tour.js reads
+`status`), so every web reference run started the tour; it now writes `{status:'done'}`.
 
 ## 3. Across the whole portal
 - Gates: onboarding / compliance, paused account, availability gate, location to book, hazmat,

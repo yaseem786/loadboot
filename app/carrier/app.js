@@ -2839,7 +2839,11 @@ async function appView(user) {
   if (!window.__LB_AGENT) {
     try {
       const tourNav = (r) => go(String(r || '').replace(/^#/, '').split('/')[0] || 'dashboard');   // routes come as '#loads'
-      const tourRole = DRV ? ((DRV.perms || []).includes('loads.view_board') ? 'dispatcher' : 'driver') : 'owner';
+      // Every driver login gets the DRIVER flow (4 Dec 2026). It used to be the DISPATCHER flow for a driver with
+      // loads.view_board ("Driver + book loads"): that flow is written for a fleet owner — "Assign a driver and a truck",
+      // "Post an empty truck", "Add your trucks and drivers" on #fleet, "Add a driver" — none of which a driver can do,
+      // and it skipped Safety / check-in / POD. No carrier login is an in-house dispatcher, so that flow has no user here.
+      const tourRole = DRV ? 'driver' : 'owner';
       tour = createTour({ key: 'carrier', version: 1, role: tourRole, flows: CARRIER_TOUR.flows, screens: CARRIER_TOUR.screens, navigate: tourNav, currentRoute: () => tab });
       help = mountHelp(tour, { supportRoute: '#support', navigate: tourNav });
       window.__lbTour = tour;   // replay hook for Settings / support; nothing depends on it
