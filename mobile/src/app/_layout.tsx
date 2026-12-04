@@ -73,6 +73,8 @@ function Routes({ fontsReady }: { fontsReady: boolean }) {
       </Stack.Protected>
       {/* the reset link (loadboot://reset#…) opens here whoever is signed in; it is never guarded */}
       <Stack.Screen name="reset" />
+      {/* a new account's confirmation link (loadboot://confirm#access_token=…) signs in here, then opens the portal */}
+      <Stack.Screen name="confirm" />
       {/* the driver invite link (loadboot://invite?t=…) and "Join now" open here, signed in or not */}
       <Stack.Screen name="invite" />
     </Stack>

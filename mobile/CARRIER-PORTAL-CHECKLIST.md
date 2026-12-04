@@ -50,8 +50,14 @@ web's words), saves it (`updateUser`) and opens the portal, or the MFA check fir
 + "Back to sign in". Supabase sends a person only to addresses on Auth → URL Configuration → **Redirect URLs**; any other
 address becomes the Site URL. Checked on staging 4 Dec 2026 with a fake token (no email sent): `loadboot://reset` is NOT on
 staging's list (nor `https://loadboot.com/app/carrier/` — staging's Site URL is `http://localhost:3000`, so the app's reset
-link was broken on staging before this too); `http://localhost:8081/reset` is. **Owner: add `loadboot://**` (covers reset and the
-driver invite) to staging's Redirect URLs; prod needs it too before launch.** Preview: `node nat.mjs <reset|resetbad> <off|on>` vs
+link was broken on staging before this too); `http://localhost:8081/reset` is. **Owner (staging only): add `loadboot://**` to Redirect URLs
+(covers reset, the driver invite and the new-account confirmation).** Not for prod: there the links must be verified https
+links (see NATIVE-PLAN "Store launch"). 4 Dec 2026, same session: the app's "Create account" also sent its confirmation link
+to the Site URL (`localhost:3000` on staging), so a new carrier could not confirm in the app. Fixed: `signUp` now asks for
+`loadboot://confirm` (`CONFIRM_URL`), and `src/app/confirm.tsx` signs in from that link and opens the portal (old link →
+Supabase's sentence + Back to sign in). Preview: `node nat.mjs <confirm|confirmbad> off`. Staging's Site URL itself is left
+alone: there is no staging website (`staging--loadboot.netlify.app` answers 404; loadboot.com uses prod), so nothing else
+reads it. Preview: `node nat.mjs <reset|resetbad> <off|on>` vs
 `STEPS=./steps22.mjs node web.mjs auth <off|on> '#access_token=x&type=recovery'` — same to the pixel, light + dark.
 
 0.9 note (4 Dec 2026): `src/app/invite.tsx` is opened by "Join now" (unlinked driver with an open invite) and by

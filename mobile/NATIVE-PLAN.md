@@ -51,3 +51,9 @@ replaces the old wrapper app) and App Store (new; Apple review wants a demo logi
 location). Decide then: the release ids. The test builds use `com.loadboot.app.dev`; the repo elsewhere names
 `com.loadboot.app`. If that is the old Play wrapper's id, the native app must use it so existing installs update instead
 of a second app appearing — check before the first store build.
+- Email links into the app (reset password, driver invite, new-account confirmation): staging uses the custom scheme
+  `loadboot://` (Redirect URLs `loadboot://**`). Any app can claim a custom scheme, so a link's sign-in token could reach
+  another app on the phone — acceptable for staging test data, NOT for prod. For prod: Android App Links + iOS universal
+  links on `https://loadboot.com/...` (`assetlinks.json` + `apple-app-site-association` with the release app id and signing
+  certificate; `intentFilters` / `associatedDomains` in app.json), Redirect URLs listing those exact https paths, and
+  `RESET_URL` / `CONFIRM_URL` / the invite link switched to them. Only the verified app can open a verified link.

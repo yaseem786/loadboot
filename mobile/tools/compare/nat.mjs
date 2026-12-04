@@ -71,10 +71,11 @@ await page.route('**/*', async (route) => {
 page.on('pageerror', (e) => console.log('PAGEERR', e.message.slice(0, 300)));
 page.on('console', (m) => { if (m.type() === 'error') console.log('ERR', m.text().slice(0, 300)); });
 await page.addInitScript(({ key, session, mode, theme }) => {
-  try { localStorage.setItem('lb_theme', theme); if (mode === 'sett') localStorage.setItem('lb_device_key', 'dev-this'); if (mode !== 'tour') localStorage.setItem('lb_tour.carrier.v1', JSON.stringify({ status: 'done' })); if (mode !== 'auth' && !/^reset/.test(mode) && !/^inv(old|bad)?$/.test(mode)) localStorage.setItem(key, JSON.stringify(session)); if (mode === 'auth') localStorage.setItem('lb_last_portal', 'carrier'); } catch (_) {}
+  try { localStorage.setItem('lb_theme', theme); if (mode === 'sett') localStorage.setItem('lb_device_key', 'dev-this'); if (mode !== 'tour') localStorage.setItem('lb_tour.carrier.v1', JSON.stringify({ status: 'done' })); if (mode !== 'auth' && !/^(reset|confirm)/.test(mode) && !/^inv(old|bad)?$/.test(mode)) localStorage.setItem(key, JSON.stringify(session)); if (mode === 'auth') localStorage.setItem('lb_last_portal', 'carrier'); } catch (_) {}
 }, { key: 'sb-' + REF + '-auth-token', session, mode, theme });
 // reset = a fresh reset link (canned session); resetbad = the link Supabase sends back when it is old or used
-const RESET_HASH = mode === 'reset' ? '#access_token=' + session.access_token + '&expires_in=86400&refresh_token=r&token_type=bearer&type=recovery'
+const RESET_HASH = mode === 'confirm' ? '#access_token=' + session.access_token + '&expires_in=86400&refresh_token=r&token_type=bearer&type=signup'
+  : mode === 'reset' ? '#access_token=' + session.access_token + '&expires_in=86400&refresh_token=r&token_type=bearer&type=recovery'
   : '#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired';
 // invjoin = a signed-in driver login with an open invite: the unlinked notice, "Join now", the invite page joins by itself
 if (mode === 'invjoin') {
@@ -84,10 +85,14 @@ if (mode === 'invjoin') {
   Object.defineProperty(RPC, 'cc_accept_driver_invite', { get: () => { inn = true; return acc; }, enumerable: true });
   Object.defineProperty(RPC, 'cc_my_driver_context', { get: () => inn ? { role: 'driver', carrier: 'TRUCKING ENTERPRISE INC', org_id: 'cc000000-0000-0000-0000-000000000001', fleet_driver: 'f1', membership_status: 'active', perms: [] } : { role: 'unlinked', email: 'marcus@gmail.com', invite: { carrier: 'TRUCKING ENTERPRISE INC', token: INV_T } }, enumerable: true });
 }
-await page.goto('http://localhost:8081/' + (/^reset/.test(mode) ? 'reset' + RESET_HASH : /^inv(old|bad)?$/.test(mode) ? 'invite?t=' + INV_T + '&c=' + INV_C : ''), { waitUntil: 'load', timeout: 180000 });
+await page.goto('http://localhost:8081/' + (/^(reset|confirm)/.test(mode) ? mode.replace('bad', '') + RESET_HASH : /^inv(old|bad)?$/.test(mode) ? 'invite?t=' + INV_T + '&c=' + INV_C : ''), { waitUntil: 'load', timeout: 180000 });
 await page.waitForTimeout(mode === 'auth' ? 6000 : mode === 'smooth' ? 0 : 7000);
 const out = (n) => `nat/${n}-${theme}.png`;
-if (/^inv/.test(mode)) {
+if (/^confirm/.test(mode)) {
+  // a new account's confirmation link: signed in → the portal; old link → Supabase's sentence + Back to sign in
+  await page.waitForTimeout(3000); await page.screenshot({ path: out(mode) }); console.log('landed:', page.url());
+  if (mode === 'confirmbad') { await page.getByText('Back to sign in').click(); await page.waitForTimeout(1500); console.log('after back:', page.url()); }
+} else if (/^inv/.test(mode)) {
   // 0.9 driver invite (web twin: STEPS=./steps23.mjs node web.mjs <inv|invold|invbad> <off|on> 'driver-invite.html?t=ab12cd34ef56ab12cd34ef56ab12cd34&c=c0ffee00c0ffee00')
   if (mode === 'invjoin') {
     await page.screenshot({ path: out('invjoin-notice') });

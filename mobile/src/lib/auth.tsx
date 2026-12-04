@@ -84,6 +84,8 @@ const NOBODY: Me = { name: '', company: '' };
  * Auth → URL Configuration → Redirect URLs list; any other address is replaced by the project's Site URL.
  */
 export const RESET_URL = createURL('reset');
+/** where a new account's confirmation email sends the person back to (same Redirect URLs rule as RESET_URL) */
+export const CONFIRM_URL = createURL('confirm');
 
 /** "…#access_token=…&refresh_token=…&type=recovery" or "…#error=…&error_description=…" → its fields */
 export function linkFields(url: string) {
@@ -174,7 +176,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return error ? error.message : null;
     },
     async signUp(email, password, meta) {
-      const { data, error } = await supabase.auth.signUp({ email: clean(email).toLowerCase(), password: clean(password), options: { data: meta } });
+      // the confirmation link comes back to this app (src/app/confirm.tsx); without it Supabase uses the project's Site URL
+      const { data, error } = await supabase.auth.signUp({ email: clean(email).toLowerCase(), password: clean(password), options: { data: meta, emailRedirectTo: CONFIRM_URL } });
       if (error) return { error: error.message };
       // Supabase answers "ok" with no identities when the address is already registered — and sends no email.
       if (data?.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) return { exists: true };
