@@ -28,7 +28,7 @@
 #   change OR across an implausible move, and says so on the page instead of guessing.
 #   When a tool cannot observe something it must say unknown, never a confident number.
 
-import json, datetime, re
+import json, datetime, re, html
 
 # --------------------------------------------------------------------------
 # Rotation order. Index = ISO week number % 8.
@@ -64,8 +64,125 @@ def _src_family(src):
     The month parenthetical is dropped; anything else is significant.
     """
     s = (src or '').lower().strip()
+    # DAT's weekly national average spot rate is ONE series whichever way it reached us (4 Dec 2026).
+    # rate_history recorded it as "DAT Trendlines national averages, week of ..." and as "DAT national
+    # average spot rate incl. fuel, week NN (...) -- via AJOT / TheTrucker.com". The week, the outlet and
+    # the wording differ; the series does not. Proof from the data: on 2026-10-12 and 2026-10-24 the same
+    # week was entered both ways, and the two entries differ by 1-4 cents (van 3.08/3.09, 3.06/3.07; reefer
+    # 3.62/3.66, 3.61/3.63; flatbed 3.61/3.64, 3.62/3.61). A with/without-fuel split would be ~50+ cents.
+    # Before this rule every DAT week read "n/c" against the one before it (weeks 40-45 all eight rows).
+    # The 18 Sep "National industry benchmarks" snapshot stays a different family: its publisher was
+    # never recorded, so week 39 against week 38 is still a break.
+    if _is_dat(s) and 'national average' in s:
+        return 'dat national average spot rate'
     s = re.sub(r'\((?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{4}\)', '', s)
     return re.sub(r'\s+', ' ', s).strip(' -')
+
+
+# --------------------------------------------------------------------------
+# SOURCE LINES (4 Dec 2026, Phase 3 item 6). Every rate table on a report page names where its numbers
+# come from, read from rate_history.source for that snapshot -- never a hard-coded claim.
+# What the data says (prod, read 4 Dec): since 25 Sep the publish path (cc_market_rates_publish ->
+# app_private.mkt_derive) takes THREE DAT anchors -- dry van, reefer, flatbed -- and derives the other
+# five by fixed ratios from rate_standards. So only the anchors are DAT's numbers; the five are LoadBoot
+# estimates and the page must not credit them to DAT. _derived_ok() checks the ratio on the actual figures
+# before saying "derived", so a week entered some other way falls back to quoting the source as recorded.
+_ANCHORS = ('Dry Van', 'Reefer', 'Flatbed')
+_DERIVED = {'Step Deck': ('Flatbed', 1.014), 'Conestoga': ('Flatbed', 1.028),
+            'Power Only': ('Dry Van', 0.85), 'Box Truck': ('Dry Van', 0.85), 'Hotshot': ('Dry Van', 0.795)}
+_OUTLETS = (('thetrucker', 'TheTrucker.com', 'https://www.thetrucker.com/'),
+            ('ajot', 'AJOT (American Journal of Transportation)', 'https://www.ajot.com/'))
+
+
+def _is_dat(src):
+    return bool(re.match(r'\s*dat\b', (src or '').lower()))
+
+
+def _split_outlet(src):
+    """'DAT ... — via TheTrucker.com' -> ('DAT ...', outlet html or '')."""
+    m = re.match(r'^(.*?)\s*[\u2014\u2013-]+\s*via\s+(.+?)\s*$', src or '')
+    if not m:
+        return (src or '').strip(), ''
+    body, via = m.group(1).strip(), m.group(2).strip()
+    for key, name, url in _OUTLETS:
+        if key in via.lower().replace(' ', ''):
+            return body, ('<a href="%s" rel="nofollow noopener" target="_blank">%s</a>' % (url, name))
+    return body, html.escape(via)
+
+
+def _anchor_cite(src):
+    body, outlet = _split_outlet(src)
+    q = '&ldquo;%s&rdquo;' % html.escape(body)
+    return ('%s, as reported by %s' % (q, outlet)) if outlet else q
+
+
+def _derived_ok(snap, nm):
+    """True when nm's figure equals its DAT anchor x the standard ratio (within 2.5 cents)."""
+    base, ratio = _DERIVED[nm]
+    r = snap['rates']
+    try:
+        return (_is_dat(r[base]['source'])
+                and abs(float(r[nm]['rpm']) - float(r[base]['rpm']) * ratio) <= 0.025)
+    except (KeyError, TypeError, ValueError):
+        return False
+
+
+def _is_dat_snap(snap):
+    return all(_is_dat((snap['rates'].get(a) or {}).get('source')) for a in _ANCHORS)
+
+
+_TERMS_SRC = ('<p class="mr-src"><b>Source.</b> LoadBoot&rsquo;s own published accessorial terms, not market data. '
+              'Each name links to the full policy.</p>')
+
+
+def _src_note(snap, names=None):
+    """One source line for a table carrying `names` (default: all eight) from this snapshot."""
+    r = snap['rates']
+    names = [n for n in (names or _EQ_ORDER) if n in r]
+    j = lambda xs: xs[0] if len(xs) == 1 else (', '.join(xs[:-1]) + ' and ' + xs[-1])
+    cap = lambda t: t[:1].upper() + t[1:]
+    parts = []
+    anchors = [n for n in names if n in _ANCHORS and _is_dat(r[n]['source'])]
+    by = {}
+    for n in anchors:
+        by.setdefault(r[n]['source'], []).append(n.lower())
+    for src, ns in by.items():
+        parts.append('%s %s <b>DAT</b>&rsquo;s figure%s: %s.'
+                     % (cap(j(ns)), 'is' if len(ns) == 1 else 'are', '' if len(ns) == 1 else 's', _anchor_cite(src)))
+    der = [n for n in names if n in _DERIVED and _derived_ok(snap, n)]
+    if der:
+        fl = [n.lower() for n in der if _DERIVED[n][0] == 'Flatbed']
+        dv = [n.lower() for n in der if _DERIVED[n][0] == 'Dry Van']
+        one = len(der) == 1
+        if one:
+            base = _DERIVED[der[0]][0]
+            parts.append('%s is a LoadBoot estimate, derived by a fixed ratio from <b>DAT</b>&rsquo;s %s figure '
+                         '(%s). It is not a DAT figure.'
+                         % (cap(der[0].lower()), base.lower(), _anchor_cite(r[base]['source'])))
+        else:
+            bits = []
+            if fl:
+                bits.append('%s (from the DAT flatbed figure)' % j(fl))
+            if dv:
+                bits.append('%s (from the DAT dry van figure)' % j(dv))
+            parts.append('%s are LoadBoot estimates, derived by fixed ratios. They are not DAT figures.'
+                         % cap(' and '.join(bits)))
+    rest = [n for n in names if n not in anchors and n not in der]
+    if rest:
+        by = {}
+        for n in rest:
+            by.setdefault(r[n]['source'] or '', []).append(n.lower())
+        unknown = []
+        for src, ns in by.items():
+            who = 'all figures' if len(ns) == len(names) else j(ns)
+            if _is_dat(src):
+                parts.append('%s: recorded as %s.' % (cap(who), _anchor_cite(src)))
+            else:
+                unknown.append('%s &ldquo;%s&rdquo;' % (who, html.escape(src or 'not recorded')))
+        if unknown:
+            parts.append('As recorded with this snapshot: %s. The original publisher was not recorded, so we cannot '
+                         'name it.' % '; '.join(unknown))
+    return '<p class="mr-src"><b>Source.</b> %s</p>' % ' '.join(parts)
 
 
 def _wow(cur, prev):
@@ -430,6 +547,8 @@ MR_CSS = ('<style>'
  '.mr-fl{font-weight:700;color:#64748b;white-space:nowrap}'
  '.mr-nc{font-weight:700;color:#a16207;white-space:nowrap;cursor:help}'
  '.mr-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}'
+ '.mr-src{color:#64748b;font-size:.84rem;line-height:1.6;margin:8px 0 14px;max-width:860px}'
+ '.mr-src a{font-weight:600}'
  '.mr-note{background:#fffbeb;border:1px solid #fde68a;border-radius:12px;padding:15px 18px;'
    'color:#713f12;font-size:.9rem;line-height:1.72;margin:16px 0;max-width:860px}'
  '.mr-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin:22px 0}'
@@ -629,6 +748,7 @@ def _combined_report(snap, prev, eqs_by_name, acc_faq_schema, all_weeks, idx):
       '<div class="mr-scroll"><table class="mr-t"><thead><tr><th>Equipment</th><th>Carrier $/mi</th>'
       '<th>vs prior snapshot</th><th>Shipper $/mi</th><th>Prior</th></tr></thead>'
       '<tbody>%s</tbody></table></div>' % (wk, trs))
+    b += _src_note(snap)
     if stale:
         b += ('<p style="color:#64748b;font-size:.9rem">* <b>Not refreshed.</b> Every figure here is identical to the '
               'previous snapshot across all eight equipment types, which means the benchmark was recorded again '
@@ -703,11 +823,14 @@ def _combined_report(snap, prev, eqs_by_name, acc_faq_schema, all_weeks, idx):
       'same margin on a 700-mile run, <b>before</b> deadhead and before any unpaid time at a dock.</p>'
       '<div class="mr-scroll"><table class="mr-t"><thead><tr><th>Equipment</th><th>Carrier $/mi</th>'
       '<th>Over operating cost</th><th>On 700 mi</th></tr></thead><tbody>%s</tbody></table></div>'
+      '<p class="mr-src"><b>Source.</b> Carrier rates as in the first table and its source line. The $%.2f '
+      'operating cost is LoadBoot&rsquo;s own working assumption for a one-truck carrier, not a figure taken from a '
+      'published cost study.</p>'
       '<div class="mr-note"><b>Deadhead is the part that decides it.</b> None of the figures above contain a single '
       'empty mile. A 700-mile load with 140 miles of deadhead attached spreads the same money over 840 miles, which '
       'takes roughly a sixth off every number in that column before anything has gone wrong. It is also why a load '
       'paying less from nearby covers faster than a load paying more from far away.</div>'
-      '</div></section>' % (wk, _BREAKEVEN, be))
+      '</div></section>' % (wk, _BREAKEVEN, be, _BREAKEVEN))
 
     # 7. accessorials
     b += ('<section><div class="wrap prose"><h2>The terms underneath every rate in this report</h2>'
@@ -724,7 +847,7 @@ def _combined_report(snap, prev, eqs_by_name, acc_faq_schema, all_weeks, idx):
         '<td>Truck ordered, then the load is not there or does not fit.</td></tr>'
       '<tr><td><b><a href="lumper-policy.html">Lumper</a></b></td><td>Reimbursed with receipt</td>'
         '<td>Grocery and food distribution, almost every time.</td></tr>'
-      '</tbody></table></div></div></section>')
+      '</tbody></table></div>' + _TERMS_SRC + '</div></section>')
 
     # 8. deep dive callout
     b += ('<section class="bg-soft"><div class="wrap prose">'
@@ -738,6 +861,10 @@ def _combined_report(snap, prev, eqs_by_name, acc_faq_schema, all_weeks, idx):
 
     # 9. methodology
     b += ('<section><div class="wrap prose"><h2>How this report is built, and what it is not</h2>'
+      + (('<p>Dry van, reefer and flatbed in this report are <b>DAT</b>&rsquo;s national average spot rates, as '
+          'reported in the trade press. Step deck, conestoga, power only, box truck and hotshot are LoadBoot '
+          'estimates derived from those three by fixed ratios, and are not DAT figures. The source line under each '
+          'table names the exact report.</p>') if _is_dat_snap(snap) else '') +
       '<p>These are <b>national benchmark</b> figures. They are not a proprietary rate index built from our own '
       'transaction history, and we say so plainly on every page that carries them, because a rate is only useful when '
       'you know what stands behind it. A benchmark is a sanity check on a quote. It is not a quote.</p>'
@@ -782,6 +909,10 @@ def _combined_report(snap, prev, eqs_by_name, acc_faq_schema, all_weeks, idx):
       'measuring a change in our own method rather than a change in the freight market. We would rather print '
       'nothing than print a number we cannot stand behind.'),
      ('Are these your own transaction rates?',
+      ('No. Dry van, reefer and flatbed are DAT&rsquo;s national average spot rates, as reported in the trade press '
+       '(the source line under the table names the exact report). The other five equipment types are LoadBoot '
+       'estimates derived from those three by fixed ratios. None of it is built from our own booked loads. Treat '
+       'the figures as a sanity check on a quote you have been given.') if _is_dat_snap(snap) else
       'No. They are national benchmark figures, not a proprietary rate index built from our own booked loads, and we '
       'label them that way everywhere they appear. Treat them as a sanity check on a quote you have been given.'),
      ('How much does a week-over-week change actually tell me?',
@@ -882,7 +1013,7 @@ def _deep_dive(snap, prev, eq, acc_faq_schema, combined_file):
       '<tr><td><b>vs prior snapshot</b></td>%s<td>%s</td></tr>'
       '<tr><td><b>Snapshot recorded</b></td><td>%s</td><td>Never edited afterwards &mdash; this page keeps showing '
         'the week %02d number.</td></tr>'
-      '</tbody></table></div>'
+      '</tbody></table></div><!--mrsrc-->'
       '<p>%s</p>'
       '<div class="mr-note"><b>National benchmark, not a proprietary index.</b> This figure is not built from our own '
       'booked loads and we do not present it as though it were. Use it to sanity-check a quote, not to replace the '
@@ -893,7 +1024,7 @@ def _deep_dive(snap, prev, eq, acc_faq_schema, combined_file):
          ('Compared like for like.' if kind in ('up', 'down', 'flat')
           else ('Benchmark not rebuilt between snapshots &mdash; see below.' if kind == 'stale'
                 else 'Not comparable &mdash; see below.')),
-         _pretty(as_of), wk, chg, hub, name))
+         _pretty(as_of), wk, chg, hub, name)).replace('<!--mrsrc-->', _src_note(snap, [name]))
 
     # 2. the rotating angle applied to this equipment
     b += ('<section class="bg-soft"><div class="wrap prose"><h2>%s</h2>%s</div></section>'
@@ -912,8 +1043,9 @@ def _deep_dive(snap, prev, eq, acc_faq_schema, combined_file):
       'them are in a national average.</p>'
       '<div class="mr-scroll"><table class="mr-t"><thead><tr><th>Lane</th><th>Distance</th><th>Carrier gets</th>'
       '<th>Shipper pays</th></tr></thead><tbody>%s</tbody></table></div>'
+      '%s'
       '<p style="color:#64748b;font-size:.9rem">Distances are practical truck miles and will differ slightly from a '
-      'car routing.</p></div></section>' % (wk, low, lane_rows))
+      'car routing.</p></div></section>' % (wk, low, lane_rows, _src_note(snap, [name])))
 
     # 4. break-even
     marg = rpm - _BREAKEVEN
@@ -997,6 +1129,20 @@ def _deep_dive(snap, prev, eq, acc_faq_schema, combined_file):
       week=wk, year=yr, name=name, slug=slug, rpm=rpm)
 
 
+def _archive_src(snapshots):
+    """Archive hub: name the source of the DAT-era reports, from the snapshots themselves."""
+    dat = [x for x in snapshots if _is_dat_snap(x)]
+    if not dat:
+        return ''
+    first, last = dat[0], dat[-1]
+    return ('<p>From week %02d, %d onward, dry van, reefer and flatbed are <b>DAT</b>&rsquo;s national average spot '
+            'rates as reported in the trade press; the latest report cites %s. Step deck, conestoga, power only, box '
+            'truck and hotshot are LoadBoot estimates derived from those three by fixed ratios, and are not DAT '
+            'figures. Earlier reports quote their source as it was recorded at the time. Every report carries a '
+            'source line under each table.</p>'
+            % (first['iso_week'], first['iso_year'], _anchor_cite(last['rates']['Dry Van']['source'])))
+
+
 def _archive(reports, dives, snapshots):
     """The evergreen hub the whole dated series hangs off. Built to the full page standard."""
     latest = reports[-1]
@@ -1071,6 +1217,7 @@ def _archive(reports, dives, snapshots):
       'once and never edited, which is why a report from two months ago still shows the number recorded then rather '
       'than today&rsquo;s figure. That is the whole point of a dated archive; a record that quietly updates itself '
       'is not a record.</p>'
+      + _archive_src(snapshots) +
       '<p>These are <b>national benchmark</b> figures. They are not a proprietary rate index built from our own '
       'transaction history, and we label them that way on every page they appear on, because a rate is only useful '
       'when you know what stands behind it. Anyone presenting a rate without telling you what it is built from is '
@@ -1154,7 +1301,7 @@ def _archive(reports, dives, snapshots):
       '<td>Truck ordered, then the freight is not there or does not fit.</td></tr>'
       '<tr><td><b><a href="lumper-policy.html">Lumper</a></b></td><td>Reimbursed with receipt</td>'
       '<td>Food and grocery distribution, almost every time.</td></tr>'
-      '</tbody></table></div></div></section>')
+      '</tbody></table></div>' + _TERMS_SRC + '</div></section>')
 
     b += ('<section class="bg-soft"><div class="wrap prose"><h2>Who these reports are for</h2>'
       '<div class="mr-two">'
