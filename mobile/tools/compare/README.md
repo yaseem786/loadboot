@@ -49,6 +49,8 @@ How each native screen is checked against the web portal (used for part 1, 2 Dec
 - Dashboard Notifications card (= the Alerts row): `STEPS=./steps21.mjs node web.mjs alerts <off|on> '#dashboard'` then `node nat.mjs dashn <off|on>`.
 - Push taps: `node nat.mjs pushtap <off|on>` (#documents/w9, #account/security, an unknown tab → Alerts, #trips). Needs a temporary
   `__lbPushTap` hook in `src/lib/push.ts` while it runs (see the comment in nat.mjs); take it out before committing.
+- Set a new password (0.5): `STEPS=./steps22.mjs node web.mjs auth <off|on> '#access_token=x&type=recovery'` then
+  `node nat.mjs <reset|resetbad> <off|on>` (too short, no match, saved → Dashboard; `resetbad` = expired link → Back to sign in).
 - `python3 side.py ref/x.png nat/x.png out.png [scale]` — web left, native right.
 
 Run from a folder where `playwright` resolves (e.g. a scratch folder with

@@ -12,7 +12,7 @@ Android back), the blocked/unlinked/no-carrier notices. **partly** = Dashboard (
 list, trip map + auto check-in. Everything else: not started — those tabs show a "still being moved"
 note. Each screen was compared side by side with the web portal at 360 px in both themes.
 
-Still open from part 1: "Set a new password" (0.5 — the reset link opens the web page for now), driver
+Still open from part 1 (0.5 Set a new password done 4 Dec 2026): driver
 invite / "Join now" (0.9), customizable bottom-bar shortcuts (Settings), the What's-new / SMS opt-in
 sheets of the boot order. Added 3 Dec 2026: WhatsApp button + live chat in the top bar, guided tour + "?"
 (only `content` and `dash-kpis` targets registered — the id list is `TOUR_TARGETS` in `src/lib/tour-content.ts`),
@@ -38,11 +38,22 @@ native "premium" look (same words and rules as the web).
 | 0.2 | Role chooser: **Carrier owner / Driver / I own & drive** (remembered in `lb_role_hint`), "‹ Change role", "All portals", "Staff member? Open the Command Center →" | `authScreen` :705, roles :795 | done (`src/app/auth.tsx`) |
 | 0.3 | Sign in: Email, Password (eye), "Sign in", "Forgot password?", 30 s timeout message | :705 | done |
 | 0.4 | Sign up (not for Driver): Company, Your name, country code + Mobile, SMS-consent checkbox, "Create account" | :705 | done |
-| 0.5 | Set a new password (recovery link) | `recoveryScreen` :685 | no |
+| 0.5 | Set a new password (recovery link) | `recoveryScreen` :688 | done (`src/app/reset.tsx`, 4 Dec 2026) — see the note under this table |
 | 0.6 | Two-factor check (6-digit code, "Verify", "Use a different account") | `renderMfaGate` :9558 | partly |
 | 0.7 | Unlinked driver / not a carrier account (incl. Referral Partner variant) | :2469, :2484 | done, except the Referral Partner dashboard variant and "Join now" |
 | 0.8 | Driver blocked; Android install wall | driver-mode.js :43, :67 | done (install wall not needed in native) |
 | 0.9 | Driver invite page (`?t=token`): name, email, password, "Create driver account & join" | driver-invite.html/.js | no |
+
+0.5 note (4 Dec 2026): "Forgot password?" in the app now asks Supabase to send the person back to `loadboot://reset`
+(`RESET_URL` in `src/lib/auth.tsx`; the browser preview uses its own `/reset`). The page signs in with the link's one-time
+session (`openRecovery`; while it is in use only this page can show), takes the new password twice (min 8, must match — the
+web's words), saves it (`updateUser`) and opens the portal, or the MFA check first. An old/used link shows Supabase's sentence
++ "Back to sign in". Supabase sends a person only to addresses on Auth → URL Configuration → **Redirect URLs**; any other
+address becomes the Site URL. Checked on staging 4 Dec 2026 with a fake token (no email sent): `loadboot://reset` is NOT on
+staging's list (nor `https://loadboot.com/app/carrier/` — staging's Site URL is `http://localhost:3000`, so the app's reset
+link was broken on staging before this too); `http://localhost:8081/reset` is. **Owner: add `loadboot://reset` to staging's
+Redirect URLs; prod needs it too before launch.** Preview: `node nat.mjs <reset|resetbad> <off|on>` vs
+`STEPS=./steps22.mjs node web.mjs auth <off|on> '#access_token=x&type=recovery'` — same to the pixel, light + dark.
 
 Boot order after sign-in (:9579): SMS consent sync → SMS opt-in sheet ("Yes, text me" / "No, email
 only") → offline banner → push health → device ping (2 min) → ticket outbox flush → What's-new

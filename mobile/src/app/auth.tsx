@@ -355,13 +355,13 @@ export default function Auth() {
   );
 }
 
-function Lbl({ children }: { children: ReactNode }) {
+export function Lbl({ children }: { children: ReactNode }) {
   const { p } = useCp();
   return <Text style={{ fontFamily: w[600], fontSize: 13.12, lineHeight: 20.34, color: p.label, marginTop: 12, marginBottom: 5 }}>{children}</Text>;
 }
 
 /** .cp-in on the sign-in card */
-function Field({ innerRef, style, ...rest }: TextInputProps & { innerRef?: React.Ref<InputRef> }) {
+export function Field({ innerRef, style, ...rest }: TextInputProps & { innerRef?: React.Ref<InputRef> }) {
   const { p, dark } = useCp();
   const [focus, setFocus] = useState(false);
   return (

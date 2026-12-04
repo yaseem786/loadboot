@@ -63,12 +63,36 @@ await page.route('**/*', async (route) => {
 page.on('pageerror', (e) => console.log('PAGEERR', e.message.slice(0, 300)));
 page.on('console', (m) => { if (m.type() === 'error') console.log('ERR', m.text().slice(0, 300)); });
 await page.addInitScript(({ key, session, mode, theme }) => {
-  try { localStorage.setItem('lb_theme', theme); if (mode === 'sett') localStorage.setItem('lb_device_key', 'dev-this'); if (mode !== 'tour') localStorage.setItem('lb_tour.carrier.v1', JSON.stringify({ status: 'done' })); if (mode !== 'auth') localStorage.setItem(key, JSON.stringify(session)); if (mode === 'auth') localStorage.setItem('lb_last_portal', 'carrier'); } catch (_) {}
+  try { localStorage.setItem('lb_theme', theme); if (mode === 'sett') localStorage.setItem('lb_device_key', 'dev-this'); if (mode !== 'tour') localStorage.setItem('lb_tour.carrier.v1', JSON.stringify({ status: 'done' })); if (mode !== 'auth' && !/^reset/.test(mode)) localStorage.setItem(key, JSON.stringify(session)); if (mode === 'auth') localStorage.setItem('lb_last_portal', 'carrier'); } catch (_) {}
 }, { key: 'sb-' + REF + '-auth-token', session, mode, theme });
-await page.goto('http://localhost:8081/', { waitUntil: 'load', timeout: 180000 });
+// reset = a fresh reset link (canned session); resetbad = the link Supabase sends back when it is old or used
+const RESET_HASH = mode === 'reset' ? '#access_token=' + session.access_token + '&expires_in=86400&refresh_token=r&token_type=bearer&type=recovery'
+  : '#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired';
+await page.goto('http://localhost:8081/' + (/^reset/.test(mode) ? 'reset' + RESET_HASH : ''), { waitUntil: 'load', timeout: 180000 });
 await page.waitForTimeout(mode === 'auth' ? 6000 : mode === 'smooth' ? 0 : 7000);
 const out = (n) => `nat/${n}-${theme}.png`;
-if (mode === 'auth') {
+if (mode === 'reset' || mode === 'resetbad') {
+  // 0.5 Set a new password (web twin: STEPS=./steps22.mjs node web.mjs auth <off|on> '#access_token=x&type=recovery')
+  page.on('request', (r) => { if (r.url().includes('/auth/v1/user') && r.method() === 'PUT') console.log('PUT /auth/v1/user', r.postData()); });
+  await page.screenshot({ path: out(mode) });
+  if (mode === 'reset') {
+    const ins = page.locator('input');
+    await ins.nth(0).fill('short'); await ins.nth(1).fill('short');
+    await page.getByText('Set new password', { exact: true }).click(); await page.waitForTimeout(300);
+    await page.screenshot({ path: out('reset-short') });
+    await ins.nth(0).fill('newpass123'); await ins.nth(1).fill('newpass124');
+    await page.getByText('Set new password', { exact: true }).click(); await page.waitForTimeout(300);
+    await page.screenshot({ path: out('reset-mismatch') });
+    await ins.nth(1).fill('newpass123');
+    await page.getByText('Set new password', { exact: true }).click(); await page.waitForTimeout(5000);
+    await page.screenshot({ path: out('reset-done') });
+    console.log('after save:', page.url());
+  } else {
+    await page.getByText('Back to sign in').click(); await page.waitForTimeout(1500);
+    await page.screenshot({ path: out('resetbad-back') });
+    console.log('after back:', page.url());
+  }
+} else if (mode === 'auth') {
   await page.screenshot({ path: out('auth-roles') });
   await page.getByText('Carrier owner').click(); await page.waitForTimeout(500);
   await page.screenshot({ path: out('auth-signin') });

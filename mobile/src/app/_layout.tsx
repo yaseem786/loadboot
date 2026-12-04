@@ -20,7 +20,7 @@ export const unstable_settings = { anchor: 'index' };
 SplashScreen.preventAutoHideAsync();
 
 function Routes({ fontsReady }: { fontsReady: boolean }) {
-  const { loading, session, needsMfa } = useAuth();
+  const { loading, session, needsMfa, recovering } = useAuth();
   const { c } = useTheme();
   const ready = fontsReady && !loading;
 
@@ -55,7 +55,8 @@ function Routes({ fontsReady }: { fontsReady: boolean }) {
     );
   }
 
-  const signedIn = !!session && !needsMfa;
+  // While a reset link's one-time session is in use only "Set a new password" may show (web: boot() → recoveryScreen).
+  const signedIn = !!session && !needsMfa && !recovering;
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg } }}>
       <Stack.Protected guard={signedIn}>
@@ -63,13 +64,15 @@ function Routes({ fontsReady }: { fontsReady: boolean }) {
         <Stack.Screen name="gps-test" />
         <Stack.Screen name="trip-map" />
       </Stack.Protected>
-      <Stack.Protected guard={!!session && needsMfa}>
+      <Stack.Protected guard={!!session && needsMfa && !recovering}>
         <Stack.Screen name="mfa" />
       </Stack.Protected>
       <Stack.Protected guard={!session}>
         <Stack.Screen name="launch" />
         <Stack.Screen name="auth" />
       </Stack.Protected>
+      {/* the reset link (loadboot://reset#…) opens here whoever is signed in; it is never guarded */}
+      <Stack.Screen name="reset" />
     </Stack>
   );
 }
