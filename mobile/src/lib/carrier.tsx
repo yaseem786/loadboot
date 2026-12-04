@@ -90,6 +90,12 @@ type CarrierState = {
 
 const Ctx = createContext<CarrierState | null>(null);
 
+// Something outside the portal changed who this login is (the driver invite page just joined a carrier): read it again.
+const reloaders = new Set<() => void>();
+export function reloadCarrier() {
+  reloaders.forEach((f) => f());
+}
+
 export function CarrierProvider({ children }: { children: ReactNode }) {
   const { session } = useAuth();
   const [phase, setPhase] = useState<Phase>({ k: 'loading' });
@@ -101,6 +107,13 @@ export function CarrierProvider({ children }: { children: ReactNode }) {
   const [online, setOnline] = useState<boolean | null>(null);
   const prefs = useRef<Record<string, any> | null>(null);
   const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    const f = () => setAttempt((n) => n + 1);
+    reloaders.add(f);
+    return () => {
+      reloaders.delete(f);
+    };
+  }, []);
   // bottom-bar shortcuts the carrier picked in Settings (tabPrefs() in app.js :2630; same key `lb_tabs`)
   const [tabsSaved, setTabsSaved] = useState<string[] | null>(null);
   useEffect(() => {

@@ -86,7 +86,7 @@ const NOBODY: Me = { name: '', company: '' };
 export const RESET_URL = createURL('reset');
 
 /** "…#access_token=…&refresh_token=…&type=recovery" or "…#error=…&error_description=…" → its fields */
-function linkFields(url: string) {
+export function linkFields(url: string) {
   const out: Record<string, string> = {};
   const parts = [url.split('#')[1] ?? '', (url.split('#')[0].split('?')[1] ?? '')];
   for (const part of parts)
@@ -97,6 +97,18 @@ function linkFields(url: string) {
       if (!(k in out)) out[k] = decodeURIComponent(kv.slice(i + 1).replace(/\+/g, ' '));
     }
   return out;
+}
+
+/**
+ * A sign-up confirmation link that opened the app (`loadboot://invite?t=…#access_token=…&type=signup`): sign in with
+ * the session it carries, as the web's supabase client does by itself. null = nothing in the link or signed in.
+ */
+export async function sessionFromLink(url: string): Promise<string | null> {
+  const f = linkFields(url);
+  if (f.error || f.error_description) return (f.error_description || f.error).replace(/\.?$/, '.');
+  if (!f.access_token || !f.refresh_token || f.type === 'recovery') return null;
+  const { error } = await supabase.auth.setSession({ access_token: f.access_token, refresh_token: f.refresh_token });
+  return error ? error.message : null;
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {

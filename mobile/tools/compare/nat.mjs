@@ -34,12 +34,20 @@ if (mode === 'docs') { RPC.cc_pocket_compliance = DOCS_REQS; RPC.cc_pocket_get_p
 if (mode === 'onb') { RPC.cc_pocket_overview = { ...RPC.cc_pocket_overview, onboarding_stage: 'pending' }; RPC.cc_carrier_dashboard = { ...RPC.cc_carrier_dashboard, account: { onboarding_complete: false, onboarding_stage: 'pending' } }; RPC.cc_pocket_compliance = DOCS_REQS; RPC.cc_pocket_get_profile = ONB_PROFILE; RPC.cc_get_dispatch_prefs = ONB_PREFS; }
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 360, height: 780 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+// 0.9 driver invite (modes inv / invold / invbad / invjoin): driver-join's answers and the sign-in the fast path makes
+const INV_T = 'ab12cd34ef56ab12cd34ef56ab12cd34', INV_C = 'c0ffee00c0ffee00';
+const invPeek = () => mode === 'invbad' ? { ok: false, status: 'not_found', carrier: null, email_hint: null, newer_pending: false, newer_email_hint: null }
+  : mode === 'invold' ? { ok: false, status: 'revoked', carrier: 'TRUCKING ENTERPRISE INC', email_hint: null, newer_pending: true, newer_email_hint: 'm•••@gmail.com' }
+  : { ok: true, status: 'pending', carrier: 'TRUCKING ENTERPRISE INC', email_hint: 'm•••@gmail.com', newer_pending: false, newer_email_hint: null };
+if (/^inv/.test(mode)) RPC.cc_accept_driver_invite = { ok: true, carrier_org: 'cc000000-0000-0000-0000-000000000001', carrier: 'TRUCKING ENTERPRISE INC', fleet_driver: 'f1', perms: [] };
 const page = await ctx.newPage();
 await page.route('**/*', async (route) => {
   const u = new URL(route.request().url());
   if (u.hostname.endsWith('supabase.co')) {
     const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
     if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+    if (u.pathname.endsWith('/functions/v1/driver-join')) { const b = JSON.parse(route.request().postData() || '{}'); console.log('driver-join', b.action || 'create', b.email || ''); return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify(b.action === 'peek' ? invPeek() : { ok: true }) }); }
+    if (u.pathname.startsWith('/auth/v1/token')) { console.log('auth token', u.search); return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify(session) }); }
     if (u.pathname.startsWith('/auth/v1/user')) return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify(user) });
     if (u.pathname.startsWith('/auth/v1/factors')) return route.fulfill({ headers: cors, contentType: 'application/json', body: '[]' });
     const m = u.pathname.match(/\/rest\/v1\/rpc\/(.+)$/);
@@ -63,15 +71,45 @@ await page.route('**/*', async (route) => {
 page.on('pageerror', (e) => console.log('PAGEERR', e.message.slice(0, 300)));
 page.on('console', (m) => { if (m.type() === 'error') console.log('ERR', m.text().slice(0, 300)); });
 await page.addInitScript(({ key, session, mode, theme }) => {
-  try { localStorage.setItem('lb_theme', theme); if (mode === 'sett') localStorage.setItem('lb_device_key', 'dev-this'); if (mode !== 'tour') localStorage.setItem('lb_tour.carrier.v1', JSON.stringify({ status: 'done' })); if (mode !== 'auth' && !/^reset/.test(mode)) localStorage.setItem(key, JSON.stringify(session)); if (mode === 'auth') localStorage.setItem('lb_last_portal', 'carrier'); } catch (_) {}
+  try { localStorage.setItem('lb_theme', theme); if (mode === 'sett') localStorage.setItem('lb_device_key', 'dev-this'); if (mode !== 'tour') localStorage.setItem('lb_tour.carrier.v1', JSON.stringify({ status: 'done' })); if (mode !== 'auth' && !/^reset/.test(mode) && !/^inv(old|bad)?$/.test(mode)) localStorage.setItem(key, JSON.stringify(session)); if (mode === 'auth') localStorage.setItem('lb_last_portal', 'carrier'); } catch (_) {}
 }, { key: 'sb-' + REF + '-auth-token', session, mode, theme });
 // reset = a fresh reset link (canned session); resetbad = the link Supabase sends back when it is old or used
 const RESET_HASH = mode === 'reset' ? '#access_token=' + session.access_token + '&expires_in=86400&refresh_token=r&token_type=bearer&type=recovery'
   : '#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired';
-await page.goto('http://localhost:8081/' + (/^reset/.test(mode) ? 'reset' + RESET_HASH : ''), { waitUntil: 'load', timeout: 180000 });
+// invjoin = a signed-in driver login with an open invite: the unlinked notice, "Join now", the invite page joins by itself
+if (mode === 'invjoin') {
+  let inn = false;
+  RPC.cc_my_driver_context = { role: 'unlinked', email: 'marcus@gmail.com', invite: { carrier: 'TRUCKING ENTERPRISE INC', token: INV_T } };
+  const acc = RPC.cc_accept_driver_invite;
+  Object.defineProperty(RPC, 'cc_accept_driver_invite', { get: () => { inn = true; return acc; }, enumerable: true });
+  Object.defineProperty(RPC, 'cc_my_driver_context', { get: () => inn ? { role: 'driver', carrier: 'TRUCKING ENTERPRISE INC', org_id: 'cc000000-0000-0000-0000-000000000001', fleet_driver: 'f1', membership_status: 'active', perms: [] } : { role: 'unlinked', email: 'marcus@gmail.com', invite: { carrier: 'TRUCKING ENTERPRISE INC', token: INV_T } }, enumerable: true });
+}
+await page.goto('http://localhost:8081/' + (/^reset/.test(mode) ? 'reset' + RESET_HASH : /^inv(old|bad)?$/.test(mode) ? 'invite?t=' + INV_T + '&c=' + INV_C : ''), { waitUntil: 'load', timeout: 180000 });
 await page.waitForTimeout(mode === 'auth' ? 6000 : mode === 'smooth' ? 0 : 7000);
 const out = (n) => `nat/${n}-${theme}.png`;
-if (mode === 'reset' || mode === 'resetbad') {
+if (/^inv/.test(mode)) {
+  // 0.9 driver invite (web twin: STEPS=./steps23.mjs node web.mjs <inv|invold|invbad> <off|on> 'driver-invite.html?t=ab12cd34ef56ab12cd34ef56ab12cd34&c=c0ffee00c0ffee00')
+  if (mode === 'invjoin') {
+    await page.screenshot({ path: out('invjoin-notice') });
+    await page.getByText('Join now', { exact: true }).click(); await page.waitForTimeout(3000);
+  } else {
+    await page.screenshot({ path: out(mode) });
+  }
+  if (mode === 'inv') {
+    const ins = page.locator('input');
+    await ins.nth(0).fill('Marcus Reed'); await ins.nth(1).fill('marcus@gmail.com'); await ins.nth(2).fill('short');
+    await page.getByText('Create driver account & join', { exact: true }).click(); await page.waitForTimeout(300);
+    await page.screenshot({ path: out('inv-short') });
+    await ins.nth(2).fill('drive12345');
+    await page.getByText('Create driver account & join', { exact: true }).click(); await page.waitForTimeout(3000);
+  }
+  if (mode === 'inv' || mode === 'invjoin') {
+    await page.screenshot({ path: out(mode + '-joined') });
+    await page.getByText('Open LoadBoot →').click(); await page.waitForTimeout(4000);
+    await page.screenshot({ path: out(mode + '-app') });
+    console.log('after open:', page.url());
+  }
+} else if (mode === 'reset' || mode === 'resetbad') {
   // 0.5 Set a new password (web twin: STEPS=./steps22.mjs node web.mjs auth <off|on> '#access_token=x&type=recovery')
   page.on('request', (r) => { if (r.url().includes('/auth/v1/user') && r.method() === 'PUT') console.log('PUT /auth/v1/user', r.postData()); });
   await page.screenshot({ path: out(mode) });
