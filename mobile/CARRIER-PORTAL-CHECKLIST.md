@@ -8,7 +8,7 @@ portal (served at `/app/agent/`) and is not in this list.
 
 Native status (2 Dec 2026, after part 1): **done** = launch page, app icon, role chooser, sign in,
 sign up, forgot password, the shell (top bar, drawer, bottom bar + Post button, Light/Dark switch,
-Android back), the blocked/unlinked/no-carrier notices. **partly** = Dashboard (see 2.1), MFA, My Loads
+Android back), the blocked/unlinked/no-carrier notices. **partly** = Dashboard (see 2.1), MFA (done 4 Dec 2026), My Loads
 list, trip map + auto check-in. Everything else: not started — those tabs show a "still being moved"
 note. Each screen was compared side by side with the web portal at 360 px in both themes.
 
@@ -46,10 +46,17 @@ native "premium" look (same words and rules as the web).
 | 0.3 | Sign in: Email, Password (eye), "Sign in", "Forgot password?", 30 s timeout message | :705 | done |
 | 0.4 | Sign up (not for Driver): Company, Your name, country code + Mobile, SMS-consent checkbox, "Create account" | :705 | done |
 | 0.5 | Set a new password (recovery link) | `recoveryScreen` :688 | done (`src/app/reset.tsx`, 4 Dec 2026) — see the note under this table |
-| 0.6 | Two-factor check (6-digit code, "Verify", "Use a different account") | `renderMfaGate` :9558 | partly |
+| 0.6 | Two-factor check (6-digit code, "Verify", "Use a different account") | `renderMfaGate` :9574 | done (`src/app/mfa.tsx`, 4 Dec 2026) — see the note under this table |
 | 0.7 | Unlinked driver / not a carrier account (incl. Referral Partner variant) | :2469, :2484 | done, except the Referral Partner dashboard variant ("Join now" opens 0.9, 4 Dec 2026) |
 | 0.8 | Driver blocked; Android install wall | driver-mode.js :43, :67 | done (install wall not needed in native) |
 | 0.9 | Driver invite page (`?t=token`): name, email, password, "Create driver account & join" | driver-invite.html/.js | done (`src/app/invite.tsx`, 4 Dec 2026) — see the note under this table |
+
+0.6 note (4 Dec 2026): rewritten as the web's plain .cp-auth-card (it was still the pre-copy "Enter your code" page): the
+web's title, line, big centred code field, "Verify" / "Verifying…", the short-code line, the server's own refusal
+("Invalid TOTP code entered") with the field cleared, "Use a different account". Compared in both themes with canned
+answers (`node nat.mjs mfa <off|on>` / `STEPS=./steps26.mjs node web.mjs mfa <off|on>`; 123456 passes). Not copied on
+purpose: the web also shows the live-chat bubble + "Stuck on something?" teaser on this gate; the native chat lives in
+the portal only. Not yet tried with a real authenticator on staging.
 
 0.5 note (4 Dec 2026): "Forgot password?" in the app now asks Supabase to send the person back to `loadboot://reset`
 (`RESET_URL` in `src/lib/auth.tsx`; the browser preview uses its own `/reset`). The page signs in with the link's one-time

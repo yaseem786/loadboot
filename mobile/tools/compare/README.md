@@ -59,6 +59,8 @@ How each native screen is checked against the web portal (used for part 1, 2 Dec
   `RPCLOG=1` prints the calls and the storage path).
 - Boot sheets: `STEPS=./steps25.mjs node web.mjs <sms|smserr> <off|on>` then `node nat.mjs <sms|smserr> <off|on>` (the one-time
   SMS opt-in card, then "Yes, text me"; `smserr` = the server refuses it).
+- Two-factor check (0.6): `STEPS=./steps26.mjs node web.mjs mfa <off|on>` then `node nat.mjs mfa <off|on>` (the gate, a short code,
+  a refused code, then 123456 → the portal; the canned verify hands back an aal2 token).
 - `python3 side.py ref/x.png nat/x.png out.png [scale]` — web left, native right.
 
 Run from a folder where `playwright` resolves (e.g. a scratch folder with

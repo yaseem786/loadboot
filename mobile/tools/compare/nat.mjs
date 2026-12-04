@@ -28,6 +28,7 @@ if (mode === 'deep' || mode === 'pushtap') {
 }
 // SMS opt-in sheet (sms-optin.js): smserr = the server refuses the yes (number replied STOP)
 if (mode === 'sms' || mode === 'smserr') { RPC.sms_consent_self_state = { has_number: true, number: '+18155550142', answered: false, consented: false }; RPC.sms_consent_set_self = mode === 'smserr' ? { ok: false, error: 'This number replied STOP to an earlier message. Text START to +1 469-253-7575 to turn messages back on.' } : { ok: true, consent: true }; }
+if (mode === 'mfa') user.factors = [{ id: 'f1', friendly_name: 'Phone', factor_type: 'totp', status: 'verified', created_at: '2026-11-01T00:00:00Z', updated_at: '2026-11-01T00:00:00Z' }];
 if (mode === 'disp') Object.assign(RPC, DISP);
 if (mode === 'dispw') Object.assign(RPC, DISPW);
 if (mode === 'prof') Object.assign(RPC, PROF);
@@ -52,6 +53,8 @@ await page.route('**/*', async (route) => {
     if (u.pathname.endsWith('/functions/v1/driver-join')) { const b = JSON.parse(route.request().postData() || '{}'); console.log('driver-join', b.action || 'create', b.email || ''); return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify(b.action === 'peek' ? invPeek() : { ok: true }) }); }
     if (u.pathname.startsWith('/auth/v1/token')) { console.log('auth token', u.search); return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify(session) }); }
     if (u.pathname.startsWith('/auth/v1/user')) return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify(user) });
+    if (mode === 'mfa' && /\/auth\/v1\/factors\/f1\/challenge/.test(u.pathname)) return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify({ id: 'ch1', type: 'totp', expires_at: Math.floor(Date.now() / 1000) + 300 }) });
+    if (mode === 'mfa' && /\/auth\/v1\/factors\/f1\/verify/.test(u.pathname)) { const c = (JSON.parse(route.request().postData() || '{}') || {}).code; console.log('mfa verify', c); const aal2 = () => { const [h0, b0, s0] = session.access_token.split('.'); return h0 + '.' + btoa(JSON.stringify({ ...JSON.parse(atob(b0.replace(/-/g, '+').replace(/_/g, '/'))), aal: 'aal2' })).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_') + '.' + s0; }; if (c === '123456') session.access_token = aal2(); return c === '123456' ? route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify(session) }) : route.fulfill({ status: 422, headers: cors, contentType: 'application/json', body: JSON.stringify({ code: 'mfa_verification_failed', error_code: 'mfa_verification_failed', msg: 'Invalid TOTP code entered', message: 'Invalid TOTP code entered' }) }); }
     if (u.pathname.startsWith('/auth/v1/factors')) return route.fulfill({ headers: cors, contentType: 'application/json', body: '[]' });
     const m = u.pathname.match(/\/rest\/v1\/rpc\/(.+)$/);
     if (m && process.env.RPCLOG && /update_my_carrier_profile|cc_set_my_business|cc_carrier_request_reverify|cc_driver_(update|doc)/.test(m[1])) console.log('RPC', m[1], route.request().postData());
@@ -385,6 +388,16 @@ if (/^confirm/.test(mode)) {
     await page.getByText('Request a change', { exact: true }).click(); await page.waitForTimeout(300);
   }
   await tall(mode + '-0', mode === 'disp' ? 6400 : 3600);
+} else if (mode === 'mfa') {
+  // 0.6 Two-factor check (web twin: STEPS=./steps26.mjs node web.mjs mfa <off|on>)
+  await page.screenshot({ path: out('mfa') });
+  const inp = page.locator('input');
+  await inp.fill('12'); await page.getByText('Verify', { exact: true }).click(); await page.waitForTimeout(300);
+  await page.screenshot({ path: out('mfa-short') });
+  await inp.fill('654321'); await page.getByText('Verify', { exact: true }).click(); await page.waitForTimeout(1500);
+  await page.screenshot({ path: out('mfa-wrong') });
+  await inp.fill('123456'); await page.getByText('Verify', { exact: true }).click(); await page.waitForTimeout(4000);
+  await page.screenshot({ path: out('mfa-ok') });
 } else if (mode === 'sms' || mode === 'smserr') {
   await page.screenshot({ path: out(mode) });
   await page.getByText('Yes, text me', { exact: true }).click(); await page.waitForTimeout(1200);
