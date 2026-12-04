@@ -39,6 +39,8 @@ broker > shipper > agent) × no overlap. Pick one. Never two articles on one clu
   and `how-much-does-a-truck-dispatcher-cost` first). Add its date to `PUB_DATES` (today's real date).
 - 1,800–2,800 words, 7–9 TOC sections, **definition-first answer ≤ 45 words** under the H1, 5–7 FAQs (on-page
   + FAQPage schema via `faq_block`), 2–3 `svc_banner()` CTAs to the page that converts for that reader.
+- **Design (owner, 4 Dec 2026): premium, like the earlier articles.** Use the article design blocks, not plain paragraphs and lists: a `statrow` of 3 `statcard`s under the lead, `<table class="cmp">` for every table, `callout cl-info / cl-tip / cl-warn`, one `pull` quote and `art-steps` for any how-to sequence (markup: see `how-much-does-a-truck-dispatcher-cost` or `partial-truckload-shipping`). Check it with a screenshot before you publish.
+- **Keywords:** the H2s carry the cluster's real query phrasings from the pull (e.g. "partial truckload rates", "partial load trucking"), and every query with ≥ 10 impressions appears naturally in the copy at least once. No stuffing.
 - Title ≤ 60 chars with the primary query phrasing; description ≤ 155 chars that carries the click. **No market
   rate figure in a title** (LoadBoot's own prices are fine: flat 5 %, $250 TONU, $60/hr detention).
 - Numbers only from: `app_private.rate_benchmarks` / `fuel_prices` (read-only, state the as-of date), the
