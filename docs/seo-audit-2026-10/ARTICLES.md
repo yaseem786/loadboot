@@ -86,9 +86,15 @@ Every run also re-pulls each earlier article at +28 d and +56 d and fills its re
 
 | Date | URL | Cluster + why (data-picked / seed) | BEFORE: cluster impr / best pos / owner (90 d) | Links in (RELATED) | Re-check +28 d | Re-check +56 d |
 |---|---|---|---|---|---|---|
+| 2026-12-04 | partial-truckload-shipping.html | Partial truckload / partial loads (shipper + carrier intent). **Data-picked**, owner's Phase 3 item 5 list. Of the four listed topics it was the only one whose head queries have no page matching their intent: they land on the FTL-vs-LTL cards page at page 3. | 90 d (09-03→12-02) ≈ 350 impr, and the 28 d pull is identical, so the whole cluster appeared in the last 28 days. partial truckload carriers 61 @ 26 · partial truckload 38 @ 31 · partial truckload shipping 25 @ 25 · partial truck load 16 @ 35 · partial loads 14 @ 31 · partial load trucking 13 @ 41 · partial load carrier 10 @ 43 · partial truckload logistics 9 @ 21 · ptl shipping 8. Owner before: full-truckload-vs-ltl (28 d: `.html` 1 / 151 / 36.2, `/x` form 0 / 346 / 25.9). | RELATED on full-truckload-vs-ltl, box-truck-dispatch, hotshot-dispatch; blog index | 2027-01-01 (read with the Dec core-update rule, see LEDGER) | 2027-01-29 |
 
 **For page sessions (owned clusters seen by the article run, not written):**
 
+- 2026-12-04 (item 5 pull, GSC 90 d to 12-02), the other three listed topics are **owned, so no article**:
+  "how much is a full truckload" 53 @ 22.5 and the full-truckload-cost cluster (≈ 190 impr) → `truckload-freight-rates.html` (queue #25, measure only).
+  TMS cluster ≈ 560 impr (tms dispatch software 104 @ 63, tms software for dispatchers 66 @ 79, tms dispatch cost 32 @ 15) → `truck-dispatcher-vs-dispatch-software.html` (448 @ 60). Much of it is software-buyer intent (dispatch companies shopping for a TMS); a page session should decide whether the page serves it.
+  AI dispatcher cluster ≈ 570 impr (ai dispatcher 159 @ 52, ai for owner operators 87 @ 25, ai truck dispatcher 73 @ 32) → `ai-dispatch-for-owner-operators.html` (548 @ 39). A comparison article would compete with it; it needs a page session and links.
+  Quality gate for this run: the draft was written by a `sonnet` subagent. The adversarial read was done by the main session, which did not write the draft, not by a separate Opus subagent. It fixed six things: the carrier example used the shipper-side rate (now carrier-paid), two unsourced claims ("number-one reason", "search results are mostly brokers"), the wheel-well line, the calculator description, and the article missing from the blog index.
 - 2026-09-25 (setup pull): "layover pay" cluster ≈ 620 impr / 90 d at pos 32–48 → `layover-policy.html` (#9,
   window 19 Oct). "how much is detention pay" → `detention-pay-policy.html` (#11). "lumper fee(s)/receipt" →
   `lumper-policy.html` (#12). "full truckload rates", "freight lane rates", "current freight rates" →
