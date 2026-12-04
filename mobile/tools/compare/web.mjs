@@ -321,10 +321,40 @@ const ALERTS = (() => {
     n('a9', 'onboarding.nudge', 'info', 'Finish your setup to start booking', 'Two steps left: W-9 and the carrier agreement.', '/app/carrier/#onboarding', 220, true),
   ] };
 })();
+// 2.19 driver mode: a driver of TRUCKING ENTERPRISE INC with every optional permission ("Full trust" + earnings,
+// settlements, other drivers), two own documents, a month of earnings, one settlement, two trucks, two drivers.
+const DRV = (() => {
+  const perms = ['trips.view_mine', 'trips.checkin', 'trips.location_live', 'trips.pod_upload', 'trips.report_issue', 'trips.emergency', 'trips.confirm', 'trips.paperwork', 'alerts.mine', 'support.chat', 'profile.edit_own',
+    'loads.view_board', 'loads.see_rates', 'fleet.view', 'docs.view_status', 'docs.upload_own', 'finance.view_earnings', 'finance.add_expenses', 'finance.view_settlements', 'team.view_drivers'];
+  const cat = [['loads.view_board', 'See the load board'], ['loads.see_rates', 'See load rates & pay'], ['fleet.view', 'See fleet list'], ['docs.view_status', 'See carrier document status'], ['docs.upload_own', 'Upload my CDL & medical card'],
+    ['finance.view_earnings', 'See my trip earnings'], ['finance.add_expenses', 'Add fuel, tolls, lumper receipts'], ['finance.view_settlements', 'See my settlement / pay stubs'], ['team.view_drivers', 'See other drivers’ names & status']];
+  const ago = (d) => new Date(Date.now() - d * 86400e3).toISOString();
+  return {
+    cc_my_driver_context: { role: 'driver', perms, org_id: 'cc000000-0000-0000-0000-000000000001', carrier: 'TRUCKING ENTERPRISE INC', membership_status: 'active', carrier_verified: true, carrier_status: 'active', docs_pending: 1, require_android_app: false,
+      catalog: { catalog: cat.map(([key, label]) => ({ key, label, kind: 'optional' })) },
+      fleet_driver: { id: 'f1', name: 'Marcus Reed', email: 'driver@lb.test', phone: '+1 404 555 0184', license_no: 'GA9284471', license_state: 'GA', license_exp: '2027-08-12', medical_exp: '2027-01-24' } },
+    cc_driver_my_docs: [
+      { id: 'd1', kind: 'medical', path: 'u/driver-docs/medical-1.jpg', file_name: 'medical.jpg', expires_on: '2027-01-24', status: 'pending', note: null, created_at: ago(1) },
+      { id: 'd2', kind: 'cdl', path: 'u/driver-docs/cdl-1.pdf', file_name: 'cdl.pdf', expires_on: '2027-08-12', status: 'rejected', note: 'Back side missing', created_at: ago(6) },
+    ],
+    cc_driver_my_earnings: { days: 30, rates_visible: true, trips: 3, delivered: 2, miles: 2140, gross: 6850, note: 'x', rows: [
+      { id: 't1', origin: 'Dallas, TX', destination: 'Atlanta, GA', status: 'in_transit', miles: 781, delivered_at: null, rate: 2450 },
+      { id: 't2', origin: 'Memphis, TN', destination: 'Chicago, IL', status: 'delivered', miles: 532, delivered_at: ago(4), rate: 1900 },
+      { id: 't3', origin: 'Houston, TX', destination: 'Nashville, TN', status: 'paid', miles: 827, delivered_at: ago(12), rate: 2500 },
+    ] },
+    cc_driver_my_settlements: { matched_on: 'employee_name', rows: [{ id: 's1', period_start: '2026-11-16', period_end: '2026-11-30', pay_type: 'per mile', amount: 1840, paid: true, paid_at: ago(3) }] },
+    cc_pocket_trucks: [{ id: 'k1', unit_no: 'T-101', equipment: 'Dry Van', plate: 'TX 8KD-221', next_service_date: '2026-12-20' }, { id: 'k2', unit_no: 'T-202', equipment: 'Reefer', plate: 'GA RTX-904', next_service_date: null }],
+    cc_pocket_drivers: [{ id: 'f1', name: 'Marcus Reed', phone: '+1 404 555 0184' }, { id: 'f2', name: 'Dana Ortiz', phone: '+1 214 555 0119' }],
+    cc_pocket_compliance: { carrier: 'TRUCKING ENTERPRISE INC', mandatory_ok: false, requirements: [
+      { name: 'Certificate of Insurance', doc_type: 'insurance', status: 'valid' }, { name: 'Operating Authority (MC)', doc_type: 'authority', status: 'valid' },
+      { name: 'W-9', doc_type: 'w9', status: 'pending' }, { name: 'Signed Agreement', doc_type: 'agreement', status: 'missing' }, { name: 'Bank verification', doc_type: 'bank_check', status: 'expired' } ] },
+  };
+})();
 const mode = process.argv[2] || 'auth';
 const theme = process.argv[3] || 'off';
 if (mode === 'docs') { RPC.cc_pocket_compliance = DOCS_REQS; RPC.cc_pocket_get_profile = { company: 'TRUCKING ENTERPRISE INC', legal_owner_name: 'Sam Carter' }; RPC.cc_carrier_agreement_signature = null; }
 if (mode === 'acct') Object.assign(RPC, ACCT);
+if (mode === 'drv') Object.assign(RPC, DRV);
 if (mode === 'sett') Object.assign(RPC, SETT);
 if (mode === 'rate') Object.assign(RPC, RATE);
 if (mode === 'mkt') Object.assign(RPC, MKT);

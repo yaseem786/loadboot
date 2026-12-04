@@ -535,6 +535,31 @@ app (`steps21.mjs`, `nat.mjs dashn`); Fix it → My Loads on both. Not yet on a 
 ### 2.19 Driver-mode screens (driver-mode.js)
 Today, Me (phone, CDL + medical card upload), Earnings, Documents status (read-only), Fleet
 (read-only). The other tabs are the owner screens, narrowed by the server.
+**Native: done (4 Dec 2026)** — Today = `src/screens/today.tsx` (3 Dec); Me / Earnings / Documents / Fleet =
+`src/screens/driver.tsx`, routed in `src/app/index.tsx` exactly like app.js :2869-2873 (a driver's account / settings /
+profile tab = Me, finance = Earnings, documents, fleet). Same server calls and words: Me = name + "Driver at …", licence /
+medical line, phone + Save phone (`cc_driver_update_my_profile`), My documents when `docs.upload_own` (`cc_driver_my_docs`,
+status pills, Open = 5-minute link; Upload CDL / medical card with Expiry → `documents/{uid}/driver-docs/{kind}-…` +
+`cc_driver_doc_upload`, PDF/JPG/PNG/WEBP ≤ 10 MB), App card, Account → Sign out. Earnings = Last 30 days (4 KPIs + up to 20
+rows, `cc_driver_my_earnings(30)`), Fuel & road expenses note, Settlements (`cc_driver_my_settlements`), "not turned on" line —
+each only with its permission. Documents = `cc_pocket_compliance` read-only rows. Fleet = `cc_pocket_trucks` (+ `cc_pocket_drivers`
+with `team.view_drivers`).
+Also from driver-mode.js, in `src/lib/carrier.tsx`: the heartbeat (`cc_driver_heartbeat` on start, every 60 s and on return while
+the app is in front; platform, model, location allowed) and the live channel on `driver_access_events` (permissions changed →
+toast + the context is read again, so the menu changes; paused / removed / resumed → read again — also lifts the "Access paused"
+page by itself; document reviewed → toast + Me reloads its list). A tab the owner just took away lands on Today.
+Different on purpose: the App card always shows the installed state ("Android · installed" / "iPhone · installed" + device
+model) — the web's Play Store / Home-Screen / desktop branches are for a browser; upload buttons carry the line camera icon
+(no 📷) and open a sheet "Take a photo" / "Choose a file (PDF or photo)" (what a phone's file box offers); the web draws the
+My documents rows inside its `.cp-muted` loading box (centred and indented) — native draws them as normal rows; answers are
+kept for an instant revisit and every page pulls to refresh.
+"I own & drive" (`owner-driver@lb.test`): the web has no separate screens — it is the owner portal with the "I own & drive" role
+card (sign-in label "Owner-operator") and "Me — I'm driving this load myself" in the assign form, both already native; staging's
+`cc_my_driver_context` answers `owner` for that login (checked 4 Dec 2026).
+Checked: browser preview light + dark against the web (`STEPS=./steps24.mjs node web.mjs drv <off|on> '#dashboard'`, `node nat.mjs
+drv <off|on>`; `RPCLOG=1` also shows Save phone and a CDL upload going out with the right path, kind and expiry); staging reads
+as driver@lb.test in a rolled-back transaction with the optional permissions granted (earnings, settlements, compliance,
+trucks, drivers — shapes match the canned ones). Not yet with a real login on a phone; no upload or phone change sent on staging.
 
 ## 3. Across the whole portal
 - Gates: onboarding / compliance, paused account, availability gate, location to book, hazmat,

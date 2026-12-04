@@ -5,9 +5,10 @@ const src = fs.readFileSync('./web.mjs', 'utf8');
 const REF = 'snslhvmkjusozgjelghi';
 // reuse the canned data block from web.mjs
 const block = src.slice(src.indexOf('const b64'), src.indexOf('const mode'));
-const { RPC, user, session, DOCS_REQS, DOCS_ROWS, ONB_PROFILE, ONB_PREFS, ONB_FMCSA, ACCT, SETT, RATE, REIN, DISP, DISPW, PROF, PROFN, FMCSA_ROWS, MKT, SUP, SAFE, ALERTS } = await (new Function(block.replace(/const (RPC|user|session|b64|now|jwt|soon|day|DOCS_REQS|DOCS_ROWS|ONB_PROFILE|ONB_PREFS|ONB_FMCSA|ACCT|SETT|RATE|REIN|DISP_READY|DISP_PROGRAM|DISPW|DISP|PROFN|PROF|FMCSA_ROWS|MKT|SUP|SAFE|ALERTS)\b/g, 'var $1') + '; return { RPC, user, session, DOCS_REQS, DOCS_ROWS, ONB_PROFILE, ONB_PREFS, ONB_FMCSA, ACCT, SETT, RATE, REIN, DISP, DISPW, PROF, PROFN, FMCSA_ROWS, MKT, SUP, SAFE, ALERTS };'))();
+const { RPC, user, session, DOCS_REQS, DOCS_ROWS, ONB_PROFILE, ONB_PREFS, ONB_FMCSA, ACCT, SETT, RATE, REIN, DISP, DISPW, PROF, PROFN, FMCSA_ROWS, MKT, SUP, SAFE, ALERTS, DRV } = await (new Function(block.replace(/const (RPC|user|session|b64|now|jwt|soon|day|DOCS_REQS|DOCS_ROWS|ONB_PROFILE|ONB_PREFS|ONB_FMCSA|ACCT|SETT|RATE|REIN|DISP_READY|DISP_PROGRAM|DISPW|DISP|PROFN|PROF|FMCSA_ROWS|MKT|SUP|SAFE|ALERTS|DRV)\b/g, 'var $1') + '; return { RPC, user, session, DOCS_REQS, DOCS_ROWS, ONB_PROFILE, ONB_PREFS, ONB_FMCSA, ACCT, SETT, RATE, REIN, DISP, DISPW, PROF, PROFN, FMCSA_ROWS, MKT, SUP, SAFE, ALERTS, DRV };'))();
 const mode = process.argv[2] || 'auth'; const theme = process.argv[3] || 'off';
 if (mode === 'acct') Object.assign(RPC, ACCT);
+if (mode === 'drv') Object.assign(RPC, DRV);
 if (mode === 'sett') Object.assign(RPC, SETT);
 if (mode === 'rate' || mode === 'poa') Object.assign(RPC, RATE);
 if (mode === 'rein') Object.assign(RPC, REIN);
@@ -51,7 +52,7 @@ await page.route('**/*', async (route) => {
     if (u.pathname.startsWith('/auth/v1/user')) return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify(user) });
     if (u.pathname.startsWith('/auth/v1/factors')) return route.fulfill({ headers: cors, contentType: 'application/json', body: '[]' });
     const m = u.pathname.match(/\/rest\/v1\/rpc\/(.+)$/);
-    if (m && process.env.RPCLOG && /update_my_carrier_profile|cc_set_my_business|cc_carrier_request_reverify/.test(m[1])) console.log('RPC', m[1], route.request().postData());
+    if (m && process.env.RPCLOG && /update_my_carrier_profile|cc_set_my_business|cc_carrier_request_reverify|cc_driver_(update|doc)/.test(m[1])) console.log('RPC', m[1], route.request().postData());
     if (m && process.env.SLOW) await new Promise((r) => setTimeout(r, 300 + Math.random() * 1200)); // a phone network, not localhost
     // Alerts: the mark-read calls change the canned list, so the re-read after a swipe / "Mark all read" shows them read
     if (m && Array.isArray(RPC.cc_pocket_notifications) && /^cc_pocket_mark_(all_)?notifications?_read$/.test(m[1])) {
@@ -60,6 +61,7 @@ await page.route('**/*', async (route) => {
       if (process.env.RPCLOG) console.log('RPC', m[1], id || 'all');
     }
     if (m) return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify(m[1] in RPC ? RPC[m[1]] : null) });
+    if (process.env.RPCLOG && u.pathname.includes('/storage/v1/object/')) console.log('STORAGE', route.request().method(), u.pathname);
     if (u.pathname.includes('/rest/v1/profiles')) return route.fulfill({ headers: cors, contentType: 'application/json', body: 'null' });
     if (mode === 'onb' && u.pathname.endsWith('/functions/v1/fmcsa-verify')) return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify(ONB_FMCSA) });
     if ((mode === 'docs' || mode === 'onb' || mode === 'deep' || mode === 'pushtap') && u.pathname === '/rest/v1/documents') return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify(DOCS_ROWS) });
@@ -381,6 +383,30 @@ if (/^confirm/.test(mode)) {
     await page.getByText('Request a change', { exact: true }).click(); await page.waitForTimeout(300);
   }
   await tall(mode + '-0', mode === 'disp' ? 6400 : 3600);
+} else if (mode === 'drv') {
+  // 2.19 driver mode (web twin: steps24.mjs): Today, then Me / Earnings / Documents / Fleet through the drawer
+  const tall = async (n, h) => { await page.setViewportSize({ width: 360, height: h }); await page.waitForTimeout(1200); await page.screenshot({ path: out(n) }); await page.setViewportSize({ width: 360, height: 780 }); await page.waitForTimeout(500); };
+  await tall('drv-dashboard', 1700);
+  for (const [lbl, t, h] of [['Me', 'account', 1700], ['Earnings', 'finance', 1500], ['Documents', 'documents', 1000], ['Fleet', 'fleet', 1000]]) {
+    await page.getByLabel('Menu').click(); await page.waitForTimeout(700);
+    await page.getByText(lbl, { exact: true }).last().click(); await page.waitForTimeout(2500);
+    await tall('drv-' + t, h);
+  }
+  if (theme === 'off') {
+    // Me: Save phone, then Upload CDL with an expiry → the sheet → Choose a file → the toast (RPCLOG=1 prints the calls)
+    await page.getByLabel('Menu').click(); await page.waitForTimeout(700);
+    await page.getByText('Me', { exact: true }).last().click(); await page.waitForTimeout(2000);
+    await page.getByLabel('Phone').fill('+1 404 555 0199'); await page.getByText('Save phone', { exact: true }).click(); await page.waitForTimeout(1200);
+    await page.screenshot({ path: out('drv-me-saved') });
+    await page.getByLabel('Expiry of CDL').fill('2028-03-01');
+    await page.getByText('Upload CDL', { exact: true }).click(); await page.waitForTimeout(600);
+    await page.screenshot({ path: out('drv-me-sheet') });
+    const fc = page.waitForEvent('filechooser');
+    await page.getByText('Choose a file (PDF or photo)', { exact: true }).click();
+    await (await fc).setFiles({ name: 'cdl.png', mimeType: 'image/png', buffer: Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex') });
+    await page.waitForTimeout(2500);
+    await page.screenshot({ path: out('drv-me-uploaded') });
+  }
 } else if (mode === 'prof' || mode === 'profn') {
   // My Profile (web twin: steps16.mjs): through the drawer; prof = approved + FMCSA (Inspections tab open), profn = no DOT
   const tall = async (n, h) => { await page.setViewportSize({ width: 360, height: h }); await page.waitForTimeout(1500); await page.screenshot({ path: out(n) }); await page.setViewportSize({ width: 360, height: 780 }); await page.waitForTimeout(500); };

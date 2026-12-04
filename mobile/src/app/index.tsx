@@ -36,6 +36,7 @@ import Onboarding from '@/screens/onboarding';
 import Finance from '@/screens/finance';
 import Loads from '@/screens/loads';
 import Today from '@/screens/today';
+import { DriverDocs, DriverEarnings, DriverFleet, DriverMe } from '@/screens/driver';
 import Trips from '@/screens/trips';
 import { useCp, w } from '@/theme/cp';
 
@@ -200,6 +201,11 @@ function Shell() {
   let page: ReactNode;
   // driver login: the web draws the Today page for these four tabs (app.js :2869)
   if (drv && ['dashboard', 'onboarding', 'reinstate', 'health'].includes(tab)) page = <Today />;
+  // …and its own pages for these (app.js :2870-2873)
+  else if (drv && ['account', 'settings', 'profile'].includes(tab)) page = <DriverMe />;
+  else if (drv && tab === 'finance') page = <DriverEarnings />;
+  else if (drv && tab === 'documents') page = <DriverDocs />;
+  else if (drv && tab === 'fleet') page = <DriverFleet />;
   else if (tab === 'dashboard') page = <Dashboard />;
   else if (tab === 'loads') page = <Loads />;
   else if (tab === 'trips') page = <Trips />;

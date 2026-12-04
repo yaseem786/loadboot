@@ -2,9 +2,12 @@
 // numbers the shell shows everywhere. A native copy of the top of appView() in
 // app/carrier/app.js (:2576) — same server calls, same decisions.
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { nativeApplicationVersion } from 'expo-application';
+import * as Device from 'expo-device';
+import * as Location from 'expo-location';
 import { createContext, use, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { AppState } from 'react-native';
-import { alertToast } from '@/components/toast';
+import { AppState, Platform } from 'react-native';
+import { alertToast, toast } from '@/components/toast';
 
 import { useAuth } from './auth';
 import { pingDevice } from './device';
@@ -90,6 +93,15 @@ type CarrierState = {
 
 const Ctx = createContext<CarrierState | null>(null);
 
+// The owner reviewed one of this driver's own documents (driver_access_events 'doc.reviewed'): the Me page reloads its list.
+const docReviewed = new Set<() => void>();
+export function onDriverDocReviewed(f: () => void) {
+  docReviewed.add(f);
+  return () => {
+    docReviewed.delete(f);
+  };
+}
+
 // Something outside the portal changed who this login is (the driver invite page just joined a carrier): read it again.
 const reloaders = new Set<() => void>();
 export function reloadCarrier() {
@@ -149,6 +161,9 @@ export function CarrierProvider({ children }: { children: ReactNode }) {
         rememberRole('driver');
         setDrv(d);
         if (d.membership_status === 'suspended' || !d.fleet_driver) return setPhase({ k: 'blocked', ctx: d });
+        // a tab the owner just took away lands on Today, like the web's reload (app.js :2618)
+        const dn = driverNav(d.perms || []);
+        setTab((t) => (dn.some((n) => n[0] === t) || ['notifications', 'onboarding', 'settings', 'reinstate'].includes(t) ? t : 'dashboard'));
         setOv({ carrier: d.carrier, compliance_ok: true, driver_mode: true, org_id: d.org_id });
         setOnline(true);
         return setPhase({ k: 'ready' });
@@ -191,6 +206,74 @@ export function CarrierProvider({ children }: { children: ReactNode }) {
       sub.remove();
     };
   }, [ready]);
+
+  // Driver presence (startHeartbeat in driver-mode.js :86): cc_driver_heartbeat on start, every minute and on return while
+  // the app is in front, so the owner's Fleet card shows "Joined · online" and whether location is allowed on this phone.
+  useEffect(() => {
+    if (!ready || !isDriver) return;
+    const beat = async () => {
+      if (AppState.currentState !== 'active') return;
+      let locationOn: boolean | null = null;
+      try {
+        locationOn = (await Location.getForegroundPermissionsAsync()).granted;
+      } catch {}
+      try {
+        await rpc('cc_driver_heartbeat', {
+          p_platform: Platform.OS === 'android' || Platform.OS === 'ios' ? Platform.OS : 'web',
+          p_standalone: Platform.OS !== 'web',
+          p_device: { model: Device.modelName || null, ua: ('LoadBoot app ' + (nativeApplicationVersion || '') + ' (' + Platform.OS + ' ' + String(Platform.Version) + ')').slice(0, 160) },
+          p_location_on: locationOn,
+        });
+      } catch {}
+    };
+    beat();
+    const t = setInterval(beat, 60000);
+    const sub = AppState.addEventListener('change', (st) => {
+      if (st === 'active') beat();
+    });
+    return () => {
+      clearInterval(t);
+      sub.remove();
+    };
+  }, [ready, isDriver]);
+
+  // The owner's changes reach this phone live (subscribe() in driver-mode.js :103): permissions → toast + read the context
+  // again (the menu changes); paused / removed / resumed → read it again (the blocked page or the portal); a reviewed
+  // document → toast. Also while the "Access paused" page is up, so it lifts by itself (renderBlocked :82).
+  const drvOrg = drv?.org_id || null;
+  const meId = session?.user.id || null;
+  useEffect(() => {
+    if (!drvOrg || !meId || (phase.k !== 'ready' && phase.k !== 'blocked')) return;
+    let ch: ReturnType<typeof supabase.channel> | null = null;
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    const again = (ms: number) => timers.push(setTimeout(() => setAttempt((n) => n + 1), ms));
+    try {
+      ch = supabase
+        .channel('drv-me-' + drvOrg)
+        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'driver_access_events', filter: 'org_id=eq.' + drvOrg }, (payload: any) => {
+          const ev = payload && payload.new;
+          if (!ev || ev.user_id !== meId) return;
+          const q = ev.payload || {};
+          if (ev.kind === 'grants.changed') {
+            const on = (q.added || []).length, off = (q.removed || []).length;
+            toast((on ? on + ' turned on' : '') + (on && off ? ' · ' : '') + (off ? off + ' turned off' : '') + ' — refreshing your app.', 'action', 'Your carrier updated your access');
+            again(1200);
+          } else if (ev.kind === 'driver.suspended' || ev.kind === 'driver.removed' || ev.kind === 'driver.active') {
+            again(600);
+          } else if (ev.kind === 'doc.reviewed') {
+            toast((q.kind === 'cdl' ? 'CDL' : q.kind === 'medical' ? 'Medical card' : 'Document') + ' ' + q.status + (q.note ? ' — ' + q.note : ''), q.status === 'approved' ? 'success' : 'warning', 'Document reviewed');
+            docReviewed.forEach((f) => f());
+          }
+        })
+        .subscribe();
+    } catch {}
+    return () => {
+      timers.forEach(clearTimeout);
+      try {
+        if (ch) supabase.removeChannel(ch);
+      } catch {}
+    };
+  }, [drvOrg, meId, phase.k]);
 
   const refreshUnread = useCallback(() => {
     rpc<{ read_at?: string | null }[]>('cc_pocket_notifications', { p_limit: 50 })

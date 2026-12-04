@@ -34,7 +34,9 @@ One codebase (Expo, `mobile/`) builds both apps. A screen is written once; the i
    0.9 driver invite → the open small items (boot spinner, push tap opens the item, Fleet driver page, Finance buttons,
    nested-button warning) → run every carrier-owner screen against staging with the real login.
 2. Driver: 2.19 driver-mode screens (Today, Me, Earnings, Documents, Fleet read-only) + what the server narrows.
-3. "I own & drive": the same screens with the owner-operator login; fix what differs.
+   **Done 4 Dec 2026** in the preview (+ heartbeat and the live permission channel); not yet on a phone — see the checklist.
+3. "I own & drive": the same screens with the owner-operator login; fix what differs. **4 Dec 2026:** the web has no
+   separate screens for it (owner portal + role card + "I'm driving this load myself", all native); left: walk it on a phone.
 4. Background GPS, camera and notifications checked on both phones (itel A60s + iPhone).
 Checklist: `CARRIER-PORTAL-CHECKLIST.md`. Each screen is checked on the browser preview while built; from Step 1 on, each
 finished block is also opened on the iPhone.

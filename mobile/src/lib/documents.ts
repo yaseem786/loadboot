@@ -164,7 +164,7 @@ const b64Of = async (f: Picked) => {
   }
   return new File(f.uri).base64();
 };
-const bytesOf = async (f: Picked) => (Platform.OS === 'web' && f.file ? f.file.arrayBuffer() : new File(f.uri).arrayBuffer());
+export const bytesOf = async (f: Picked) => (Platform.OS === 'web' && f.file ? f.file.arrayBuffer() : new File(f.uri).arrayBuffer());
 
 /** lbAiPrecheck (:8307). Full check for insurance / authority / w9 / noa; "what is this file?" for the other checked slots;
  *  null for slots never looked at. A check that could not run is RECORDED as 'unchecked' (bl_doc_0539). */

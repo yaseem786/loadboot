@@ -54,6 +54,9 @@ How each native screen is checked against the web portal (used for part 1, 2 Dec
 - Driver invite (0.9): `STEPS=./steps23.mjs node web.mjs <inv|invold|invbad> off 'driver-invite.html?t=ab12cd34ef56ab12cd34ef56ab12cd34&c=c0ffee00c0ffee00'`
   then `node nat.mjs <inv|invold|invbad|invjoin> off` (open invite: form → too short → fast-path join → Open LoadBoot; replaced link =
   sign-in only; invalid link; `invjoin` = signed-in unlinked driver → Join now → joined → driver Today). The page is always dark.
+- Driver mode (2.19): `STEPS=./steps24.mjs node web.mjs drv <off|on> '#dashboard'` then `node nat.mjs drv <off|on>` (Today, Me, Earnings,
+  Documents, Fleet for a driver with every optional permission; `off` also saves the phone and uploads a CDL through the sheet —
+  `RPCLOG=1` prints the calls and the storage path).
 - `python3 side.py ref/x.png nat/x.png out.png [scale]` — web left, native right.
 
 Run from a folder where `playwright` resolves (e.g. a scratch folder with
