@@ -46,6 +46,7 @@ How each native screen is checked against the web portal (used for part 1, 2 Dec
 - Alerts: `STEPS=./steps20.mjs node web.mjs alerts <off|on> '#notifications'` then `node nat.mjs alerts <off|on>` (All, Unread,
   Needs you, a swipe with CDP touch events — a mouse drag does not reach the responder system — Fix it → My Loads, Mark all read).
 - Deep links: `node nat.mjs deep <off|on>` (from Alerts: #documents/insurance, #fleet/add-truck, #account/payments).
+- Dashboard Notifications card (= the Alerts row): `STEPS=./steps21.mjs node web.mjs alerts <off|on> '#dashboard'` then `node nat.mjs dashn <off|on>`.
 - Push taps: `node nat.mjs pushtap <off|on>` (#documents/w9, #account/security, an unknown tab → Alerts, #trips). Needs a temporary
   `__lbPushTap` hook in `src/lib/push.ts` while it runs (see the comment in nat.mjs); take it out before committing.
 - `python3 side.py ref/x.png nat/x.png out.png [scale]` — web left, native right.

@@ -32,7 +32,7 @@ const keepFilter = (f: typeof keptFilter) => {
   keptFilter = f;
 };
 
-type N = {
+export type N = {
   id: string;
   template_key?: string | null;
   payload?: Record<string, any> | null;
@@ -117,12 +117,35 @@ export function notifDest(n: N, p: Record<string, any>) {
   return 'notifications';
 }
 
-const markOne = (id: string) => rpc('cc_pocket_mark_notification_read', { p_id: id });
+/** lbNotifCollapse — repeats of the same template + subject become one row with "×n" (eight receipts are one fact) */
+export function collapseNotifs(rows: N[]): N[] {
+  const seen: Record<string, number> = {};
+  const list: N[] = [];
+  rows.forEach((n) => {
+    const k = (n.template_key || '') + '|' + subjectOf(n);
+    if (seen[k] !== undefined) {
+      const first = list[seen[k]];
+      list[seen[k]] = { ...first, _dup: (first._dup || 1) + 1 };
+      return;
+    }
+    seen[k] = list.length;
+    list.push(n);
+  });
+  return list;
+}
+
+/** after a tap (the caller marks it read): a deep target ("#documents/insurance") lands on that card (lib/deep.tsx); a plain tab just navigates */
+export function goNotif(n: N, dest: string, go: (tab: string) => void) {
+  const deep = deepLinkOf((n.payload || {}).url);
+  if (deep && deep.tab === dest) openDeepLink(deep.tab, deep.id);
+  if (dest !== 'notifications') go(dest);
+}
+
+export const markOne = (id: string) => rpc('cc_pocket_mark_notification_read', { p_id: id });
 
 export default function Alerts() {
-  const { go, nav, refreshUnread } = useCarrier();
-  const { p, x, dark } = useCp();
-  const TONE = tones(x);
+  const { go, refreshUnread } = useCarrier();
+  const { p, x } = useCp();
   // undefined = not read yet; the kept answer draws at once
   const [rows, setRows] = useState<N[] | undefined>(() => peekRpc<N[]>(READ[0], READ[1]));
   const [failed, setFailed] = useState(false);
@@ -209,18 +232,7 @@ export default function Alerts() {
   const unread = rows.filter((n) => !n.read_at).length;
   const needsN = rows.filter(needs).length;
   // Collapse repeats of the same subject into one row with a count. Eight "Document received" receipts are one fact.
-  const seen: Record<string, number> = {};
-  const list: N[] = [];
-  rows.forEach((n) => {
-    const k = (n.template_key || '') + '|' + subjectOf(n);
-    if (seen[k] !== undefined) {
-      const first = list[seen[k]];
-      list[seen[k]] = { ...first, _dup: (first._dup || 1) + 1 };
-      return;
-    }
-    seen[k] = list.length;
-    list.push(n);
-  });
+  const list = collapseNotifs(rows);
   const shown = list.filter((n) => (filter === 'all' ? true : filter === 'unread' ? !n.read_at : needs(n)));
 
   const chip = (id: typeof keptFilter, label: string, count: number) => <CpBtn key={id} size="sm" ghost={filter !== id} title={label + ' · ' + count} onPress={() => setFilter(id)} style={{ marginRight: 7, marginBottom: 8 }} />;
@@ -233,17 +245,12 @@ export default function Alerts() {
         refreshUnread();
       } catch {}
     }
-    // a notification that carries a deep target ("#documents/insurance") lands on that card (lib/deep.tsx); a plain tab just navigates
-    const deep = deepLinkOf((n.payload || {}).url);
-    if (deep && deep.tab === dest) openDeepLink(deep.tab, deep.id);
-    if (dest !== 'notifications') go(dest);
+    goNotif(n, dest, go);
   };
 
   let bucket: string | null = null;
   const body: ReactNode[] = [];
   shown.forEach((n) => {
-    const pl = n.payload || {};
-    const tone = TONE[pl.tone] || TONE.info;
     const b = bucketOf(n.created_at);
     if (b !== bucket) {
       bucket = b;
@@ -263,164 +270,20 @@ export default function Alerts() {
         </Text>,
       );
     }
-    const dest = notifDest(n, pl);
-    const navItem = nav.find((v) => v[0] === dest);
-    const act =
-      ACT.includes(pl.tone) && !n.read_at ? (
-        <View
-          style={{
-            marginTop: 9,
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 11,
-            flexWrap: 'wrap',
-          }}>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => open(n, dest)}
-            style={({ pressed }) => ({
-              minHeight: 44,
-              borderRadius: 12,
-              paddingVertical: 8,
-              paddingHorizontal: 13,
-              justifyContent: 'center',
-              backgroundColor: tone.c,
-              boxShadow: '0px 8px 18px -10px rgba(8,131,247,0.55)',
-              opacity: pressed ? 0.9 : 1,
-              transform: [{ scale: pressed ? 0.98 : 1 }],
-            })}>
-            <Text
-              style={{
-                fontFamily: w[800],
-                fontSize: 13.44,
-                color: x('onfill', '#07101d'),
-              }}>
-              {(pl.cta || (pl.tone === 'urgent' ? 'Fix it' : 'Open')) + ' →'}
-            </Text>
-          </Pressable>
-          {navItem ? (
-            <Text
-              style={{
-                fontFamily: w[400],
-                fontSize: 10.88,
-                color: x('ink3', '#94a3b8'),
-              }}>
-              {navItem[1]}
-            </Text>
-          ) : null}
-        </View>
-      ) : null;
     body.push(
-      <SwipeRead
+      <NotifRow
         key={n.id}
-        enabled={!n.read_at}
-        onAction={async () => {
+        n={n}
+        onOpen={(dest) => open(n, dest)}
+        onSwipeRead={async () => {
           try {
             await markOne(n.id);
             readLocal(n.id);
             refreshUnread();
             load();
           } catch {}
-        }}>
-        <Pressable accessibilityHint="Opens the page this notification is about" onPress={() => open(n, dest)}>
-          <Row
-            style={{
-              flexWrap: 'nowrap',
-              alignItems: 'flex-start',
-              gap: 12,
-              borderLeftWidth: 3,
-              borderLeftColor: tone.c,
-              paddingLeft: 11,
-              borderTopLeftRadius: 0,
-              borderBottomLeftRadius: 0,
-              borderTopRightRadius: 12,
-              borderBottomRightRadius: 12,
-              ...(n.read_at ? { opacity: 0.72 } : { backgroundColor: tone.bg }),
-              // .cp-notif.unread (light): reaches 8 px past the card's padding on both sides; dark keeps the row box
-              ...(!n.read_at && !dark ? { marginHorizontal: -8, paddingRight: 8 } : null),
-            }}>
-            <View style={{ marginTop: 2 }}>
-              <View
-                style={{
-                  width: 36,
-                  height: 36,
-                  borderRadius: 11,
-                  boxShadow: `0px 0px 0px 2px ${tone.c}`,
-                }}>
-                <Image source={ICON} style={{ width: 36, height: 36, borderRadius: 11 }} accessibilityLabel="LoadBoot" />
-              </View>
-              <View
-                style={{
-                  position: 'absolute',
-                  right: -6,
-                  bottom: -6,
-                  width: 19,
-                  height: 19,
-                  borderRadius: 7,
-                  backgroundColor: x('field', '#0e1726'),
-                  borderWidth: 1.5,
-                  borderColor: tone.c,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}>
-                <Text style={{ fontSize: 10, lineHeight: 14, color: p.ink }}>{glyph(n.template_key)}</Text>
-              </View>
-            </View>
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <View
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 8,
-                  flexWrap: 'wrap',
-                }}>
-                <Text
-                  style={{
-                    fontFamily: w[800],
-                    fontSize: 9.6,
-                    letterSpacing: 0.96,
-                    textTransform: 'uppercase',
-                    color: tone.c,
-                  }}>
-                  {tone.label}
-                </Text>
-                {n._dup ? (
-                  <View
-                    style={{
-                      backgroundColor: 'rgba(148,163,184,0.16)',
-                      borderRadius: 999,
-                      paddingHorizontal: 7,
-                      paddingVertical: 1,
-                    }}>
-                    <Text
-                      style={{
-                        fontFamily: w[800],
-                        fontSize: 9.92,
-                        color: x('ink3', '#94a3b8'),
-                      }}>
-                      {'×' + n._dup}
-                    </Text>
-                  </View>
-                ) : null}
-                <Text
-                  style={{
-                    marginLeft: 'auto',
-                    fontFamily: w[400],
-                    fontSize: 10.56,
-                    color: x('ink3', '#94a3b8'),
-                  }}
-                  numberOfLines={1}>
-                  {relTime(n.created_at)}
-                </Text>
-              </View>
-              <RowT style={{ marginTop: 1 }}>{pl.title || n.template_key || 'Notification'}</RowT>
-              {pl.body ? <RowS>{pl.body}</RowS> : null}
-              {act}
-            </View>
-            {n.read_at ? null : <Pill label="new" tone="blue" />}
-          </Row>
-        </Pressable>
-      </SwipeRead>,
+        }}
+      />,
     );
   });
 
@@ -460,6 +323,168 @@ export default function Alerts() {
       </View>
       {shown.length ? body : muted(filter === 'needs' ? 'Nothing needs you right now.' : 'Nothing unread — you are up to date.', 10)}
     </CpCard>,
+  );
+}
+
+/**
+ * One notification row — Alerts and the Dashboard card draw the same row (owner, 4 Dec 2026; web lbNotifRow): the app icon
+ * with its tone ring and corner glyph, tone label, ×n, time, title, body, the coloured action button on unread urgent /
+ * warning / action rows, "new" pill, swipe left to mark read. `onOpen(dest)` = tapped (row or button), `onSwipeRead` = swiped.
+ */
+export function NotifRow({ n, onOpen, onSwipeRead }: { n: N; onOpen: (dest: string) => void; onSwipeRead: () => void }) {
+  const { nav } = useCarrier();
+  const { p, x, dark } = useCp();
+  const TONE = tones(x);
+  const pl = n.payload || {};
+  const tone = TONE[pl.tone] || TONE.info;
+  const dest = notifDest(n, pl);
+  const navItem = nav.find((v) => v[0] === dest);
+  const act =
+    ACT.includes(pl.tone) && !n.read_at ? (
+      <View
+        style={{
+          marginTop: 9,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 11,
+          flexWrap: 'wrap',
+        }}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => onOpen(dest)}
+          style={({ pressed }) => ({
+            minHeight: 44,
+            borderRadius: 12,
+            paddingVertical: 8,
+            paddingHorizontal: 13,
+            justifyContent: 'center',
+            backgroundColor: tone.c,
+            boxShadow: '0px 8px 18px -10px rgba(8,131,247,0.55)',
+            opacity: pressed ? 0.9 : 1,
+            transform: [{ scale: pressed ? 0.98 : 1 }],
+          })}>
+          <Text
+            style={{
+              fontFamily: w[800],
+              fontSize: 13.44,
+              color: x('onfill', '#07101d'),
+            }}>
+            {(pl.cta || (pl.tone === 'urgent' ? 'Fix it' : 'Open')) + ' →'}
+          </Text>
+        </Pressable>
+        {navItem ? (
+          <Text
+            style={{
+              fontFamily: w[400],
+              fontSize: 10.88,
+              color: x('ink3', '#94a3b8'),
+            }}>
+            {navItem[1]}
+          </Text>
+        ) : null}
+      </View>
+    ) : null;
+  return (
+    <SwipeRead enabled={!n.read_at} onAction={onSwipeRead}>
+      <Pressable accessibilityHint="Opens the page this notification is about" onPress={() => onOpen(dest)}>
+        <Row
+          style={{
+            flexWrap: 'nowrap',
+            alignItems: 'flex-start',
+            gap: 12,
+            borderLeftWidth: 3,
+            borderLeftColor: tone.c,
+            paddingLeft: 11,
+            borderTopLeftRadius: 0,
+            borderBottomLeftRadius: 0,
+            borderTopRightRadius: 12,
+            borderBottomRightRadius: 12,
+            ...(n.read_at ? { opacity: 0.72 } : { backgroundColor: tone.bg }),
+            // .cp-notif.unread (light): reaches 8 px past the card's padding on both sides; dark keeps the row box
+            ...(!n.read_at && !dark ? { marginHorizontal: -8, paddingRight: 8 } : null),
+          }}>
+          <View style={{ marginTop: 2 }}>
+            <View
+              style={{
+                width: 36,
+                height: 36,
+                borderRadius: 11,
+                boxShadow: `0px 0px 0px 2px ${tone.c}`,
+              }}>
+              <Image source={ICON} style={{ width: 36, height: 36, borderRadius: 11 }} accessibilityLabel="LoadBoot" />
+            </View>
+            <View
+              style={{
+                position: 'absolute',
+                right: -6,
+                bottom: -6,
+                width: 19,
+                height: 19,
+                borderRadius: 7,
+                backgroundColor: x('field', '#0e1726'),
+                borderWidth: 1.5,
+                borderColor: tone.c,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}>
+              <Text style={{ fontSize: 10, lineHeight: 14, color: p.ink }}>{glyph(n.template_key)}</Text>
+            </View>
+          </View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 8,
+                flexWrap: 'wrap',
+              }}>
+              <Text
+                style={{
+                  fontFamily: w[800],
+                  fontSize: 9.6,
+                  letterSpacing: 0.96,
+                  textTransform: 'uppercase',
+                  color: tone.c,
+                }}>
+                {tone.label}
+              </Text>
+              {n._dup ? (
+                <View
+                  style={{
+                    backgroundColor: 'rgba(148,163,184,0.16)',
+                    borderRadius: 999,
+                    paddingHorizontal: 7,
+                    paddingVertical: 1,
+                  }}>
+                  <Text
+                    style={{
+                      fontFamily: w[800],
+                      fontSize: 9.92,
+                      color: x('ink3', '#94a3b8'),
+                    }}>
+                    {'×' + n._dup}
+                  </Text>
+                </View>
+              ) : null}
+              <Text
+                style={{
+                  marginLeft: 'auto',
+                  fontFamily: w[400],
+                  fontSize: 10.56,
+                  color: x('ink3', '#94a3b8'),
+                }}
+                numberOfLines={1}>
+                {relTime(n.created_at)}
+              </Text>
+            </View>
+            <RowT style={{ marginTop: 1 }}>{pl.title || n.template_key || 'Notification'}</RowT>
+            {pl.body ? <RowS>{pl.body}</RowS> : null}
+            {act}
+          </View>
+          {n.read_at ? null : <Pill label="new" tone="blue" />}
+        </Row>
+      </Pressable>
+    </SwipeRead>
   );
 }
 

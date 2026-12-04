@@ -14,7 +14,7 @@ if (mode === 'rein') Object.assign(RPC, REIN);
 if (mode === 'mkt') Object.assign(RPC, MKT);
 if (mode === 'sup') Object.assign(RPC, SUP);
 if (mode === 'safe') Object.assign(RPC, SAFE);
-if (mode === 'alerts') Object.assign(RPC, ALERTS);
+if (mode === 'alerts' || mode === 'dashn') Object.assign(RPC, ALERTS);
 if (mode === 'deep' || mode === 'pushtap') {
   // deep links from Alerts: #documents/insurance (row), #fleet/add-truck! (opens the form), #account/payments (section)
   Object.assign(RPC, ACCT, ALERTS); RPC.cc_pocket_compliance = DOCS_REQS; RPC.cc_pocket_get_profile = { company: 'TRUCKING ENTERPRISE INC', legal_owner_name: 'Sam Carter' };
@@ -212,6 +212,13 @@ if (mode === 'auth') {
   await toAlerts();
   await page.getByText('Payout account check', { exact: true }).click(); await page.waitForTimeout(2200);
   await page.screenshot({ path: out('deep-3-account') });
+} else if (mode === 'dashn') {
+  // Dashboard Notifications card = the Alerts row (web twin: steps21.mjs): the card, then Fix it → its page
+  await page.waitForTimeout(2500);
+  const head = page.getByText('Notifications', { exact: true }).first(); await head.scrollIntoViewIfNeeded(); await page.mouse.wheel(0, 260); await page.waitForTimeout(900);
+  await page.screenshot({ path: out('dashn-0') });
+  await page.getByText('Fix it →', { exact: true }).first().click(); await page.waitForTimeout(1500);
+  await page.screenshot({ path: out('dashn-1-fixit') });
 } else if (mode === 'alerts') {
   // Alerts (web twin: steps20.mjs): through the drawer, All, Unread, Needs you, swipe a row read, Fix it → My Loads, back, Mark all read
   const tall = async (n, h) => { await page.setViewportSize({ width: 360, height: h }); await page.waitForTimeout(1200); await page.screenshot({ path: out(n) }); await page.setViewportSize({ width: 360, height: 780 }); await page.waitForTimeout(500); };
