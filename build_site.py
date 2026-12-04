@@ -4614,12 +4614,12 @@ PTL_FEAT=('<svg viewBox="0 0 400 200" preserveAspectRatio="xMidYMid slice"><defs
 
 PTL_TOC=[('what','What partial truckload (PTL) is'),
  ('size','How many pallets and pounds make a partial'),
- ('priced','How partial truckload shipping is priced'),
+ ('priced','How partial truckload rates are priced'),
  ('shipper','A shipper example: 10 pallets, 800 miles'),
  ('carrier','A carrier example: two partials on one truck'),
  ('vs','Partial truckload vs LTL: when each one wins'),
  ('find','How shippers find partial truckload carriers'),
- ('book','How carriers find and book partial loads'),
+ ('book','Partial load trucking: how carriers find and book partial loads'),
  ('mistakes','Mistakes that cost money on partials')]
 
 _PTL_MI=800
@@ -4634,6 +4634,7 @@ _PTL_BM_FEE=_PTL_BM_TWO*0.05
 PTL_BODY=(
 '<p class="lead"><b>Partial truckload (PTL)</b> is freight that fills part of a trailer &mdash; roughly 6 to 12+ pallets or several '
 'thousand pounds &mdash; moved direct, without LTL terminals, often sharing the truck with one or two other shipments.</p>'
+'<div class="statrow"><div class="statcard"><div class="n">26</div><div class="l">48&times;40 pallets fill a 53-ft trailer, floor-loaded</div></div><div class="statcard"><div class="n">~38%</div><div class="l">of the trailer used by 10 pallets</div></div><div class="statcard"><div class="n">~12</div><div class="l">pallets in a 26-ft box truck</div></div></div>'
 '<h2 id="what">What partial truckload (PTL) is</h2>'
 '<p>A partial truckload sits between two things everyone already knows. Too big for LTL, too small to justify buying a whole '
 '53-foot trailer. The truck picks the freight up at the shipper&rsquo;s dock, drives it, and delivers it. It does not go through a '
@@ -4644,7 +4645,7 @@ PTL_BODY=(
 '<a href="full-truckload-vs-ltl.html">FTL vs LTL</a> page; this guide is the deep dive on the middle option.</p>'
 '<p>People also say &ldquo;partial load&rdquo;, &ldquo;partial truck load&rdquo;, &ldquo;volume LTL&rdquo; or &ldquo;shared truckload&rdquo;. '
 'They all point at the same thing: a shipment that is bigger than a handful of pallets and smaller than a full trailer.</p>'
-'<table><thead><tr><th></th><th>LTL</th><th>Partial truckload</th><th>Full truckload</th></tr></thead><tbody>'
+'<table class="cmp"><thead><tr><th></th><th>LTL</th><th>Partial truckload</th><th>Full truckload</th></tr></thead><tbody>'
 '<tr><td><b>Typical size</b></td><td>Roughly 1&ndash;6 pallets</td><td>Roughly 6&ndash;12+ pallets</td><td>A full trailer</td></tr>'
 '<tr><td><b>Handling</b></td><td>Terminals, cross-docks, several touches</td><td>Direct, rarely touched</td><td>Direct, one shipper</td></tr>'
 '<tr><td><b>Priced on</b></td><td>Weight and freight class</td><td>Linear feet, weight and miles</td><td>Miles for the whole truck</td></tr>'
@@ -4658,7 +4659,7 @@ PTL_BODY=(
 '<p><b>Space.</b> A 53-foot trailer is 636 inches long. A standard 48&times;40 inch pallet loaded two across the width takes 48 inches of '
 'length per row. 636 divided by 48 is 13 rows, and two pallets a row gives <b>26 pallets</b> floor-loaded and single-stacked. Everything '
 'below follows from that.</p>'
-'<table><thead><tr><th>Pallets (two-wide, single-stacked)</th><th>Rows</th><th>Trailer length used</th><th>Share of a 53-ft trailer</th></tr></thead><tbody>'
+'<table class="cmp"><thead><tr><th>Pallets (two-wide, single-stacked)</th><th>Rows</th><th>Trailer length used</th><th>Share of a 53-ft trailer</th></tr></thead><tbody>'
 '<tr><td>4</td><td>2</td><td>8 ft</td><td>about 15%</td></tr>'
 '<tr><td>6</td><td>3</td><td>12 ft</td><td>about 23%</td></tr>'
 '<tr><td>10</td><td>5</td><td>20 ft</td><td>about 38%</td></tr>'
@@ -4674,10 +4675,10 @@ PTL_BODY=(
 'includes the tractor, the trailer and the freight. In practice a loaded 53-foot van carries well under that in freight. A partial can '
 'be only a few thousand pounds of light cartons that eat up space, or 15,000+ pounds of dense product that eats up weight. Dense freight '
 'is priced more by pounds, bulky freight more by feet.</p>'
-'<p>Rule of thumb for a shipper: if you are past roughly 6 pallets or a few thousand pounds, ask for a partial quote alongside your LTL quote. '
-'Past roughly 12 pallets, get a full-truckload quote as well, because the gap often closes.</p>'
+'<div class="callout cl-info"><span class="ic">&#128161;</span><div><b>Rule of thumb for a shipper:</b> past roughly 6 pallets or a few thousand pounds, ask for a partial quote alongside your LTL quote. '
+'Past roughly 12 pallets, get a full-truckload quote as well, because the gap often closes.</div></div>'
 
-'<h2 id="priced">How partial truckload shipping is priced</h2>'
+'<h2 id="priced">How partial truckload rates are priced</h2>'
 '<p>LTL is priced by NMFC freight class &mdash; <a href="https://nmfta.org/" rel="nofollow" target="_blank">18 classes from 50 to 500</a> set '
 'by density, handling, stowability and liability. That system exists because LTL carriers sort freight through terminals. Partial truckload '
 'mostly skips it. A partial carrier is thinking about a different question: <i>how much of my trailer does this use, and what else can I '
@@ -4726,6 +4727,7 @@ PTL_BODY=(
 '<p>The same idea works for a 53-foot dry van consolidating partials, and for <a href="hotshot-dispatch.html">hotshot</a> and '
 '<a href="box-truck-dispatch.html">box truck</a> operators who live on smaller loads. Partials are the natural fit for equipment that was never '
 'meant to chase a full 53-foot freight lane.</p>'
+'<div class="pull">One truck, two paying shippers: the extra revenue is real, and so is the extra work.</div>'
 
 '<h2 id="vs">Partial truckload vs LTL: when each one wins</h2>'
 '<p><b>LTL usually wins when:</b></p>'
@@ -4750,30 +4752,30 @@ PTL_BODY=(
 '<ul>'
 '<li><b>Ask your current LTL carrier</b> whether they run a volume or partial product. Many do.</li>'
 '<li><b>Ask a broker for a partial quote</b> and expect them to cover it with a box truck, a hotshot or a van that has room.</li>'
-'<li><b>Go direct.</b> Small trucks and owner-operators carry partials all the time. On LoadBoot, every load posted on the board is marked '
+'<li><b>Go direct.</b> Partial load carriers &mdash; box trucks, hotshots and owner-operators with room on the trailer &mdash; carry partials all the time. On LoadBoot, every load posted on the board is marked '
 '<b>Full truckload</b> or <b>Partial/LTL</b>, with the pallet count and weight, so carriers know exactly what they are bidding on. You can '
 '<a href="ship-direct-to-carrier.html">ship direct to verified carriers</a> or open a <a href="create-shipper-account.html">free shipper account</a> and post the load.</li>'
 '</ul>'
-'<p>Whichever route you pick, give the same details up front: pallet count and dimensions, stackable or not, total weight, pickup and delivery '
-'addresses, dock type, appointment times and any accessorials. Missing freight details are a common reason a partial gets re-quoted at the dock.</p>'
+'<div class="callout cl-tip"><span class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="5 12 10 17 19 7"/></svg></span><div><b>Send these with every PTL shipping request:</b> pallet count and dimensions, stackable or not, total weight, pickup and delivery '
+'addresses, dock type, appointment times and any accessorials. Missing freight details are a common reason a partial gets re-quoted at the dock.</div></div>'
 +svc_banner('Post a partial load and get offers from verified carriers',
   'Free shipper account. Pallets, weight and the rate card go on the posting, so carriers see the whole load before they bid.',
   'Create a shipper account','create-shipper-account.html')+
 
-'<h2 id="book">How carriers find and book partial loads</h2>'
+'<h2 id="book">Partial load trucking: how carriers find and book partial loads</h2>'
 '<p>If you drive a box truck, a hotshot or a van and want partials, the work is mostly about filtering well and reading the paperwork.</p>'
-'<ol>'
-'<li><b>Filter by load size.</b> On the <a href="load-board.html">LoadBoot load board</a> carriers filter by Full truckload or Partial/LTL, and each partial shows pallets and weight. '
-'Check the pallets against your inside length and the weight against your legal payload.</li>'
-'<li><b>Find the second load first.</b> A partial pays best when the other half of the trailer is already spoken for, or when you know the '
-'reload at the far end. Plan the pair, not the single.</li>'
-'<li><b>Know your number.</b> Work out your real cost per mile and a minimum for the trip before you answer. Short partials have a high cost per '
-'mile because the fixed costs (insurance, truck payment, deadhead) are spread over fewer miles.</li>'
-'<li><b>Read the rate confirmation line by line.</b> For a partial, confirm the pallet count, the weight, whether the load is shared, pickup and delivery '
-'windows, and who pays for what. Our guide on <a href="how-to-read-a-rate-confirmation.html">how to read a rate confirmation</a> walks the whole document.</li>'
-'<li><b>Get the accessorials in writing.</b> LoadBoot posts its standards on every load: $60 an hour detention after 2 free hours, and $250 TONU. '
-'Whatever you book elsewhere, make sure the terms are on paper before you roll.</li>'
-'</ol>'
+'<div class="art-steps">'
+'<div class="art-step"><div class="sn">1</div><b>Filter by load size.</b><span>On the <a href="load-board.html">LoadBoot load board</a> carriers filter by Full truckload or Partial/LTL, and each partial shows pallets and weight. '
+'Check the pallets against your inside length and the weight against your legal payload.</span></div>'
+'<div class="art-step"><div class="sn">2</div><b>Find the second load first.</b><span>A partial pays best when the other half of the trailer is already spoken for, or when you know the '
+'reload at the far end. Plan the pair, not the single.</span></div>'
+'<div class="art-step"><div class="sn">3</div><b>Know your number.</b><span>Work out your real cost per mile and a minimum for the trip before you answer. Short partials have a high cost per '
+'mile because the fixed costs (insurance, truck payment, deadhead) are spread over fewer miles.</span></div>'
+'<div class="art-step"><div class="sn">4</div><b>Read the rate confirmation line by line.</b><span>For a partial, confirm the pallet count, the weight, whether the load is shared, pickup and delivery '
+'windows, and who pays for what. Our guide on <a href="how-to-read-a-rate-confirmation.html">how to read a rate confirmation</a> walks the whole document.</span></div>'
+'<div class="art-step"><div class="sn">5</div><b>Get the accessorials in writing.</b><span>LoadBoot posts its standards on every load: $60 an hour detention after 2 free hours, and $250 TONU. '
+'Whatever you book elsewhere, make sure the terms are on paper before you roll.</span></div>'
+'</div>'
 '<p>A dispatcher helps here because partials are more paperwork per dollar than a straight full load: more calls, more appointments, more '
 'chances for something to slip. LoadBoot dispatch charges a flat 5% with no long-term contract, so you can try it on a few loads without being locked in.</p>'
 +svc_banner('Want partials booked for you?',
@@ -4790,6 +4792,7 @@ PTL_BODY=(
 '<li><b>Carrier: pricing a partial like a full load.</b> You have fewer paid miles to cover the same costs. Do the cost per mile first.</li>'
 '<li><b>Both: planning one stop at a time.</b> On a shared trailer the order of pickups and deliveries matters. Decide it before the truck is loaded.</li>'
 '</ul>'
+'<div class="callout cl-warn"><span class="ic">&#9888;</span><div>Carriers: if the rate confirmation does not say the load is shared, or leaves detention and TONU blank, <b>do not roll until it does</b>.</div></div>'
 '<p>None of this is complicated. Partials reward the side that does the arithmetic first, and punish the side that finds out at the dock.</p>'
 +svc_banner('Move partials with a flat 5%, not a long contract',
   'Carriers keep 95% of the rate; shippers post free. Partial and full loads, with the rate card on every posting.',
