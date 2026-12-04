@@ -8779,15 +8779,17 @@ function tripStepper(status) {
       const isW9 = (r.doc_type === 'w9') || r.requirement_key === 'w9' || /\bw-?9\b/i.test(r.name || '');
       const startW9 = () => import('./w9-form.js').then((m) => m.openW9Wizard({ openModal: openModal, toast: (msg) => lbToast(msg, 'success', 'W-9') }, { carrier: _agrCarrier }, () => loadDocuments()));
       const dlW9 = async () => { let w = {}; try { w = (await carrierW9()) || {}; } catch (_) {} const m = await import('./w9-form.js'); m.printExecutedW9(Object.assign({}, w, { approved: r.status === 'valid' })); };
+      // #documents/w9 and #documents/agreement (sent by CC live chat: "Sign your W-9 in the portal") land on the Start / Sign
+      // button below via data-lb="docbtn-*" — before 3 Dec 2026 only the onboarding step carried it, so on this tab the link did nothing.
       return h('div', { class: 'cp-row cp-row-col', 'data-lb': 'doc-' + (r.doc_type || reqDocType(r.name) || r.requirement_key || 'other'), style: 'border-left:4px solid ' + (rejected ? '#dc2626' : tone.c) + ';padding-left:10px;border-radius:8px;flex-direction:column;align-items:stretch;gap:0' }, [
         h('div', { style: 'display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap' }, [
           h('div', null, [h('div', { class: 'cp-row-t' }, r.name), h('div', { class: 'cp-row-s' }, r.mandatory ? ('Required' + (d ? ' · ' + (d.file_name || '') : ' · ' + k.why)) : (d ? 'Optional · ' + (d.file_name || '') : optionalHelp(r)))]),
           h('div', { style: 'display:flex;align-items:center;gap:8px' }, [
             h('span', { class: 'cp-pill', style: 'background:' + (rejected ? 'rgba(220,38,38,.1)' : tone.bg) + ';color:' + (rejected ? '#b91c1c' : tone.c) }, rejected ? 'Rejected' : r.status === 'valid' ? 'Approved ✓' : stateIdx >= 2 ? 'In review' : tone.label),
             isAgr
-              ? (r.status === 'valid' ? h('button', { class: 'cp-btn cp-btn-sm ghost', onClick: dlAgr }, 'Download') : (inReview ? null : h('button', { class: 'cp-btn cp-btn-sm', onClick: signAgr }, 'Sign')))
+              ? (r.status === 'valid' ? h('button', { class: 'cp-btn cp-btn-sm ghost', onClick: dlAgr }, 'Download') : (inReview ? null : h('button', { class: 'cp-btn cp-btn-sm', 'data-lb': 'docbtn-dispatch_agreement', onClick: signAgr }, 'Sign')))
               : isW9
-              ? (r.status === 'valid' ? h('button', { class: 'cp-btn cp-btn-sm ghost', onClick: dlW9 }, 'Download') : (inReview ? null : h('button', { class: 'cp-btn cp-btn-sm', onClick: startW9 }, 'Start your W-9')))
+              ? (r.status === 'valid' ? h('button', { class: 'cp-btn cp-btn-sm ghost', onClick: dlW9 }, 'Download') : (inReview ? null : h('button', { class: 'cp-btn cp-btn-sm', 'data-lb': 'docbtn-w9', onClick: startW9 }, 'Start your W-9')))
               : (actionable ? h('button', { class: 'cp-btn cp-btn-sm', onClick: () => uploadFor(r) }, btnLabel) : (r.status === 'valid' ? h('button', { class: 'cp-btn cp-btn-sm ghost', onClick: () => changeDoc(r) }, 'Change') : null)),
           ].filter(Boolean)),
         ]),

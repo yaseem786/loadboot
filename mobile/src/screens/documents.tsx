@@ -187,6 +187,13 @@ function Preview({ f }: { f: Picked }) {
 
 // ---------------------------------------------------------------- one requirement (reqRow)
 
+/** the row still shows "Start your W-9" / "Sign": not approved and not waiting in review (ReqRow's inReview) */
+function startable(r: Req, d: Doc | null) {
+  const stateIdx = r.status === 'valid' ? 3 : r.status === 'rejected' ? 2 : r.status === 'pending' || d ? 2 : 0;
+  const rejected = r.status === 'rejected' || !!(d && d.status === 'rejected');
+  return r.status !== 'valid' && !(stateIdx >= 2 && !rejected);
+}
+
 function ReqRow({ r, doc, onUpload, onChange, onSign, onAgrDl, onW9, onW9Dl }: { r: Req; doc: Doc | null; onUpload: () => void; onChange: () => void; onSign: () => void; onAgrDl: () => void; onW9: () => void; onW9Dl: () => void }) {
   const { x, dark } = useCp();
   const k = reqTone(r);
@@ -490,7 +497,15 @@ export default function Documents() {
         {sorted.length ? (
           <View style={{ gap: 6 }}>
             {sorted.map((r, i) => (
-              <DeepTarget key={r.name + i} tab="documents" {...docDeep(r.doc_type || reqDocType(r.name) || r.requirement_key || 'other')} radius={10} onOpen={() => setOpen(docDeep(r.doc_type || reqDocType(r.name) || '').open.includes('w9') ? { k: 'w9' } : { k: 'agreement' })}>
+              <DeepTarget
+                key={r.name + i}
+                tab="documents"
+                {...docDeep(r.doc_type || reqDocType(r.name) || r.requirement_key || 'other')}
+                radius={10}
+                // #documents/w9 · /agreement press "Start your W-9" / "Sign" — only while that button is on the row (the web's docbtn-*)
+                onOpen={() => {
+                  if (startable(r, latest(r.doc_type || reqDocType(r.name)))) setOpen(docDeep(r.doc_type || reqDocType(r.name) || '').open.includes('w9') ? { k: 'w9' } : { k: 'agreement' });
+                }}>
               <ReqRow
                 r={r}
                 doc={latest(r.doc_type || reqDocType(r.name))}

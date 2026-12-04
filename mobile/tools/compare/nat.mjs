@@ -15,7 +15,7 @@ if (mode === 'mkt') Object.assign(RPC, MKT);
 if (mode === 'sup') Object.assign(RPC, SUP);
 if (mode === 'safe') Object.assign(RPC, SAFE);
 if (mode === 'alerts') Object.assign(RPC, ALERTS);
-if (mode === 'deep') {
+if (mode === 'deep' || mode === 'pushtap') {
   // deep links from Alerts: #documents/insurance (row), #fleet/add-truck! (opens the form), #account/payments (section)
   Object.assign(RPC, ACCT, ALERTS); RPC.cc_pocket_compliance = DOCS_REQS; RPC.cc_pocket_get_profile = { company: 'TRUCKING ENTERPRISE INC', legal_owner_name: 'Sam Carter' };
   const at = new Date(Date.now() - 1800e3).toISOString();
@@ -54,7 +54,7 @@ await page.route('**/*', async (route) => {
     if (m) return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify(m[1] in RPC ? RPC[m[1]] : null) });
     if (u.pathname.includes('/rest/v1/profiles')) return route.fulfill({ headers: cors, contentType: 'application/json', body: 'null' });
     if (mode === 'onb' && u.pathname.endsWith('/functions/v1/fmcsa-verify')) return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify(ONB_FMCSA) });
-    if ((mode === 'docs' || mode === 'onb' || mode === 'deep') && u.pathname === '/rest/v1/documents') return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify(DOCS_ROWS) });
+    if ((mode === 'docs' || mode === 'onb' || mode === 'deep' || mode === 'pushtap') && u.pathname === '/rest/v1/documents') return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify(DOCS_ROWS) });
     return route.fulfill({ headers: cors, contentType: 'application/json', body: '[]' });
   }
   if (u.hostname === 'data.transportation.gov') { const ds = (u.pathname.match(/resource\/([a-z0-9-]+)\.json/) || [])[1]; return route.fulfill({ headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: JSON.stringify(FMCSA_ROWS[ds] || []) }); }
@@ -191,6 +191,13 @@ if (mode === 'auth') {
     await page.screenshot({ path: out('tb-' + round + '-' + t.replace(/ /g, '') + '-a') });
     await page.waitForTimeout(round === 'first' ? 4500 : 1200);
     await page.screenshot({ path: out('tb-' + round + '-' + t.replace(/ /g, '') + '-b') });
+  }
+} else if (mode === 'pushtap') {
+  // needs a TEMPORARY hook while it runs: in src/lib/push.ts onPushTap's web branch add `(globalThis as any).__lbPushTap = open;` — never commit it
+  for (const [n, u] of [['a', '/app/carrier/#documents/w9'], ['b', '/app/carrier/#account/security'], ['c', '/app/carrier/#nosuchtab'], ['d', '/app/carrier/#trips']]) {
+    await page.evaluate((u) => globalThis.__lbPushTap(u), u); await page.waitForTimeout(2600);
+    await page.screenshot({ path: out('pushtap-' + n) });
+    const close = page.getByLabel('Close'); if (await close.count()) { await close.last().click(); await page.waitForTimeout(500); }
   }
 } else if (mode === 'deep') {
   const toAlerts = async () => { await page.getByLabel('Menu').click(); await page.waitForTimeout(700); await page.getByText('Alerts', { exact: true }).last().click(); await page.waitForTimeout(2000); };

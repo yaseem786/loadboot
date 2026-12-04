@@ -1,7 +1,7 @@
 // The carrier / driver portal: one frame (top bar, drawer, bottom bar) and the page of the
 // chosen tab inside it — the native copy of appView() in app/carrier/app.js (:2576).
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, BackHandler, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -15,7 +15,8 @@ import { ToastHost } from '@/components/toast';
 import { Tour, TourTarget } from '@/components/tour';
 import { TrainingBanner, useDemoState } from '@/components/training-banner';
 import { useAuth } from '@/lib/auth';
-import { registerPush } from '@/lib/push';
+import { deepLinkOf, openDeepLink } from '@/lib/deep';
+import { onPushTap, registerPush } from '@/lib/push';
 import { startTicketOutbox } from '@/lib/support';
 import { CarrierProvider, useCarrier } from '@/lib/carrier';
 import Account from '@/screens/account';
@@ -139,9 +140,32 @@ function Gate() {
   return <Shell />;
 }
 
+// tabs that are not in the menu but have a page (EXTRA_TITLES in lib/carrier.tsx)
+const OFF_MENU = ['notifications', 'onboarding', 'settings', 'reinstate'];
+
 function Shell() {
   const { p } = useCp();
-  const { tab, go, drv, title } = useCarrier();
+  const { tab, go, drv, title, nav, refreshUnread } = useCarrier();
+  // a tapped phone notification opens the page its url names, and the card for "#tab/target" (the web's service worker
+  // opens the same url); a url without a page this login has lands on Alerts, where the notification is listed
+  const navRef = useRef(nav);
+  useEffect(() => {
+    navRef.current = nav;
+  });
+  useEffect(
+    () =>
+      onPushTap((url) => {
+        refreshUnread();
+        const h = url.indexOf('#') >= 0 ? url.split('#')[1].replace(/^\//, '') : '';
+        const t0 = h.split('/')[0];
+        if (!t0) return go('dashboard');
+        if (!navRef.current.some((n) => n[0] === t0) && !OFF_MENU.includes(t0)) return go('notifications');
+        const deep = deepLinkOf(url);
+        if (deep && deep.tab === t0) openDeepLink(deep.tab, deep.id);
+        go(t0);
+      }),
+    [go, refreshUnread],
+  );
   const [drawer, setDrawer] = useState(false);
   // demo / training strip above the top bar (app.js :2820)
   const demo = useDemoState();

@@ -481,9 +481,16 @@ the card: Documents rows (insurance/coi, authority/mc, bank, w9 → opens the W-
 upload), Onboarding (opens the Documents step, same rows), Fleet (drivers / trucks cards, add-driver / add-truck → opens the form),
 Dashboard + Load Board availability card, Account sections (chip lit too). Scroll to the middle, 2 px blue outline 3.5 s, "!" pressed
 after 0.5 s, unclaimed links dropped after 8 s. Checked in the preview (`node nat.mjs deep <off|on>`): Documents COI row, Add truck
-form, Account Payments. Onboarding targets not run in the preview. Only Alerts sets them so far (push taps do not open a tab yet).
-Different on purpose: on the Documents tab "w9" / "agreement" open the sheet (the web's docbtn-* exist only on the onboarding step,
-so there the web link did nothing) and "checklist" / "upload" land on the checklist card / extra upload card.
+form, Account Payments. Onboarding targets not run in the preview.
+Push taps — done 4 Dec 2026 (`onPushTap` in `src/lib/push.ts`, used in `src/app/index.tsx` Shell): a tapped phone notification
+(also the one that started the app) opens the tab its FCM `url` names and the card for "#tab/target"; a tab this login does not
+have lands on Alerts; no hash → Dashboard; the unread badge refreshes. Checked in the preview (`node nat.mjs pushtap off`, needs a
+temporary hook — see README): #documents/w9, #account/security, unknown tab → Alerts, #trips. Android only (iPhone push is not
+registered yet, see push.ts); not yet tapped on a real phone.
+Documents tab "w9" / "agreement" (4 Dec 2026): the row is outlined always, but the sheet opens only while the row shows its
+Start your W-9 / Sign button — same as the web, which now carries `data-lb="docbtn-w9"` / `docbtn-dispatch_agreement` on the
+Documents tab too (app/carrier/app.js loadDocuments; before that a CC live-chat link `#documents/w9` only scrolled there).
+"checklist" / "upload" land on the checklist card / extra upload card.
 
 ### 2.19 Driver-mode screens (driver-mode.js)
 Today, Me (phone, CDL + medical card upload), Earnings, Documents status (read-only), Fleet

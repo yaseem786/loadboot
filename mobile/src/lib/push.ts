@@ -87,3 +87,36 @@ export async function unregisterPush(): Promise<void> {
     await AsyncStorage.removeItem(KEY);
   } catch {}
 }
+
+// ---------------------------------------------------------------- a tapped notification opens its page
+// The web's service worker opens the push's url ("/app/carrier/#documents/w9") on a click; push-worker sends the same url
+// to the phone as FCM data {url, tag} (supabase/functions/_shared/fcm.ts). Expo puts FCM data either in content.data or,
+// for a plain Firebase message, under trigger.remoteMessage.data — read both.
+function urlOf(r: Notifications.NotificationResponse | null): string | null {
+  if (!r) return null;
+  const req = r.notification.request;
+  const d = (req.content.data || {}) as Record<string, unknown>;
+  const rm = ((req.trigger as { remoteMessage?: { data?: Record<string, unknown> } } | null)?.remoteMessage?.data || {}) as Record<string, unknown>;
+  const u = d.url ?? rm.url;
+  return typeof u === 'string' && u ? u : null;
+}
+
+/** Calls `open(url)` for the notification that started the app (once) and for every tap while it runs. */
+export function onPushTap(open: (url: string) => void): () => void {
+  if (Platform.OS === 'web') return () => {};
+  const seen = new Set<string>();
+  const handle = (r: Notifications.NotificationResponse | null) => {
+    const url = urlOf(r);
+    if (!r || !url || seen.has(r.notification.request.identifier)) return;
+    seen.add(r.notification.request.identifier);
+    try {
+      Notifications.clearLastNotificationResponse(); // a later start must not open it again
+    } catch {}
+    open(url);
+  };
+  try {
+    handle(Notifications.getLastNotificationResponse());
+  } catch {}
+  const sub = Notifications.addNotificationResponseReceivedListener(handle);
+  return () => sub.remove();
+}
