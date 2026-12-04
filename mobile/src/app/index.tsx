@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, BackHandler, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { SmsOptIn, WhatsNew } from '@/components/boot-sheets';
 import { CpBtn } from '@/components/cp';
 import { BottomBar, Drawer, TopBar } from '@/components/shell';
 import { openQuickPost, PostTruckHost } from '@/screens/post-truck';
@@ -19,7 +20,7 @@ import { useAuth } from '@/lib/auth';
 import { deepLinkOf, openDeepLink } from '@/lib/deep';
 import { onPushTap, registerPush } from '@/lib/push';
 import { startTicketOutbox } from '@/lib/support';
-import { CarrierProvider, useCarrier } from '@/lib/carrier';
+import { CarrierProvider, rpc, useCarrier } from '@/lib/carrier';
 import Account from '@/screens/account';
 import Settings from '@/screens/settings';
 import Ratings from '@/screens/ratings';
@@ -74,6 +75,10 @@ function Gate() {
   }, [uid]);
   // support tickets raised offline go out by themselves (app.js flushTicketOutbox9)
   useEffect(() => (uid ? startTicketOutbox() : undefined), [uid]);
+  // the signup form's SMS box goes into the dispatcher-side consent registry (app.js boot() :9603, bl_dial_0390)
+  useEffect(() => {
+    if (uid) rpc('sms_consent_self_sync').catch(() => {});
+  }, [uid]);
   const [leaving, setLeaving] = useState(false);
   const out = (
     <CpBtn
@@ -242,6 +247,8 @@ function Shell() {
       <PostTruckHost />
       <FleetFormsHost />
       <LiveChatHost />
+      <WhatsNew driver={!!drv} />
+      <SmsOptIn />
       <Tour />
       <ToastHost />
     </View>

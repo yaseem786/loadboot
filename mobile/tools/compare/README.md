@@ -57,6 +57,8 @@ How each native screen is checked against the web portal (used for part 1, 2 Dec
 - Driver mode (2.19): `STEPS=./steps24.mjs node web.mjs drv <off|on> '#dashboard'` then `node nat.mjs drv <off|on>` (Today, Me, Earnings,
   Documents, Fleet for a driver with every optional permission; `off` also saves the phone and uploads a CDL through the sheet —
   `RPCLOG=1` prints the calls and the storage path).
+- Boot sheets: `STEPS=./steps25.mjs node web.mjs <sms|smserr> <off|on>` then `node nat.mjs <sms|smserr> <off|on>` (the one-time
+  SMS opt-in card, then "Yes, text me"; `smserr` = the server refuses it).
 - `python3 side.py ref/x.png nat/x.png out.png [scale]` — web left, native right.
 
 Run from a folder where `playwright` resolves (e.g. a scratch folder with

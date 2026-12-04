@@ -364,6 +364,7 @@ if (mode === 'sup') Object.assign(RPC, SUP);
 if (mode === 'safe') Object.assign(RPC, SAFE);
 if (mode === 'alerts') Object.assign(RPC, ALERTS);
 if (mode === 'rein') Object.assign(RPC, REIN);
+if (mode === 'sms' || mode === 'smserr') { RPC.sms_consent_self_state = { has_number: true, number: '+18155550142', answered: false, consented: false }; RPC.sms_consent_set_self = mode === 'smserr' ? { ok: false, error: 'This number replied STOP to an earlier message. Text START to +1 469-253-7575 to turn messages back on.' } : { ok: true, consent: true }; }
 if (mode === 'disp') Object.assign(RPC, DISP);
 if (mode === 'dispw') Object.assign(RPC, DISPW);
 if (mode === 'prof') Object.assign(RPC, PROF);

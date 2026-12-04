@@ -26,6 +26,8 @@ if (mode === 'deep' || mode === 'pushtap') {
     ...ALERTS.cc_pocket_notifications,
   ];
 }
+// SMS opt-in sheet (sms-optin.js): smserr = the server refuses the yes (number replied STOP)
+if (mode === 'sms' || mode === 'smserr') { RPC.sms_consent_self_state = { has_number: true, number: '+18155550142', answered: false, consented: false }; RPC.sms_consent_set_self = mode === 'smserr' ? { ok: false, error: 'This number replied STOP to an earlier message. Text START to +1 469-253-7575 to turn messages back on.' } : { ok: true, consent: true }; }
 if (mode === 'disp') Object.assign(RPC, DISP);
 if (mode === 'dispw') Object.assign(RPC, DISPW);
 if (mode === 'prof') Object.assign(RPC, PROF);
@@ -383,6 +385,11 @@ if (/^confirm/.test(mode)) {
     await page.getByText('Request a change', { exact: true }).click(); await page.waitForTimeout(300);
   }
   await tall(mode + '-0', mode === 'disp' ? 6400 : 3600);
+} else if (mode === 'sms' || mode === 'smserr') {
+  await page.screenshot({ path: out(mode) });
+  await page.getByText('Yes, text me', { exact: true }).click(); await page.waitForTimeout(1200);
+  await page.screenshot({ path: out(mode + '-yes') });
+  console.log('sheet still up:', await page.getByText('Want load updates by text?').count());
 } else if (mode === 'drv') {
   // 2.19 driver mode (web twin: steps24.mjs): Today, then Me / Earnings / Documents / Fleet through the drawer
   const tall = async (n, h) => { await page.setViewportSize({ width: 360, height: h }); await page.waitForTimeout(1200); await page.screenshot({ path: out(n) }); await page.setViewportSize({ width: 360, height: 780 }); await page.waitForTimeout(500); };

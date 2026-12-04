@@ -12,14 +12,22 @@ Android back), the blocked/unlinked/no-carrier notices. **partly** = Dashboard (
 list, trip map + auto check-in. Everything else: not started — those tabs show a "still being moved"
 note. Each screen was compared side by side with the web portal at 360 px in both themes.
 
-Still open from part 1 (0.5 Set a new password and 0.9 driver invite / "Join now" done 4 Dec 2026): customizable bottom-bar shortcuts (Settings), the What's-new / SMS opt-in
-sheets of the boot order. Added 3 Dec 2026: WhatsApp button + live chat in the top bar, guided tour + "?"
+Part 1 is now closed (4 Dec 2026): 0.5 Set a new password and 0.9 driver invite / "Join now" done; the customizable
+bottom-bar shortcuts were already in Settings → Customize (2.10, `lb_tabs`, 4 + Post for an owner, 5 for a driver); the
+boot order's two cards are `src/components/boot-sheets.tsx` — the one-time SMS opt-in (sms-optin.js: Yes / No recorded
+with `sms_consent_set_self`, × snoozes 30 days; compared with the web in both themes and with a refused yes:
+`node nat.mjs <sms|smserr> <off|on>` / `STEPS=./steps25.mjs node web.mjs …`) and What's new (whatsnew.js: never for a
+driver, production builds only, once per phone, never on the first run — so it cannot show in the staging preview). The
+native boot also never called `sms_consent_self_sync` (the signup SMS box was not filed into the consent registry); it
+now does, once per sign-in, like app.js :9603. Added 3 Dec 2026: WhatsApp button + live chat in the top bar, guided tour + "?"
 (only `content` and `dash-kpis` targets registered — the id list is `TOUR_TARGETS` in `src/lib/tour-content.ts`),
 demo/training strip, toasts (`toast()` exists; most screens still call `Alert.alert`).
 Later on 3 Dec (night): the tour targets that exist on built screens are registered — `dash-setup`, `loads-list`,
 `loads-empty`, `loads-filters`, `loads-post`, `avail`, `tabbar-fab`, `top-bell`, `tabbar-notifications`, `tabbar-safety`,
-`today` (`tourRefFor(id)` / `<CpCard tour="…">`; walk it with `node nat.mjs tour off`). Still missing because their
-screens are not built: `docs-list`, `fin-summary`, `disp-hero`, and the drawer's `nav-*`. Error and notice
+`today` (`tourRefFor(id)` / `<CpCard tour="…">`; walk it with `node nat.mjs tour off`). `docs-list`, `fin-summary` and
+`disp-hero` were registered with their screens (Documents, Finance, Dispatcher). `nav-*` (`a.cp-navlink`) needs nothing:
+on the web it is the desktop sidebar only (`.cp-side` is `display:none` under 900 px and the phone drawer uses
+`.cpx-d-item`), so at phone width the tour always lands on `top-bell` / `tabbar-*` — the native app does the same. Error and notice
 alerts on the dashboard, NOA banner, prompts and the Online switch are toasts now; the `Alert.alert` calls that remain are
 real yes/no questions (trip map, delete a posting, replace an approved document) and the launch page. The chat teaser no
 longer draws over the "?" help panel.
