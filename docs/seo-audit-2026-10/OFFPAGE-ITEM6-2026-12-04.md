@@ -136,6 +136,10 @@ Values come from the live site and the repo (`terms_module.py`, `about_module.py
 
 **What is actually missing is reviews, not listings.** Every profile shows 0 reviews. Ask real customers (carriers who have hauled a load through LoadBoot) to leave an honest review on Capterra or Trustpilot. Never write reviews yourself, never pay for them, and never ask staff or friends. Both sites remove those, and fabricated reviews are against FTC rules.
 
+## 4a. Update 4 Dec (later): attribution is LIVE on the report pages
+
+Commit 2aac341: every rate table on the report pages names its source (see LEDGER, 4 Dec, item 6 part 2). One correction to §0: **only dry van, reefer and flatbed are DAT's numbers.** The other five equipment types are LoadBoot estimates derived from them by fixed ratios (`app_private.mkt_derive`). Any pitch that quotes step deck, conestoga, power only, box truck or hotshot must call them LoadBoot estimates, never DAT figures. The §2 drafts can go once the owner has read them against this; the feed restart (weeks 46–48 missing) is still open and waits on the owner.
+
 ## 4. What is NOT done here and needs another session
 
 - The attribution fix and the weekly feed restart (option A). That means `market_reports_module.py` copy, the hubs, and whatever job moves `rate_benchmarks` into `rate_history`. Report pages are not tested pages or controls, but the rate hubs **are** under measurement (dry-van, reefer and step-deck are the controls). Touching hub copy breaks the controls. Put the source line on the report pages only, or wait until the re-checks have been read.
