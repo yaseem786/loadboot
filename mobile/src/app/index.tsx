@@ -1,12 +1,13 @@
 // The carrier / driver portal: one frame (top bar, drawer, bottom bar) and the page of the
 // chosen tab inside it — the native copy of appView() in app/carrier/app.js (:2576).
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { router } from 'expo-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, BackHandler, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CpBtn } from '@/components/cp';
-import { BottomBar, Drawer, notYet, TopBar } from '@/components/shell';
+import { BottomBar, Drawer, TopBar } from '@/components/shell';
 import { openQuickPost, PostTruckHost } from '@/screens/post-truck';
 import Fleet from '@/screens/fleet';
 import { FleetFormsHost } from '@/screens/fleet-forms';
@@ -98,7 +99,8 @@ function Gate() {
     const who = phase.ctx.email || session?.user.email || 'this login';
     return inv ? (
       <Notice title={'Join ' + (inv.carrier || 'your carrier')} body={(inv.carrier || 'Your carrier') + ' invited ' + who + ' to drive on LoadBoot. Tap below to finish joining. There is nothing else to fill in.'}>
-        <CpBtn size="lg" title="Join now" onPress={() => notYet('Join your carrier')} style={{ marginTop: 18 }} />
+        {/* web: location.href = driver-invite.html?t=… — that page sees the session and joins by itself */}
+        <CpBtn size="lg" title="Join now" onPress={() => router.push({ pathname: '/invite', params: { t: inv.token || '' } })} style={{ marginTop: 18 }} />
         {out}
       </Notice>
     ) : (

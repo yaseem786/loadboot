@@ -339,6 +339,12 @@ if (mode === 'profn') Object.assign(RPC, PROFN);
 if (mode === 'onb') { RPC.cc_pocket_compliance = DOCS_REQS; RPC.cc_pocket_get_profile = ONB_PROFILE; RPC.cc_get_dispatch_prefs = ONB_PREFS; }
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 360, height: 780 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
+// 0.9 driver invite (modes inv / invold / invbad / invjoin): driver-join's answers and the sign-in the fast path makes
+const INV_T = 'ab12cd34ef56ab12cd34ef56ab12cd34', INV_C = 'c0ffee00c0ffee00';
+const invPeek = () => mode === 'invbad' ? { ok: false, status: 'not_found', carrier: null, email_hint: null, newer_pending: false, newer_email_hint: null }
+  : mode === 'invold' ? { ok: false, status: 'revoked', carrier: 'TRUCKING ENTERPRISE INC', email_hint: null, newer_pending: true, newer_email_hint: 'm•••@gmail.com' }
+  : { ok: true, status: 'pending', carrier: 'TRUCKING ENTERPRISE INC', email_hint: 'm•••@gmail.com', newer_pending: false, newer_email_hint: null };
+if (/^inv/.test(mode)) RPC.cc_accept_driver_invite = { ok: true, carrier_org: 'cc000000-0000-0000-0000-000000000001', carrier: 'TRUCKING ENTERPRISE INC', fleet_driver: 'f1', perms: [] };
 const page = await ctx.newPage();
 const seen = new Set();
 await page.route('**/*', async (route) => {
@@ -352,6 +358,8 @@ await page.route('**/*', async (route) => {
   if (u.hostname.endsWith('supabase.co')) {
     const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
     if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+    if (u.pathname.endsWith('/functions/v1/driver-join')) { const b = JSON.parse(route.request().postData() || '{}'); console.log('driver-join', b.action || 'create', b.email || ''); return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify(b.action === 'peek' ? invPeek() : { ok: true }) }); }
+    if (u.pathname.startsWith('/auth/v1/token')) { console.log('auth token', u.search); return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify(session) }); }
     if (u.pathname.startsWith('/auth/v1/user')) return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify(user) });
     if (u.pathname.startsWith('/auth/v1/factors') ) return route.fulfill({ headers: cors, contentType: 'application/json', body: '[]' });
     const m = u.pathname.match(/\/rest\/v1\/rpc\/(.+)$/);
@@ -366,7 +374,7 @@ await page.route('**/*', async (route) => {
 });
 page.on('pageerror', (e) => console.log('PAGEERR', e.message.slice(0, 200)));
 await page.addInitScript(({ key, session, mode, theme }) => {
-  try { localStorage.setItem('lb_theme', theme); if (mode === 'sett') localStorage.setItem('lb_device_key', 'dev-this'); localStorage.setItem('lb_tour.carrier.v1', JSON.stringify({ done: true })); if (mode !== 'auth') localStorage.setItem(key, JSON.stringify(session)); } catch (_) {}
+  try { localStorage.setItem('lb_theme', theme); if (mode === 'sett') localStorage.setItem('lb_device_key', 'dev-this'); localStorage.setItem('lb_tour.carrier.v1', JSON.stringify({ done: true })); if (mode !== 'auth' && !/^inv/.test(mode)) localStorage.setItem(key, JSON.stringify(session)); } catch (_) {}
 }, { key: 'lb-auth-preview-' + REF, session, mode, theme });
 await page.goto('http://lb.test/app/carrier/' + (process.argv[4] || ''));
 await page.waitForTimeout(3500);

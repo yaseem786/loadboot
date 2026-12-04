@@ -1,4 +1,5 @@
 import type { Session } from '@supabase/supabase-js';
+import { createURL } from 'expo-linking';
 import { createContext, use, useEffect, useState, type ReactNode } from 'react';
 
 import { unregisterPush } from './push';
@@ -18,8 +19,16 @@ type AuthState = {
   signIn: (email: string, password: string) => Promise<string | null>;
   /** create a carrier account (web: signUp() in app/shared/session.js); result says what happened */
   signUp: (email: string, password: string, meta: Record<string, unknown>) => Promise<{ error?: string; exists?: boolean; confirm?: boolean }>;
-  /** email a reset link; the link opens the web portal's "Set a new password" page */
+  /** email a reset link; the link opens this app's "Set a new password" page (src/app/reset.tsx) */
   resetPassword: (email: string) => Promise<string | null>;
+  /** a reset link opened the app and its one-time session is in use: only "Set a new password" may show */
+  recovering: boolean;
+  /** sign in with the one-time session a reset link carries; returns what went wrong, or null */
+  openRecovery: (url: string) => Promise<string | null>;
+  /** the new password for the account the reset link signed in (web: updatePassword); null = saved */
+  setNewPassword: (password: string) => Promise<string | null>;
+  /** the reset is over: the app opens as for any signed-in person */
+  endRecovery: () => void;
   verifyMfa: (code: string) => Promise<string | null>;
   /** 'local' (default) = this phone only; 'global' = every device (Account → Active sessions → Sign out everywhere) */
   signOut: (scope?: 'global' | 'local') => Promise<void>;
@@ -69,11 +78,45 @@ async function readMe(s: Session): Promise<Me> {
 
 const NOBODY: Me = { name: '', company: '' };
 
+/**
+ * The address the reset email sends the person back to. On a phone that is this app (`loadboot://reset`); in the
+ * browser preview it is the preview's own /reset page. Supabase sends the link only to addresses on the project's
+ * Auth → URL Configuration → Redirect URLs list; any other address is replaced by the project's Site URL.
+ */
+export const RESET_URL = createURL('reset');
+
+/** "…#access_token=…&refresh_token=…&type=recovery" or "…#error=…&error_description=…" → its fields */
+export function linkFields(url: string) {
+  const out: Record<string, string> = {};
+  const parts = [url.split('#')[1] ?? '', (url.split('#')[0].split('?')[1] ?? '')];
+  for (const part of parts)
+    for (const kv of part.split('&')) {
+      const i = kv.indexOf('=');
+      if (i <= 0) continue;
+      const k = decodeURIComponent(kv.slice(0, i));
+      if (!(k in out)) out[k] = decodeURIComponent(kv.slice(i + 1).replace(/\+/g, ' '));
+    }
+  return out;
+}
+
+/**
+ * A sign-up confirmation link that opened the app (`loadboot://invite?t=…#access_token=…&type=signup`): sign in with
+ * the session it carries, as the web's supabase client does by itself. null = nothing in the link or signed in.
+ */
+export async function sessionFromLink(url: string): Promise<string | null> {
+  const f = linkFields(url);
+  if (f.error || f.error_description) return (f.error_description || f.error).replace(/\.?$/, '.');
+  if (!f.access_token || !f.refresh_token || f.type === 'recovery') return null;
+  const { error } = await supabase.auth.setSession({ access_token: f.access_token, refresh_token: f.refresh_token });
+  return error ? error.message : null;
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [session, setSession] = useState<Session | null>(null);
   const [needsMfa, setNeedsMfa] = useState(false);
   const [me, setMe] = useState<Me>(NOBODY);
+  const [recovering, setRecovering] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -139,8 +182,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return {};
     },
     async resetPassword(email) {
-      const { error } = await supabase.auth.resetPasswordForEmail(clean(email).toLowerCase(), { redirectTo: 'https://loadboot.com/app/carrier/' });
+      const { error } = await supabase.auth.resetPasswordForEmail(clean(email).toLowerCase(), { redirectTo: RESET_URL });
       return error ? error.message : null;
+    },
+    recovering,
+    async openRecovery(url) {
+      const f = linkFields(url);
+      // Supabase's own words for an old or used link: "Email link is invalid or has expired"
+      if (f.error || f.error_description) return (f.error_description || f.error).replace(/\.?$/, '.') + ' Ask for a new one from Sign in → Forgot password?';
+      if (f.type !== 'recovery' || !f.access_token || !f.refresh_token) return 'This is not a password reset link. Ask for a new one from Sign in → Forgot password?';
+      // first, so the portal does not open the moment the session arrives
+      setRecovering(true);
+      const { error } = await supabase.auth.setSession({ access_token: f.access_token, refresh_token: f.refresh_token });
+      if (error) {
+        setRecovering(false);
+        return error.message;
+      }
+      return null;
+    },
+    async setNewPassword(password) {
+      const { error } = await supabase.auth.updateUser({ password });
+      return error ? error.message : null;
+    },
+    endRecovery() {
+      setRecovering(false);
     },
     async verifyMfa(code) {
       const { data, error } = await supabase.auth.mfa.listFactors();
