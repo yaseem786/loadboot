@@ -1,13 +1,14 @@
-// Push registration for the native app (Android / Firebase Cloud Messaging).
+// Push registration for the native app (Android = Firebase Cloud Messaging, iPhone = Apple APNs).
 //
-// The web saves a browser subscription with cc_save_push_subscription; the iOS shell saves its Apple
-// token in the SAME table as endpoint 'apns:<token>' (app/shared/push.js). The native Android app does
-// the same with 'fcm:<token>' (p256dh / auth = 'fcm'); push-worker and push-send pick the transport by
-// that prefix. No table or RPC change.
+// The web saves a browser subscription with cc_save_push_subscription; the old iOS shell saves its Apple
+// token in the SAME table as endpoint 'apns:<token>' (p256dh / auth = 'apns', app/shared/push.js). The
+// native app does the same: Android 'fcm:<token>' (p256dh / auth = 'fcm'), iPhone 'apns:<token>'.
+// push-worker and push-send pick the transport by that prefix. No table or RPC change.
 //
-// Needs a build that contains google-services.json (app.config.js adds it when the file is present).
-// Without it getDevicePushTokenAsync() throws, which is swallowed here: the app works, pushes do not.
-// iPhone is not registered yet (the dev bundle id is not the APNs topic the server sends to).
+// Android needs a build that contains google-services.json (app.config.js adds it when the file is present).
+// iPhone needs the push entitlement in the build (aps-environment, app.json) and, on the server, the
+// APNS_* secrets with APNS_BUNDLE_ID = this app's bundle id (dev build: com.loadboot.app.dev, APNS_ENV=sandbox).
+// Without them getDevicePushTokenAsync() throws or Apple refuses the send: swallowed, the app works, pushes do not.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
 import { AndroidImportance } from 'expo-notifications';
@@ -15,9 +16,13 @@ import { Platform } from 'react-native';
 
 import { supabase } from './supabase';
 
-const PREFIX = 'fcm:';
-const KEY = 'lb_fcm_endpoint';
+const IOS = Platform.OS === 'ios';
+const PREFIX = IOS ? 'apns:' : 'fcm:';
+const MARK = IOS ? 'apns' : 'fcm'; // p256dh / auth, as app/shared/push.js and push-worker expect
+const KEY = 'lb_fcm_endpoint'; // name kept: an Android phone that already saved its token keeps finding it
 export const PUSH_CHANNEL = 'default';
+/** Phones that can receive LoadBoot pushes (web: pushSupported()). */
+export const PUSH_OK = Platform.OS === 'android' || IOS;
 
 // A push that arrives while the app is open still shows as a banner (web: the service worker shows it).
 if (Platform.OS !== 'web')
@@ -39,10 +44,10 @@ async function save(token: string): Promise<void> {
   const endpoint = PREFIX + token;
   const { error } = await supabase.rpc('cc_save_push_subscription', {
     p_endpoint: endpoint,
-    p_p256dh: 'fcm',
-    p_auth: 'fcm',
-    p_label: 'Android app',
-    p_ua: 'LoadBoot native · Android ' + String(Platform.Version),
+    p_p256dh: MARK,
+    p_auth: MARK,
+    p_label: IOS ? 'iPhone app' : 'Android app',
+    p_ua: 'LoadBoot native · ' + (IOS ? 'iOS ' : 'Android ') + String(Platform.Version),
   });
   if (error) throw new Error(error.message);
   const old = await AsyncStorage.getItem(KEY);
@@ -52,9 +57,9 @@ async function save(token: string): Promise<void> {
 
 let rollSub: { remove: () => void } | null = null;
 
-/** Save this phone's token for the signed-in user. Quiet no-op without permission or Firebase. */
+/** Save this phone's token for the signed-in user. Quiet no-op without permission, Firebase or the Apple entitlement. */
 export async function registerPush(): Promise<boolean> {
-  if (Platform.OS !== 'android') return false;
+  if (!PUSH_OK) return false;
   try {
     await ensurePushChannel();
     const pm = await Notifications.getPermissionsAsync();
@@ -62,7 +67,7 @@ export async function registerPush(): Promise<boolean> {
     const t = await Notifications.getDevicePushTokenAsync();
     if (!t || typeof t.data !== 'string' || !t.data) return false;
     await save(t.data);
-    // Firebase can replace the token at any time; the old one then goes dead with no error anywhere.
+    // Firebase / Apple can replace the token at any time; the old one then goes dead with no error anywhere.
     if (!rollSub)
       rollSub = Notifications.addPushTokenListener((n) => {
         if (n && typeof n.data === 'string' && n.data) save(n.data).catch(() => {});
@@ -91,13 +96,17 @@ export async function unregisterPush(): Promise<void> {
 // ---------------------------------------------------------------- a tapped notification opens its page
 // The web's service worker opens the push's url ("/app/carrier/#documents/w9") on a click; push-worker sends the same url
 // to the phone as FCM data {url, tag} (supabase/functions/_shared/fcm.ts). Expo puts FCM data either in content.data or,
-// for a plain Firebase message, under trigger.remoteMessage.data — read both.
+// for a plain Firebase message, under trigger.remoteMessage.data. To an iPhone, push-worker sends `url` beside `aps` at the
+// top of the APNs payload; expo-notifications 58 leaves content.data empty for a raw APNs push (it reads userInfo.body) and
+// hands the whole userInfo as trigger.payload — read all three.
 function urlOf(r: Notifications.NotificationResponse | null): string | null {
   if (!r) return null;
   const req = r.notification.request;
   const d = (req.content.data || {}) as Record<string, unknown>;
-  const rm = ((req.trigger as { remoteMessage?: { data?: Record<string, unknown> } } | null)?.remoteMessage?.data || {}) as Record<string, unknown>;
-  const u = d.url ?? rm.url;
+  const tr = req.trigger as { remoteMessage?: { data?: Record<string, unknown> }; payload?: Record<string, unknown> } | null;
+  const rm = (tr?.remoteMessage?.data || {}) as Record<string, unknown>;
+  const ap = (tr?.payload || {}) as Record<string, unknown>;
+  const u = d.url ?? rm.url ?? ap.url;
   return typeof u === 'string' && u ? u : null;
 }
 

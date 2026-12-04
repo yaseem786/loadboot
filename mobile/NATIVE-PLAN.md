@@ -38,6 +38,15 @@ One codebase (Expo, `mobile/`) builds both apps. A screen is written once; the i
 3. "I own & drive": the same screens with the owner-operator login; fix what differs. **4 Dec 2026:** the web has no
    separate screens for it (owner portal + role card + "I'm driving this load myself", all native); left: walk it on a phone.
 4. Background GPS, camera and notifications checked on both phones (itel A60s + iPhone).
+   **4 Dec 2026, repo part:** iPhone push branch written (`src/lib/push.ts` saves `apns:<token>`, label "iPhone app";
+   Settings + Account push rows now show on iPhone too; a tapped iPhone push reads `url` from `trigger.payload` — checked in the
+   installed expo-notifications 58 source: a raw APNs push leaves `content.data` empty). Trip start refuses "Approximate" /
+   Precise-off location (check-ins could never fire). iOS background GPS: expo-location 58 starts the task with "While using"
+   permission (blue pill, `allowsBackgroundLocationUpdates`) — "Always" is not asked; whether it survives a swipe-away on the
+   iPhone is what the phone test must show. Left, with the owner: (a) iPhone trip walk with the app in the background,
+   (b) camera on both phones, (c) Apple push key (.p8) → EAS + staging `APNS_*` secrets, (d) Firebase project →
+   `google-services.json` + `FCM_SERVICE_ACCOUNT` + a new Android build, (e) push-worker / push-send deployed on staging.
+   Staging test trip: `caa7e45c-8485-4ed0-a69b-1904ddaf7718` (TRUCKING ENTERPRISE INC, planned, TEST-1).
 Checklist: `CARRIER-PORTAL-CHECKLIST.md`. Each screen is checked on the browser preview while built; from Step 1 on, each
 finished block is also opened on the iPhone.
 

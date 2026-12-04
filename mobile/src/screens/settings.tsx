@@ -10,7 +10,7 @@ import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
 import * as Notifications from 'expo-notifications';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Linking, Platform, Pressable, RefreshControl, ScrollView, Share, Text, View } from 'react-native';
+import { Animated, Easing, Linking, Pressable, RefreshControl, ScrollView, Share, Text, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 
 import { Icon } from '@/components/cp';
@@ -22,7 +22,7 @@ import { useAuth } from '@/lib/auth';
 import { rpc, useCarrier } from '@/lib/carrier';
 import { deviceKey } from '@/lib/device';
 import { saveText } from '@/lib/finance';
-import { ensurePushChannel, registerPush } from '@/lib/push';
+import { ensurePushChannel, PUSH_OK, registerPush } from '@/lib/push';
 import { allCached, hydrate, keepLocal, peekLocal, peekRpc, rpcCached, warm } from '@/lib/rcache';
 import { supabase } from '@/lib/supabase';
 import { ABtn, ACard, AInput, APill, ARow, ARs, Confirm, useAx } from '@/screens/account/kit';
@@ -151,8 +151,8 @@ function Page({ round, pulling, onPull }: { round: number; pulling: boolean; onP
     }
   };
 
-  // ---- push (Android only, like the web's pushSupported())
-  const pushOk = Platform.OS === 'android';
+  // ---- push (Android + iPhone, like the web's pushSupported())
+  const pushOk = PUSH_OK;
   const [push, setPush] = useState<'checking' | 'on' | 'off' | 'busy'>('checking');
   useEffect(() => {
     if (!pushOk) return;

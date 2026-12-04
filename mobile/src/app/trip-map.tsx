@@ -271,6 +271,9 @@ export default function TripMap() {
       if (!testDrive) {
         const p = await Location.requestForegroundPermissionsAsync();
         if (!p.granted) throw new Error('LoadBoot needs your location to check you in. Allow it in the phone settings, then press again.');
+        // "Approximate" (Android) / Precise off (iPhone) gives fixes kilometres wide: the 800 m check-in would never fire.
+        if (p.ios?.accuracy === 'reduced' || p.android?.accuracy === 'coarse')
+          throw new Error('LoadBoot needs your precise location to check you in. Turn on "Precise location" for LoadBoot in the phone settings, then press again.');
       }
       if (active && active.id !== trip.id) await endTrip();
       await beginTrip(trip, me ? { lat: me.at[1], lng: me.at[0], acc: me.acc } : null, { gps: !testDrive });

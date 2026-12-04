@@ -6,7 +6,7 @@ import { nativeApplicationVersion } from 'expo-application';
 import * as ImagePicker from 'expo-image-picker';
 import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Animated, Image, Linking, Platform, Pressable, RefreshControl, ScrollView, Text, View, type NativeScrollEvent, type ScrollViewInstance, type NativeSyntheticEvent } from 'react-native';
+import { Animated, Image, Linking, Pressable, RefreshControl, ScrollView, Text, View, type NativeScrollEvent, type ScrollViewInstance, type NativeSyntheticEvent } from 'react-native';
 import Svg, { Circle, Defs, RadialGradient, Stop, Text as SvgText } from 'react-native-svg';
 
 import { Grad } from '@/components/cp';
@@ -19,7 +19,7 @@ import { useAuth } from '@/lib/auth';
 import { DeepScroll, useDeepLink } from '@/lib/deep';
 import { rpc, useCarrier } from '@/lib/carrier';
 import { confirmAsk, uploadDocument } from '@/lib/documents';
-import { registerPush, ensurePushChannel } from '@/lib/push';
+import { registerPush, ensurePushChannel, PUSH_OK } from '@/lib/push';
 import { addressSuggest, type AddrHit } from '@/lib/us-geo';
 import { ACard, ABtn, AField, AInput, ALabel, APill, ARow, ARs, AutoPill, Confirm, Grid2, Hint, Toggle, useAx } from '@/screens/account/kit';
 import { PayoutSheet } from '@/screens/account/payout';
@@ -193,7 +193,7 @@ function Page({ d, ov, go, email, meta, signOut, reload, pulling, setPulling, da
   const [dispSaved, setDispSaved] = useState(false);
   // notifications
   const [prefs, setPrefs] = useState<Record<string, any>>(d.prefs || {});
-  const [push, setPush] = useState<'off' | 'on' | 'busy' | 'na'>(Platform.OS === 'android' ? 'off' : 'na');
+  const [push, setPush] = useState<'off' | 'on' | 'busy' | 'na'>(PUSH_OK ? 'off' : 'na');
   // payments / legal / danger
   const [payOpen, setPayOpen] = useState(false);
   const [apBusy, setApBusy] = useState(false);
@@ -204,7 +204,7 @@ function Page({ d, ov, go, email, meta, signOut, reload, pulling, setPulling, da
   const [outBusy, setOutBusy] = useState<'' | 'all' | 'foot'>('');
 
   useEffect(() => {
-    if (Platform.OS !== 'android') return;
+    if (!PUSH_OK) return;
     Notifications.getPermissionsAsync().then((pm) => pm.granted && setPush('on'), () => {});
   }, []);
   // hazmat on but not ready → amber switch + the "documents in review" line
