@@ -492,6 +492,13 @@ Start your W-9 / Sign button — same as the web, which now carries `data-lb="do
 Documents tab too (app/carrier/app.js loadDocuments; before that a CC live-chat link `#documents/w9` only scrolled there).
 "checklist" / "upload" land on the checklist card / extra upload card.
 
+Dashboard Notifications card = the Alerts row (owner, 4 Dec 2026; web AND app): the web card drew text rows with "Mark read";
+now both draw the Alerts row (web `lbNotifRow` + `lbNotifCollapse` in app/carrier/app.js, app `NotifRow` / `collapseNotifs` /
+`goNotif` exported from `src/screens/alerts.tsx`): icon + tone ring + glyph, tone label, ×n, time, action button, "new", swipe left
+to mark read (no "Mark read" button any more — tapping the row also marks it read). Both read `cc_pocket_notifications(20)` for the
+card because `cc_carrier_dashboard.notifications.recent` has no template_key (no DB change). Preview checked light + dark, web and
+app (`steps21.mjs`, `nat.mjs dashn`); Fix it → My Loads on both. Not yet on a phone.
+
 ### 2.19 Driver-mode screens (driver-mode.js)
 Today, Me (phone, CDL + medical card upload), Earnings, Documents status (read-only), Fleet
 (read-only). The other tabs are the owner screens, narrowed by the server.

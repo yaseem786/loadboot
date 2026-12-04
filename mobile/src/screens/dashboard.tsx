@@ -15,7 +15,7 @@ import { BoxSvg, CardHead, CpBtn, CpCard, Grad, Icon, money, Pill, RowS, RowT, S
 import { TourTarget } from '@/components/tour';
 import { rpc, useCarrier } from '@/lib/carrier';
 import { DeepScroll } from '@/lib/deep';
-import { notifDest } from '@/screens/alerts';
+import { collapseNotifs, goNotif, NotifRow } from '@/screens/alerts';
 import { hydrate, peekRpc, rpcCached, warm } from '@/lib/rcache';
 import { FadeIn, SkelCard } from '@/components/skeleton';
 import { openFinanceOn } from '@/lib/finance';
@@ -37,10 +37,12 @@ let cache: Data | null = null; // the last answer, so coming back to the tab dra
 // Every read the dashboard's cards make. The first visit fetches them all together and reveals the page in one piece
 // (a card no longer pops in on its own); later visits — and a cold start — draw from the kept answers at once and
 // refresh quietly behind (lib/rcache).
+// the Notifications card draws the Alerts row, which needs template_key (glyph, ×n); cc_carrier_dashboard's recent[] has none
+const NOTES: [string, Record<string, unknown>] = ['cc_pocket_notifications', { p_limit: 20 }];
 const CARD_READS: [string, Record<string, unknown>?][] = [
   ['cc_pocket_get_profile'], ['pay_due_items', {}], ['cc_pocket_available_loads', { p_limit: 12, p_offset: 0 }], ['cc_pocket_field_suggestions', {}],
   ['cc_my_availability_status'], ['carrier_coi_trucks_banner'], ['carrier_dispatcher_desk', {}], ['cc_breakeven', { p_weekly_cost: null, p_rpm: null }],
-  ['cc_prefs_profile_strength'], ['cc_my_payment_profile'], ['carrier_phone_status', {}],
+  ['cc_prefs_profile_strength'], ['cc_my_payment_profile'], ['carrier_phone_status', {}], NOTES,
 ];
 /** the dashboard from the kept answers alone (null until there is one); trips to rate wait for the live read */
 function fromKept(ok: boolean | undefined): Data | null {
@@ -155,7 +157,7 @@ export default function Dashboard() {
 
 function Body({ d: all, reload }: { d: Data; reload: () => unknown }) {
   const { p, x } = useCp();
-  const { ov, go } = useCarrier();
+  const { ov, go, refreshUnread } = useCarrier();
   const TONE = tones(x);
   const toneOf = (t?: string) => TONE[t || ''] || TONE.info;
   const { comp, anns, invs } = all;
@@ -174,6 +176,7 @@ function Body({ d: all, reload }: { d: Data; reload: () => unknown }) {
   const [dispLoads, setDispLoads] = useState<any[]>(() => (peekRpc<any[]>('cc_pocket_available_loads', { p_limit: 12, p_offset: 0 }) || []).filter(dispPost));
   const [sugs, setSugs] = useState<any[]>(() => (peekRpc('cc_pocket_field_suggestions', {}) || {}).rows || []);
   const [readIds, setReadIds] = useState<string[]>([]);
+  const [noteRows, setNoteRows] = useState<any[] | undefined>(() => peekRpc<any[]>(NOTES[0], NOTES[1]));
   // the "approved" card is a one-glance notice: once closed with × it stays closed on this phone
   const approvedKey = 'lb:approved:seen:' + (ov.org_id || '');
   const [approvedSeen, setApprovedSeen] = useState<boolean | undefined>(undefined);
@@ -205,6 +208,7 @@ function Body({ d: all, reload }: { d: Data; reload: () => unknown }) {
       .catch(() => {});
     rpcCached<any[]>('cc_pocket_available_loads', { p_limit: 12, p_offset: 0 }).then((rows) => alive && setDispLoads((rows || []).filter(dispPost)), () => {});
     rpcCached<any>('cc_pocket_field_suggestions', {}).then((r) => alive && setSugs((r && r.rows) || []), () => {});
+    rpcCached<any[]>(NOTES[0], NOTES[1]).then((r) => alive && setNoteRows(r || []), () => {});
     return () => {
       alive = false;
     };
@@ -327,7 +331,7 @@ function Body({ d: all, reload }: { d: Data; reload: () => unknown }) {
   };
 
   const nd = d.notifications || {};
-  const notes: any[] = (Array.isArray(nd.recent) ? nd.recent : []).filter((n: any) => !n.read_at && !readIds.includes(n.id));
+  const notes: any[] = collapseNotifs((Array.isArray(noteRows) ? noteRows : Array.isArray(nd.recent) ? nd.recent : []).filter((n: any) => !n.read_at && !readIds.includes(n.id)));
   const unread = nd.unread || 0;
   const markRead = async (id: string) => {
     try {
@@ -478,38 +482,27 @@ function Body({ d: all, reload }: { d: Data; reload: () => unknown }) {
           <CardHead title="Notifications" sub={unread ? unread + ' unread' : 'All caught up'} onViewAll={() => go('notifications')} />
           {notes.length ? (
             <View>
-              {notes.slice(0, 3).map((n) => {
-                const pl = n.payload || {};
-                const t = toneOf(pl.tone);
-                return (
-                  <Pressable
-                    key={n.id}
-                    onPress={() => {
-                      markRead(n.id).catch(() => {});
-                      go(notifDest(n, pl));
-                    }}
-                    style={[st.row, { borderLeftWidth: 4, borderLeftColor: t.c, paddingLeft: 10, backgroundColor: t.bg }]}>
-                    <View style={{ flex: 1 }}>
-                      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                        <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: t.c, marginRight: 6 }} />
-                        <RowT style={{ flex: 1 }}>{pl.title || n.template_key || 'Notification'}</RowT>
-                      </View>
-                      {pl.body ? <RowS>{pl.body}</RowS> : null}
-                    </View>
-                    <CpBtn
-                      size="sm"
-                      ghost
-                      title="Mark read"
-                      onPress={() =>
-                        markRead(n.id).then(
-                          () => setReadIds((v) => [...v, n.id]),
-                          (e: Error) => alertToast(e?.message || 'Could not mark read — check connection.'),
-                        )
-                      }
-                    />
-                  </Pressable>
-                );
-              })}
+              {notes.slice(0, 3).map((n) => (
+                <NotifRow
+                  key={n.id}
+                  n={n}
+                  onOpen={(dest) => {
+                    markRead(n.id).catch(() => {});
+                    setReadIds((v) => [...v, n.id]);
+                    refreshUnread();
+                    goNotif(n, dest, go);
+                  }}
+                  onSwipeRead={() =>
+                    markRead(n.id).then(
+                      () => {
+                        setReadIds((v) => [...v, n.id]);
+                        refreshUnread();
+                      },
+                      (e: Error) => alertToast(e?.message || 'Could not mark read — check connection.'),
+                    )
+                  }
+                />
+              ))}
               {notes.length > 3 ? <CpBtn size="sm" ghost title={Math.max(unread || 0, notes.length) - 3 + ' more unread → Alerts'} onPress={() => go('notifications')} style={{ marginTop: 8 }} /> : null}
             </View>
           ) : (

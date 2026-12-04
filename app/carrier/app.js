@@ -3731,16 +3731,18 @@ async function appView(user) {
 
   async function loadDashboard() {
     showSkeleton(content, 'cards');
-    let dash = null, comp, anns, invs;
+    let dash = null, comp, anns, invs, notes9 = null;
     try {
       let trips9 = [], rate9 = [];
-      [dash, comp, anns, invs, trips9, rate9] = await Promise.all([
+      [dash, comp, anns, invs, trips9, rate9, notes9] = await Promise.all([
         carrierDashboard().catch(() => null),
         pocketCompliance().catch(() => ({ requirements: [], mandatory_ok: ov.compliance_ok })),
         pocketAnnouncements().catch(() => []),
         pocketInvoices(50).catch(() => []),
         pocketTrips(10).catch(() => []),
         carrierRateableTrips(5).catch(() => []),
+        // the Notifications card draws the Alerts row, which needs template_key (glyph, collapsing repeats); the dashboard RPC's recent[] has none
+        pocketNotifications(20).catch(() => null),
       ]);
       window.__dashTrips = trips9 || [];
       window.__dashRateables = (rate9 || []).filter(r9 => { try { return !localStorage.getItem('lb:rated:' + r9.trip_id); } catch (_) { return true; } });
@@ -3798,18 +3800,13 @@ async function appView(user) {
     } catch (_) {} })();
 
     // 2) Notifications from Command Center — global tone colours, unread markers, mark-read.
-    const nd = d.notifications || {}; const notes = (Array.isArray(nd.recent) ? nd.recent : []).filter(n => !n.read_at); const unread = nd.unread || 0;
+    // 4 Dec 2026 (owner): the rows are the Alerts page's rows (lbNotifRow) — icon, tone, action button, swipe to mark read.
+    const nd = d.notifications || {}; const unread = nd.unread || 0;
+    const notes = lbNotifCollapse((Array.isArray(notes9) ? notes9 : (Array.isArray(nd.recent) ? nd.recent : [])).filter(n => !n.read_at));
     const notifCard = h('div', { class: 'cp-card' }, [
       cardHead('Notifications', unread ? unread + ' unread' : 'All caught up', () => go('notifications')),
-      notes.length ? h('div', null, [...notes.slice(0, 3).map(n => { const p = n.payload || {}; const t = toneOf(p.tone); const isUnread = !n.read_at;
-        const row = h('div', { class: 'cp-row', style: 'border-left:4px solid ' + t.c + ';padding-left:10px;background:' + (isUnread ? t.bg : 'transparent') + ';cursor:pointer', title: 'Open the page this notification is about', onClick: async () => { try { await pocketMarkNotificationRead(n.id); } catch (_) {} go(lbNotifDest(n, p)); } }, [
-          h('div', null, [
-            h('div', { class: 'cp-row-t' }, [isUnread ? h('span', { style: 'display:inline-block;width:8px;height:8px;border-radius:50%;background:' + t.c + ';margin-right:6px' }) : null, p.title || n.template_key || 'Notification'].filter(Boolean)),
-            p.body ? h('div', { class: 'cp-row-s' }, p.body) : null].filter(Boolean)),
-          isUnread ? h('button', { class: 'cp-btn cp-btn-sm ghost', onClick: async (ev) => { ev.stopPropagation(); const btn9 = ev.currentTarget; btn9.disabled = true; btn9.textContent = '\u2026';
-            try { await pocketMarkNotificationRead(n.id); } catch (e9) { try { await markMyNotification(n.id); } catch (e8) { btn9.disabled = false; btn9.textContent = 'Mark read'; lbToast((e8 && e8.message) || 'Could not mark read \u2014 check connection.', 'urgent', 'Not marked'); return; } }
-            row.remove(); } }, 'Mark read') : null].filter(Boolean));
-        return row; }), notes.length > 3 ? h('button', { class: 'cp-btn cp-btn-sm ghost', style: 'margin-top:8px', onClick: () => go('notifications') }, (Math.max(unread || 0, notes.length) - 3) + ' more unread \u2192 Alerts') : null].filter(Boolean))
+      notes.length ? h('div', null, [...notes.slice(0, 3).map(n => lbNotifRow(n, (row9) => row9.remove())),
+        notes.length > 3 ? h('button', { class: 'cp-btn cp-btn-sm ghost', style: 'margin-top:8px', onClick: () => go('notifications') }, (Math.max(unread || 0, notes.length) - 3) + ' more unread \u2192 Alerts') : null].filter(Boolean))
         : h('div', { class: 'cp-muted' }, 'All caught up \u2014 older notifications are under \u201cView all\u201d.'),
     ]);
 
@@ -9462,49 +9459,11 @@ function tripStepper(status) {
     } catch (_) { return 'Earlier'; }
   }
   function lbNotifSubject(n) { const p = n.payload || {}; return String(p.subject || p.doc || n.template_key || ''); }
-  const lbNotifNeeds = (n) => !n.read_at && ['urgent', 'warning', 'action'].indexOf(((n.payload || {}).tone) || 'info') >= 0;
-
-  async function loadNotifications() {
-    showSkeleton(content, 'cards');
-    let rows;
-    try { rows = await pocketNotifications(60); }
-    catch (e) { mount(content, h('div', { class: 'cp-card' }, [h('div', { class: 'cp-muted' }, 'Could not load notifications — check your connection.'), h('button', { class: 'cp-btn cp-btn-sm', style: 'margin-top:8px', onClick: () => loadNotifications() }, 'Retry')])); return; }
-    rows = rows || [];
-    if (!rows.length) { mount(content, h('div', { class: 'cp-card' }, h('div', { class: 'cp-muted' }, 'No notifications yet. Alerts about your loads, payments and onboarding will appear here.'))); refreshUnread(); return; }
-
-    const unread9 = rows.filter((n) => !n.read_at).length;
-    const needsN = rows.filter(lbNotifNeeds).length;
-
-    // Collapse repeats of the same subject into one row with a count. Eight "Document received"
-    // receipts are one fact, not eight.
-    const seen = {}, list = [];
-    rows.forEach((n) => {
-      const k = (n.template_key || '') + '|' + lbNotifSubject(n);
-      if (seen[k] !== undefined) { list[seen[k]]._dup = (list[seen[k]]._dup || 1) + 1; return; }
-      seen[k] = list.length; list.push(n);
-    });
-    const shown = list.filter((n) => _lbNotifFilter === 'all' ? true : _lbNotifFilter === 'unread' ? !n.read_at : lbNotifNeeds(n));
-
-    const chip = (id, label, count) => h('button', { class: 'cp-btn cp-btn-sm' + (_lbNotifFilter === id ? '' : ' ghost'), style: 'margin:0 7px 8px 0',
-      onClick: () => { _lbNotifFilter = id; loadNotifications(); } }, label + (count != null ? ' · ' + count : ''));
-
-    const kids = [
-      cardHead('Notifications', unread9 ? unread9 + ' unread' : 'All caught up'),
-      h('div', { style: 'margin:2px 0 6px' }, [
-        chip('needs', 'Needs you', needsN), chip('unread', 'Unread', unread9), chip('all', 'All', list.length),
-        unread9 ? h('button', { class: 'cp-btn cp-btn-sm ghost', style: 'margin:0 0 8px', onClick: async (e9) => {
-          e9.currentTarget.disabled = true;
-          try { await pocketMarkAllNotificationsRead(); } catch (_) {}
-          refreshUnread(); loadNotifications();
-        } }, '✓ Mark all read') : null,
-      ].filter(Boolean)),
-    ];
-    if (!shown.length) kids.push(h('div', { class: 'cp-muted', style: 'padding:10px 0' }, _lbNotifFilter === 'needs' ? 'Nothing needs you right now.' : 'Nothing unread — you are up to date.'));
-
-    let bucket = null;
-    shown.forEach((n) => {
-      const p = n.payload || {}, tone = toneOf(p.tone), b = lbNotifBucket(n.created_at);
-      if (b !== bucket) { bucket = b; kids.push(h('div', { style: 'font-size:.63rem;font-weight:800;letter-spacing:.13em;text-transform:uppercase;color:var(--lbc-x-ink3,#94a3b8);margin:15px 0 3px' }, b)); }
+  // One notification row — the Alerts page and the Dashboard card draw the same row (owner, 4 Dec 2026): LoadBoot icon with a
+  // tone ring + topic glyph, tone label, time, title, body, the coloured action button for urgent/warning/action, "new" pill,
+  // swipe left to mark read. `onRead` runs after this row was marked read (by a swipe), so the caller can redraw.
+  function lbNotifRow(n, onRead) {
+      const p = n.payload || {}, tone = toneOf(p.tone);
       const dest = lbNotifDest(n, p), navItem = NAV.find((x) => x[0] === dest);
       const open9 = async () => {
         if (!n.read_at) { try { await pocketMarkNotificationRead(n.id); n.read_at = new Date().toISOString(); refreshUnread(); } catch (_) {} }
@@ -9544,8 +9503,57 @@ function tripStepper(status) {
         n.read_at ? null : h('span', { class: 'cp-pill blue' }, 'new'),
       ].filter(Boolean));
       // swipe a row left to mark it read (iOS Mail pattern) — kept from the previous build
-      if (!n.read_at) attachSwipeAction(row, { onAction: async () => { try { await pocketMarkNotificationRead(n.id); n.read_at = new Date().toISOString(); refreshUnread(); loadNotifications(); } catch (_) {} } });
-      kids.push(row);
+      if (!n.read_at) attachSwipeAction(row, { onAction: async () => { try { await pocketMarkNotificationRead(n.id); n.read_at = new Date().toISOString(); refreshUnread(); if (onRead) onRead(row); } catch (_) {} } });
+      return row;
+  }
+  function lbNotifCollapse(rows) {
+    const seen = {}, list = [];
+    rows.forEach((n) => {
+      const k = (n.template_key || '') + '|' + lbNotifSubject(n);
+      if (seen[k] !== undefined) { list[seen[k]]._dup = (list[seen[k]]._dup || 1) + 1; return; }
+      seen[k] = list.length; list.push(n);
+    });
+    return list;
+  }
+  const lbNotifNeeds = (n) => !n.read_at && ['urgent', 'warning', 'action'].indexOf(((n.payload || {}).tone) || 'info') >= 0;
+
+  async function loadNotifications() {
+    showSkeleton(content, 'cards');
+    let rows;
+    try { rows = await pocketNotifications(60); }
+    catch (e) { mount(content, h('div', { class: 'cp-card' }, [h('div', { class: 'cp-muted' }, 'Could not load notifications — check your connection.'), h('button', { class: 'cp-btn cp-btn-sm', style: 'margin-top:8px', onClick: () => loadNotifications() }, 'Retry')])); return; }
+    rows = rows || [];
+    if (!rows.length) { mount(content, h('div', { class: 'cp-card' }, h('div', { class: 'cp-muted' }, 'No notifications yet. Alerts about your loads, payments and onboarding will appear here.'))); refreshUnread(); return; }
+
+    const unread9 = rows.filter((n) => !n.read_at).length;
+    const needsN = rows.filter(lbNotifNeeds).length;
+
+    // Collapse repeats of the same subject into one row with a count. Eight "Document received"
+    // receipts are one fact, not eight.
+    const list = lbNotifCollapse(rows);
+    const shown = list.filter((n) => _lbNotifFilter === 'all' ? true : _lbNotifFilter === 'unread' ? !n.read_at : lbNotifNeeds(n));
+
+    const chip = (id, label, count) => h('button', { class: 'cp-btn cp-btn-sm' + (_lbNotifFilter === id ? '' : ' ghost'), style: 'margin:0 7px 8px 0',
+      onClick: () => { _lbNotifFilter = id; loadNotifications(); } }, label + (count != null ? ' · ' + count : ''));
+
+    const kids = [
+      cardHead('Notifications', unread9 ? unread9 + ' unread' : 'All caught up'),
+      h('div', { style: 'margin:2px 0 6px' }, [
+        chip('needs', 'Needs you', needsN), chip('unread', 'Unread', unread9), chip('all', 'All', list.length),
+        unread9 ? h('button', { class: 'cp-btn cp-btn-sm ghost', style: 'margin:0 0 8px', onClick: async (e9) => {
+          e9.currentTarget.disabled = true;
+          try { await pocketMarkAllNotificationsRead(); } catch (_) {}
+          refreshUnread(); loadNotifications();
+        } }, '✓ Mark all read') : null,
+      ].filter(Boolean)),
+    ];
+    if (!shown.length) kids.push(h('div', { class: 'cp-muted', style: 'padding:10px 0' }, _lbNotifFilter === 'needs' ? 'Nothing needs you right now.' : 'Nothing unread — you are up to date.'));
+
+    let bucket = null;
+    shown.forEach((n) => {
+      const b = lbNotifBucket(n.created_at);
+      if (b !== bucket) { bucket = b; kids.push(h('div', { style: 'font-size:.63rem;font-weight:800;letter-spacing:.13em;text-transform:uppercase;color:var(--lbc-x-ink3,#94a3b8);margin:15px 0 3px' }, b)); }
+      kids.push(lbNotifRow(n, () => loadNotifications()));
     });
     mount(content, h('div', { class: 'cp-card' }, kids));
     refreshUnread();
