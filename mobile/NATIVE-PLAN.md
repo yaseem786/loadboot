@@ -44,8 +44,8 @@ One codebase (Expo, `mobile/`) builds both apps. A screen is written once; the i
    Precise-off location (check-ins could never fire). iOS background GPS: expo-location 58 starts the task with "While using"
    permission (blue pill, `allowsBackgroundLocationUpdates`) — "Always" is not asked; whether it survives a swipe-away on the
    iPhone is what the phone test must show. Left, with the owner: (a) iPhone trip walk with the app in the background,
-   (b) camera on both phones, (c) Apple push key (.p8) → EAS + staging `APNS_*` secrets, (d) Firebase project →
-   `google-services.json` + `FCM_SERVICE_ACCOUNT` + a new Android build, (e) push-worker / push-send deployed on staging.
+   (b) camera on both phones, (c) Apple push key (.p8) → EAS + staging `APNS_*` secrets, (d) Firebase: the project and
+   `mobile/google-services.json` exist (3 Dec); still to confirm: `FCM_SERVICE_ACCOUNT` on staging + an Android build made after 3 Dec, (e) push-worker / push-send deployed on staging.
    Staging test trip: `caa7e45c-8485-4ed0-a69b-1904ddaf7718` (TRUCKING ENTERPRISE INC, planned, TEST-1).
 Checklist: `CARRIER-PORTAL-CHECKLIST.md`. Each screen is checked on the browser preview while built; from Step 1 on, each
 finished block is also opened on the iPhone.
