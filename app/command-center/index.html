@@ -2,6 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<!-- Relative links resolve here even when the URL has no trailing slash (/app/command-center): Netlify stopped adding
+     the slash when pretty_urls was turned off on 3 Dec 2026, and a _redirects slash rule would loop. -->
+<base href="/app/command-center/">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <!-- Internal staff app: never index, never follow. -->
 <meta name="robots" content="noindex,nofollow">
