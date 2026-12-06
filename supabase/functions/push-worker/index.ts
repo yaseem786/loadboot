@@ -14,6 +14,7 @@ import { FCM_PREFIX, sendFcm } from "../_shared/fcm.ts";
 // APNS_TEAM_ID, APNS_KEY_ID, APNS_P8, APNS_BUNDLE_ID, APNS_ENV.
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { "Content-Type": "application/json" } });
 const APNS_PREFIX = "apns:";
+let ACK_URL = ""; // push-ack edge function: where a chat-style Android build posts its receipt (bl_comm_0632)
 let _apnsJwt: { token: string; iat: number } | null = null;
 function b64url(bytes: Uint8Array | string): string {
   const s = typeof bytes === "string" ? btoa(bytes) : btoa(String.fromCharCode(...bytes));
@@ -46,13 +47,15 @@ async function sendApns(tok: string, title: string, body: string, url: string, t
   if (r.status === 403 && reason === "ExpiredProviderToken") _apnsJwt = null;
   return { ok: false, dead: r.status === 410 || (r.status === 400 && ["BadDeviceToken", "DeviceTokenNotForTopic", "Unregistered"].includes(reason)) };
 }
-type Row = { id: number; title: string; body: string | null; url: string | null; tag: string | null; subs: { endpoint: string; p256dh: string; auth: string }[] };
+type Row = { id: number; title: string; body: string | null; url: string | null; tag: string | null; label?: string; subs: { endpoint: string; p256dh: string; auth: string; rk?: string }[] };
+// bl_comm_0632: each device's answer goes back to svc_push_done as subs[{rk, ok, status, reason}] -> app_private.push_deliveries.
 
 Deno.serve(async (req: Request) => {
   try {
     const secret = req.headers.get("x-push-secret") || "";
     if (!secret) return json({ error: "forbidden" }, 403);
     const URL_ = Deno.env.get("SUPABASE_URL") ?? ""; const SR = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+    ACK_URL = `${URL_}/functions/v1/push-ack`;
     const rpc = (fn: string, body: unknown) => fetch(`${URL_}/rest/v1/rpc/${fn}`, { method: "POST", headers: { apikey: SR, Authorization: `Bearer ${SR}`, "Content-Type": "application/json" }, body: JSON.stringify(body) });
     const cr = await rpc("svc_push_claim", { p_secret: secret });
     if (!cr.ok) return json({ error: "claim failed", status: cr.status }, cr.status === 403 || cr.status === 401 ? 403 : 502);
@@ -64,16 +67,18 @@ Deno.serve(async (req: Request) => {
       const url = r.url || "/app/investor/"; const tag = r.tag || `lb-${r.id}`;
       const payload = JSON.stringify({ title: r.title, body: r.body || "", url, tag, icon: "/icon-192.png" });
       let sent = 0, failed = 0; const dead: string[] = [];
+      const subs: { rk: string; ok: boolean; status?: number; reason?: string }[] = [];
+      const note = (s: { rk?: string }, ok: boolean, status?: number, reason?: string) => { if (s.rk) subs.push({ rk: s.rk, ok, status, reason: reason ? String(reason).slice(0, 120) : undefined }); };
       await Promise.all((r.subs || []).map(async (s) => {
         try {
-          if (s.endpoint.startsWith(APNS_PREFIX)) { const a = await sendApns(s.endpoint.slice(APNS_PREFIX.length), r.title, r.body || "", url, tag); if (a.ok) sent++; else { failed++; if (a.dead) dead.push(s.endpoint); } return; }
-          if (s.endpoint.startsWith(FCM_PREFIX)) { const f = await sendFcm(s.endpoint.slice(FCM_PREFIX.length), r.title, r.body || "", url, tag, s.p256dh === "fcm2"); if (f.ok) sent++; else { failed++; if (f.dead) dead.push(s.endpoint); } return; }
-          if (!pub || !priv) { failed++; return; }
+          if (s.endpoint.startsWith(APNS_PREFIX)) { const a = await sendApns(s.endpoint.slice(APNS_PREFIX.length), r.title, r.body || "", url, tag); note(s, a.ok, undefined, a.ok ? undefined : (a.dead ? "apns dead token" : "apns refused")); if (a.ok) sent++; else { failed++; if (a.dead) dead.push(s.endpoint); } return; }
+          if (s.endpoint.startsWith(FCM_PREFIX)) { const f = await sendFcm(s.endpoint.slice(FCM_PREFIX.length), r.title, r.body || "", url, tag, s.p256dh === "fcm2", { rk: s.rk, ack: ACK_URL, label: r.label }); note(s, f.ok, f.status, f.detail ? `${f.reason}: ${f.detail}` : f.reason); if (f.ok) sent++; else { failed++; if (f.dead) dead.push(s.endpoint); } return; }
+          if (!pub || !priv) { failed++; note(s, false, 0, "web push not configured"); return; }
           await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL: 86400, urgency: "high", topic: tag.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 32) });
-          sent++;
-        } catch (e) { failed++; const st = (e as { statusCode?: number })?.statusCode; if (st === 404 || st === 410) dead.push(s.endpoint); }
+          sent++; note(s, true);
+        } catch (e) { failed++; const st = (e as { statusCode?: number })?.statusCode; note(s, false, st, "web push " + (st || "error")); if (st === 404 || st === 410) dead.push(s.endpoint); }
       }));
-      return { id: r.id, targeted: (r.subs || []).length, sent, failed, dead };
+      return { id: r.id, targeted: (r.subs || []).length, sent, failed, dead, subs };
     }));
     await rpc("svc_push_done", { p_secret: secret, p_results: results });
     return json({ ok: true, rows: rows.length, results: results.map(({ id, targeted, sent, failed }) => ({ id, targeted, sent, failed })) });

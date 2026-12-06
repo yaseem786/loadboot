@@ -19,6 +19,7 @@ import { TrainingBanner, useDemoState } from '@/components/training-banner';
 import { useAuth } from '@/lib/auth';
 import { deepLinkOf, openDeepLink } from '@/lib/deep';
 import { onPushTap, registerPush } from '@/lib/push';
+import { startPushHealth } from '@/lib/pushHealth';
 import { startTicketOutbox } from '@/lib/support';
 import { CarrierProvider, rpc, useCarrier } from '@/lib/carrier';
 import Account from '@/screens/account';
@@ -70,8 +71,18 @@ function Gate() {
   const { session, signOut } = useAuth();
   // the signed-in phone keeps its push token saved (no-op until notifications are allowed)
   const uid = session?.user.id;
+  // ... then reports the phone's health and learns whether pushes reach it when closed (bl_comm_0632, lib/pushHealth)
   useEffect(() => {
-    if (uid) registerPush();
+    if (!uid) return;
+    let stop: (() => void) | null = null;
+    let alive = true;
+    registerPush().finally(() => {
+      if (alive) stop = startPushHealth();
+    });
+    return () => {
+      alive = false;
+      stop?.();
+    };
   }, [uid]);
   // support tickets raised offline go out by themselves (app.js flushTicketOutbox9)
   useEffect(() => (uid ? startTicketOutbox() : undefined), [uid]);

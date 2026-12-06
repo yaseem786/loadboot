@@ -53,6 +53,7 @@ import { renderAudiences } from './views/audiences.js';
 import { renderCampaignManager } from './views/campaignManager.js';
 import { renderCarrierReminders } from './views/carrierReminders.js';
 import { renderDeliveryHealth } from './views/deliveryHealth.js';
+import { renderPushHealth } from './views/pushHealth.js';
 import { renderEmailCatalog } from './views/emailCatalog.js';
 import { renderUnsubscribes } from './views/unsubscribes.js';   // bl_comm_0446
 import { renderNewsletter } from './views/newsletter.js';       // bl_comm_0447
@@ -317,6 +318,7 @@ async function boot() {
       { id: 'crm', label: 'CRM & outreach', path: '/crm', allowed: () => crmEnabled && can('crm.view'), render: (h) => renderCRM(h) },
       { id: 'emailCatalog', label: 'Email catalog', path: '/email-catalog', allowed: () => can('comm.view') || can('comm.manage') || can('content.view') || can('settings.manage'), render: (h) => renderEmailCatalog(h) },
       { id: 'delivery', label: 'Deliverability', path: '/delivery', allowed: () => can('content.view') || can('content.manage') || can('settings.manage'), render: (h) => renderDeliveryHealth(h) },
+      { id: 'pushHealth', label: 'Push health', path: '/push-health', allowed: () => can('content.manage') || can('settings.manage'), render: (h) => renderPushHealth(h) },   // bl_comm_0632
       { id: 'unsubscribes', label: 'Unsubscribes', path: '/unsubscribes', allowed: () => can('comm.view') || can('comm.manage') || can('content.view') || can('settings.manage'), render: (h) => renderUnsubscribes(h) },   // bl_comm_0446
       { id: 'newsletter', label: 'Newsletter', path: '/newsletter', allowed: () => can('comm.view') || can('comm.manage') || can('content.view') || can('settings.manage'), render: (h) => renderNewsletter(h) },   // bl_comm_0447
     ] },
@@ -441,6 +443,7 @@ async function boot() {
     // it. Own nav item under Carriers now.
     '/carrier-reminders': () => { setActive('/carrier-reminders'); guard(['content.view', 'comm.view', 'comm.send'], () => renderCarrierReminders(content))(); },
     '/delivery': tabbed('crm', 'delivery'),
+    '/push-health': tabbed('crm', 'pushHealth'),   // bl_comm_0632
     '/email-catalog': tabbed('crm', 'emailCatalog'),   // bl_comm_0391: the tab existed, the route did not
     '/unsubscribes': tabbed('crm', 'unsubscribes'),    // bl_comm_0446: the unsubscribe engine
     '/newsletter': tabbed('crm', 'newsletter'),        // bl_comm_0447: the tab existed, the route did not (same slip as 0391)

@@ -15,6 +15,7 @@ import * as Notifications from 'expo-notifications';
 import { AndroidImportance } from 'expo-notifications';
 import { Platform } from 'react-native';
 
+import { ENV } from './env';
 import { supabase } from './supabase';
 
 const IOS = Platform.OS === 'ios';
@@ -24,8 +25,9 @@ const MARK = IOS ? 'apns' : 'fcm'; // p256dh / auth, as app/shared/push.js and p
 // says so with p256dh 'fcm2': push-worker then sends it data-only (supabase/functions/_shared/fcm.ts). An older
 // build (no module, even when it runs this JS from Metro) keeps 'fcm' and the plain payload, so no push goes missing.
 const CHAT = !IOS && Platform.OS === 'android' && requireOptionalNativeModule('LbPush') != null;
-const KEYMARK = CHAT ? 'fcm2' : MARK;
-const KEY = 'lb_fcm_endpoint'; // name kept: an Android phone that already saved its token keeps finding it
+export const KEYMARK = CHAT ? 'fcm2' : MARK;
+export const ENDPOINT_KEY = 'lb_fcm_endpoint'; // name kept: an Android phone that already saved its token keeps finding it
+const KEY = ENDPOINT_KEY;
 export const PUSH_CHANNEL = 'default';
 /** Phones that can receive LoadBoot pushes (web: pushSupported()). */
 export const PUSH_OK = Platform.OS === 'android' || IOS;
@@ -107,15 +109,26 @@ export async function unregisterPush(): Promise<void> {
 // hands the whole userInfo as trigger.payload — read all three.
 // A chat-style Android push (modules/lb-push) is drawn natively but tapped through expo's own response intent, so it
 // arrives here the same way, with trigger.remoteMessage.data.url.
-function urlOf(r: Notifications.NotificationResponse | null): string | null {
+function dataOf(r: Notifications.NotificationResponse | null, k: string): string | null {
   if (!r) return null;
   const req = r.notification.request;
   const d = (req.content.data || {}) as Record<string, unknown>;
   const tr = req.trigger as { remoteMessage?: { data?: Record<string, unknown> }; payload?: Record<string, unknown> } | null;
   const rm = (tr?.remoteMessage?.data || {}) as Record<string, unknown>;
   const ap = (tr?.payload || {}) as Record<string, unknown>;
-  const u = d.url ?? rm.url ?? ap.url;
+  const u = d[k] ?? rm[k] ?? ap[k];
   return typeof u === 'string' && u ? u : null;
+}
+const urlOf = (r: Notifications.NotificationResponse | null) => dataOf(r, 'url');
+
+/** bl_comm_0632: tell the server a push was tapped (push-ack edge function; no session needed, the key is the proof). */
+function ackOpened(rk: string | null): void {
+  if (!rk || !/^[0-9a-f]{32}$/.test(rk)) return;
+  fetch(`${ENV.supabaseUrl}/functions/v1/push-ack`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ k: rk, e: 'opened', p: {} }),
+  }).catch(() => {});
 }
 
 /** Calls `open(url)` for the notification that started the app (once) and for every tap while it runs. */
@@ -129,6 +142,7 @@ export function onPushTap(open: (url: string) => void): () => void {
     try {
       Notifications.clearLastNotificationResponse(); // a later start must not open it again
     } catch {}
+    ackOpened(dataOf(r, 'lb_rk')); // bl_comm_0632: the push was tapped (receipt key from push-worker)
     open(url);
   };
   try {

@@ -1080,6 +1080,8 @@ export const deliveryMark = (id, status, o = {}) => rpc('cc_delivery_mark', { p_
 export const suppress = (channel, address, reason) => rpc('cc_suppress', { p_channel: channel, p_address: address, p_reason: reason ?? 'manual' });
 // Dashboards.
 export const deliveryHealth = () => rpc('cc_delivery_health');
+// bl_comm_0632: push receipts + phone health per maker + FCM Data API (CC → CRM & outreach → Push health)
+export const pushReport = (days = 30) => rpc('cc_push_report', { p_days: days });
 // Reliability: backlog across message deliveries, webhook deliveries and the domain-event log.
 export const pipelineHealth = () => rpc('cc_pipeline_health');
 // Event-triggered automations (autoresponders): list + upsert.

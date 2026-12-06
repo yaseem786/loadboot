@@ -1,0 +1,58 @@
+# Push receipts, phone health, "card only when needed", FCM Data API — bl_comm_0632 (6 Dec 2026)
+
+Handoff ask (owner, 6 Dec 2026): instead of showing the Auto-start card to everyone, build it "professional, for 1 crore users":
+1. delivery receipt per device, 2. phone health per maker in Command Center, 3. card only when a push was missed or Android
+stopped the app, with per-maker steps, closing itself when a test arrives, 4. FCM Data API in Command Center.
+Owner's rule during the work: maker steps must be checked, not guessed.
+
+## Status
+
+| Piece | Staging | Prod |
+|---|---|---|
+| Migration `migrations/bl_comm_0632_push_receipts.sql` | applied 6 Dec 2026 (+ 0632b–e anchor patches, all folded into the file) | **not applied** — needs the owner's yes |
+| Edge `push-worker` v8 (per-device results + receipt key + analytics label) | deployed | not deployed |
+| Edge `push-ack` (new, verify_jwt off) | deployed | not deployed |
+| Edge `fcm-data-pull` (new, daily cron `fcm-data-pull` 09:17 UTC) | deployed; Google answers 403 until the API is switched on | not deployed |
+| Native (`mobile/modules/lb-push` v3) + JS | in `main` | needs a new EAS build |
+| CC → CRM & outreach → **Push health** (`#/push-health`) | in `main` (web deploys from main) | reads staging/prod by env |
+
+Prod order when he says yes: migration → `push-ack` → `push-worker` → `fcm-data-pull` (+ cron), then `cc_push_test_me` (bl_comm_0630)
+before the native app goes to prod. Check the anon SECURITY DEFINER list by NAME after (must stay 36 prod, 35 staging).
+
+## How it works
+
+- `svc_push_claim` writes one `app_private.push_deliveries` row per (outbox row, device) with a random 32-hex `receipt_key`
+  and hands it to push-worker (`subs[].rk`). A retry keeps the same key (`tries` counts).
+- push-worker sends `lb_rk` + `lb_ack` in the FCM data (chat-style builds) and `fcm_options.analytics_label` (= notice key,
+  `push_label(tag)`), and returns `subs[{rk, ok, status, reason}]` → `svc_push_done` sets `sent_at` or `failed_at` + Google's error.
+- Phone: `LbMessagingService` → `LbReceipt.received` → POST push-ack → `svc_push_ack` (service_role only) sets `received_at`,
+  `received_fg`, `shown`, phone state; updates `app_devices.last_receipt_at` / `last_closed_receipt_at` (fg = false).
+- App open: `cc_app_device_checkin(install_id, info)` (authenticated) upserts `app_private.app_devices` and returns
+  `push_device_state`: `needs_fix` / `reason` (`missed` | `restricted` | `bucket`) / `test`.
+  - `missed` = fcm2 delivery accepted ≥ 15 min ago, no receipt, after the build could send receipts (`ack_since`), and after
+    the last receipt that arrived with the app closed. A late receipt clears it.
+- `cc_push_report(days)` (content.manage or settings.manage): totals, per maker, last 200 phones, FCM Data API days, last pull.
+
+## Tested on staging (6 Dec 2026)
+
+- Rollback transaction: checkin → push 20 min old with no receipt → `needs_fix: true, reason: missed`; receipt → cleared;
+  test push received with app closed → `test.closed: true`.
+- Live worker with a bogus FCM token for `driver@lb.test` (no phone touched): per-device row got
+  `INVALID_ARGUMENT: The registration token is not a valid FCM registration token` (so Google parsed the message incl.
+  `fcm_options` — inference; a real phone confirms it), retry kept the key (`tries 2`). push-ack: bad body 400, unknown key
+  204, GET 405, real key → `received_at` set. Test rows deleted.
+- `fcm-data-pull`: Google → `403 PERMISSION_DENIED Firebase Cloud Messaging Data API has not been used in project
+  388409650423 before or it is disabled`. **Owner action:** Google Cloud console, project `loadboot-14e70` → APIs & Services →
+  enable "Firebase Cloud Messaging Data API". If it then says the service account lacks permission, that account needs a
+  role that can read it (not verified which; Google's page names only the cloud-platform scope).
+- anon SECURITY DEFINER count on staging: 35 before and after; none of the new names is anon-executable.
+
+## Facts checked (not recalled)
+
+- FCM Data API: firebase.google.com/docs/cloud-messaging/understand-delivery + REST reference (7 days back, up to 5 days late,
+  privacy threshold, label `^[a-zA-Z0-9-_.~%]{1,50}$`, 100 labels/day).
+- Android APIs (developer.android.com): isBackgroundRestricted, getAppStandbyBucket (no permission for own package;
+  buckets 10/20/30/40/45), isIgnoringBatteryOptimizations, areNotificationsEnabled, channel IMPORTANCE_NONE = 0.
+  None of those pages says what FCM does for a force-stopped app; Google's FCM Data API reports it as `droppedAppForceStopped`.
+- Maker steps: dontkillmyapp.com pages (samsung, xiaomi, oneplus, oppo, realme, vivo, huawei, motorola, google, tecno).
+  itel / infinix / honor pages are 404 → Tecno page + the owner's itel A60s; Huawei page for Honor (said so on the card).

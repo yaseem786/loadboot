@@ -19,7 +19,19 @@ import expo.modules.kotlin.modules.ModuleDefinition
 class LbPushModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("LbPush")
-    Function("version") { 2 }
+    // 3 = sends delivery receipts and phone health (bl_comm_0632); the server only expects receipts from >= 3.
+    Function("version") { 3 }
+
+    // bl_comm_0632 — one id per install (shared with LbReceipt), the phone's state, and receipts kept while offline.
+    Function("installId") { ctx()?.let { LbReceipt.installId(it) } }
+    Function("health") { ctx()?.let { LbReceipt.health(it).toString() } ?: "{}" }
+    AsyncFunction("flushReceipts") { ctx()?.let { LbReceipt.flush(it) } ?: 0 }
+
+    // Android's own list of apps and their battery optimisation ("Don't optimise" / "Unrestricted").
+    // No permission needed for this list page (the direct "allow" prompt needs one that Play restricts: not used).
+    Function("openBatterySettings") {
+      launch(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) || launch(details())
+    }
 
     // Returns "oem:<package>/<class>" for the screen that opened, "details" for the App info fallback, or "none".
     Function("openAutoStart") { openAutoStart() }
@@ -36,6 +48,8 @@ class LbPushModule : Module() {
     }
     return if (launch(details())) "details" else "none"
   }
+
+  private fun ctx() = appContext.reactContext?.applicationContext
 
   private fun details(): Intent {
     val pkg = appContext.reactContext?.packageName ?: ""

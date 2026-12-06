@@ -23,7 +23,7 @@ Tested 6 Dec 2026 on the itel A60s (staging, push_outbox 19-25): open, backgroun
 With the app swiped, the itel (HiOS) delivered NO push at all — old payload included — until LoadBoot dev → Battery
 "No restrictions" / auto-start was allowed. That is the phone, not this module; such phones need that setting.
 
-## Auto-start card (6 Dec 2026)
+## Auto-start card (6 Dec 2026) — superseded by the next section
 
 Because of the above, the dashboard (and the driver's Today screen) shows a one-time card on itel / Tecno / Infinix /
 Xiaomi / Oppo / Vivo / Huawei-type phones once notifications are allowed: `src/screens/dash/autostart.tsx`.
@@ -36,3 +36,18 @@ Xiaomi / Oppo / Vivo / Huawei-type phones once notifications are allowed: `src/s
 - **Done** hides it for good on that phone (AsyncStorage `lb_autostart_done`); × hides it for 14 days.
 - The Transsion component (`com.transsion.phonemaster/com.cyin.himgr.autostart.AutoStartActivity`) was confirmed on
   the owner's itel A60s on 6 Dec 2026 (`dumpsys activity activities` → mResumedActivity on Phone Master → Auto-start).
+
+## Receipts, phone health, card only when needed (bl_comm_0632, 6 Dec 2026) — needs a NEW native build
+
+`LbPush.version()` is now **3**. Doc: `claude/PUSH-RECEIPTS-0632.md`.
+
+- `LbReceipt.kt`: every LoadBoot push carries `lb_rk` (receipt key) + `lb_ack` (push-ack URL). `LbMessagingService` draws
+  it, then posts `{k, e:"received", p:{fg, notif, bg_restricted, bucket, battery_unrestricted, install, ...}}`. No network →
+  kept in SharedPreferences (max 50) and sent on the next push or at app open (`flushReceipts()`).
+- Module functions: `installId()`, `health()` (JSON string), `flushReceipts()` (async), `openBatterySettings()`.
+- JS: `src/lib/pushHealth.ts` checks in on every app open (`cc_app_device_checkin`); a tap posts `e:"opened"` (`src/lib/push.ts`).
+- The card (`src/screens/dash/autostart.tsx`) shows only when the server says `needs_fix` (push missed with the app
+  closed, background-restricted, or standby bucket 45), with per-maker steps from `src/screens/dash/oemSteps.ts`
+  (dontkillmyapp.com, read 6 Dec 2026), and closes itself when a push arrives with the app closed.
+- An older build (v2) sends no receipts, so it never gets `missed` and never sees the card.
+- Not compiled here (no Android SDK in the cloud session): the first EAS build is the compile check.
