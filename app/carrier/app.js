@@ -8336,7 +8336,7 @@ function tripStepper(status) {
       const j9 = await r9.json().catch(() => null);
       if (j9 && j9.verdict && typeof j9.verdict === 'object') {
         if (j9.ok && j9.ai) return j9.verdict;
-        return full9 ? Object.assign(failed9(j9.verdict.ai_status || 'ai_down'), { fields: j9.verdict.fields || {}, issues: j9.verdict.issues || [] }) : null;
+        return full9 ? Object.assign(failed9(j9.verdict.ai_status || 'ai_down'), { fields: j9.verdict.fields || {}, issues: j9.verdict.issues || [] }, j9.verdict.ai_error ? { ai_error: String(j9.verdict.ai_error).slice(0, 400) } : {}) : null;
       }
       return failed9('bad_response');
     } catch (_) { return failed9('client_error'); }

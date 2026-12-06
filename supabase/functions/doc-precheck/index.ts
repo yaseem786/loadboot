@@ -1,4 +1,4 @@
-// doc-precheck v6 — instant ADVISORY AI pre-check for the carrier portal's document upload.
+// doc-precheck v7 — instant ADVISORY AI pre-check for the carrier portal's document upload.
 // Same strict checklists as lc-doc-check, but authenticated with the carrier's own session JWT
 // (no visitor key, no storage write — the portal's normal upload flow handles storage).
 // Verdict is ADVISORY ONLY: the UI may warn/redirect the carrier, staff verification stays final.
@@ -25,7 +25,14 @@
 // v2: every certificate-holder instruction now carries LoadBoot's FULL legal name and address.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 
-const MODELS = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash-lite", "gemini-flash-latest"];
+// v7 (6 Dec 2026): tested with the staging key that day — gemini-2.5-flash, -2.5-flash-lite, -2.0-flash and -2.0-flash-lite
+//     all answer 404 "no longer available", and gemini-flash-latest answered 503 "high demand" or hung 20 s. That is
+//     the whole outage (prod: 1 AI answer in 66 uploads since 2 Nov). Answered 200 that day: gemini-3.1-flash-lite
+//     (0.7 s, takes thinkingBudget 0), gemini-3.5-flash-lite and gemini-flash-lite-latest (both 400 on thinkingBudget,
+//     so they get no thinkingConfig). gemini-flash-latest stays last as a slow fallback.
+const MODELS = ["gemini-3.1-flash-lite", "gemini-3.5-flash-lite", "gemini-flash-lite-latest", "gemini-flash-latest"];
+// thinkingBudget 0 only where a model was seen to accept it; the others reject the field with a 400.
+const THINK_OFF = /^gemini-(2\.5-|3\.1-flash-lite)/;
 let WORKING_MODEL: string | null = null;
 // What a file can be. The slot names match documents.type / compliance_requirements.doc_type.
 const KINDS: Record<string, string> = {
@@ -67,30 +74,41 @@ const CHECKS: Record<string, string> = {
   other: `Identify what this document is, who issued it, whether it is legible, complete, unexpired, and whether it plausibly belongs to "{NAME}". It was uploaded during trucking-carrier onboarding — flag anything inconsistent.`,
 };
 
-async function callGemini(key: string, payload: any, deadline: number): Promise<{ ok: boolean; status: number; data?: any; text?: string; timeout?: boolean }> {
+// v7: every model attempt is recorded (model, HTTP status or "abort"/"net", ms) and returned as `tried`, so a failure
+//     says WHY for each model instead of only the last one's error (6 Dec 2026: prod had 1 AI answer in 66 uploads
+//     since 2 Nov and the logs only ever showed the fifth model's message).
+type Attempt = { m: string; s: number | string; ms: number };
+const fmtTried = (t: Attempt[]) => t.map((a) => `${a.m}:${a.s}:${a.ms}ms`).join(" ");
+async function callGemini(key: string, payload: any, deadline: number): Promise<{ ok: boolean; status: number; data?: any; text?: string; timeout?: boolean; tried: Attempt[] }> {
   const tryModels = WORKING_MODEL ? [WORKING_MODEL, ...MODELS.filter((m) => m !== WORKING_MODEL)] : MODELS;
   let last = { ok: false, status: 0, text: "" } as any;
+  const tried: Attempt[] = [];
   for (const m of tryModels) {
     const left = deadline - Date.now();
-    if (left < 6000) return { ...last, ok: false, timeout: true, text: last.text || "deadline" };
-    // v6: 2.5 models think by default — slow, and the thinking tokens count against maxOutputTokens.
-    const gc = { ...payload.generationConfig, ...(/2\.5|latest/.test(m) ? { thinkingConfig: { thinkingBudget: 0 } } : {}) };
+    if (left < 6000) return { ...last, ok: false, timeout: true, text: last.text || "deadline", tried };
+    const ta = Date.now();
+    // v6: 2.5 models think by default — slow, and the thinking tokens count against maxOutputTokens. v7: models that refuse
+    // thinkingBudget think by default, so the budgets are 2048 (detect) / 8192 (full) to leave room for the JSON.
+    const gc = { ...payload.generationConfig, ...(THINK_OFF.test(m) ? { thinkingConfig: { thinkingBudget: 0 } } : {}) };
     const ctrl = new AbortController();
     const tm = setTimeout(() => ctrl.abort(), Math.min(20_000, left));
     try {
       const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${key}`, {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...payload, generationConfig: gc }), signal: ctrl.signal,
       });
-      if (r.ok) { WORKING_MODEL = m; return { ok: true, status: 200, data: await r.json() }; }
+      tried.push({ m, s: r.status, ms: Date.now() - ta });
+      if (r.ok) { WORKING_MODEL = m; return { ok: true, status: 200, data: await r.json(), tried }; }
       last = { ok: false, status: r.status, text: (await r.text()).replace(/key=[^&\s)"']+/g, "key=***").slice(0, 300) };
-      if (r.status !== 404 && r.status !== 429 && r.status < 500) return last;
+      // v7: only a key problem (401/403) stops the chain; a 400 from one model (e.g. a config it does not take) tries the next
+      if (r.status === 401 || r.status === 403) return { ...last, tried };
       if (WORKING_MODEL === m) WORKING_MODEL = null;
     } catch (e) {
       // a fetch error names the URL, and the URL carries the key — scrub it before it can reach a verdict
       last = { ok: false, status: 0, text: String(e).replace(/key=[^&\s)"']+/g, "key=***").slice(0, 200), timeout: ctrl.signal.aborted };
+      tried.push({ m, s: ctrl.signal.aborted ? "abort" : "net", ms: Date.now() - ta });
     } finally { clearTimeout(tm); }
   }
-  return last;
+  return { ...last, tried };
 }
 
 // ---- v5: PDF forensics (the EZHAUL recipe, server-side) ---------------------------------------------------------
@@ -184,24 +202,30 @@ Deno.serve(async (req) => {
     let aiDown = false;
     let aiStatus = "ok";
     let aiError = "";
+    let tried = "";
     const deadline = t0 + 38_000;
     if (GEMINI_KEY && detectOnly) {
       // O.2: a slot without a checklist — only "what is this file?", fast and cheap.
       const prompt = `A trucking carrier uploaded this file to the "${slot}" document slot. Identify what the document actually is. Kinds: ${KIND_LIST}.\nRespond with ONLY minified JSON: {"detected_type":string,"detected_confidence":"high"|"medium"|"low","doc_label":string}. "doc_label" = a short plain name for what you see (e.g. "MC authority certificate").`;
-      const g = await callGemini(GEMINI_KEY, { contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: mime, data: dataB64 } }] }], generationConfig: { temperature: 0, maxOutputTokens: 256, responseMimeType: "application/json" } }, t0 + 25_000);
+      const g = await callGemini(GEMINI_KEY, { contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: mime, data: dataB64 } }] }], generationConfig: { temperature: 0, maxOutputTokens: 2048, responseMimeType: "application/json" } }, t0 + 25_000);
       let d: any = null;
       if (g.ok) { try { d = JSON.parse(String(g.data?.candidates?.[0]?.content?.parts?.map((p: any) => p.text).join("") ?? "").replace(/```json|```/g, "").trim()); } catch { /* */ } }
-      if (!d || typeof d !== "object") return json({ ok: true, ai: false, doc_type: docType, verdict: { verdict: "unchecked", ai_failed: true, ai_status: g.ok ? "unparseable" : (g.timeout ? "timeout" : "error"), detect_only: true, slot, issues: [], fields: {} } });
+      if (!d || typeof d !== "object") {
+        const st = g.ok ? "unparseable" : (g.timeout ? "timeout" : "error");
+        console.log("doc-precheck ai_failed", JSON.stringify({ docType, slot, detectOnly: true, aiStatus: st, tried: fmtTried(g.tried), ms: Date.now() - t0 }));
+        return json({ ok: true, ai: false, doc_type: docType, verdict: { verdict: "unchecked", ai_failed: true, ai_status: st, ai_error: fmtTried(g.tried).slice(0, 300), detect_only: true, slot, issues: [], fields: {} } });
+      }
       const v: any = { verdict: "detected", detect_only: true, doc_label: String(d.doc_label || "").slice(0, 80), detected_type: d.detected_type, detected_confidence: d.detected_confidence, issues: [], fields: {}, summary: "" };
       slotCheck(v, slot);
       v.ai_ms = Date.now() - t0;
+      v.ai_model = WORKING_MODEL;
       return json({ ok: true, ai: true, doc_type: docType, verdict: v });
     }
     if (GEMINI_KEY) {
       const today = new Date().toISOString().slice(0, 10);
       const checklist = CHECKS[docType].replace(/\{TODAY\}/g, today).replace(/\{NAME\}/g, String(ctx.legal_name || "(not provided)")).replace(/\{MC\}/g, String(ctx.mc || "?")).replace(/\{DOT\}/g, String(ctx.dot || "?")).replace(/\{UNITS\}/g, String(ctx.power_units || "an unknown number of"));
       const prompt = `You are a STRICT broker-compliance document analyst for a US trucking platform. Real money is lost on bad paperwork, so you NEVER give the benefit of the doubt: if a required item is missing, ambiguous, partially cut off, or not clearly readable, that item FAILS — the verdict cannot be "pass". Only what is printed on the document counts; never assume coverage "probably exists".\n${checklist}\nFIRST say what the file actually is — "detected_type" is one of: ${KIND_LIST}. If it is NOT the expected document, set is_expected_type=false, verdict=reject, and say plainly in "summary" what it is instead.\nRespond with ONLY minified JSON, no markdown: {"is_expected_type":bool,"detected_type":string,"detected_confidence":"high"|"medium"|"low","verdict":"pass"|"warning"|"reject","doc_label":string,"issues":[{"severity":"reject"|"warning","problem":string,"fix":string}],"fields":{"insured_name":string|null,"expiry_date":string|null,"auto_liability":string|null,"cargo_limit":string|null,"certificate_holder":string|null,"vehicles_listed":string|null,"coverage_basis":string|null,"insurer":string|null},"summary":string}.\nRules: verdict=reject if ANY reject-severity issue exists. verdict=warning for near-expiry, incomplete vehicle schedules with any-auto coverage, or anything you could not fully verify. verdict=pass ONLY when EVERY required item is explicitly verified with values extracted into "fields". Set "coverage_basis" to "any auto" or "scheduled autos" for insurance documents. Every "fix" must tell the user exactly how to get a corrected original (which line their insurance agent must change, what to ask for) — and where a certificate holder is involved it must quote it in full, line for line:\n${HOLDER_BLOCK}\n"summary" = 2 friendly but honest sentences for the carrier — no sugarcoating.`;
-      const g = await callGemini(GEMINI_KEY, { contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: mime, data: dataB64 } }] }], generationConfig: { temperature: 0, maxOutputTokens: 2048, responseMimeType: "application/json" } }, deadline);
+      const g = await callGemini(GEMINI_KEY, { contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: mime, data: dataB64 } }] }], generationConfig: { temperature: 0, maxOutputTokens: 8192, responseMimeType: "application/json" } }, deadline);
       if (g.ok) {
         let raw = g.data?.candidates?.[0]?.content?.parts?.map((p: any) => p.text).join("") ?? "";
         raw = raw.replace(/```json|```/g, "").trim();
@@ -224,7 +248,8 @@ Deno.serve(async (req) => {
             (verdict.issues = verdict.issues || []).push({ severity: "warning", problem: "Certificate holder names LoadBoot but without our registered address", fix: "Next time your certificate is reissued, ask for the holder box to read in full:\n" + HOLDER_BLOCK });
           }
         }
-      } else { aiDown = true; aiStatus = g.timeout ? "timeout" : "error"; aiError = (g.status ? "http " + g.status + " " : "") + String(g.text || "").slice(0, 160); }
+      } else { aiDown = true; aiStatus = g.timeout ? "timeout" : "error"; aiError = (g.status ? "http " + g.status + " " : "") + String(g.text || "").replace(/\s+/g, " ").slice(0, 120); }
+      tried = fmtTried(g.tried);
     } else { aiDown = true; aiStatus = "no_key"; }
     if (!verdict) {
       // v6: never a soft "queued" — the reviewer must see that NO check ran.
@@ -233,9 +258,10 @@ Deno.serve(async (req) => {
     }
     if (!aiDown) slotCheck(verdict, slot);
     verdict.ai_status = aiStatus;
-    if (aiError) verdict.ai_error = aiError;
+    if (aiError) verdict.ai_error = (tried ? "[" + tried + "] " : "") + aiError;
     verdict.ai_ms = Date.now() - t0;
-    if (aiDown) console.log("doc-precheck ai_failed", JSON.stringify({ docType, aiStatus, aiError, ms: verdict.ai_ms, model: WORKING_MODEL }));
+    if (!aiDown) verdict.ai_model = WORKING_MODEL;
+    if (aiDown) console.log("doc-precheck ai_failed", JSON.stringify({ docType, aiStatus, aiError, tried, ms: verdict.ai_ms }));
 
     // v5: attach forensics. Advisory: a pass with edit signals becomes a warning; a reject stays a reject; a
     // "unchecked" (AI down) verdict keeps its label but carries the signals for the reviewer.

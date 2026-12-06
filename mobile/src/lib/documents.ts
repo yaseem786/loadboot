@@ -201,7 +201,7 @@ export async function aiPrecheck(f: Picked, t: string, legalName: string | null)
     const j: any = await r.json().catch(() => null);
     if (j && j.verdict && typeof j.verdict === 'object') {
       if (j.ok && j.ai) return j.verdict;
-      return full ? Object.assign(failed(j.verdict.ai_status || 'ai_down') as object, { fields: j.verdict.fields || {}, issues: j.verdict.issues || [] }) : null;
+      return full ? Object.assign(failed(j.verdict.ai_status || 'ai_down') as object, { fields: j.verdict.fields || {}, issues: j.verdict.issues || [] }, j.verdict.ai_error ? { ai_error: String(j.verdict.ai_error).slice(0, 400) } : {}) : null;
     }
     return failed('bad_response');
   } catch {
