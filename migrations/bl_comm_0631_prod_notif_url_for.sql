@@ -1,5 +1,7 @@
 -- bl_comm_0631 — prod: the missing app_private.notif_url_for, so email -> phone push (bl_comm_0628) works on prod.
--- STAGING: nothing to do (the function is there since bl_notif_0305, 29 Aug 2026). PROD: waiting for the owner's yes.
+-- STAGING: nothing to do (the function is there since bl_notif_0305, 29 Aug 2026). PROD 6 Dec 2026 with the owner's yes:
+-- definition md5 equal to staging (7c08b3b3...) after the search_path line below, ACL null on both, anon SECURITY DEFINER
+-- still 36 with names md5 equal to staging's 35 (retell_inbound aside).
 --
 -- Found 6 Dec 2026 (read-only checks on prod): bl_comm_0628 went live on prod at 15:39 UTC and patched sys_email to
 -- call app_private.notif_url_for(p_template) for the push's url. That function was created by bl_notif_0305, which only
@@ -35,5 +37,8 @@ select case
 $$;
 -- these use the #tab/target deep links added to app/carrier/app.js on 29 Aug. An unknown target is
 -- ignored by the portal, so the URLs are safe to store before that build ships.
+
+-- Staging's copy also carries a pinned search_path (a later hardening sweep); same here so the two are identical.
+alter function app_private.notif_url_for(text) set search_path to 'app_private', 'public', 'extensions', 'pg_temp';
 
 -- ACL left as on staging (default, proacl null): a pure immutable lookup, and staging's own trigger calls it as the caller.
