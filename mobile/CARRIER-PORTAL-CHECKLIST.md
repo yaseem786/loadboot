@@ -411,8 +411,13 @@ Payments & payouts ("Payout & bank details" form, auto-pay), Support, Legal & po
   at once and refresh quietly), Account, Today, Load Board, My Loads, Fleet (9 card reads warmed together), Finance
   (invoices + Earnings 30d + payment profile; the cards' "Loading…" lines are placeholder lines now) and Documents
   (its shaped page kept via `keepLocal`). Checked with `SLOW=1 node tools/compare/nat.mjs tabs on`: first visit =
-  placeholders then the whole page, revisit = filled in 150 ms. Still open: the boot spinner before the dashboard
-  (carrier context), and the smaller cards inside Settings/Health/Dispatcher when those tabs are built.
+  placeholders then the whole page, revisit = filled in 150 ms. Boot spinner gone (6 Dec 2026): `CarrierProvider` draws the portal
+  from the kept `cc_my_driver_context` + `cc_pocket_overview` (+ dispatch prefs) and replaces them with the fresh answers; only a
+  "ready" portal is drawn from the phone's copy — unlinked / paused / not-a-carrier wait for the fresh answer, and a cold start
+  with no network keeps the kept portal instead of the error page. The Online switch reads the saved preferences first if they
+  have not arrived yet (never saves empty lanes over them). Checked: `SLOW=1 node nat.mjs <boot|bootdrv|bootsusp|bootoff> off`
+  (owner, driver, driver paused meanwhile → Access paused, no network → kept Dashboard; no spinner in any). Still open: the
+  smaller cards inside Settings/Health/Dispatcher when those tabs are built.
   Metric strip: four equal tiles, one-line value + label ("Rating", "Week net", money shortened to $12.4k).
   Every bottom sheet (`cpx` Sheet): the dim area and the sheet are siblings now, so the sheet scrolls wherever the
   finger lands; it slides up with a grab handle.

@@ -30,6 +30,8 @@ How each native screen is checked against the web portal (used for part 1, 2 Dec
   and walks forward with Save & continue, incl. two refused continues and the done card).
 - Smooth loading: `SLOW=1 node nat.mjs smooth <off|on>` (every canned answer waits 0.3–1.5 s like a phone network):
   the first dashboard (placeholders, then the whole page at once) and instant revisits of Account and Dashboard.
+- Cold start (no boot spinner): `SLOW=1 node nat.mjs <boot|bootdrv|bootsusp|bootoff> off` — a first visit, then a reload that
+  draws from the kept answers; `bootsusp` = driver paused meanwhile (fresh answer → Access paused), `bootoff` = no network on the reload.
 - Account: `STEPS=./steps11.mjs node web.mjs acct <off|on> '#account'` then `node nat.mjs acct <off|on>` (enters
   through the drawer head, the page, the dispatch form open, the payout sheet, the auto-pay confirm, a chip jump).
   `NEST=1 node nat.mjs docs off` also lists any button inside a button (a web-only warning).

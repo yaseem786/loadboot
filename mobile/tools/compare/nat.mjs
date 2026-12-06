@@ -8,7 +8,7 @@ const block = src.slice(src.indexOf('const b64'), src.indexOf('const mode'));
 const { RPC, user, session, DOCS_REQS, DOCS_ROWS, ONB_PROFILE, ONB_PREFS, ONB_FMCSA, ACCT, SETT, RATE, REIN, DISP, DISPW, PROF, PROFN, FMCSA_ROWS, MKT, SUP, SAFE, ALERTS, DRV } = await (new Function(block.replace(/const (RPC|user|session|b64|now|jwt|soon|day|DOCS_REQS|DOCS_ROWS|ONB_PROFILE|ONB_PREFS|ONB_FMCSA|ACCT|SETT|RATE|REIN|DISP_READY|DISP_PROGRAM|DISPW|DISP|PROFN|PROF|FMCSA_ROWS|MKT|SUP|SAFE|ALERTS|DRV)\b/g, 'var $1') + '; return { RPC, user, session, DOCS_REQS, DOCS_ROWS, ONB_PROFILE, ONB_PREFS, ONB_FMCSA, ACCT, SETT, RATE, REIN, DISP, DISPW, PROF, PROFN, FMCSA_ROWS, MKT, SUP, SAFE, ALERTS, DRV };'))();
 const mode = process.argv[2] || 'auth'; const theme = process.argv[3] || 'off';
 if (mode === 'acct') Object.assign(RPC, ACCT);
-if (mode === 'drv') Object.assign(RPC, DRV);
+if (mode === 'drv' || mode === 'bootdrv' || mode === 'bootsusp') Object.assign(RPC, DRV);
 if (mode === 'sett') Object.assign(RPC, SETT);
 if (mode === 'rate' || mode === 'poa') Object.assign(RPC, RATE);
 if (mode === 'rein') Object.assign(RPC, REIN);
@@ -243,6 +243,20 @@ if (/^confirm/.test(mode)) {
   await tall('docs-agr', 1400); await x();
   await page.getByText('Change', { exact: true }).first().click(); await page.waitForTimeout(1000);
   await tall('docs-fmcsa', 1200); await x();
+} else if (/^boot/.test(mode)) {
+  // SLOW=1 node nat.mjs <boot|bootdrv|bootsusp|bootoff> off — a cold start after a first visit: the portal draws at once
+  // from the kept answers (no boot spinner) and the fresh ones replace them. bootsusp = the driver was suspended meanwhile
+  // (the fresh answer must still bring the Access paused page); bootoff = no network on the cold start (the kept portal stays).
+  await page.waitForTimeout(4000); // the kept answers reach the phone's storage (800 ms after the last read)
+  if (mode === 'bootsusp') RPC.cc_my_driver_context = { ...RPC.cc_my_driver_context, membership_status: 'suspended' };
+  if (mode === 'bootoff') await page.route('**/rest/v1/rpc/**', (r) => r.request().method() === 'OPTIONS' ? r.fallback() : r.fulfill({ status: 503, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: '{"message":"network down"}' }));
+  await page.reload({ waitUntil: 'load' });
+  for (const ms of [400, 1200, 2500, 5000]) {
+    await page.waitForTimeout(ms === 400 ? 400 : ms - [400, 1200, 2500, 5000][[400, 1200, 2500, 5000].indexOf(ms) - 1]);
+    const spin = await page.locator('[role=progressbar]').count();
+    console.log(mode, ms + 'ms', 'spinner:', spin, '| text:', (await page.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 90));
+    await page.screenshot({ path: out(mode + '-' + ms) });
+  }
 } else if (mode === 'smooth') {
   // SLOW=1 node nat.mjs smooth on — the first dashboard (placeholders, then the whole page at once), then a revisit of
   // Account and Dashboard, which should draw at once from the kept answers (lib/rcache)

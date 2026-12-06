@@ -12,6 +12,7 @@ import { alertToast, toast } from '@/components/toast';
 import { useAuth } from './auth';
 import { pingDevice } from './device';
 import { rememberRole } from './portal';
+import { hydrate, peekRpc, rpcCached } from './rcache';
 import { supabase } from './supabase';
 import { onTripIntent, tripIntent } from './trip-intent';
 
@@ -141,44 +142,81 @@ export function CarrierProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let alive = true;
-    (async () => {
-      setPhase({ k: 'loading' });
-      // the overview request leaves together with the driver-context one (bl_perf_0415)
-      const ovP = rpc<Overview>('cc_pocket_overview').then((v) => ({ v, e: null }), (e: Error) => ({ v: null, e }));
-      let d: DriverCtx | null = null;
-      try {
-        const ctx = await rpc<DriverCtx>('cc_my_driver_context');
-        if (ctx?.role === 'unlinked') {
-          if (alive) setPhase({ k: 'unlinked', ctx });
-          return;
-        }
-        if (ctx?.role === 'driver') d = ctx;
-      } catch {
-        // an owner whose driver-context call failed still gets the owner portal, like the web
+    // One answer → the portal's state. Unlinked / blocked / not-a-carrier are only ever shown from a fresh answer.
+    const apply = (ctx: DriverCtx | null, ovr: { v: Overview | null; e: Error | null } | null): boolean => {
+      if (ctx?.role === 'unlinked') {
+        setPhase({ k: 'unlinked', ctx });
+        return true;
       }
-      if (!alive) return;
+      const d = ctx?.role === 'driver' ? ctx : null;
       if (d) {
         rememberRole('driver');
         setDrv(d);
-        if (d.membership_status === 'suspended' || !d.fleet_driver) return setPhase({ k: 'blocked', ctx: d });
+        if (d.membership_status === 'suspended' || !d.fleet_driver) {
+          setPhase({ k: 'blocked', ctx: d });
+          return true;
+        }
         // a tab the owner just took away lands on Today, like the web's reload (app.js :2618)
         const dn = driverNav(d.perms || []);
         setTab((t) => (dn.some((n) => n[0] === t) || ['notifications', 'onboarding', 'settings', 'reinstate'].includes(t) ? t : 'dashboard'));
         setOv({ carrier: d.carrier, compliance_ok: true, driver_mode: true, org_id: d.org_id });
         setOnline(true);
-        return setPhase({ k: 'ready' });
+        setPhase({ k: 'ready' });
+        return true;
       }
+      if (!ovr) return false;
+      if (ovr.e) {
+        setPhase(/carrier account/i.test(ovr.e.message) ? { k: 'notcarrier' } : { k: 'error' });
+        return true;
+      }
+      setDrv(null);
+      setOv(ovr.v || {});
+      setPhase({ k: 'ready' });
+      return false; // owner: the availability switch is read next
+    };
+    (async () => {
+      // Cold start / revisit: the last kept answers of this signed-in user draw the portal at once (no boot spinner);
+      // the fresh answers below replace them quietly. Only a "ready" portal is drawn from the phone's copy.
+      await hydrate();
+      if (!alive) return;
+      const kCtx = peekRpc<DriverCtx>('cc_my_driver_context');
+      const kOv = peekRpc<Overview>('cc_pocket_overview');
+      const kPrefs = peekRpc<Record<string, any>>('cc_get_dispatch_prefs');
+      const ownerKept = !!kCtx && kCtx.role !== 'driver' && kCtx.role !== 'unlinked' && !!kOv;
+      const driverKept = kCtx?.role === 'driver' && kCtx.membership_status !== 'suspended' && !!kCtx.fleet_driver;
+      const drewKept = ownerKept || driverKept;
+      if (drewKept) {
+        apply(kCtx!, ownerKept ? { v: kOv!, e: null } : null);
+        if (ownerKept && kPrefs) setOnline(kPrefs.available !== false);
+      } else setPhase({ k: 'loading' });
+
+      // the overview request leaves together with the driver-context one (bl_perf_0415)
+      const ovP = rpcCached<Overview>('cc_pocket_overview').then((v) => ({ v, e: null }), (e: Error) => ({ v: null, e }));
+      let ctx: DriverCtx | null = null;
+      let ctxFailed = false;
+      try {
+        ctx = await rpcCached<DriverCtx>('cc_my_driver_context');
+      } catch {
+        // an owner whose driver-context call failed still gets the owner portal, like the web
+        ctxFailed = true;
+      }
+      if (!alive) return;
+      if (ctx?.role === 'unlinked' || ctx?.role === 'driver') {
+        apply(ctx, null);
+        return;
+      }
+      // a driver drawn from the phone's copy whose fresh context did not come: keep the driver portal (no network ≠ owner)
+      if (ctxFailed && driverKept) return;
       const r = await ovP;
       if (!alive) return;
-      if (r.e) return setPhase(/carrier account/i.test(r.e.message) ? { k: 'notcarrier' } : { k: 'error' });
-      setDrv(null);
-      setOv(r.v || {});
-      setPhase({ k: 'ready' });
+      // drawn from the phone's copy and the network is down: keep what is on screen instead of the error page
+      if (r.e && drewKept && !/carrier account/i.test(r.e.message)) return;
+      if (apply(null, r)) return;
       // Availability is stored in the dispatch preferences; if they fail to load the switch stays alive.
       try {
-        prefs.current = (await rpc('cc_get_dispatch_prefs')) || {};
+        prefs.current = (await rpcCached('cc_get_dispatch_prefs')) || {};
       } catch {
-        prefs.current = { available: true };
+        prefs.current = kPrefs || { available: true };
       }
       if (alive) setOnline(prefs.current!.available !== false);
     })();
@@ -298,6 +336,15 @@ export function CarrierProvider({ children }: { children: ReactNode }) {
   }, [ready, isDriver, refreshUnread]);
 
   const toggleOnline = useCallback(async () => {
+    // the portal can be on screen (drawn from the phone's copy) before the saved preferences arrive: read them first,
+    // so the save below never writes empty lanes / equipment over what the carrier set
+    if (!prefs.current) {
+      try {
+        prefs.current = (await rpcCached('cc_get_dispatch_prefs')) || {};
+      } catch {
+        return alertToast('Could not update availability.');
+      }
+    }
     const dp = prefs.current || { available: true };
     const next = !(dp.available !== false);
     try {
@@ -309,6 +356,7 @@ export function CarrierProvider({ children }: { children: ReactNode }) {
       });
       prefs.current = { ...dp, available: next };
       setOnline(next);
+      rpcCached('cc_get_dispatch_prefs').catch(() => {}); // the kept copy follows, so the next cold start shows the new state
     } catch (e) {
       alertToast((e as Error)?.message || 'Could not update availability.');
     }
