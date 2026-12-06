@@ -17,7 +17,16 @@ android {
 dependencies {
   // LbMessagingService extends expo-notifications' service and reuses its tap intent, so a tap still reaches
   // Notifications.addNotificationResponseReceivedListener / getLastNotificationResponse (mobile/src/lib/push.ts).
-  implementation project(':expo-notifications')
+  // Expo 58 ships expo-notifications prebuilt (node_modules/expo-notifications/local-maven-repo); a build that compiles
+  // it from source has it as a project instead. Same version as the installed package either way.
+  def notifProject = rootProject.findProject(':expo-notifications')
+  if (notifProject != null) {
+    implementation notifProject
+  } else {
+    def notifPkg = providers.exec { commandLine('node', '--print', "require.resolve('expo-notifications/package.json')"); workingDir(rootDir) }.standardOutput.asText.get().trim()
+    def notifVersion = new groovy.json.JsonSlurper().parse(new File(notifPkg)).version
+    implementation "host.exp.exponent:expo.modules.notifications:${notifVersion}"
+  }
   // Same versions expo-notifications 58.1.10 compiles against (node_modules/expo-notifications/android/build.gradle).
   implementation 'com.google.firebase:firebase-messaging:25.0.1'
   implementation 'androidx.core:core:1.17.0'
