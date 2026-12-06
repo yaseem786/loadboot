@@ -67,7 +67,7 @@ Deno.serve(async (req: Request) => {
       await Promise.all((r.subs || []).map(async (s) => {
         try {
           if (s.endpoint.startsWith(APNS_PREFIX)) { const a = await sendApns(s.endpoint.slice(APNS_PREFIX.length), r.title, r.body || "", url, tag); if (a.ok) sent++; else { failed++; if (a.dead) dead.push(s.endpoint); } return; }
-          if (s.endpoint.startsWith(FCM_PREFIX)) { const f = await sendFcm(s.endpoint.slice(FCM_PREFIX.length), r.title, r.body || "", url, tag); if (f.ok) sent++; else { failed++; if (f.dead) dead.push(s.endpoint); } return; }
+          if (s.endpoint.startsWith(FCM_PREFIX)) { const f = await sendFcm(s.endpoint.slice(FCM_PREFIX.length), r.title, r.body || "", url, tag, s.p256dh === "fcm2"); if (f.ok) sent++; else { failed++; if (f.dead) dead.push(s.endpoint); } return; }
           if (!pub || !priv) { failed++; return; }
           await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL: 86400, urgency: "high", topic: tag.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 32) });
           sent++;

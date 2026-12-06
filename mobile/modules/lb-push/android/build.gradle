@@ -1,0 +1,24 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.loadboot'
+version = '1.0.0'
+
+android {
+  namespace "com.loadboot.lbpush"
+  defaultConfig {
+    versionCode 1
+    versionName '1.0.0'
+  }
+}
+
+dependencies {
+  // LbMessagingService extends expo-notifications' service and reuses its tap intent, so a tap still reaches
+  // Notifications.addNotificationResponseReceivedListener / getLastNotificationResponse (mobile/src/lib/push.ts).
+  implementation project(':expo-notifications')
+  // Same versions expo-notifications 58.1.10 compiles against (node_modules/expo-notifications/android/build.gradle).
+  implementation 'com.google.firebase:firebase-messaging:25.0.1'
+  implementation 'androidx.core:core:1.17.0'
+}

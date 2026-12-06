@@ -89,13 +89,14 @@ Deno.serve(async (req: Request) => {
     if (webSubs.length && (!pub || !priv)) return json({ error: "VAPID keys not configured." }, 500);
     if (webSubs.length) webpush.setVapidDetails(subj, pub!, priv!);
     const payload = JSON.stringify({ title, body: message, url: clickUrl });
+    const sendTag = `lb-send-${Date.now()}`; // one tag per send: a chat-style phone replaces a notice with the same tag
     const dead: string[] = [];
     let sent = 0, failed = 0, apnsSent = 0, apnsFailed = 0; const apnsReasons: Record<string, number> = {};
     let fcmSent = 0, fcmFailed = 0; const fcmReasons: Record<string, number> = {};
     await Promise.all([
       ...webSubs.map(async (s) => { try { await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload); sent++; } catch (e) { failed++; const st = (e as { statusCode?: number })?.statusCode; if (st === 404 || st === 410) dead.push(s.endpoint); } }),
       ...apnsSubs.map(async (s) => { try { const r = await sendApns(s.endpoint.slice(APNS_PREFIX.length), title, message, clickUrl); if (r.ok) apnsSent++; else { apnsFailed++; if (r.reason) apnsReasons[r.reason] = (apnsReasons[r.reason] || 0) + 1; if (r.dead) dead.push(s.endpoint); } } catch { apnsFailed++; } }),
-      ...fcmSubs.map(async (s) => { try { const r = await sendFcm(s.endpoint.slice(FCM_PREFIX.length), title, message, clickUrl, "lb"); if (r.ok) fcmSent++; else { fcmFailed++; if (r.reason) fcmReasons[r.reason] = (fcmReasons[r.reason] || 0) + 1; if (r.dead) dead.push(s.endpoint); } } catch { fcmFailed++; } }),
+      ...fcmSubs.map(async (s) => { try { const r = await sendFcm(s.endpoint.slice(FCM_PREFIX.length), title, message, clickUrl, sendTag, s.p256dh === "fcm2"); if (r.ok) fcmSent++; else { fcmFailed++; if (r.reason) fcmReasons[r.reason] = (fcmReasons[r.reason] || 0) + 1; if (r.dead) dead.push(s.endpoint); } } catch { fcmFailed++; } }),
     ]);
     // prune dead endpoints so they are not retried forever (best effort)
     await Promise.all(dead.map((ep) => fetch(`${URL_}/rest/v1/rpc/cc_push_drop_endpoint`, { method: "POST", headers: { apikey: SR, Authorization: `Bearer ${SR}`, "Content-Type": "application/json" }, body: JSON.stringify({ p_endpoint: ep }) }).catch(() => null)));

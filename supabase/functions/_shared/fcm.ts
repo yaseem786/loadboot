@@ -1,5 +1,5 @@
 // Firebase Cloud Messaging (HTTP v1) for the native Android app. A device is stored in
-// app_private.push_subscriptions as endpoint 'fcm:<token>' (mobile/src/lib/push.ts), next to the
+// app_private.push_subscriptions as endpoint 'fcm:<token>' (mobile/src/lib/push.ts; p256dh 'fcm2' = chat-style build), next to the
 // browser (https://…) and iOS-shell ('apns:<token>') rows. Used by push-worker and push-send.
 //
 // Secret (Supabase → Edge Functions → Secrets):
@@ -43,7 +43,11 @@ async function accessToken(a: Sa): Promise<string> {
   return j.access_token;
 }
 
-export async function sendFcm(token: string, title: string, body: string, url: string, tag: string): Promise<{ ok: boolean; dead: boolean; status: number; reason?: string }> {
+// chat = the phone runs a build with the lb-push module (mobile/modules/lb-push; the app saves it with p256dh 'fcm2').
+// Such a phone gets a DATA-ONLY message and draws it itself: chat style, LoadBoot logo on the left. Keys lb_title /
+// lb_body on purpose — expo-notifications would draw a data message with `title` / `message` a second time.
+// Every other phone keeps the plain `notification` payload, so an older build never loses a push.
+export async function sendFcm(token: string, title: string, body: string, url: string, tag: string, chat = false): Promise<{ ok: boolean; dead: boolean; status: number; reason?: string }> {
   const a = sa();
   if (!a) return { ok: false, dead: false, status: 0, reason: "FCM not configured" };
   let at = "";
@@ -51,7 +55,9 @@ export async function sendFcm(token: string, title: string, body: string, url: s
   const r = await fetch(`https://fcm.googleapis.com/v1/projects/${a.project_id}/messages:send`, {
     method: "POST",
     headers: { authorization: `Bearer ${at}`, "content-type": "application/json" },
-    body: JSON.stringify({ message: { token, notification: { title, body }, data: { url, tag }, android: { priority: "high", collapse_key: tag.slice(0, 64), notification: { channel_id: "default" } } } }),
+    body: JSON.stringify({ message: chat
+      ? { token, data: { lb_style: "chat", lb_title: title.slice(0, 200), lb_body: body.slice(0, 1500), url, tag }, android: { priority: "high", collapse_key: tag.slice(0, 64) } }
+      : { token, notification: { title, body }, data: { url, tag }, android: { priority: "high", collapse_key: tag.slice(0, 64), notification: { channel_id: "default" } } } }),
   });
   if (r.ok) return { ok: true, dead: false, status: r.status };
   let reason = ""; try { const j = await r.json() as { error?: { status?: string; details?: { errorCode?: string }[] } }; reason = j.error?.details?.find((d) => d.errorCode)?.errorCode || j.error?.status || ""; } catch { /* no body */ }

@@ -10,6 +10,7 @@
 // APNS_* secrets with APNS_BUNDLE_ID = this app's bundle id (dev build: com.loadboot.app.dev, APNS_ENV=sandbox).
 // Without them getDevicePushTokenAsync() throws or Apple refuses the send: swallowed, the app works, pushes do not.
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { requireOptionalNativeModule } from 'expo';
 import * as Notifications from 'expo-notifications';
 import { AndroidImportance } from 'expo-notifications';
 import { Platform } from 'react-native';
@@ -19,6 +20,11 @@ import { supabase } from './supabase';
 const IOS = Platform.OS === 'ios';
 const PREFIX = IOS ? 'apns:' : 'fcm:';
 const MARK = IOS ? 'apns' : 'fcm'; // p256dh / auth, as app/shared/push.js and push-worker expect
+// An Android build that carries modules/lb-push draws a push itself — chat style, LoadBoot logo on the left — and
+// says so with p256dh 'fcm2': push-worker then sends it data-only (supabase/functions/_shared/fcm.ts). An older
+// build (no module, even when it runs this JS from Metro) keeps 'fcm' and the plain payload, so no push goes missing.
+const CHAT = !IOS && Platform.OS === 'android' && requireOptionalNativeModule('LbPush') != null;
+const KEYMARK = CHAT ? 'fcm2' : MARK;
 const KEY = 'lb_fcm_endpoint'; // name kept: an Android phone that already saved its token keeps finding it
 export const PUSH_CHANNEL = 'default';
 /** Phones that can receive LoadBoot pushes (web: pushSupported()). */
@@ -44,7 +50,7 @@ async function save(token: string): Promise<void> {
   const endpoint = PREFIX + token;
   const { error } = await supabase.rpc('cc_save_push_subscription', {
     p_endpoint: endpoint,
-    p_p256dh: MARK,
+    p_p256dh: KEYMARK,
     p_auth: MARK,
     p_label: IOS ? 'iPhone app' : 'Android app',
     p_ua: 'LoadBoot native · ' + (IOS ? 'iOS ' : 'Android ') + String(Platform.Version),
@@ -99,6 +105,8 @@ export async function unregisterPush(): Promise<void> {
 // for a plain Firebase message, under trigger.remoteMessage.data. To an iPhone, push-worker sends `url` beside `aps` at the
 // top of the APNs payload; expo-notifications 58 leaves content.data empty for a raw APNs push (it reads userInfo.body) and
 // hands the whole userInfo as trigger.payload — read all three.
+// A chat-style Android push (modules/lb-push) is drawn natively but tapped through expo's own response intent, so it
+// arrives here the same way, with trigger.remoteMessage.data.url.
 function urlOf(r: Notifications.NotificationResponse | null): string | null {
   if (!r) return null;
   const req = r.notification.request;

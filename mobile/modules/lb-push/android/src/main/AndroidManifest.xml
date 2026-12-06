@@ -1,0 +1,13 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application>
+    <!-- expo-notifications registers its own FCM service at priority -1 so that another one can take over.
+         This one (default priority 0) gets every message first and hands everything it does not draw back to it. -->
+    <service
+      android:name="com.loadboot.lbpush.LbMessagingService"
+      android:exported="false">
+      <intent-filter>
+        <action android:name="com.google.firebase.MESSAGING_EVENT" />
+      </intent-filter>
+    </service>
+  </application>
+</manifest>

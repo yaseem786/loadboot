@@ -1,0 +1,6 @@
+{
+  "name": "lb-push",
+  "version": "1.0.0",
+  "private": true,
+  "description": "LoadBoot: Android push shown chat-style with the LoadBoot logo (data-only FCM). See README.md."
+}

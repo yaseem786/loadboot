@@ -1,0 +1,20 @@
+# lb-push — LoadBoot logo on every Android push (6 Dec 2026)
+
+Android only. A local Expo module (autolinked from `mobile/modules/`), no extra npm package.
+
+- `LbMessagingService` takes FCM from expo-notifications (its service has `priority="-1"`, ours the default 0)
+  and extends it, so tokens and every other message still go to expo.
+- A **data-only** message with `lb_style = "chat"` is drawn natively by `LbChat`: MessagingStyle, sender
+  "LoadBoot" with the logo (`res/drawable-nodpi/lb_push_avatar.png`, made from `assets/images/icon.png`),
+  title in bold, text under it, a long-lived "LoadBoot" shortcut so Android 11+ treats it as a conversation.
+  Works with the app closed: no JS starts.
+- A tap uses expo-notifications' own response intent, so `onPushTap` in `src/lib/push.ts` opens the page
+  from `trigger.remoteMessage.data.url` exactly as before.
+- Never send `title` / `message` data keys to these phones: expo-notifications would draw them a second time.
+
+Rollout without lost pushes: the JS saves the phone with `p256dh = 'fcm2'` only when this native module is in
+the build (`requireOptionalNativeModule('LbPush')`). `push-worker` / `push-send` send data-only to `fcm2` rows
+and the old `notification` payload to everything else (`supabase/functions/_shared/fcm.ts`).
+
+Check on a phone after a new build: app closed, in the background, and open — one notification each time,
+logo on the left, tap opens the right page.
