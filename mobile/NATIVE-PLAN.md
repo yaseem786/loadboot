@@ -68,10 +68,18 @@ One codebase (Expo, `mobile/`) builds both apps. A screen is written once; the i
 **6 Dec 2026 (night): every notice pushes** — `migrations/bl_comm_0628_push_everywhere.sql` (staging + prod, owner's yes): every bell
 notice and every email (not marketing / promo / staff) also goes to the person's phone; one push per event (3-min dedupe), the
 person's push-off and `email_catalog.push_enabled` win, keys that push on their own are skipped (`push_auto_skip`). 5 test pushes
-reached the itel. **Next (owner asked, 6 Dec):** the LoadBoot logo on EACH Android notification like Claude's (chat style, icon on
-the left). Needs data-only FCM from `supabase/functions/_shared/fcm.ts` + Notifee in the app building the notification + a new EAS
-Android build; only phones on the new build (own device label) get data-only messages, older builds keep the current payload.
-iPhone shows the app icon per notification by itself. Also open: a `push_enabled` switch on CC → Email catalog.
+reached the itel. **Logo on each Android notification (6 Dec 2026, done on staging):** chat style like Claude's, LoadBoot logo on
+the left. No Notifee: a local Expo module `mobile/modules/lb-push` (its README says how) draws a data-only FCM message
+natively; `_shared/fcm.ts` sends data-only only to rows with `p256dh='fcm2'` (saved only by a build that has the module), every
+other phone keeps the old `notification` payload. Dev build a06fde75 on the itel, staging: push_outbox 19 (open) and 20
+(background) PASS; 21/22 (app swiped) did NOT arrive, and the A/B 24 (OLD payload, swiped) did not either → not our code:
+itel HiOS blocks a swiped app from waking. After the owner set LoadBoot dev → Battery "No restrictions" / auto-start on, 25
+(swiped) arrived with the logo. Transsion/Xiaomi-type phones will need that setting: the one-time **Auto-start card** (dashboard + driver Today, `src/screens/dash/autostart.tsx`, `lb-push` `openAutoStart()`, test button = `cc_push_test_me`, `bl_comm_0630` on staging 6 Dec 2026, prod not yet) is built; it needs a new EAS dev build and the itel test, the itel's Phone Master component was confirmed by the owner's `dumpsys` the same day.
+`push-worker` v6 + `push-send` v20 on staging; **prod 6 Dec 2026 with his yes: `push-worker` v9, `push-send` v24** (prod had no
+`fcm:`/`apns:` rows, so nothing changed for web push; a kick returned `{ok:true,rows:0}`). Found while checking: prod `push_outbox`
+holds only ids 1-10 (15-22 Oct 2026), all failed after 5 tries with no result, none ever sent; logs of that time are gone. A real
+prod send to the owner's OWN account is still to do. **Found 6 Dec 2026 (night, read-only):** on prod no email has become a push since `bl_comm_0628` (15:39 UTC): `sys_email` calls `app_private.notif_url_for`, which exists only on staging (`bl_notif_0305` never ran on prod); the error is swallowed. 3 live emails to push-registered people after 15:39, `push_outbox` sequence still 10. Fixed on prod the same night with his yes: `migrations/bl_comm_0631_prod_notif_url_for.sql` (that one function only, definition md5 equal to staging, anon SECURITY DEFINER still 36, names unchanged). The first real email to a push-registered person after that shows whether prod's worker delivers. Prod also lacks 22 other staging-only functions (rest of `bl_notif_0305`, notif sweeps, outreach open tracking, …): a separate decision. `cc_push_drop_endpoint` does not exist on prod (prune is a no-op there). iPhone shows the app icon per
+notification by itself. CC → Email catalog `push_enabled` switch: done (`bl_comm_0629`, staging + prod).
 Checklist: `CARRIER-PORTAL-CHECKLIST.md`. Step 3 walk-through list: `A-TO-Z-CARRIER.md` (6 Dec 2026). Each screen is checked on the browser preview while built; from Step 1 on, each
 finished block is also opened on the iPhone.
 

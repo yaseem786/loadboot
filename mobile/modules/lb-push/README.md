@@ -18,3 +18,21 @@ and the old `notification` payload to everything else (`supabase/functions/_shar
 
 Check on a phone after a new build: app closed, in the background, and open — one notification each time,
 logo on the left, tap opens the right page.
+
+Tested 6 Dec 2026 on the itel A60s (staging, push_outbox 19-25): open, background and swiped all show the logo once.
+With the app swiped, the itel (HiOS) delivered NO push at all — old payload included — until LoadBoot dev → Battery
+"No restrictions" / auto-start was allowed. That is the phone, not this module; such phones need that setting.
+
+## Auto-start card (6 Dec 2026)
+
+Because of the above, the dashboard (and the driver's Today screen) shows a one-time card on itel / Tecno / Infinix /
+Xiaomi / Oppo / Vivo / Huawei-type phones once notifications are allowed: `src/screens/dash/autostart.tsx`.
+
+- **Open Auto-start** → `LbPush.openAutoStart()`: tries the maker's own auto-start screen (list `CANDIDATES` in
+  `LbPushModule.kt`, community-sourced component names, each try caught), else LoadBoot's App info page.
+  Returns `oem:<component>` / `details` / `none`.
+- **Send me a test** → `public.cc_push_test_me(30)` (`migrations/bl_comm_0630_push_test_me.sql`): one push to the
+  caller's own devices 30 s later (one a minute), time to swipe the app away.
+- **Done** hides it for good on that phone (AsyncStorage `lb_autostart_done`); × hides it for 14 days.
+- The Transsion component (`com.transsion.phonemaster/com.cyin.himgr.autostart.AutoStartActivity`) was confirmed on
+  the owner's itel A60s on 6 Dec 2026 (`dumpsys activity activities` → mResumedActivity on Phone Master → Auto-start).
