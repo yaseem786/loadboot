@@ -336,7 +336,7 @@ sheets. Native-only: the "Approved" card is compact and has a × (owner request)
   W-9 and agreement are left out; the pick opens that row's own Submit dialog with the PDF already chosen, then lands
   on the row), "Attach to a trip (BOL / POD)" (active trips + delivered in 30 days; delivered → "Proof of delivery
   (POD)" through `cc_pocket_upload_pod`, the rest through `cc_pocket_upload_trip_doc` — the same two doors the trip
-  card has), "Download PDF" / "Save to phone" and "Discard". Checked on canned data (`steps27.mjs`, `nat.mjs scan`:
+  card has), "Download PDF" / "Save PDF" and "Discard". Checked on canned data (`steps27.mjs`, `nat.mjs scan`:
   both destinations, the storage paths and the RPC bodies); not yet on a phone.
   Different from the web on purpose: (1) the web's Share-Target card ("share a file to LoadBoot") is a browser
   PWA feature — not copied; (2) the status pill sits top right of each requirement, the button under the name;

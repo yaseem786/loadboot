@@ -792,7 +792,7 @@ function ScanCard({ scan, setScan, reqs, latest, onDoc, onReplace }: { scan: Sca
           <CpBtn icon="file" title="Attach to my documents" onPress={() => setWhere('docs')} style={{ alignSelf: 'stretch' }} />
           <CpBtn icon="truck" title="Attach to a trip (BOL / POD)" onPress={() => setWhere('trip')} style={{ alignSelf: 'stretch' }} />
           <View style={{ flexDirection: 'row', gap: 8 }}>
-            <CpBtn size="sm" ghost icon="download" title="Save to phone" onPress={save} style={{ flex: 1 }} />
+            <CpBtn size="sm" ghost icon="download" title="Save PDF" onPress={save} style={{ flex: 1 }} />
             <CpBtn size="sm" ghost title="Discard" onPress={() => setScan(null)} fit />
           </View>
         </View>
