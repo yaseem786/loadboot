@@ -18,3 +18,7 @@ and the old `notification` payload to everything else (`supabase/functions/_shar
 
 Check on a phone after a new build: app closed, in the background, and open — one notification each time,
 logo on the left, tap opens the right page.
+
+Tested 6 Dec 2026 on the itel A60s (staging, push_outbox 19-25): open, background and swiped all show the logo once.
+With the app swiped, the itel (HiOS) delivered NO push at all — old payload included — until LoadBoot dev → Battery
+"No restrictions" / auto-start was allowed. That is the phone, not this module; such phones need that setting.

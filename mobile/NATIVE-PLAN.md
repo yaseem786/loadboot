@@ -68,10 +68,15 @@ One codebase (Expo, `mobile/`) builds both apps. A screen is written once; the i
 **6 Dec 2026 (night): every notice pushes** — `migrations/bl_comm_0628_push_everywhere.sql` (staging + prod, owner's yes): every bell
 notice and every email (not marketing / promo / staff) also goes to the person's phone; one push per event (3-min dedupe), the
 person's push-off and `email_catalog.push_enabled` win, keys that push on their own are skipped (`push_auto_skip`). 5 test pushes
-reached the itel. **Next (owner asked, 6 Dec):** the LoadBoot logo on EACH Android notification like Claude's (chat style, icon on
-the left). Needs data-only FCM from `supabase/functions/_shared/fcm.ts` + Notifee in the app building the notification + a new EAS
-Android build; only phones on the new build (own device label) get data-only messages, older builds keep the current payload.
-iPhone shows the app icon per notification by itself. Also open: a `push_enabled` switch on CC → Email catalog.
+reached the itel. **Logo on each Android notification (6 Dec 2026, done on staging):** chat style like Claude's, LoadBoot logo on
+the left. No Notifee: a local Expo module `mobile/modules/lb-push` (its README says how) draws a data-only FCM message
+natively; `_shared/fcm.ts` sends data-only only to rows with `p256dh='fcm2'` (saved only by a build that has the module), every
+other phone keeps the old `notification` payload. Dev build a06fde75 on the itel, staging: push_outbox 19 (open) and 20
+(background) PASS; 21/22 (app swiped) did NOT arrive, and the A/B 24 (OLD payload, swiped) did not either → not our code:
+itel HiOS blocks a swiped app from waking. After the owner set LoadBoot dev → Battery "No restrictions" / auto-start on, 25
+(swiped) arrived with the logo. Transsion/Xiaomi-type phones will need that setting (an in-app hint is still to do).
+`push-worker` v6 + `push-send` v20 on staging; **prod deploy of both waits for the owner's yes.** iPhone shows the app icon per
+notification by itself. CC → Email catalog `push_enabled` switch: done (`bl_comm_0629`, staging + prod).
 Checklist: `CARRIER-PORTAL-CHECKLIST.md`. Step 3 walk-through list: `A-TO-Z-CARRIER.md` (6 Dec 2026). Each screen is checked on the browser preview while built; from Step 1 on, each
 finished block is also opened on the iPhone.
 
