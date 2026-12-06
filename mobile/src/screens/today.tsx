@@ -9,6 +9,7 @@ import Svg, { Path } from 'react-native-svg';
 
 import { CardHead, CpBtn, CpCard, Grad, RowS, RowT } from '@/components/cp';
 import { tourRefFor } from '@/components/tour';
+import { AutoStartCard } from '@/screens/dash/autostart';
 import { useCarrier } from '@/lib/carrier';
 import { hydrate, peekRpc, rpcCached } from '@/lib/rcache';
 import { FadeIn, SkelCard } from '@/components/skeleton';
@@ -128,6 +129,7 @@ function Body({ trips }: { trips: TodayTrip[] }) {
       </View>
 
       <View style={{ gap: 14 }}>
+        <AutoStartCard />
         {!carrierOk ? (
           <CpCard style={{ borderLeftWidth: 4, borderLeftColor: '#f59e0b' }}>
             <RowT>Your carrier is finishing setup</RowT>

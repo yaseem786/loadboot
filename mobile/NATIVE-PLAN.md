@@ -74,7 +74,7 @@ natively; `_shared/fcm.ts` sends data-only only to rows with `p256dh='fcm2'` (sa
 other phone keeps the old `notification` payload. Dev build a06fde75 on the itel, staging: push_outbox 19 (open) and 20
 (background) PASS; 21/22 (app swiped) did NOT arrive, and the A/B 24 (OLD payload, swiped) did not either → not our code:
 itel HiOS blocks a swiped app from waking. After the owner set LoadBoot dev → Battery "No restrictions" / auto-start on, 25
-(swiped) arrived with the logo. Transsion/Xiaomi-type phones will need that setting (an in-app hint is still to do).
+(swiped) arrived with the logo. Transsion/Xiaomi-type phones will need that setting: the one-time **Auto-start card** (dashboard + driver Today, `src/screens/dash/autostart.tsx`, `lb-push` `openAutoStart()`, test button = `cc_push_test_me`, `bl_comm_0630` on staging 6 Dec 2026, prod not yet) is built; it needs a new EAS dev build and the itel test, and the itel's Phone Master component is still unconfirmed (see `modules/lb-push/README.md`).
 `push-worker` v6 + `push-send` v20 on staging; **prod 6 Dec 2026 with his yes: `push-worker` v9, `push-send` v24** (prod had no
 `fcm:`/`apns:` rows, so nothing changed for web push; a kick returned `{ok:true,rows:0}`). Found while checking: prod `push_outbox`
 holds only ids 1-10 (15-22 Oct 2026), all failed after 5 tries with no result, none ever sent; logs of that time are gone. A real

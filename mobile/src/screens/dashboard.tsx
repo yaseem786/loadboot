@@ -27,6 +27,7 @@ import { BreakevenCard } from '@/screens/dash/economics';
 import { NoaBanner } from '@/screens/dash/noa-banner';
 import { PhoneVerifyCard } from '@/screens/dash/phone-verify';
 import { onbJump, onboardingPct } from '@/lib/onboarding';
+import { AutoStartCard } from '@/screens/dash/autostart';
 import { Prompts } from '@/screens/dash/prompts';
 import { StrengthCard } from '@/screens/dash/strength';
 import { tones, useCp, w } from '@/theme/cp';
@@ -467,6 +468,7 @@ function Body({ d: all, reload }: { d: Data; reload: () => unknown }) {
       <BreakevenCard reloadKey={all} />
       <DispatcherCard reloadKey={all} />
       <Prompts />
+      <AutoStartCard />
       {anns.map((a, i) => {
         const [bg, edge] = p.ann[a.kind] || p.ann.info;
         return (
