@@ -51,7 +51,14 @@ One codebase (Expo, `mobile/`) builds both apps. A screen is written once; the i
    (carrier-owner@lb.test) was saved on 3 Dec, and test push_outbox id 3 went out (`sent 1, failed 0`) and showed on the phone.
    Tapping it with Metro off opened the dev launcher (normal for a dev build); the tap → Documents check with the app signed in is
    still to do. Owner said yes (6 Dec) to a "tracking stopped" push: an active trip with no location for 10 minutes → the driver
-   gets "open LoadBoot", and the dispatcher sees how long ago the last location came. Not built yet.
+   gets "open LoadBoot", and the dispatcher sees how long ago the last location came. **Built on staging 6 Dec 2026**
+   (`migrations/bl_drv_0626_tracking_stall_push.sql`, cron `lb-tracking-stall` every 2 min, `app_private.cron_tracking_stall()`):
+   phone-tracked trip (driver_app/owner_app, consent on, dispatched/in_transit), no location 10 min → push to the phone that
+   went quiet ("LoadBoot: trip tracking stopped", opens My loads) + push and in-app notice to the carrier's other members
+   ("Tracking stopped: <driver> — Last location N min ago", says "give them a call" if the driver has no push device). Once per
+   gap (`trips.tracking_stall_at`); skips ELD/manual, gaps > 3 h, and trips whose phone left the receiver. 9 cases tested in a
+   rolled-back block; no real push sent yet. Left: owner's phone test (start a trip, turn phone GPS off ~12 min), then prod
+   with his yes. The 45-min `cron_tracking_blackout` (broker + staff) is unchanged.
 Checklist: `CARRIER-PORTAL-CHECKLIST.md`. Each screen is checked on the browser preview while built; from Step 1 on, each
 finished block is also opened on the iPhone.
 
