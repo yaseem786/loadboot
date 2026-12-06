@@ -62,8 +62,8 @@ class LbPushModule : Module() {
     // Maker keys (matched against Build.MANUFACTURER + BRAND, lower case) → screens to try, in order.
     // The JS list in autostart.tsx (OEMS) must name the same makers.
     val CANDIDATES: List<Pair<List<String>, List<String>>> = listOf(
-      // Transsion (itel / Tecno / Infinix): Phone Master → Auto-start. NOT yet confirmed on the owner's itel —
-      // replace / put first the component his `adb shell dumpsys activity activities | findstr mResumedActivity` shows.
+      // Transsion (itel / Tecno / Infinix): Phone Master → Auto-start. Confirmed on the owner's itel A60s (6 Dec 2026):
+      // `dumpsys activity activities` showed this exact component as mResumedActivity on that page.
       listOf("itel", "tecno", "infinix", "transsion") to listOf(
         "com.transsion.phonemaster/com.cyin.himgr.autostart.AutoStartActivity",
       ),

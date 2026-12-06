@@ -34,6 +34,5 @@ Xiaomi / Oppo / Vivo / Huawei-type phones once notifications are allowed: `src/s
 - **Send me a test** → `public.cc_push_test_me(30)` (`migrations/bl_comm_0630_push_test_me.sql`): one push to the
   caller's own devices 30 s later (one a minute), time to swipe the app away.
 - **Done** hides it for good on that phone (AsyncStorage `lb_autostart_done`); × hides it for 14 days.
-- The Transsion component (`com.transsion.phonemaster/com.cyin.himgr.autostart.AutoStartActivity`) is NOT yet
-  confirmed on the itel: open Phone Master → Auto-start by hand, then run
-  `adb shell dumpsys activity activities | findstr mResumedActivity` and put the component it shows first in the list.
+- The Transsion component (`com.transsion.phonemaster/com.cyin.himgr.autostart.AutoStartActivity`) was confirmed on
+  the owner's itel A60s on 6 Dec 2026 (`dumpsys activity activities` → mResumedActivity on Phone Master → Auto-start).
