@@ -14,6 +14,7 @@ import { Field, Select, Sheet } from '@/components/cpx';
 import { toast } from '@/components/toast';
 import { US_CITIES, US_STATES } from '@/data/us-places';
 import { rpc, useCarrier } from '@/lib/carrier';
+import { fpDone, useFpWatch } from '@/lib/form-progress';
 import { openDriverForm, openTruckForm } from '@/lib/fleet-forms';
 import { afterPost, current, onPosted, openPostingForm, openQuickPost, setReq as set, subscribe, type PostPreset } from '@/lib/post-truck';
 import { AVAIL_RULE, fleetGap } from '@/screens/dash/availability';
@@ -272,6 +273,7 @@ function Quick({ d, close, goFleet }: { d: FleetData; close: () => void; goFleet
         post_kind: 'empty', dest_pref: v.dest, truck_id: truck.id, radius_miles: v.radius, available_from: from, available_to: to,
         equipment: v.equipment, min_rpm: v.minRpm, notes: null, auto_request: false,
       } });
+      fpDone('availability');
       close();
       toast(((r && r.matches) || 0) + ' matching load(s) on the board right now. Your dispatcher is working this post — it expires in 24h, confirm it again tomorrow.', 'success', '🚛 Availability posted');
       afterPost();
@@ -394,6 +396,7 @@ function Full({ d, existing, kindPreset, preset, close, goFleet }: { d: FleetDat
     };
   }, [dkey]);
   const snap = JSON.stringify({ kind, truck: truckId, place, radius: rad, dest, from, to, eq, rpm, hos, notes, auto });
+  useFpWatch('availability', { kind, truck: truckId, radius: rad, from, to, eq, rpm, hos, notes, auto }, draftReady); // fpWatch :4499
   useEffect(() => {
     if (!draftReady) return;
     if (base.current == null) {
@@ -477,6 +480,7 @@ function Full({ d, existing, kindPreset, preset, close, goFleet }: { d: FleetDat
         await soft(rpc('cc_set_posting_hos', { p_id: existing.id, p_hours: hosV === '' ? null : Number(hosV), p_source: 'carrier' }), null);
         close();
         toast(r2 && r2.matches ? r2.matches + ' matching load(s) on the board right now.' : 'Posted for today — your dispatcher is working it again.', 'success', existing.status === 'paused' ? '🚛 Available again' : '🚛 Availability updated');
+        fpDone('availability');
         clearDraft();
       afterPost();
         return;
@@ -486,6 +490,7 @@ function Full({ d, existing, kindPreset, preset, close, goFleet }: { d: FleetDat
       if (hosV !== '' && r && r.id) await soft(rpc('cc_set_posting_hos', { p_id: r.id, p_hours: Number(hosV), p_source: 'carrier' }), null);
       close();
       toast(((r && r.matches) || 0) + ' matching load(s) on the board right now. Your dispatcher is working this post — it expires in 24h, confirm it again tomorrow.' + (r && r.geocoded === false ? ' (Pinpointing your location — a minute.)' : ''), 'success', bh ? '🚛 Backhaul posted' : '🚛 Availability posted');
+      fpDone('availability');
       clearDraft();
       afterPost();
     } catch (e: any) {
