@@ -4857,13 +4857,14 @@ _DS_FEE=_DS_LH*0.05
 _DS_NET=_DS_LH-_DS_FEE
 _DS_YR=_DS_LH*50
 _DS_WK=8000
+_DS_ASOF=__import__('datetime').date.fromisoformat(_MR_ASOF).strftime('%B %d, %Y').replace(' 0',' ')
 _DS_AR30=_DS_WK*30/7.0
 _DS_AR45=_DS_WK*45/7.0
 _DS_AR60=_DS_WK*60/7.0
 
 DS_BODY=(
-'<p class="lead"><b>To get loads from shippers</b>, a carrier needs active authority, insurance the shipper accepts, and a lane that fits its truck. '
-'Then it finds shippers through load boards that verify them, industry directories and local outreach, checks that they pay, and wins one test load at a time.</p>'
+'<p class="lead"><b>To get loads from shippers</b>, a carrier needs active authority, insurance the shipper accepts and a lane its truck fits. '
+'Then it finds verified shippers on load boards, in directories and locally, checks that they pay, and wins one test load at a time.</p>'
 '<div class="statrow"><div class="statcard"><div class="n">$750K</div><div class="l">FMCSA minimum liability for a general-freight carrier (10,001 lb+)</div></div>'
 '<div class="statcard"><div class="n">Net-30</div><div class="l">LoadBoot&rsquo;s standard payment terms, counted from delivery</div></div>'
 '<div class="statcard"><div class="n">95%</div><div class="l">of the line-haul a carrier keeps on LoadBoot (flat 5% fee)</div></div></div>'
@@ -4878,7 +4879,8 @@ DS_BODY=(
 '<tr><td><b>Who sets the rate</b></td><td>The broker, after its margin</td><td>You and the shipper</td></tr>'
 '<tr><td><b>How often it repeats</b></td><td>Load by load</td><td>Often weekly or daily on the same lane</td></tr>'
 '<tr><td><b>Sales work</b></td><td>Done by the broker</td><td>Done by you</td></tr>'
-'<tr><td><b>Credit risk</b></td><td>On the broker</td><td>On the shipper, so you check it</td></tr>'
+'<tr><td><b>Credit risk</b></td><td>You check the broker; the broker carries the shipper</td><td>You check the shipper yourself</td></tr>'
+'<tr><td><b>Bond behind the payer</b></td><td>$75,000 broker bond or trust fund</td><td>None</td></tr>'
 '<tr><td><b>Paperwork</b></td><td>Broker rate confirmation</td><td>Shipper rate agreement or contract, plus the bill of lading</td></tr>'
 '</tbody></table>'
 '<p>One legal point matters before you start. Under '
@@ -4891,14 +4893,14 @@ DS_BODY=(
 '<ul>'
 '<li><b>Active operating authority.</b> Shippers and their logistics staff look you up on '
 '<a href="https://safer.fmcsa.dot.gov/" rel="nofollow" target="_blank">FMCSA SAFER</a>: authority status, your safety record and your inspection history.</li>'
-'<li><b>Insurance.</b> A for-hire carrier of general freight in a vehicle of 10,001 lb or more must carry at least <b>$750,000</b> in public liability '
-'(<a href="https://www.law.cornell.edu/cfr/text/49/387.9" rel="nofollow" target="_blank">49 CFR 387.9</a>). Cargo insurance is a separate policy. '
-'Shippers set their own minimums for it, so ask for the number before you quote.</li>'
+'<li><b>Insurance.</b> A for-hire carrier of non-hazardous general freight in interstate commerce, in a vehicle of 10,001 lb or more, must carry at least <b>$750,000</b> in public liability '
+'(<a href="https://www.law.cornell.edu/cfr/text/49/387.9" rel="nofollow" target="_blank">49 CFR 387.9</a>). That is the legal floor, not what customers ask for: '
+'to book on LoadBoot a carrier needs <b>$1M auto liability and $100K cargo</b> on its certificate. Cargo insurance is a separate policy, and shippers set their own minimums for it, so ask for the number before you quote.</li>'
 '<li><b>A W-9 and a certificate of insurance</b> naming the shipper as certificate holder.</li>'
 '<li><b>Proof you can run the lane.</b> Equipment type, trailer length, where you are based, how often you can be at their dock.</li>'
 '<li><b>A way to see the load.</b> Many shippers want tracking updates and proof of delivery without having to call you.</li>'
 '</ul>'
-'<div class="callout cl-info"><span class="ic">&#128161;</span><div><b>Cargo liability does not go away.</b> On a direct load the carrier that issues the receipt or bill of lading '
+'<div class="callout cl-info"><span class="ic">&#128161;</span><div><b>Cargo liability comes with every load.</b> On any interstate load you haul, direct or brokered, the carrier that issues the receipt or bill of lading '
 'is liable for actual loss or injury to the property, under '
 '<a href="https://www.law.cornell.edu/uscode/text/49/14706" rel="nofollow" target="_blank">49 U.S.C. 14706</a>. Read your cargo policy&rsquo;s exclusions before you take a commodity you have not hauled before.</div></div>'
 
@@ -4923,7 +4925,7 @@ DS_BODY=(
 '<ul>'
 '<li><b>Start where you already deliver.</b> Every receiver you deliver to also ships. Ask the dock or the shipping office who books their outbound freight. It is the warmest lead you will ever get.</li>'
 '<li><b>Work your home base.</b> List the manufacturers, distributors and warehouses within an hour of where you park. A truck that is already nearby is easy to say yes to.</li>'
-'<li><b>Look for your empty miles.</b> Map where you deadhead most. A shipper in that area turns an empty leg into a paid one, so you can price it well.</li>'
+'<li><b>Look for your empty miles.</b> Map where you deadhead most. A shipper in that area turns an empty leg into a paid one, and even a modest rate beats running empty.</li>'
 '<li><b>Use boards where shippers post direct.</b> It is the fastest way to find freight shippers who are already looking for a truck. Filter by your equipment and look at who posts the same lane every week.</li>'
 '<li><b>Industry and trade directories.</b> State manufacturer associations, chambers of commerce and trade-show exhibitor lists name companies by what they make. If you run reefer, look for food and produce companies. If you run flatbed, look for building materials and steel.</li>'
 '<li><b>Ask for referrals.</b> After a clean month, ask a happy shipper whom they know. Shippers talk to their suppliers and customers about trucks.</li>'
@@ -4934,7 +4936,8 @@ DS_BODY=(
 'Many shippers want some time in business before they will tender to you directly.</p>'
 
 '<h2 id="pay">How carriers find shippers who pay on time</h2>'
-'<p>With a broker, slow pay is the broker&rsquo;s problem first. With a direct shipper it is yours. Check before the first load, and keep checking.</p>'
+'<p>On a broker load you check the broker, and the broker carries the shipper&rsquo;s credit. A property broker must also keep a $75,000 surety bond or trust fund in place '
+'(<a href="https://www.law.cornell.edu/cfr/text/49/387.307" rel="nofollow" target="_blank">49 CFR 387.307</a>). A direct shipper has no equivalent, so the credit check is yours. Do it before the first load, and keep doing it.</p>'
 '<table class="cmp"><thead><tr><th>Check</th><th>Where to look</th><th>Red flag</th></tr></thead><tbody>'
 '<tr><td><b>The company is real and active</b></td><td>Your state&rsquo;s business registry; the shipper&rsquo;s website and street address</td><td>No registration, or a name that does not match the address</td></tr>'
 '<tr><td><b>Payment terms in writing</b></td><td>The rate agreement or the posting</td><td>&ldquo;We pay when we get paid&rdquo; or no date at all</td></tr>'
@@ -4952,13 +4955,15 @@ DS_BODY=(
 '<h2 id="price">Pricing a direct shipper lane: worked numbers</h2>'
 '<p>A direct lane is worth more than its rate per mile. It can save you a deadhead leg, cut the time you spend hunting for loads, and give you a payment date you can plan around. '
 'It also ties up cash while you wait to be paid. Price both sides of that.</p>'
-'<p><b>Example 1: what one weekly lane is worth.</b> Take a ' + str(_DS_MI) + '-mile dry van lane that runs once a week. As of ' + _MR_ASOF + ', the national benchmark paid to '
-'carriers for dry van was about ' + _mrd(_mrc('Dry Van')) + ' a mile, including fuel. At that rate the load is <b>' + _money(_DS_LH) + '</b>, and 50 weeks of it is about <b>'
-+ _money(_DS_YR) + '</b> of line-haul you no longer have to find on a board. Your own lane will price differently. Use the benchmark as a floor for the talk, not as your quote.</p>'
-'<p><b>Example 2: what you keep.</b> If that load is booked on LoadBoot, the fee is a flat 5% of line-haul: ' + _money(_DS_FEE) + ' on ' + _money(_DS_LH) + '. '
-'You keep <b>' + _money(_DS_NET) + '</b>. Fuel surcharge, detention, TONU, layover and lumper stay 100% yours. Then put your own costs against it with the '
-'<a href="cost-per-mile-calculator.html">cost per mile calculator</a>. A direct lane that does not cover your all-in cost per mile is not a good lane, however steady it is.</p>'
-'<p><b>Example 3: what slow pay costs.</b> Say you bill ' + _money(_DS_WK) + ' a week. Whatever the terms, that money sits with your customers until they pay:</p>'
+'<p><b>Example 1: what one weekly lane is worth.</b> Take a ' + str(_DS_MI) + '-mile dry van lane that runs once a week. As of ' + _DS_ASOF + ', the national benchmark paid to '
+'carriers for dry van was about ' + _mrd(_mrc('Dry Van')) + ' a mile, all-in (fuel included). At that rate the load pays about <b>' + _money(_DS_LH) + '</b> all-in, and 50 weeks of it is about <b>'
++ _money(_DS_YR) + '</b> you no longer have to find on a board. That benchmark is what carriers are paid, after any broker margin. '
+'Our market-rates benchmark estimates that shippers pay roughly ' + str(_MR_MARKUP) + '% more, about ' + _mrd(_mrs('Dry Van')) + ' a mile, once a broker margin is added. '
+'The gap between those two numbers is the room you are negotiating in on a direct lane. Your own lane will price differently; treat both as national averages, not quotes.</p>'
+'<p><b>Example 2: what you keep.</b> If that load is booked on LoadBoot, the fee is a flat 5% of line-haul only. Fuel surcharge, detention, TONU, layover and lumper are not charged and stay 100% yours. '
+'So on ' + _money(_DS_LH) + ' all-in the fee is <b>at most ' + _money(_DS_FEE) + '</b>, and less once the fuel surcharge is split out on the rate confirmation; you keep at least <b>' + _money(_DS_NET) + '</b>. '
+'Then put your own costs against it with the <a href="cost-per-mile-calculator.html">cost per mile calculator</a>. A direct lane that does not cover your all-in cost per mile is not a good lane, however steady it is.</p>'
+'<p><b>Example 3: what slow pay costs.</b> Say you run about four loads like Example 1 a week and bill ' + _money(_DS_WK) + '. Whatever the terms, that money sits with your customers until they pay:</p>'
 '<table class="cmp"><thead><tr><th>Payment terms</th><th>Days you wait</th><th>Cash owed to you at any time</th></tr></thead><tbody>'
 '<tr><td>Net-30</td><td>30</td><td>about ' + _money(_DS_AR30) + '</td></tr>'
 '<tr><td>Net-45</td><td>45</td><td>about ' + _money(_DS_AR45) + '</td></tr>'
@@ -4984,9 +4989,9 @@ DS_BODY=(
 '<p>Winning the first load is sales. Keeping the lane is operations. Most direct shipper contracts are kept or lost on the same few things.</p>'
 '<ul>'
 '<li><b>Be where you said, when you said.</b> A shipper who has to call to find out where you are starts looking for another truck.</li>'
-'<li><b>Send paperwork fast.</b> Invoice with the signed BOL and proof of delivery the day you deliver. Late paperwork is the most common reason a carrier&rsquo;s own invoice is paid late.</li>'
+'<li><b>Send paperwork fast.</b> Invoice with the signed BOL and proof of delivery the day you deliver. Late paperwork is a common reason a carrier&rsquo;s own invoice is paid late.</li>'
 '<li><b>Talk about rates before they become a problem.</b> If fuel or the market moves, raise it calmly and early, with numbers. Do not just stop showing up.</li>'
-'<li><b>Say no when you cannot cover a load.</b> One honest no is better than a missed pickup, and passing the load to another carrier needs broker authority.</li>'
+'<li><b>Say no when you cannot cover a load.</b> One honest no beats a missed pickup.</li>'
 '<li><b>Write down the lane&rsquo;s rules.</b> Dock hours, appointment rules, who signs, where to park. The next time, you or your driver will need them.</li>'
 '</ul>'
 '<p>Once the lane is steady, ask about the next one. A shipper that trusts one truck on one lane is the easiest place to find a second lane.</p>'
@@ -5013,7 +5018,7 @@ DS_FAQ=[
  ('Do I need broker authority to haul for a shipper directly?','No, not to haul it on your own truck under your own authority. Under 49 CFR 371.2, a motor carrier arranging shipments it is authorized to haul and has accepted is not a broker. You do need broker authority to arrange transportation of that freight by another carrier for pay.'),
  ('Can a one-truck owner-operator work with direct shippers?','Yes, on lanes that fit one truck. Small and mid-size shippers with a regular weekly lane are the usual fit. Large shippers often want capacity a single truck cannot promise, so they usually work through approved-carrier lists or brokers.'),
  ('Is direct shipper freight better than broker freight?','Not always. Direct freight can mean a steadier lane and no broker margin, but you take on the sales work and the credit risk. Many carriers run both: direct lanes as the base and broker loads to fill the gaps.'),
- ('Can carriers book shipper freight on LoadBoot?','Yes. Verified shippers post their own freight on the LoadBoot board, with the rate and the accessorial terms on the posting and their payment terms on the account. Carriers can book once their MC/DOT authority, insurance and W-9 are verified. The fee is a flat 5% of line-haul, only on delivered loads.')]
+ ('Can carriers book shipper freight on LoadBoot?','Yes. Verified shippers post their own freight on the LoadBoot board, with the rate and the accessorial terms on the posting and their payment terms on the account. Carriers can book once their MC/DOT authority, insurance ($1M auto liability and $100K cargo) and W-9 are verified. The fee is a flat 5% of line-haul, only on delivered loads.')]
 
 BLOGPOSTS += [
  ('how-to-get-loads-from-shippers.html',
