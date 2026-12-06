@@ -1,9 +1,12 @@
 -- bl_drv_0626 — "Tracking stopped" push (owner yes, 6 Dec 2026; native plan Step 2.4).
 --
 -- A running trip that is tracked by a phone (tracking_method driver_app / owner_app, consent on,
--- status dispatched / in_transit) and has sent no location for 10 minutes:
+-- status planned / dispatched / in_transit) and has sent no location for 10 minutes:
 --   * the phone's user (whoever posted the last location: the driver, or the owner driving it)
 --     gets a push "Trip tracking stopped - open LoadBoot";
+--   * 'planned' counts too once the phone has posted: "I am on my way" starts GPS but leaves the trip
+--     planned until the pickup geofence dispatches it (mobile/src/lib/trip-task.ts beginTrip), so a
+--     phone that goes quiet on the way to pickup must be caught as well (found in the owner's itel test).
 --   * the carrier's other active members (owner / staff = whoever dispatches) get a push and an
 --     in-app notice "Last location N min ago".
 -- Once per gap: trips.tracking_stall_at remembers when we told them; a new location
@@ -36,7 +39,7 @@ begin
     select tr.id, tr.carrier_id, tr.last_loc_at, tr.driver_id, tr.driven_by_owner,
            l.origin, l.destination
       from app_private.trips tr join public.loads l on l.id = tr.load_id
-     where tr.status in ('dispatched','in_transit')
+     where tr.status in ('planned','dispatched','in_transit')
        and coalesce(tr.location_consent, false)
        and tr.tracking_method in ('driver_app','owner_app')
        and tr.last_loc_at <  now() - interval '10 minutes'
