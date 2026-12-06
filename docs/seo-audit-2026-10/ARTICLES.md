@@ -5,6 +5,13 @@ traffic without ads. Run by the cloud Routine "LoadBoot weekly premium article" 
 Routine's rulebook — change the rules here, not in the Routine prompt. It overrides KEYWORD-PLAN §3's
 "new pages only at ≥ 100 impressions" for articles only; everything else in the plan and the LEDGER stands.
 
+**Routine OFF since 6 Dec 2026 (owner decision).** The Routine `trig_01ByuwALW39uk2Jd35kHrdPi` has no repository
+attached, so its runs cannot push: the 1 Dec run wrote a cost-per-mile article (branch
+`claude/weekly-article-cost-per-mile-20261201`), hit "not in this session's authorized repository set", and the work
+died with its container. Since then the weekly article is written by a normal session that has the repo, and it is
+merged and pushed to `main` (owner's standing rule), not left on a PR branch. Re-enable the Routine only after the
+repo is attached to it with push access, and change its step 7 to "merge to main" at the same time.
+
 ## 1. Data (pull fresh every run — never copy numbers from this file)
 
 - **GSC:** `docs/seo-audit-2026-10/harness/seo-pull.sh 90 query,page 1000`, `… 28 query 1000`, `… 28 page 1000`
