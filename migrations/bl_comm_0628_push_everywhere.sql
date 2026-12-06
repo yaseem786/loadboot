@@ -1,4 +1,4 @@
--- bl_comm_0628 — every notice a person gets also reaches their phone as a push (owner's ask, 6 Dec 2026; STAGING 6 Dec 2026, prod waits for his yes).
+-- bl_comm_0628 — every notice a person gets also reaches their phone as a push (owner's ask, 6 Dec 2026; STAGING + PROD 6 Dec 2026 with his yes; prod anon SECURITY DEFINER still 36, names md5 unchanged).
 -- "jo jis action ki email jati ya purany app mn jo notification ... yaha pe enable kar do, koi rahy na jay").
 --
 -- Before this, only five places pushed (tracking stall, dispatcher-posted load + its alert, load-match alert,

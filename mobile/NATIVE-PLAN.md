@@ -65,6 +65,13 @@ One codebase (Expo, `mobile/`) builds both apps. A screen is written once; the i
    `af8118e5` (driver@lb.test, no push device) → push_outbox id 10 "Tracking stopped: Marcus Reed … give them a call" sent
    1/failed 0 to carrier-owner@lb.test's itel + the in-app notice; the trip and its location row were put back afterwards. **On prod 6 Dec 2026 with his yes** (same file; function body equal
    to staging apart from comments; anon SECURITY DEFINER still 36, names unchanged). The 45-min `cron_tracking_blackout` (broker + staff) is unchanged.
+**6 Dec 2026 (night): every notice pushes** — `migrations/bl_comm_0628_push_everywhere.sql` (staging + prod, owner's yes): every bell
+notice and every email (not marketing / promo / staff) also goes to the person's phone; one push per event (3-min dedupe), the
+person's push-off and `email_catalog.push_enabled` win, keys that push on their own are skipped (`push_auto_skip`). 5 test pushes
+reached the itel. **Next (owner asked, 6 Dec):** the LoadBoot logo on EACH Android notification like Claude's (chat style, icon on
+the left). Needs data-only FCM from `supabase/functions/_shared/fcm.ts` + Notifee in the app building the notification + a new EAS
+Android build; only phones on the new build (own device label) get data-only messages, older builds keep the current payload.
+iPhone shows the app icon per notification by itself. Also open: a `push_enabled` switch on CC → Email catalog.
 Checklist: `CARRIER-PORTAL-CHECKLIST.md`. Step 3 walk-through list: `A-TO-Z-CARRIER.md` (6 Dec 2026). Each screen is checked on the browser preview while built; from Step 1 on, each
 finished block is also opened on the iPhone.
 
