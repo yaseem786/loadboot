@@ -67,14 +67,14 @@ export function renderMarketRatesCC(host) {
     const stale = data.stale || [], pub = data.publish || {}, us = (data.diesel || []).find(r => r.region === 'US average') || {};
     const ratesAsOf = (data.rates || []).reduce((m, r) => r.as_of > m ? r.as_of : m, '');
     const kpis = el('div', { class: 'cc-kpi-grid' }, [
-      statCard({ icon: 'dollar', label: 'Rates as of', value: dt(ratesAsOf), sub: (data.rates[0] || {}).source || '', accent: stale.some(s => s.what === 'rates') ? 'red' : 'green', onClick: () => { tab = 'rates'; draw(); } }),
+      statCard({ icon: 'dollar', label: 'Rates as of', value: dt(ratesAsOf), sub: (data.rates[0] || {}).source || '', accent: stale.some(s => s.what === 'rates' || s.what === 'rates_report') ? 'red' : 'green', onClick: () => { tab = 'rates'; draw(); } }),
       statCard({ icon: 'trend', label: 'Diesel (US avg)', value: D(us.usd_gal) + '/gal', sub: 'as of ' + dt(us.as_of), accent: stale.some(s => s.what.indexOf('diesel') === 0) ? 'red' : 'green', onClick: () => { tab = 'diesel'; draw(); } }),
       statCard({ icon: 'grid', label: 'Registry', value: String((data.facts || []).length) + ' keys', sub: stale.filter(s => s.what.indexOf('fact:') === 0).length + ' past due', accent: stale.some(s => s.what.indexOf('fact:') === 0) ? 'amber' : 'green', onClick: () => { tab = 'registry'; draw(); } }),
       statCard({ icon: 'bell', label: 'Site rebuild', value: pub.configured ? (pub.last_fired_at ? ago(pub.last_fired_at) : 'never') : 'hook not set', sub: pub.last_reason ? 'last: ' + pub.last_reason : 'Netlify build hook', accent: pub.configured ? 'blue' : 'red' }),
     ]);
     const staleBox = el('div', { class: 'lb-card', style: 'margin:14px 0' }, [
       el('div', { class: 'cc-card-head' }, el('div', { class: 'cc-card-title' }, stale.length ? '⚠ Stale on the public site' : '✓ Nothing stale')),
-      stale.length ? el('ul', { style: 'margin:6px 0 0 18px;line-height:1.7' }, stale.map(s => el('li', null, [el('b', null, s.what), ' — ' + s.msg + (s.as_of ? ' (as of ' + dt(s.as_of) + ')' : '')]))) : el('div', { class: 'cc-sub' }, 'Rates ≤ 7 days, diesel ≤ 8 days, every fact inside its cadence and before its due date.'),
+      stale.length ? el('ul', { style: 'margin:6px 0 0 18px;line-height:1.7' }, stale.map(s => el('li', null, [el('b', null, s.what), ' — ' + s.msg + (s.as_of ? ' (as of ' + dt(s.as_of) + ')' : '')]))) : el('div', { class: 'cc-sub' }, 'Rates ≤ 7 days, this week\'s market report published, diesel ≤ 8 days, every fact inside its cadence and before its due date.'),
     ]);
     const actions = el('div', { class: 'cc-row', style: 'display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px' }, [
       btn('Rebuild site now', async () => {
