@@ -49,8 +49,9 @@ One codebase (Expo, `mobile/`) builds both apps. A screen is written once; the i
    Staging test trip: `caa7e45c-8485-4ed0-a69b-1904ddaf7718` (TRUCKING ENTERPRISE INC, planned, TEST-1).
    **6 Dec 2026:** Android push works end to end on staging: push-worker/push-send are deployed (3 Dec), the itel's `fcm:` token
    (carrier-owner@lb.test) was saved on 3 Dec, and test push_outbox id 3 went out (`sent 1, failed 0`) and showed on the phone.
-   Tapping it with Metro off opened the dev launcher (normal for a dev build); the tap → Documents check with the app signed in is
-   still to do. Owner said yes (6 Dec) to a "tracking stopped" push: an active trip with no location for 10 minutes → the driver
+   Tapping it with Metro off opened the dev launcher (normal for a dev build). **Tap → Documents passed 6 Dec 2026** (itel, signed in,
+   Metro on, app in background): push_outbox id 11, url `/app/carrier/#documents/bank_check`, sent 1/failed 0 → Documents opened on
+   the Bank check row. Owner said yes (6 Dec) to a "tracking stopped" push: an active trip with no location for 10 minutes → the driver
    gets "open LoadBoot", and the dispatcher sees how long ago the last location came. **Built on staging 6 Dec 2026**
    (`migrations/bl_drv_0626_tracking_stall_push.sql`, cron `lb-tracking-stall` every 2 min, `app_private.cron_tracking_stall()`):
    phone-tracked trip (driver_app/owner_app, consent on, planned/dispatched/in_transit — 'planned' added after the owner's itel test: "I am on my way" leaves the trip planned until the pickup geofence), no location 10 min → push to the phone that
