@@ -4,7 +4,7 @@
 // Like the web, a form opens over whatever screen is showing: openDriverForm() / openTruckForm()
 // (lib/fleet-forms.ts) from anywhere; <FleetFormsHost /> is mounted once in the shell.
 // Unfinished forms are kept on the phone for 7 days (attachDraft, ttlMinutes 60*24*7).
-// Not copied: the form telemetry (fpWatch / fpDone).
+// Form telemetry (fpWatch / fpDone) since 6 Dec 2026: src/lib/form-progress.ts.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
@@ -13,6 +13,7 @@ import { CpBtn, RowS } from '@/components/cp';
 import { Field, Select, Sheet } from '@/components/cpx';
 import { alertToast, toast } from '@/components/toast';
 import { rpc, useCarrier } from '@/lib/carrier';
+import { fpDone, useFpWatch } from '@/lib/form-progress';
 import { afterFleetSave, currentFleet, openDriverForm, openTruckForm, setFleetReq, subscribeFleet } from '@/lib/fleet-forms';
 import { afterPost } from '@/lib/post-truck';
 import { DateField, MiniGhost } from '@/screens/post-truck';
@@ -73,7 +74,7 @@ function useDraft<T extends Record<string, any>>(key: string, v: T, setV: (v: T)
     base.current = snap;
     AsyncStorage.removeItem(key).catch(() => {});
   };
-  return { restored, clear };
+  return { restored, clear, ready };
 }
 
 /** draftBanner() in shared/ui/formDraft.js */
@@ -111,6 +112,7 @@ function DriverForm({ d, close }: { d: any | null; close: () => void }) {
   const set = (patch: Partial<DriverV>) => setV((c) => ({ ...c, ...patch }));
   const [busy, setBusy] = useState(false);
   const draft = useDraft('lb:draft:driver:' + ((d && d.id) || 'new'), v, setV);
+  useFpWatch('driver', v, draft.ready); // fpWatch('driver', …) :6663
 
   const save = async () => {
     if (!v.name.trim()) return toast('A driver needs a name — it is what the broker packet and the HOS clock are matched on.', 'urgent', 'Driver name required');
@@ -135,6 +137,7 @@ function DriverForm({ d, close }: { d: any | null; close: () => void }) {
         p_id: (d && d.id) ?? null, p_name: v.name.trim(), p_phone: v.phone.trim(), p_email: v.email.trim(), p_license_no: lic,
         p_license_state: v.st.trim().toUpperCase(), p_license_exp: v.lexp || null, p_medical_exp: v.mexp || null,
       });
+      fpDone('driver');
       draft.clear();
       close();
       afterFleetSave();
@@ -246,6 +249,7 @@ function TruckForm({ t, close }: { t: any | null; close: () => void }) {
   const facts = useRef<{ make?: string | null; model?: string | null; year?: string | null; gvwr?: string | null; body?: string | null }>({});
   const [gvwr, setGvwr] = useState('');
   const draft = useDraft('lb:draft:truck:' + ((t && t.id) || 'new'), v, setV);
+  useFpWatch('truck', v, draft.ready); // fpWatch('truck', bodyT9) :7136
 
   const van = VAN.includes(v.eq);
   const openDeck = OPEN_DECK.includes(v.eq);
@@ -406,6 +410,7 @@ function TruckForm({ t, close }: { t: any | null; close: () => void }) {
             if (id) await rpc('cc_truck_set_maintenance', { p_truck: id, p_service: v.svc || null, p_inspection: v.insp || null });
           } catch {}
         }
+        fpDone('truck');
         draft.clear();
         close();
         afterFleetSave();

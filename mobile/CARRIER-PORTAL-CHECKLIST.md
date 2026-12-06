@@ -164,7 +164,7 @@ sheets. Native-only: the "Approved" card is compact and has a × (owner request)
   "🔔 Alert me"). Matched to the web in the browser preview, both themes, with canned answers (`nat.mjs post`,
   `steps4.mjs`); NOT yet run against the real staging server or on the phone. Added later on 3 Dec: the 60-minute
   unfinished-form recovery ("Picked up where you left off" + "Start fresh"; kept on the phone under `lb:draft:avail:<id|new>`;
-  `node nat.mjs draft off`) and the broker packet preview. Open: the form telemetry (fpWatch). ("Add them now" / "Add VIN" open the truck form since the night of 3 Dec.)
+  `node nat.mjs draft off`) and the broker packet preview. Form telemetry (fpWatch / fpDone: cc_form_progress_ping / _done) added 6 Dec 2026 in `src/lib/form-progress.ts`, also for the driver and truck forms. ("Add them now" / "Add VIN" open the truck form since the night of 3 Dec.)
 
 ### 2.3 Load Board (`loadLoads` :4525)
 - Gate cards: turn on location, set dispatch preferences, all trucks booked, complete your setup,
@@ -621,3 +621,10 @@ about 15 inline forms. About 220 server functions (counted by name matching — 
 - Driver form phone/email labels; first section of the truck form.
 - Server calls inside `shared/market-widget.js`, `shared/thread-chat.js`, `shared/ui/chatWidget.js`,
   `shared/ui/prefs-card.js`, `shared/ui/carrierDetail.js`.
+  **Checked 6 Dec 2026:** driver form labels match the web word for word ("Driver name *", "Phone", "Email", "License #",
+  "State", "License expiry", "Medical expiry"); the truck form's first section ("The truck": Unit number, Plate,
+  Equipment) matches, including the web's own `*` / `(optional)` relabelling. Every server call of the five shared files
+  has its native twin: cc_lane_rate + get_public_market_rates (`screens/rates.tsx`), dispatcher_thread_list / _send /
+  _mark_read + contact_guard_report (`components/thread-chat.tsx`), lc_* via liveChatCore.js (`lib/live-chat.ts`);
+  prefs-card.js and carrierDetail.js make no server calls. `carrierNotesCard` is imported by the carrier profile but
+  only the Command Center calls it, so it is not a gap.
