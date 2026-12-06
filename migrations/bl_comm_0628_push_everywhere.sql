@@ -1,4 +1,4 @@
--- bl_comm_0628 — every notice a person gets also reaches their phone as a push (owner's ask, 6 Dec 2026:
+-- bl_comm_0628 — every notice a person gets also reaches their phone as a push (owner's ask, 6 Dec 2026; STAGING 6 Dec 2026, prod waits for his yes).
 -- "jo jis action ki email jati ya purany app mn jo notification ... yaha pe enable kar do, koi rahy na jay").
 --
 -- Before this, only five places pushed (tracking stall, dispatcher-posted load + its alert, load-match alert,
@@ -94,7 +94,7 @@ set search_path to 'app_private', 'public', 'pg_temp'
 as $$
   select left(regexp_replace(l, '\s+', ' ', 'g'), 160)
     from unnest(string_to_array(coalesce(p_text, ''), E'\n')) with ordinality as t(l, i)
-   where btrim(l) <> '' and btrim(l) !~* '^(hi|hello|hey|dear)\b.{0,60},?$' and btrim(l) !~ '^https?://'
+   where btrim(l) <> '' and btrim(l) !~* '^(hi|hello|hey|dear)\y.{0,60},?$' and btrim(l) !~ '^https?://'
    order by i limit 1;
 $$;
 
