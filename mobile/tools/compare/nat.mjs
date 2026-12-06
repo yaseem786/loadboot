@@ -34,7 +34,7 @@ if (mode === 'dispw') Object.assign(RPC, DISPW);
 if (mode === 'prof') Object.assign(RPC, PROF);
 if (mode === 'profn') Object.assign(RPC, PROFN);
 if (mode === 'fleet') { RPC.cc_pocket_trucks = []; RPC.cc_pocket_drivers = []; }
-if (mode === 'docs') { RPC.cc_pocket_compliance = DOCS_REQS; RPC.cc_pocket_get_profile = { company: 'TRUCKING ENTERPRISE INC', legal_owner_name: 'Sam Carter' }; RPC.cc_carrier_agreement_signature = null; } // no fleet yet: the Post button shows the "add your truck and driver first" gate
+if (mode === 'docs' || mode === 'scan') { RPC.cc_pocket_compliance = DOCS_REQS; RPC.cc_pocket_get_profile = { company: 'TRUCKING ENTERPRISE INC', legal_owner_name: 'Sam Carter' }; RPC.cc_carrier_agreement_signature = null; } // no fleet yet: the Post button shows the "add your truck and driver first" gate
 if (mode === 'onb') { RPC.cc_pocket_overview = { ...RPC.cc_pocket_overview, onboarding_stage: 'pending' }; RPC.cc_carrier_dashboard = { ...RPC.cc_carrier_dashboard, account: { onboarding_complete: false, onboarding_stage: 'pending' } }; RPC.cc_pocket_compliance = DOCS_REQS; RPC.cc_pocket_get_profile = ONB_PROFILE; RPC.cc_get_dispatch_prefs = ONB_PREFS; }
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 360, height: 780 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
@@ -69,7 +69,7 @@ await page.route('**/*', async (route) => {
     if (process.env.RPCLOG && u.pathname.includes('/storage/v1/object/')) console.log('STORAGE', route.request().method(), u.pathname);
     if (u.pathname.includes('/rest/v1/profiles')) return route.fulfill({ headers: cors, contentType: 'application/json', body: 'null' });
     if (mode === 'onb' && u.pathname.endsWith('/functions/v1/fmcsa-verify')) return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify(ONB_FMCSA) });
-    if ((mode === 'docs' || mode === 'onb' || mode === 'deep' || mode === 'pushtap') && u.pathname === '/rest/v1/documents') return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify(DOCS_ROWS) });
+    if ((mode === 'docs' || mode === 'scan' || mode === 'onb' || mode === 'deep' || mode === 'pushtap') && u.pathname === '/rest/v1/documents') return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify(DOCS_ROWS) });
     return route.fulfill({ headers: cors, contentType: 'application/json', body: '[]' });
   }
   if (u.hostname === 'data.transportation.gov') { const ds = (u.pathname.match(/resource\/([a-z0-9-]+)\.json/) || [])[1]; return route.fulfill({ headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: JSON.stringify(FMCSA_ROWS[ds] || []) }); }
@@ -266,6 +266,32 @@ if (/^confirm/.test(mode)) {
     await page.waitForTimeout(round === 'first' ? 4500 : 1200);
     await page.screenshot({ path: out('tb-' + round + '-' + t.replace(/ /g, '') + '-b') });
   }
+} else if (mode === 'scan') {
+  // Scan to PDF → destinations (web twin: steps27.mjs). The browser preview has no expo-print, so run it with
+  // photosToPdf stubbed for web (never committed); uploads read files with expo-file-system and stop in the preview.
+  const tall = async (n, h = 2000) => { await page.setViewportSize({ width: 360, height: h }); await page.waitForTimeout(900); await page.screenshot({ path: out(n) }); await page.setViewportSize({ width: 360, height: 780 }); await page.waitForTimeout(300); };
+  page.on('dialog', (d) => d.accept());
+  await page.mouse.click(309, 745); await page.waitForTimeout(400);
+  await page.getByLabel('Menu').first().click(); await page.waitForTimeout(800);
+  await page.getByText('Documents', { exact: true }).last().click(); await page.waitForTimeout(5000);
+  const jpg = 'ref/scan-page.jpg';
+  for (let i = 0; i < 2; i++) {
+    const fc = page.waitForEvent('filechooser', { timeout: 8000 }).catch(() => null);
+    await page.getByText('Add page', { exact: true }).click();
+    const ch = await fc; if (ch) await ch.setFiles(jpg); else console.log('no filechooser');
+    await page.waitForTimeout(800);
+  }
+  await page.getByText('Make PDF', { exact: true }).click(); await page.waitForTimeout(1500);
+  await tall('scan-ready', 1400);
+  await page.getByText('Attach to my documents', { exact: true }).click(); await page.waitForTimeout(900);
+  await page.screenshot({ path: out('scan-where') });
+  await page.getByText('Suggested', { exact: true }).first().click(); await page.waitForTimeout(1200);
+  await page.screenshot({ path: out('scan-submit') });
+  await page.getByLabel('Close').last().click().catch(() => {}); await page.waitForTimeout(800);
+  await page.getByText('Attach to a trip (BOL / POD)', { exact: true }).click(); await page.waitForTimeout(1500);
+  await page.screenshot({ path: out('scan-trips') });
+  await page.getByText('Chicago, IL → Nashville, TN', { exact: true }).click(); await page.waitForTimeout(1200);
+  await page.screenshot({ path: out('scan-trip-kind') });
 } else if (mode === 'pushtap') {
   // needs a TEMPORARY hook while it runs: in src/lib/push.ts onPushTap's web branch add `(globalThis as any).__lbPushTap = open;` — never commit it
   for (const [n, u] of [['a', '/app/carrier/#documents/w9'], ['b', '/app/carrier/#account/security'], ['c', '/app/carrier/#nosuchtab'], ['d', '/app/carrier/#trips']]) {

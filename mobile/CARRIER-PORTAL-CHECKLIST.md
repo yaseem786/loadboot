@@ -331,6 +331,13 @@ sheets. Native-only: the "Approved" card is compact and has a × (owner request)
   checked on canned data). Not checked: anything
   that needs a phone — file picker, camera, Scan to PDF share sheet, print/share of W-9 and agreement, the real
   AI pre-check and FMCSA calls. Those go on the owner's A-to-Z list.
+  **New 6 Dec 2026 (owner's ask, web AND native):** after "Make PDF" the scan waits in a "✓ PDF ready" card with
+  "Attach to my documents" (list "Where does this PDF go?": Needed now / Replace one on file / Another document — the
+  W-9 and agreement are left out; the pick opens that row's own Submit dialog with the PDF already chosen, then lands
+  on the row), "Attach to a trip (BOL / POD)" (active trips + delivered in 30 days; delivered → "Proof of delivery
+  (POD)" through `cc_pocket_upload_pod`, the rest through `cc_pocket_upload_trip_doc` — the same two doors the trip
+  card has), "Download PDF" / "Save to phone" and "Discard". Checked on canned data (`steps27.mjs`, `nat.mjs scan`:
+  both destinations, the storage paths and the RPC bodies); not yet on a phone.
   Different from the web on purpose: (1) the web's Share-Target card ("share a file to LoadBoot") is a browser
   PWA feature — not copied; (2) the status pill sits top right of each requirement, the button under the name;
   (3) the tracker's "not yet" bar is light grey (the web means `#e2e8f0` but its theme variable paints it dark);

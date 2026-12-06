@@ -44,7 +44,8 @@ One codebase (Expo, `mobile/`) builds both apps. A screen is written once; the i
    Precise-off location (check-ins could never fire). iOS background GPS: expo-location 58 starts the task with "While using"
    permission (blue pill, `allowsBackgroundLocationUpdates`) — "Always" is not asked; whether it survives a swipe-away on the
    iPhone is what the phone test must show. Left, with the owner: (a) iPhone trip walk with the app in the background,
-   (b) camera on both phones, (c) Apple push key (.p8) → EAS + staging `APNS_*` secrets, (d) Firebase: the project and
+   (b) camera on both phones (6 Dec 2026: Scan to PDF builds the PDF on the itel; the owner then asked for the PDF to go
+   straight into a document row or a trip — built on web + native the same day, see the checklist's Documents entry), (c) Apple push key (.p8) → EAS + staging `APNS_*` secrets, (d) Firebase: the project and
    `mobile/google-services.json` exist (3 Dec); still to confirm: `FCM_SERVICE_ACCOUNT` on staging + an Android build made after 3 Dec, (e) push-worker / push-send deployed on staging.
    Staging test trip: `caa7e45c-8485-4ed0-a69b-1904ddaf7718` (TRUCKING ENTERPRISE INC, planned, TEST-1).
    **6 Dec 2026:** Android push works end to end on staging: push-worker/push-send are deployed (3 Dec), the itel's `fcm:` token

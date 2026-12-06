@@ -39,6 +39,10 @@ How each native screen is checked against the web portal (used for part 1, 2 Dec
   table writes dropped). Password from the owner only, never written in a file. Screenshots go to `live/`.
 - My Profile: `STEPS=./steps16.mjs node web.mjs <prof|profn> <off|on> '#profile'` then `node nat.mjs <prof|profn> <off|on>`
   (approved carrier with canned FMCSA rows — data.transportation.gov is answered from `FMCSA_ROWS` — and each of the 7 tabs; `profn` = no DOT yet).
+- Scan to PDF → destinations: `STEPS=./steps27.mjs node web.mjs docs <off|on> '#documents'` then `node nat.mjs scan <off|on>`
+  (ready card, "Where does this PDF go?", the Submit dialog with the PDF in it, the trip list and the kind step; the web run
+  prints every storage path and upload RPC body). The native run needs `photosToPdf` stubbed for the browser (no expo-print
+  there) — put it back before committing.
 - Native-only checks (no web twin yet): `node nat.mjs tour off` (the guided tour, one screenshot per stop), `node nat.mjs radius off` (radius search), `node nat.mjs dispost off`
   (dispatcher-posted load, stops popup, broker packet), `node nat.mjs draft off` (posting-form draft recovery).
 - Safety: `STEPS=./steps19.mjs node web.mjs safe <off|on> '#safety'` then `node nat.mjs safe <off|on>` (the page, the

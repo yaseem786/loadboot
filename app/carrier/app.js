@@ -8508,10 +8508,14 @@ function tripStepper(status) {
       }
     } catch (_) {}
     // 📷 Scan to PDF — camera pages -> one PDF, fully offline, no external service.
+    // 6 Dec 2026 (owner): once built, the PDF goes straight into a document row or onto a trip (BOL / POD) through the
+    // same dialogs those places already use (uploadFor below; the trip's POD / stop-proof RPCs), or is downloaded as before.
     let scanPages = [];
+    let scanPdf = null, scanPdfPages = 0;   // the built PDF waiting for a destination
     const scanPrev = h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;margin-top:8px' });
     const scanIn = h('input', { type: 'file', accept: 'image/*', capture: 'environment', style: 'display:none' });
     const scanStatus = h('div', { class: 'cp-row-s' });
+    const scanReady = h('div');
     const renderScan = () => {
       scanPrev.innerHTML = '';
       scanPages.forEach((f, i) => {
@@ -8524,6 +8528,112 @@ function tripStepper(status) {
       scanStatus.textContent = scanPages.length ? (scanPages.length + ' page(s) ready') : '';
     };
     scanIn.onchange = () => { if (scanIn.files && scanIn.files[0]) { scanPages.push(scanIn.files[0]); scanIn.value = ''; renderScan(); } };
+    const scanDone = (txt) => { scanPdf = null; scanPdfPages = 0; scanReady.innerHTML = ''; scanStatus.textContent = txt || ''; };
+    const scanDay = (x) => x ? new Date(x).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '';
+    const scanSec = (t) => h('div', { class: 'cp-row-s', style: 'font-weight:800;text-transform:uppercase;letter-spacing:.05em;font-size:11px;margin:14px 0 4px' }, t);
+    const scanPick = (title, sub, chip, onClick) => h('div', { class: 'cp-row', role: 'button', tabindex: '0', style: 'cursor:pointer;gap:10px;align-items:center', onClick, onKeydown: (e) => { if (e.key === 'Enter') onClick(); } }, [
+      h('div', { style: 'flex:1;min-width:0' }, [h('div', { class: 'cp-row-t' }, title), sub ? h('div', { class: 'cp-row-s' }, sub) : null].filter(Boolean)),
+      chip ? h('span', { class: 'cp-pill', style: 'background:' + chip[1] + ';color:' + chip[2] + ';font-weight:800' }, chip[0]) : null,
+      h('span', { style: 'font-weight:800;opacity:.5' }, '›'),
+    ].filter(Boolean));
+    // "Attach to my documents" — every requirement row that takes an upload (the W-9 and the agreement are signed in
+    // the app, so they are not here); the pick opens that row's own "Submit — …" dialog with the PDF already in it.
+    const scanToDocs = () => {
+      const f = scanPdf; if (!f) return;
+      const signedHere = (r) => r.doc_type === 'dispatch_agreement' || /dispatch service agreement/i.test(r.name || '') || r.doc_type === 'w9' || r.requirement_key === 'w9' || /\bw-?9\b/i.test(r.name || '');
+      const st = (r) => {
+        const d = latestDoc(r.doc_type || reqDocType(r.name));
+        const si = r.status === 'valid' ? 3 : r.status === 'rejected' ? 2 : (r.status === 'pending' || d) ? 2 : 0;
+        const rej = r.status === 'rejected' || !!(d && d.status === 'rejected');
+        return { valid: r.status === 'valid', inReview: si >= 2 && !rej && r.status !== 'valid', rej };
+      };
+      const rows = reqs.filter((r) => !signedHere(r));
+      const need = rows.filter((r) => { const s = st(r); return !s.valid && !s.inReview; }).sort((x, y) => (y.mandatory ? 1 : 0) - (x.mandatory ? 1 : 0));
+      const onFile = rows.filter((r) => st(r).valid);
+      const locked = rows.filter((r) => st(r).inReview);
+      let close9 = () => {};
+      const go = (fn) => () => { close9(); fn(); };
+      close9 = openModal('Where does this PDF go?', [
+        h('p', { class: 'cp-row-s', style: 'margin-bottom:4px' }, 'Pick the document this scan is. The next screen shows the PDF before anything is sent.'),
+        need.length ? scanSec('Needed now') : null,
+        ...need.map((r, i) => scanPick(r.name, (r.mandatory ? 'Required' : 'Optional') + ' · ' + (st(r).rej ? 'rejected — send a new one' : (r.status || 'missing')),
+          i === 0 ? ['Suggested', 'rgba(8,131,247,.14)', 'var(--lbc-x-link,#0883F7)'] : null, go(() => uploadFor(r, f)))),
+        onFile.length ? scanSec('Replace one on file') : null,
+        ...onFile.map((r) => scanPick(r.name, 'On file — this replaces it', ['Approved ✓', 'rgba(34,197,94,.14)', 'var(--lbc-x-ok,#16a34a)'], go(() => changeDoc(r, f)))),
+        locked.length ? h('div', { class: 'cp-row-s', style: 'margin-top:10px' }, 'In review, locked until a decision: ' + locked.map((r) => r.name).join(', ') + '.') : null,
+        scanSec('Something else'),
+        scanPick('Another document', 'NOA, cargo insurance, rate confirmation… — you pick the type', null, go(() => uploadFor({ name: 'Another document', doc_type: 'other' }, f))),
+      ].filter(Boolean));
+    };
+    // "Attach to a trip (BOL / POD)" — the trip's own two doors: "Proof of delivery" (cc_pocket_upload_pod, delivered /
+    // invoiced only; dispatch reviews it) and "Attach proof" (cc_pocket_upload_trip_doc: signed BOL / POD, lumper receipt…).
+    const TRIP_KINDS = [['bol_signed', '📝 Facility-SIGNED BOL (in/out times)'], ['pod_signed', '📝 Facility-SIGNED POD'], ['lumper_receipt', '🧾 Lumper receipt'], ['gate_ticket', '🎫 Gate ticket'], ['stop_photo', '📷 Dock / stop photo']];
+    const scanToTrip = async () => {
+      const f = scanPdf; if (!f) return;
+      const body9 = h('div', null, h('div', { class: 'cp-muted' }, 'Loading your trips…'));
+      const close9 = openModal('Attach to a trip (BOL / POD)', [body9]);
+      let all9 = [];
+      try { all9 = (await pocketTrips(50)) || []; } catch (e9) { mount(body9, h('div', { class: 'cp-err' }, (e9 && e9.message) || 'Could not load your trips.')); return; }
+      const since9 = Date.now() - 30 * 86400000;
+      const act = (t) => ['planned', 'dispatched', 'in_transit'].includes(t.status);
+      const done = (t) => ['delivered', 'invoiced'].includes(t.status) && (!t.delivered_at || new Date(t.delivered_at).getTime() >= since9);
+      const list9 = all9.filter((t) => act(t) || done(t)).sort((x, y) => (act(y) ? 1 : 0) - (act(x) ? 1 : 0));
+      const route = (t) => (t.origin || '—') + ' → ' + (t.destination || '—');
+      const when = (t) => act(t) ? ({ planned: 'Planned', dispatched: 'Dispatched', in_transit: 'In transit' }[t.status] + (t.scheduled_pickup ? ' · pickup ' + scanDay(t.scheduled_pickup) : '')) : ('Delivered' + (t.delivered_at ? ' ' + scanDay(t.delivered_at) : ''));
+      const showList = () => mount(body9, list9.length ? h('div', null, [
+        h('p', { class: 'cp-row-s', style: 'margin-bottom:4px' }, 'Which load is this paper for?'),
+        ...list9.map((t) => scanPick(route(t), when(t), null, () => pickTrip(t))),
+      ]) : h('div', { class: 'cp-muted' }, 'No active or recently delivered trips. A trip shows here from booking until 30 days after delivery.'));
+      const pickTrip = async (t) => {
+        mount(body9, h('div', { class: 'cp-muted' }, 'Loading…'));
+        let podDone = false;
+        if (done(t)) { try { podDone = ((await pocketTripPods(t.id)) || []).some((x) => x.status === 'approved'); } catch (_) {} }
+        const kinds = (done(t) && !podDone ? [['pod', '✅ Proof of delivery (POD) — dispatch reviews it']] : []).concat(TRIP_KINDS);
+        let kind = kinds[0][0];
+        const msg9 = h('div', { class: 'cp-row-s' });
+        const opts9 = h('div', { style: 'display:flex;flex-direction:column;gap:6px;margin:6px 0 10px' }, kinds.map(([v, l]) => h('label', { style: 'display:flex;gap:8px;align-items:center;cursor:pointer;font-size:.9rem' }, [
+          h('input', { type: 'radio', name: 'lbScanKind', value: v, checked: v === kind ? 'checked' : null, onChange: () => { kind = v; } }), h('span', null, l)])));
+        const btn = h('button', { class: 'cp-btn', style: 'width:100%', onClick: async () => {
+          btn.disabled = true; btn.textContent = 'Attaching…'; msg9.className = 'cp-row-s'; msg9.textContent = '';
+          try {
+            if (kind === 'pod') {
+              const m = await uploadPodDocument(f, t.id);
+              await pocketUploadPod({ trip: t.id, path: m.path, fileName: m.fileName, contentType: m.contentType, size: m.size });
+            } else {
+              const m = await uploadTripDoc(f, t.id, kind);
+              await pocketUploadTripDoc({ trip: t.id, kind, path: m.path, fileName: m.fileName, contentType: m.contentType, size: m.size });
+            }
+            close9();
+            scanDone('✓ Attached to the trip ' + route(t) + '.');
+            lbToast(kind === 'pod' ? 'Dispatch will review it — the status shows on the trip under Proof of delivery.' : 'Saved on the trip — it goes into any claim’s evidence automatically.', 'success', 'Attached to the trip ✓');
+          } catch (e) { msg9.className = 'cp-err'; msg9.textContent = (e && e.message) || 'Upload failed.'; btn.disabled = false; btn.textContent = 'Attach to this trip'; }
+        } }, 'Attach to this trip');
+        mount(body9, h('div', null, [
+          h('button', { class: 'cp-btn cp-btn-sm ghost', onClick: showList }, '‹ All trips'),
+          h('div', { class: 'cp-row-t', style: 'margin-top:10px' }, route(t)),
+          h('div', { class: 'cp-row-s' }, when(t)),
+          podDone ? h('div', { class: 'cp-row-s', style: 'color:var(--lb-green);margin-top:6px' }, 'An approved POD is already on file for this trip.') : null,
+          h('div', { class: 'cp-row-s', style: 'font-weight:800;margin-top:10px' }, 'What is this paper?'),
+          opts9, msg9, btn,
+        ].filter(Boolean)));
+      };
+      showList();
+    };
+    const renderReady = () => {
+      if (!scanPdf) { scanReady.innerHTML = ''; return; }
+      mount(scanReady, h('div', { style: 'margin-top:10px;border:1px solid rgba(34,197,94,.35);background:rgba(34,197,94,.07);border-radius:12px;padding:10px 12px' }, [
+        h('div', { class: 'cp-row-t' }, '✓ PDF ready'),
+        h('div', { class: 'cp-row-s' }, scanPdfPages + ' page' + (scanPdfPages > 1 ? 's' : '') + ' · ' + scanPdf.name + ' · ' + Math.max(1, Math.round(scanPdf.size / 1024)) + ' KB'),
+        h('div', { style: 'display:flex;flex-direction:column;gap:8px;margin-top:10px' }, [
+          h('button', { class: 'cp-btn', 'data-lb': 'scan-to-docs', onClick: scanToDocs }, 'Attach to my documents'),
+          h('button', { class: 'cp-btn', 'data-lb': 'scan-to-trip', onClick: scanToTrip }, 'Attach to a trip (BOL / POD)'),
+          h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, [
+            h('button', { class: 'cp-btn cp-btn-sm ghost', onClick: () => { downloadBlob(scanPdf, scanPdf.name); scanStatus.textContent = '✓ PDF saved to your downloads.'; } }, 'Download PDF'),
+            h('button', { class: 'cp-btn cp-btn-sm ghost', onClick: () => scanDone('') }, 'Discard'),
+          ]),
+        ]),
+      ]));
+    };
     const scanCard = h('div', { class: 'cp-card', style: 'margin-bottom:12px' }, [
       h('div', { class: 'cp-row-t' }, '📷 Scan to PDF'),
       h('div', { class: 'cp-row-s' }, 'Photograph BOL / receipts / permits page by page — get one clean PDF to upload anywhere. Works offline.'),
@@ -8531,17 +8641,18 @@ function tripStepper(status) {
         h('button', { class: 'cp-btn cp-btn-sm', onClick: () => scanIn.click() }, '+ Add page (camera)'),
         h('button', { class: 'cp-btn cp-btn-sm ghost', onClick: async (ev) => {
           if (!scanPages.length) { alert('Add at least one page first.'); return; }
-          ev.currentTarget.disabled = true; ev.currentTarget.textContent = 'Building…';
+          const b9 = ev.currentTarget; b9.disabled = true; b9.textContent = 'Building…';
           try {
             const blob = await imagesToPdf(scanPages);
-            downloadBlob(blob, 'loadboot-scan-' + new Date().toISOString().slice(0, 10) + '.pdf');
-            scanPages = []; renderScan(); scanStatus.textContent = '✓ PDF saved to your downloads — upload it below or in your trip.';
+            scanPdf = new File([blob], 'loadboot-scan-' + new Date().toISOString().slice(0, 10) + '.pdf', { type: 'application/pdf' });
+            scanPdfPages = scanPages.length;
+            scanPages = []; renderScan(); renderReady();
           } catch (e) { alert((e && e.message) || 'Could not build PDF.'); }
-          ev.currentTarget.disabled = false; ev.currentTarget.textContent = 'Make PDF';
+          b9.disabled = false; b9.textContent = 'Make PDF';
         } }, 'Make PDF'),
         scanIn,
       ]),
-      scanPrev, scanStatus,
+      scanPrev, scanStatus, scanReady,
     ]);
     // upload form
     const typeSel = h('select', { class: 'cp-in' }, DOC_TYPES.map(([v, l]) => h('option', { value: v }, l)));
@@ -8627,16 +8738,18 @@ function tripStepper(status) {
       if (n.includes('agreement')) return 'agreement';
       return 'other';
     };
-    const uploadFor = (r) => {
+    const uploadFor = (r, preset) => {
       // Two-phase submit (owner spec): choose file → SEE it on the spot → 'Submit for review'.
       // While it is in review the requirement is LOCKED (no replace) until a decision comes back.
+      // `preset` = the PDF from Scan to PDF: it is shown as the chosen file; picking another file replaces it.
+      let preset2 = preset || null;
       const t = r.doc_type || reqDocType(r.name);
       const typeSel2 = h('select', { class: 'cp-in' }, DOC_TYPES.map(([v, l]) => h('option', { value: v, selected: v === t ? 'selected' : null }, l)));
       const fileIn2 = h('input', { class: 'cp-in', type: 'file', accept: '.pdf,.jpg,.jpeg,.png,.webp,.heic,.doc,.docx' });
       const prev2 = h('div', { style: 'margin:8px 0;display:none' });
       const msg2 = h('div', { class: 'cp-err' });
       const upBtn = h('button', { class: 'cp-btn', style: 'margin-top:10px', disabled: true, onClick: async (ev) => {
-        const file = fileIn2.files && fileIn2.files[0];
+        const file = (fileIn2.files && fileIn2.files[0]) || preset2;
         msg2.textContent = ''; msg2.className = 'cp-err';
         if (!file) { msg2.textContent = 'Choose a file first.'; return; }
         ev.currentTarget.disabled = true; ev.currentTarget.textContent = 'Submitting…';
@@ -8652,12 +8765,19 @@ function tripStepper(status) {
           const meta = await uploadDocument(file, typeSel2.value);
           await carrierUploadDocument({ type: typeSel2.value, fileName: meta.fileName, filePath: meta.path, aiVerdict: pv9 });
           msg2.className = 'cp-err ok'; msg2.textContent = '✓ Submitted — status is now IN REVIEW. You cannot change it until the review decision.';
-          setTimeout(() => { close2(); loadDocuments(); }, 900);
+          setTimeout(() => {
+            close2();
+            // from Scan to PDF: land on the row it went to (the same ring a #documents/<type> link draws)
+            const spec9 = preset && LB_DEEP.documents[String(typeSel2.value).toLowerCase()];
+            if (spec9 && spec9.slice(-1) !== '!') window.__lbDeepEnt = { tab: 'documents', id: typeSel2.value };
+            loadDocuments();
+            if (spec9) lbRunDeepLink('documents');
+          }, 900);
         } catch (e) { ev.currentTarget.disabled = false; ev.currentTarget.textContent = 'Submit for review'; msg2.className = 'cp-err'; msg2.textContent = (e && e.message) || 'Upload failed.'; }
       } }, 'Submit for review');
-      fileIn2.onchange = () => {
+      const showPrev2 = (f) => {
         prev2.innerHTML = ''; upBtn.disabled = true;
-        const f = fileIn2.files && fileIn2.files[0]; if (!f) { prev2.style.display = 'none'; return; }
+        if (!f) { prev2.style.display = 'none'; return; }
         prev2.style.display = 'block';
         const kb = Math.max(1, Math.round(f.size / 1024));
         if (/^image\//.test(f.type)) {
@@ -8671,6 +8791,7 @@ function tripStepper(status) {
         prev2.appendChild(h('div', { class: 'cp-row-s', style: 'margin-top:6px' }, 'Check the preview — this exact file goes to review.'));
         upBtn.disabled = false;
       };
+      fileIn2.onchange = () => { preset2 = null; showPrev2(fileIn2.files && fileIn2.files[0]); };
       const guideHost2 = h('div');
       const renderGuide2 = () => { guideHost2.innerHTML = ''; const g9 = lbDocGuideCard(typeSel2.value); if (g9) guideHost2.appendChild(g9); };
       typeSel2.onchange = renderGuide2; renderGuide2();
@@ -8678,6 +8799,7 @@ function tripStepper(status) {
         h('p', { class: 'cp-row-s', style: 'margin-bottom:8px' }, 'PDF or photo, up to 25 MB. Choose the file, check the preview, then submit. While in review it is locked — you can change it again only after a decision.'),
         typeSel2, guideHost2, fileIn2, prev2, msg2, upBtn,
       ]);
+      if (preset2) showPrev2(preset2);
     };
     const verifyAuthority = (r) => {
       const mcIn = h('input', { class: 'cp-in', placeholder: 'MC number \u2014 6, 7 or 8 digits' });
@@ -8737,13 +8859,14 @@ function tripStepper(status) {
         mcIn, dotIn, vbtn, msg, res, upl,
       ]);
     };
-    const changeDoc = (r) => {
+    const changeDoc = (r, preset) => {
       const critical = r.mandatory && /authorit|insur|coi|mc\/dot|mcs-?150/i.test(r.name || '');
       const impact = critical
         ? 'This is a REQUIRED document. Changing it sends your account back to PENDING and pauses booking until the Command Center re-approves the new file.'
         : (r.mandatory ? 'This document will go back to In review. Keep it current to avoid a booking pause.' : 'This optional document will go back to In review \u2014 your booking stays open.');
       if (!confirm('Change \u201C' + r.name + '\u201D?\n\n' + impact + '\n\nContinue?')) return;
-      if ((r.doc_type === 'authority') || /authorit|mc\/dot/i.test(r.name || '')) verifyAuthority(r); else uploadFor(r);
+      if (preset) uploadFor(r, preset);                  // a scanned PDF goes to the upload dialog, even for the authority
+      else if ((r.doc_type === 'authority') || /authorit|mc\/dot/i.test(r.name || '')) verifyAuthority(r); else uploadFor(r);
     };
     const reqRow = (r) => {
       const k = reqTone(r); const tone = toneOf(k.t);

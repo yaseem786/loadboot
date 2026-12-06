@@ -1,6 +1,7 @@
 // Documents — a native copy of loadDocuments() in app/carrier/app.js (:8457–8827):
 //   • the factoring NOA reminder (factoring on, no NOA letter on file)
-//   • "Scan to PDF" — camera pages → one PDF (the phone's share page stands in for the browser download)
+//   • "Scan to PDF" — camera pages → one PDF (the phone's share page stands in for the browser download); the PDF can go
+//     straight into a requirement row or onto a trip (BOL / POD) — added 6 Dec 2026 on both web and native (owner's ask)
 //   • "What LoadBoot needs from you" — every compliance requirement (cc_pocket_compliance), most urgent first, with the
 //     Uploaded → In review → Approved/Rejected tracker, the rejection reason, and its action: Upload / Resubmit /
 //     Change (asks first) / Sign + Download (Dispatch Service Agreement) / Start your W-9 + Download / FMCSA verify
@@ -24,20 +25,22 @@ import { Muted } from '@/components/cpk';
 import { useDocGates } from '@/components/doc-gates';
 import { toast } from '@/components/toast';
 import { rpc, useCarrier } from '@/lib/carrier';
-import { DeepScroll, DeepTarget, docDeep } from '@/lib/deep';
+import { DeepScroll, DeepTarget, docDeep, openDeepLink } from '@/lib/deep';
 import { hydrate, keepLocal, peekLocal } from '@/lib/rcache';
 import { FadeIn, Skel, SkelCard } from '@/components/skeleton';
 import {
   confirmAsk, DOC_CHOICES, DOC_GUIDE, DOC_TRUST_ALWAYS, docFmt, docLabel, docTrust, extOf, fdate, fmcsaScreen, fmcsaVerify, kb, listDocuments, optionalHelp, pickDoc,
   PRIVACY_DOCS_URL, reqDocType, reqTone, saveDocument, snapDoc, TONE_ORDER, uploadDocument, type Doc, type Picked, type Req,
 } from '@/lib/documents';
-import { photosToPdf } from '@/lib/my-loads';
+import { photosToPdf, uploadPodFile, uploadTripDocFile } from '@/lib/my-loads';
 import { AgreementSheet, printExecutedAgreement } from '@/screens/documents/agreement';
 import { printExecutedW9, W9Wizard } from '@/screens/documents/w9';
 import { tones, useCp, w } from '@/theme/cp';
 
 type Data = { reqs: Req[]; att: number; ok: boolean; docs: Doc[]; pp: Record<string, any> | null; carrier: string };
-type Open = { k: 'upload'; r: Req } | { k: 'fmcsa'; r: Req } | { k: 'w9' } | { k: 'agreement' } | null;
+type Open = { k: 'upload'; r: Req; file?: Picked } | { k: 'fmcsa'; r: Req } | { k: 'w9' } | { k: 'agreement' } | null;
+/** the PDF Scan to PDF built, waiting for a destination */
+type Scan = { f: Picked; n: number };
 
 const errOf = (e: unknown, fb: string) => String((e && (e as Error).message) || fb);
 
@@ -262,10 +265,10 @@ function ReqRow({ r, doc, onUpload, onChange, onSign, onAgrDl, onW9, onW9Dl }: {
 
 // ---------------------------------------------------------------- uploadFor — "Submit — <requirement>"
 
-function UploadSheet({ r, carrier, onClose, onDone }: { r: Req; carrier: string; onClose: () => void; onDone: () => void }) {
+function UploadSheet({ r, carrier, preset, onClose, onDone }: { r: Req; carrier: string; /** the PDF from Scan to PDF, already chosen */ preset?: Picked; onClose: () => void; onDone: (slot: string) => void }) {
   const gates = useDocGates(carrier || null);
   const [t, setT] = useState(r.doc_type || reqDocType(r.name));
-  const [file, setFile] = useState<Picked | null>(null);
+  const [file, setFile] = useState<Picked | null>(preset ?? null);
   const [busy, setBusy] = useState('');
   const [msg, setMsg] = useState<{ t: string; ok?: boolean }>({ t: '' });
   const submit = async () => {
@@ -285,7 +288,7 @@ function UploadSheet({ r, carrier, onClose, onDone }: { r: Req; carrier: string;
       setMsg({ t: '✓ Submitted — status is now IN REVIEW. You cannot change it until the review decision.', ok: true });
       setTimeout(() => {
         onClose();
-        onDone();
+        onDone(g.slot);
       }, 900);
     } catch (e) {
       setBusy('');
@@ -395,6 +398,7 @@ export default function Documents() {
   const [round, setRound] = useState(0);
   const [pulling, setPulling] = useState(false);
   const [open, setOpen] = useState<Open>(null);
+  const [scan, setScan] = useState<Scan | null>(null);
   const reload = useCallback(() => setRound((n) => n + 1), []);
 
   useEffect(() => {
@@ -449,7 +453,7 @@ export default function Documents() {
   const needAttention = data.att;
   const sorted = data.reqs.slice().sort((a, b) => TONE_ORDER[reqTone(a).t] - TONE_ORDER[reqTone(b).t]);
   const agrCarrier = data.carrier;
-  const changeDoc = async (r: Req) => {
+  const changeDoc = async (r: Req, file?: Picked) => {
     const critical = r.mandatory && /authorit|insur|coi|mc\/dot|mcs-?150/i.test(r.name || '');
     const impact = critical
       ? 'This is a REQUIRED document. Changing it sends your account back to PENDING and pauses booking until the Command Center re-approves the new file.'
@@ -457,6 +461,8 @@ export default function Documents() {
         ? 'This document will go back to In review. Keep it current to avoid a booking pause.'
         : 'This optional document will go back to In review — your booking stays open.';
     if (!(await confirmAsk('Change “' + r.name + '”?\n\n' + impact + '\n\nContinue?'))) return;
+    // a scanned PDF goes to the upload sheet, even for the authority (the web does the same)
+    if (file) return setOpen({ k: 'upload', r, file });
     setOpen(r.doc_type === 'authority' || /authorit|mc\/dot/i.test(r.name || '') ? { k: 'fmcsa', r } : { k: 'upload', r });
   };
   const agrDl = async (r: Req) => {
@@ -489,7 +495,14 @@ export default function Documents() {
         </View>
       ) : null}
 
-      <ScanCard />
+      <ScanCard
+        scan={scan}
+        setScan={setScan}
+        reqs={data.reqs}
+        latest={latest}
+        onDoc={(r, f) => setOpen({ k: 'upload', r, file: f })}
+        onReplace={(r, f) => changeDoc(r, f)}
+      />
 
       <DeepTarget tab="documents" ids={['checklist']}>
       <CpCard tour="docs-list">
@@ -532,7 +545,21 @@ export default function Documents() {
       <MyUploads key={'u' + round} />
       </FadeIn>
 
-      {open && open.k === 'upload' ? <UploadSheet r={open.r} carrier={ov.carrier || data.carrier} onClose={() => setOpen(null)} onDone={reload} /> : null}
+      {open && open.k === 'upload' ? (
+        <UploadSheet
+          r={open.r}
+          carrier={ov.carrier || data.carrier}
+          preset={open.file}
+          onClose={() => setOpen(null)}
+          onDone={(slot) => {
+            reload();
+            if (!open.file) return;
+            // from Scan to PDF: the scan is used up; land on the row it went to (never on a Sign / Start button)
+            setScan(null);
+            if (!['w9', 'agreement', 'dispatch_agreement'].includes(slot)) openDeepLink('documents', slot);
+          }}
+        />
+      ) : null}
       {open && open.k === 'fmcsa' ? <FmcsaSheet onClose={() => setOpen(null)} onUpload={() => setOpen({ k: 'upload', r: open.r })} /> : null}
       {open && open.k === 'w9' ? <W9Wizard carrier={agrCarrier} onClose={() => setOpen(null)} onDone={reload} /> : null}
       {open && open.k === 'agreement' ? <AgreementSheet onClose={() => setOpen(null)} onSigned={reload} /> : null}
@@ -542,11 +569,158 @@ export default function Documents() {
 
 // ---------------------------------------------------------------- Scan to PDF
 
-function ScanCard() {
+/** which rows a scanned PDF can go into: everything that takes an upload (the W-9 and the agreement are signed in the app) */
+function scanRows(reqs: Req[], latest: (t: string) => Doc | null) {
+  const signedHere = (r: Req) => r.doc_type === 'dispatch_agreement' || /dispatch service agreement/i.test(r.name || '') || r.doc_type === 'w9' || r.requirement_key === 'w9' || /\bw-?9\b/i.test(r.name || '');
+  const st = (r: Req) => {
+    const d = latest(r.doc_type || reqDocType(r.name));
+    const si = r.status === 'valid' ? 3 : r.status === 'rejected' ? 2 : r.status === 'pending' || d ? 2 : 0;
+    const rej = r.status === 'rejected' || !!(d && d.status === 'rejected');
+    return { valid: r.status === 'valid', inReview: si >= 2 && !rej && r.status !== 'valid', rej };
+  };
+  const rows = reqs.filter((r) => !signedHere(r));
+  return {
+    st,
+    need: rows.filter((r) => !st(r).valid && !st(r).inReview).sort((x, y) => (y.mandatory ? 1 : 0) - (x.mandatory ? 1 : 0)),
+    onFile: rows.filter((r) => st(r).valid),
+    locked: rows.filter((r) => st(r).inReview),
+  };
+}
+
+function SecT({ children }: { children: string }) {
+  const { x } = useCp();
+  return <Text style={{ fontFamily: w[800], fontSize: 11, lineHeight: 16, letterSpacing: 0.55, textTransform: 'uppercase', color: x('ink3', '#64748b'), marginTop: 14, marginBottom: 2 }}>{children}</Text>;
+}
+
+/** one choice in the "Where does this PDF go?" / trip lists */
+function PickRow({ title, sub, chip, onPress }: { title: string; sub?: string; chip?: [string, string, string] | null; onPress: () => void }) {
+  const { p, dark } = useCp();
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 11, borderBottomWidth: 1, borderBottomColor: dark ? 'rgba(255,255,255,0.07)' : '#f1f5f9', opacity: pressed ? 0.6 : 1 })}>
+      <View style={{ flex: 1 }}>
+        <RowT>{title}</RowT>
+        {sub ? <RowS>{sub}</RowS> : null}
+      </View>
+      {chip ? (
+        <View style={{ borderRadius: 99, paddingVertical: 3, paddingHorizontal: 9, backgroundColor: chip[1] }}>
+          <Text style={{ fontFamily: w[800], fontSize: 11, lineHeight: 16, color: chip[2] }}>{chip[0]}</Text>
+        </View>
+      ) : null}
+      <Text style={{ fontFamily: w[800], fontSize: 18, color: p.ink, opacity: 0.45 }}>›</Text>
+    </Pressable>
+  );
+}
+
+const TRIP_KINDS: [string, string][] = [
+  ['bol_signed', 'Facility-SIGNED BOL (in/out times)'],
+  ['pod_signed', 'Facility-SIGNED POD'],
+  ['lumper_receipt', 'Lumper receipt'],
+  ['gate_ticket', 'Gate ticket'],
+  ['stop_photo', 'Dock / stop photo'],
+];
+const isAct = (t: Record<string, any>) => ['planned', 'dispatched', 'in_transit'].includes(t.status);
+const dayOf = (x?: string | null) => (x ? new Date(x).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '');
+const routeOf = (t: Record<string, any>) => (t.origin || '—') + ' → ' + (t.destination || '—');
+const whenOf = (t: Record<string, any>) =>
+  isAct(t)
+    ? ({ planned: 'Planned', dispatched: 'Dispatched', in_transit: 'In transit' } as Record<string, string>)[t.status] + (t.scheduled_pickup ? ' · pickup ' + dayOf(t.scheduled_pickup) : '')
+    : 'Delivered' + (t.delivered_at ? ' ' + dayOf(t.delivered_at) : '');
+
+/**
+ * "Attach to a trip (BOL / POD)" — the trip's own two doors (app/carrier/app.js): "Proof of delivery" (cc_pocket_upload_pod,
+ * delivered / invoiced only; dispatch reviews it) and "Attach proof" (cc_pocket_upload_trip_doc: signed BOL / POD, lumper
+ * receipt…). Trips: active, and delivered in the last 30 days.
+ */
+function TripSheet({ f, onClose, onDone }: { f: Picked; onClose: () => void; onDone: (msg: string) => void }) {
+  const [trips, setTrips] = useState<Record<string, any>[] | null>(null);
+  const [err, setErr] = useState('');
+  const [t, setT] = useState<Record<string, any> | null>(null);
+  const [podDone, setPodDone] = useState(false);
+  const [kind, setKind] = useState('bol_signed');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  useEffect(() => {
+    rpc<Record<string, any>[]>('cc_pocket_trips', { p_limit: 50 }).then(
+      (all) => {
+        const since = Date.now() - 30 * 86400000;
+        const done = (x: Record<string, any>) => ['delivered', 'invoiced'].includes(x.status) && (!x.delivered_at || new Date(x.delivered_at).getTime() >= since);
+        setTrips((all || []).filter((x) => isAct(x) || done(x)).sort((a, b) => (isAct(b) ? 1 : 0) - (isAct(a) ? 1 : 0)));
+      },
+      (e) => setErr(errOf(e, 'Could not load your trips.')),
+    );
+  }, []);
+  const pick = async (x: Record<string, any>) => {
+    setMsg('');
+    let approved = false;
+    if (!isAct(x)) {
+      try {
+        approved = ((await rpc<any[]>('cc_pocket_trip_pods', { p_trip: x.id })) || []).some((d) => d.status === 'approved');
+      } catch {}
+    }
+    setPodDone(approved);
+    setKind(!isAct(x) && !approved ? 'pod' : 'bol_signed');
+    setT(x);
+  };
+  const kinds: [string, string][] = (t && !isAct(t) && !podDone ? ([['pod', 'Proof of delivery (POD)']] as [string, string][]) : []).concat(TRIP_KINDS);
+  const attach = async () => {
+    if (!t) return;
+    setBusy(true);
+    setMsg('');
+    try {
+      if (kind === 'pod') {
+        const m = await uploadPodFile(f, t.id);
+        await rpc('cc_pocket_upload_pod', { p_trip: t.id, p_path: m.path, p_file_name: m.fileName ?? 'POD', p_content_type: m.contentType ?? null, p_size: m.size ?? null });
+      } else {
+        const m = await uploadTripDocFile(f, t.id, kind);
+        await rpc('cc_pocket_upload_trip_doc', { p_trip: t.id, p_kind: kind, p_path: m.path, p_file_name: m.fileName ?? 'proof', p_content_type: m.contentType ?? null, p_size: m.size ?? null });
+      }
+      toast(kind === 'pod' ? 'Dispatch will review it — the status shows on the trip under Proof of delivery.' : 'Saved on the trip — it goes into any claim’s evidence automatically.', 'success', 'Attached to the trip ✓');
+      onDone('✓ Attached to the trip ' + routeOf(t) + '.');
+    } catch (e) {
+      setMsg(errOf(e, 'Upload failed.'));
+      setBusy(false);
+    }
+  };
+  return (
+    <Sheet title="Attach to a trip (BOL / POD)" onClose={onClose}>
+      {!t ? (
+        err ? (
+          <Msg text={err} />
+        ) : !trips ? (
+          <Muted>Loading your trips…</Muted>
+        ) : !trips.length ? (
+          <Muted>No active or recently delivered trips. A trip shows here from booking until 30 days after delivery.</Muted>
+        ) : (
+          <View>
+            <RowS style={{ marginTop: 0, marginBottom: 4 }}>Which load is this paper for?</RowS>
+            {trips.map((x) => (
+              <PickRow key={x.id} title={routeOf(x)} sub={whenOf(x)} onPress={() => pick(x)} />
+            ))}
+          </View>
+        )
+      ) : (
+        <View style={{ gap: 6 }}>
+          <CpBtn size="sm" ghost title="‹ All trips" onPress={() => setT(null)} disabled={busy} fit style={{ alignSelf: 'flex-start' }} />
+          <RowT style={{ marginTop: 6 }}>{routeOf(t)}</RowT>
+          <RowS>{whenOf(t)}</RowS>
+          {podDone ? <Msg text="An approved POD is already on file for this trip." ok /> : null}
+          <RowS style={{ fontFamily: w[800], marginTop: 6 }}>What is this paper?</RowS>
+          <Select title="What is this paper?" value={kind} options={kinds} onChange={setKind} />
+          {kind === 'pod' ? <RowS style={{ marginTop: 0 }}>Dispatch reviews it — the status shows on the trip under Proof of delivery.</RowS> : null}
+          <Msg text={msg} />
+          <CpBtn title={busy ? 'Attaching…' : 'Attach to this trip'} icon={busy ? undefined : 'upload'} busy={busy} disabled={busy} onPress={attach} style={{ alignSelf: 'stretch' }} />
+        </View>
+      )}
+    </Sheet>
+  );
+}
+
+function ScanCard({ scan, setScan, reqs, latest, onDoc, onReplace }: { scan: Scan | null; setScan: (s: Scan | null) => void; reqs: Req[]; latest: (t: string) => Doc | null; onDoc: (r: Req, f: Picked) => void; onReplace: (r: Req, f: Picked) => void }) {
   const { p } = useCp();
   const [pages, setPages] = useState<Picked[]>([]);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState('');
+  const [where, setWhere] = useState<'docs' | 'trip' | null>(null);
   const add = async () => {
     try {
       const f = await snapDoc();
@@ -564,13 +738,26 @@ function ScanCard() {
     try {
       const pdf = await photosToPdf(pages);
       const name = 'loadboot-scan-' + new Date().toISOString().slice(0, 10) + '.pdf';
-      if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(pdf.uri, { mimeType: 'application/pdf', dialogTitle: name, UTI: 'com.adobe.pdf' });
+      setScan({ f: { ...pdf, name }, n: pages.length });
       setPages([]);
-      setStatus('✓ PDF ready — save it from the share page, then upload it below or in your trip.');
+      setStatus('');
     } catch (e) {
       toast(errOf(e, 'Could not build PDF.'), 'urgent');
     }
     setBusy(false);
+  };
+  const save = async () => {
+    if (!scan) return;
+    try {
+      if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(scan.f.uri, { mimeType: 'application/pdf', dialogTitle: scan.f.name, UTI: 'com.adobe.pdf' });
+    } catch (e) {
+      toast(errOf(e, 'Could not open the share page.'), 'urgent');
+    }
+  };
+  const rows = scanRows(reqs, latest);
+  const go = (fn: () => void) => () => {
+    setWhere(null);
+    fn();
   };
   return (
     <CpCard>
@@ -596,6 +783,53 @@ function ScanCard() {
         </View>
       ) : null}
       {pages.length || status ? <RowS style={{ marginTop: 6 }}>{pages.length ? pages.length + ' page(s) ready' : status}</RowS> : null}
+      {scan ? (
+        <View style={{ marginTop: 10, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(34,197,94,0.35)', backgroundColor: 'rgba(34,197,94,0.07)', padding: 12, gap: 8 }}>
+          <View>
+            <RowT>✓ PDF ready</RowT>
+            <RowS>{scan.n + ' page' + (scan.n > 1 ? 's' : '') + ' · ' + scan.f.name + ' · ' + Math.max(1, Math.round(scan.f.size / 1024)) + ' KB'}</RowS>
+          </View>
+          <CpBtn icon="file" title="Attach to my documents" onPress={() => setWhere('docs')} style={{ alignSelf: 'stretch' }} />
+          <CpBtn icon="truck" title="Attach to a trip (BOL / POD)" onPress={() => setWhere('trip')} style={{ alignSelf: 'stretch' }} />
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <CpBtn size="sm" ghost icon="download" title="Save to phone" onPress={save} style={{ flex: 1 }} />
+            <CpBtn size="sm" ghost title="Discard" onPress={() => setScan(null)} fit />
+          </View>
+        </View>
+      ) : null}
+      {scan && where === 'docs' ? (
+        <Sheet title="Where does this PDF go?" onClose={() => setWhere(null)}>
+          <RowS style={{ marginTop: 0 }}>Pick the document this scan is. The next screen shows the PDF before anything is sent.</RowS>
+          {rows.need.length ? <SecT>Needed now</SecT> : null}
+          {rows.need.map((r, i) => (
+            <PickRow
+              key={'n' + r.name + i}
+              title={r.name}
+              sub={(r.mandatory ? 'Required' : 'Optional') + ' · ' + (rows.st(r).rej ? 'rejected — send a new one' : r.status || 'missing')}
+              chip={i === 0 ? ['Suggested', 'rgba(8,131,247,0.14)', '#0883F7'] : null}
+              onPress={go(() => onDoc(r, scan.f))}
+            />
+          ))}
+          {rows.onFile.length ? <SecT>Replace one on file</SecT> : null}
+          {rows.onFile.map((r, i) => (
+            <PickRow key={'v' + r.name + i} title={r.name} sub="On file — this replaces it" chip={['Approved ✓', 'rgba(34,197,94,0.14)', '#16a34a']} onPress={go(() => onReplace(r, scan.f))} />
+          ))}
+          {rows.locked.length ? <RowS style={{ marginTop: 10 }}>{'In review, locked until a decision: ' + rows.locked.map((r) => r.name).join(', ') + '.'}</RowS> : null}
+          <SecT>Something else</SecT>
+          <PickRow title="Another document" sub="NOA, cargo insurance, rate confirmation… — you pick the type" onPress={go(() => onDoc({ name: 'Another document', doc_type: 'other' } as Req, scan.f))} />
+        </Sheet>
+      ) : null}
+      {scan && where === 'trip' ? (
+        <TripSheet
+          f={scan.f}
+          onClose={() => setWhere(null)}
+          onDone={(m) => {
+            setWhere(null);
+            setScan(null);
+            setStatus(m);
+          }}
+        />
+      ) : null}
     </CpCard>
   );
 }
