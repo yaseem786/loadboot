@@ -58,8 +58,9 @@ One codebase (Expo, `mobile/`) builds both apps. A screen is written once; the i
    ("Tracking stopped: <driver> — Last location N min ago", says "give them a call" if the driver has no push device). Once per
    gap (`trips.tracking_stall_at`); skips ELD/manual, gaps > 3 h, and trips whose phone left the receiver. 9 cases tested in a
    rolled-back block. **Phone test passed 6 Dec 2026** (itel, carrier-owner@lb.test, "I am on my way" then GPS off: push
-   at 10 min, push_outbox id 9 sent 1/failed 0, tap opened My loads; the dispatcher notice was not seen on a phone — that
-   carrier has no non-driver member besides the owner). **On prod 6 Dec 2026 with his yes** (same file; function body equal
+   at 10 min, push_outbox id 9 sent 1/failed 0, tap opened My loads). Dispatcher side, same day: an 11-min gap was staged on Marcus Reed's trip
+   `af8118e5` (driver@lb.test, no push device) → push_outbox id 10 "Tracking stopped: Marcus Reed … give them a call" sent
+   1/failed 0 to carrier-owner@lb.test's itel + the in-app notice; the trip and its location row were put back afterwards. **On prod 6 Dec 2026 with his yes** (same file; function body equal
    to staging apart from comments; anon SECURITY DEFINER still 36, names unchanged). The 45-min `cron_tracking_blackout` (broker + staff) is unchanged.
 Checklist: `CARRIER-PORTAL-CHECKLIST.md`. Each screen is checked on the browser preview while built; from Step 1 on, each
 finished block is also opened on the iPhone.
