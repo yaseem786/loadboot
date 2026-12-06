@@ -1,4 +1,4 @@
--- bl_comm_0629 — the per-email phone-push switch in CC -> Email catalog (handoff of 6 Dec 2026, after bl_comm_0628). STAGING 6 Dec 2026 (anon SECURITY DEFINER 35, unchanged); PROD waits for the owner.
+-- bl_comm_0629 — the per-email phone-push switch in CC -> Email catalog (handoff of 6 Dec 2026, after bl_comm_0628). STAGING 6 Dec 2026 (anon SECURITY DEFINER 35, unchanged); PROD 6 Dec 2026 with his yes (anon 36, names md5 unchanged; the three bodies md5-equal to staging).
 --
 -- bl_comm_0628 added email_catalog.push_enabled (default true): a key whose push is off never reaches the phone, as a
 -- bell notice or as an email. Until now it could only be changed by SQL. This lets the owner flip it in the email's
