@@ -337,7 +337,11 @@ sheets. Native-only: the "Approved" card is compact and has a × (owner request)
   on the row), "Attach to a trip (BOL / POD)" (active trips + delivered in 30 days; delivered → "Proof of delivery
   (POD)" through `cc_pocket_upload_pod`, the rest through `cc_pocket_upload_trip_doc` — the same two doors the trip
   card has), "Download PDF" / "Save PDF" and "Discard". Checked on canned data (`steps27.mjs`, `nat.mjs scan`:
-  both destinations, the storage paths and the RPC bodies); not yet on a phone.
+  both destinations, the storage paths and the RPC bodies). **Passed on the itel 6 Dec 2026** (carrier-owner@lb.test,
+  staging): 1-page scan → Factoring NOA row → `documents` type `noa`, In review; scan → trip 8a637edd (delivered) →
+  "Proof of delivery (POD)" → `document_files` trip/`pod`, shown under the trip's Proof of delivery. Both test rows
+  deleted afterwards (the two PDFs stay in the bucket — SQL may not delete storage objects). iPhone not yet.
+  Seen on that upload: the staging AI pre-check answered `ai_status: error` (the file still went to manual review).
   Different from the web on purpose: (1) the web's Share-Target card ("share a file to LoadBoot") is a browser
   PWA feature — not copied; (2) the status pill sits top right of each requirement, the button under the name;
   (3) the tracker's "not yet" bar is light grey (the web means `#e2e8f0` but its theme variable paints it dark);
