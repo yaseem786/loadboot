@@ -177,6 +177,7 @@ export async function renderEmailCatalog(host) {
             ? pill(MODE[r.send_mode].label, MODE[r.send_mode].tone) : '',
           r.has_override ? el('div', { class: 'cc-sub' }, 'override on') : '',
           r.sms_enabled ? el('div', { class: 'cc-sub', title: 'A text message goes with this email' }, '📱 + SMS') : '',
+          r.push_enabled === false ? el('div', { class: 'cc-sub', title: 'Phone push is off for this email' }, '🔕 push off') : '',
         ]),
       ]))),
     ]));
@@ -208,6 +209,7 @@ async function detailDrawer(key, onSaved) {
   const feedBox = el('div');
   const previewBox = el('div');
   const smsBox = el('div');
+  const pushBox = el('div');
 
   mount(body, [
     el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px' }, [
@@ -222,6 +224,7 @@ async function detailDrawer(key, onSaved) {
       el('div', { style: 'font-weight:600' }, 'Sending: ' + MODE[r.send_mode || 'live'].label),
       el('div', { class: 'cc-sub' }, MODE[r.send_mode || 'live'].says),
     ]),
+    pushBox,
     smsBox,
     stats,
     el('div', { style: 'display:grid;grid-template-columns:1fr 1fr;gap:0 18px' }, [
@@ -248,6 +251,52 @@ async function detailDrawer(key, onSaved) {
   renderPreview(previewBox, d.sample, d.from_address || '');
   loadFeed(key, feedBox, stats);
   smsCard(key, smsBox, manage, onSaved);
+  pushCard(key, r, pushBox, manage, onSaved);
+}
+
+// ------------------------------------------------- bl_comm_0629: "Phone push too" (email_catalog.push_enabled, bl_comm_0628)
+
+const PUSH_NEVER_GROUPS = ['staff_internal', 'marketing', 'newsletter'];
+
+function pushCard(key, r, box, manage, onSaved) {
+  // a database without bl_comm_0629 would ignore push_enabled in cc_email_save and still answer ok: show nothing there
+  if (!('push_auto' in r)) { mount(box, ''); return; }
+  const card = (kids) => el('div', { class: 'lb-card', style: 'padding:14px;margin-bottom:16px' }, kids);
+  const never = ['M', 'P', 'S'].includes(r.class) || PUSH_NEVER_GROUPS.includes(r.preference_group);
+  let on = r.push_enabled !== false;
+  const state = el('span');
+  const paintState = () => mount(state, never ? pill('Never', 'gray') : r.push_auto ? pill('Own push', 'blue') : pill(on ? 'On' : 'Off', on ? 'green' : 'gray'));
+  const head = el('div', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px' }, [
+    el('div', { style: 'font-weight:700' }, '🔔 Phone push too'), state,
+  ]);
+  paintState();
+  if (never) {
+    mount(box, card([head, el('div', { class: 'cc-sub' }, 'Marketing, promo and staff mail stay email only. They never pop up on a phone.')]));
+    return;
+  }
+  if (r.push_auto) {
+    mount(box, card([head, el('div', { class: 'cc-sub' }, 'This one sends its own phone push from its own code (for example a tracking or load alert), so this switch does not change it.')]));
+    return;
+  }
+  const says = 'When this email or its bell notice reaches a person who turned on notifications in the app or browser, it also pops up on their phone. One push per event, and a person who switched push off in their account is skipped.';
+  if (!manage) { mount(box, card([head, el('div', { class: 'cc-sub' }, says)])); return; }
+  const onBtn = el('button', { class: 'cc-chip-btn' }, 'On');
+  const offBtn = el('button', { class: 'cc-chip-btn' }, 'Off');
+  const paintBtns = () => { onBtn.classList.toggle('on', on); offBtn.classList.toggle('on', !on); paintState(); };
+  const set = async (want) => {
+    if (want === on) return;
+    const was = on; on = want; paintBtns();
+    try {
+      const res = await emailSave(key, { push_enabled: want });
+      if (!res || res.ok !== true) throw new Error((res && res.error) || 'Not saved.');
+      toast(want ? 'Saved — this email pops up on phones too.' : 'Saved — no phone push for this email.', 'success');
+      if (onSaved) onSaved();
+    } catch (e) { on = was; paintBtns(); toast(humanizeError(e), 'error'); }
+  };
+  onBtn.addEventListener('click', () => set(true));
+  offBtn.addEventListener('click', () => set(false));
+  paintBtns();
+  mount(box, card([head, el('div', { class: 'cc-sub', style: 'margin-bottom:8px' }, says), el('div', { style: 'display:flex;gap:8px' }, [onBtn, offBtn])]));
 }
 
 // ------------------------------------------------- bl_dial_0550: "Text message too"
