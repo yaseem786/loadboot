@@ -65,7 +65,7 @@ One codebase (Expo, `mobile/`) builds both apps. A screen is written once; the i
    `af8118e5` (driver@lb.test, no push device) → push_outbox id 10 "Tracking stopped: Marcus Reed … give them a call" sent
    1/failed 0 to carrier-owner@lb.test's itel + the in-app notice; the trip and its location row were put back afterwards. **On prod 6 Dec 2026 with his yes** (same file; function body equal
    to staging apart from comments; anon SECURITY DEFINER still 36, names unchanged). The 45-min `cron_tracking_blackout` (broker + staff) is unchanged.
-Checklist: `CARRIER-PORTAL-CHECKLIST.md`. Each screen is checked on the browser preview while built; from Step 1 on, each
+Checklist: `CARRIER-PORTAL-CHECKLIST.md`. Step 3 walk-through list: `A-TO-Z-CARRIER.md` (6 Dec 2026). Each screen is checked on the browser preview while built; from Step 1 on, each
 finished block is also opened on the iPhone.
 
 **Step 3 — owner's A-to-Z of the carrier portal.** Claude hands him one walk-through list (every screen, per role,
