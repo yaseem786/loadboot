@@ -75,7 +75,10 @@ other phone keeps the old `notification` payload. Dev build a06fde75 on the itel
 (background) PASS; 21/22 (app swiped) did NOT arrive, and the A/B 24 (OLD payload, swiped) did not either → not our code:
 itel HiOS blocks a swiped app from waking. After the owner set LoadBoot dev → Battery "No restrictions" / auto-start on, 25
 (swiped) arrived with the logo. Transsion/Xiaomi-type phones will need that setting (an in-app hint is still to do).
-`push-worker` v6 + `push-send` v20 on staging; **prod deploy of both waits for the owner's yes.** iPhone shows the app icon per
+`push-worker` v6 + `push-send` v20 on staging; **prod 6 Dec 2026 with his yes: `push-worker` v9, `push-send` v24** (prod had no
+`fcm:`/`apns:` rows, so nothing changed for web push; a kick returned `{ok:true,rows:0}`). Found while checking: prod `push_outbox`
+holds only ids 1-10 (15-22 Oct 2026), all failed after 5 tries with no result, none ever sent; logs of that time are gone. A real
+prod send to the owner's OWN account is still to do. `cc_push_drop_endpoint` does not exist on prod (prune is a no-op there). iPhone shows the app icon per
 notification by itself. CC → Email catalog `push_enabled` switch: done (`bl_comm_0629`, staging + prod).
 Checklist: `CARRIER-PORTAL-CHECKLIST.md`. Step 3 walk-through list: `A-TO-Z-CARRIER.md` (6 Dec 2026). Each screen is checked on the browser preview while built; from Step 1 on, each
 finished block is also opened on the iPhone.
