@@ -119,6 +119,30 @@ function Danger({ title, onPress }: { title: string; onPress: () => void }) {
   );
 }
 const ORANGE = ['#FC5305'];
+type ActSpec = { key: string; icon: string; title: string; kind: 'primary' | 'ghost' | 'danger' | 'wa' | 'orange'; badge?: number };
+/** one button of a driver card's action bar — every kind is the same height and shares the row equally */
+function Act({ a, onPress }: { a: ActSpec; onPress: () => void }) {
+  const { p, x } = useCp();
+  const solid = a.kind === 'primary' || a.kind === 'wa' || a.kind === 'orange';
+  const fill = a.kind === 'wa' ? ['#16A34A', '#22C55E'] : a.kind === 'orange' ? ['#FC5305', '#FF7A33'] : ['#0883F7', '#0A6FD6'];
+  const ink = solid ? '#FFFFFF' : a.kind === 'danger' ? x('danger', '#f87171') : p.ghostInk;
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={(a.title === 'Access' ? 'Manage access' : a.title === 'Docs' ? 'Documents' : a.title) + (a.badge ? ', ' + a.badge + ' to review' : '')} onPress={onPress}
+      style={({ pressed }) => [
+        { flex: 1, minHeight: 46, borderRadius: 13, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, paddingHorizontal: 8, overflow: 'hidden', opacity: pressed ? 0.85 : 1, transform: [{ scale: pressed ? 0.98 : 1 }] },
+        solid ? null : a.kind === 'danger' ? { backgroundColor: 'rgba(239,68,68,0.09)', borderWidth: 1, borderColor: 'rgba(239,68,68,0.35)' } : { backgroundColor: p.ghost, borderWidth: 1, borderColor: p.ghostLine },
+      ]}>
+      {solid ? <Grad colors={fill} angle={135} /> : null}
+      <Icon name={a.icon} size={15} color={ink} sw={2.1} />
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={{ flexShrink: 1, fontFamily: w[700], fontSize: 13.5, color: ink }}>{a.title}</Text>
+      {a.badge ? (
+        <View style={{ minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center', backgroundColor: '#F59E0B' }}>
+          <Text style={{ fontFamily: w[800], fontSize: 11, color: '#1F1300' }}>{String(a.badge)}</Text>
+        </View>
+      ) : null}
+    </Pressable>
+  );
+}
 const Ghost = ({ title, onPress }: { title: string; onPress: () => void }) => <CpBtn size="sm" ghost title={title} onPress={onPress} />;
 const ErrLine = ({ children }: { children: string }) => {
   const { x } = useCp();
@@ -559,73 +583,81 @@ export function DriverAccess({ drivers, carrier, orgId }: { drivers: Row[]; carr
       toast(errOf(e, 'Failed'), 'urgent');
     }
   };
-  const edit = (d: Row) => <Ghost key="edit" title="Edit" onPress={() => openDriverForm(drivers.find((q) => q.id === d.id) || d)} />;
+  const openEdit = (d: Row) => openDriverForm(drivers.find((q) => q.id === d.id) || d);
 
-  const actions = (d: Row): ReactNode[] => {
+  // one action bar per driver: at most two buttons a row, all the same height — Edit lives in the card's corner
+  const inviteLink = (d: Row) => ((d.invite || {}).token ? 'https://loadboot.com/app/carrier/driver-invite.html?t=' + d.invite.token : '');
+  const actions = (d: Row): ActSpec[] => {
     const st = d.app_status;
     if (st === 'joined')
       return [
-        <Ghost key="a" title="Manage access" onPress={() => setPopup({ k: 'manage', d })} />,
-        // b(label, '' , …) on the web falls back to the ghost style, so these three are white buttons there too
-        <Ghost key="d" title={'Documents' + (d.docs_pending ? ' · ' + d.docs_pending + ' to review' : '')} onPress={() => setPopup({ k: 'docs', d })} />,
-        edit(d),
+        { key: 'manage', icon: 'shield', title: 'Access', kind: 'primary' },
+        { key: 'docs', icon: 'file', title: 'Docs', kind: 'ghost', badge: d.docs_pending || 0 },
       ];
     if (st === 'suspended')
       return [
-        <Ghost key="a" title="Manage access" onPress={() => setPopup({ k: 'manage', d })} />,
-        <Ghost key="r" title="Resume" onPress={() => act(() => rpc('cc_driver_set_status', { p_user: d.user_id, p_status: 'active' }), () => toast((d.name || 'Driver') + ' resumed.', 'success'))} />,
-        edit(d),
+        { key: 'resume', icon: 'refresh', title: 'Resume', kind: 'primary' },
+        { key: 'manage', icon: 'shield', title: 'Access', kind: 'ghost' },
       ];
     if (st === 'invited') {
-      const inv: Row = d.invite || {};
-      const link = inv.token ? 'https://loadboot.com/app/carrier/driver-invite.html?t=' + inv.token : '';
-      const ph = inv.phone || d.phone;
-      return [
-        <Ghost key="rs" title="Resend" onPress={async () => {
-          try {
-            const r = await rpc<Row>('cc_driver_invite_resend', { p_invite: inv.id });
-            toast(r?.emailed ? 'Invite re-sent to ' + (inv.email || 'the driver') : 'Invite renewed — share the link.', 'success', 'Resent');
-            load();
-          } catch (e) {
-            toast(errOf(e, 'Failed'), 'urgent');
-          }
-        }} />,
-        link ? <Ghost key="cp" title="Copy link" onPress={() => copy(link)} /> : null,
-        link && ph ? <Ghost key="wa" title="WhatsApp" onPress={() => Linking.openURL(waLink(ph, inviteText(ctx.carrier, link))).catch(() => {})} /> : null,
-        <Danger key="rv" title="Revoke" onPress={() => ask('Revoke this invite? The link stops working immediately.', 'Revoke', () => act(() => rpc('cc_driver_invite_revoke', { p_invite: inv.id }), () => toast('Invite revoked.', 'warning')))} />,
-        edit(d),
-      ];
+      const link = inviteLink(d);
+      const out: ActSpec[] = [{ key: 'resend', icon: 'send', title: 'Resend', kind: 'primary' }];
+      if (link && ((d.invite || {}).phone || d.phone)) out.push({ key: 'wa', icon: 'phone', title: 'WhatsApp', kind: 'wa' });
+      if (link) out.push({ key: 'copy', icon: 'copy', title: 'Copy link', kind: 'ghost' });
+      out.push({ key: 'revoke', icon: 'lock', title: 'Revoke', kind: 'danger' });
+      return out;
     }
-    return [
-      <Pressable key="i" accessibilityRole="button" onPress={() => setPopup({ k: 'invite', d })} style={({ pressed }) => ({ minHeight: 44, justifyContent: 'center', borderRadius: 12, paddingVertical: 8, paddingHorizontal: 13, backgroundColor: '#FC5305', borderWidth: 1, borderColor: p.ghostLine, opacity: pressed ? 0.9 : 1 })}>
-        <Text style={{ fontFamily: w[700], fontSize: 13.44, color: p.ghostInk }}>Invite &amp; set permissions</Text>
-      </Pressable>,
-      edit(d),
-    ];
+    return [{ key: 'invite', icon: 'mail', title: st === 'expired' ? 'Send a fresh invite' : 'Invite & set permissions', kind: 'orange' }];
+  };
+  const run = async (key: string, d: Row) => {
+    const inv: Row = d.invite || {};
+    if (key === 'manage') return setPopup({ k: 'manage', d });
+    if (key === 'docs') return setPopup({ k: 'docs', d });
+    if (key === 'invite') return setPopup({ k: 'invite', d });
+    if (key === 'resume') return act(() => rpc('cc_driver_set_status', { p_user: d.user_id, p_status: 'active' }), () => toast((d.name || 'Driver') + ' resumed.', 'success'));
+    if (key === 'copy') return copy(inviteLink(d));
+    if (key === 'wa') return Linking.openURL(waLink(inv.phone || d.phone, inviteText(ctx.carrier, inviteLink(d)))).catch(() => {});
+    if (key === 'revoke') return ask('Revoke this invite? The link stops working immediately.', 'Revoke', () => act(() => rpc('cc_driver_invite_revoke', { p_invite: inv.id }), () => toast('Invite revoked.', 'warning')));
+    if (key === 'resend') {
+      try {
+        const r = await rpc<Row>('cc_driver_invite_resend', { p_invite: inv.id });
+        toast(r?.emailed ? 'Invite re-sent to ' + (inv.email || 'the driver') : 'Invite renewed — share the link.', 'success', 'Resent');
+        load();
+      } catch (e) {
+        toast(errOf(e, 'Failed'), 'urgent');
+      }
+    }
   };
 
   const card = (d: Row) => {
     const st: string = d.app_status;
     const joined = st === 'joined';
-    const meta = [d.phone, d.license_no ? 'Lic ' + d.license_no + (d.license_state ? ' (' + d.license_state + ')' : '') : null, d.last_unit ? 'Unit ' + d.last_unit : null].filter(Boolean).join(' · ') || '—';
+    const meta = [d.phone, d.license_no ? 'Lic ' + d.license_no + (d.license_state ? ' (' + d.license_state + ')' : '') : null, d.last_unit ? 'Unit ' + d.last_unit : null].filter(Boolean).join(' · ') || 'No phone or license on file';
     const inv: Row = d.invite || {};
-    let live = joined
-      ? [
-          'Last seen ' + ago(d.last_seen_at),
-          d.location_on ? 'Location sharing on' : 'Location off',
-          d.app_platform ? (d.app_platform === 'android' ? 'Android' + (d.installed_app ? ' · app installed' : ' · browser only') : d.app_platform === 'ios' ? 'iPhone' + (d.installed_app ? ' · on Home Screen' : ' · Safari') : d.app_platform) : null,
-          d.current_trip ? 'On ' + (d.current_trip.origin || '?') + ' → ' + (d.current_trip.destination || '?') : null,
-        ].filter(Boolean).join(' · ')
-      : st === 'invited'
-        ? 'Sent ' + ago(inv.last_sent_at) + (inv.email ? ' by email' : ' as a link') + ' · expires in ' + daysLeft(inv.expires_at) + ' days' + (inv.resend_count ? ' · resent ' + inv.resend_count + '×' : '')
-        : st === 'expired'
-          ? 'The invite link expired — resend a fresh one.'
-          : st === 'suspended'
-            ? 'Access paused by you · their app shows “Access paused”'
-            : 'Not on the app: no GPS check-in, no live tracking, POD and detention proof stay manual.';
     const self = isSelf(d) && ['not_invited', 'expired', 'revoked'].includes(st);
-    if (self) live = 'You drive this unit yourself — sign in on your phone with your owner login for GPS check-in and POD.';
     const need = st === 'not_invited' && !self;
+    const ink3 = x('ink3', '#93a4bd');
+    const okc = x('ok', '#4ade80'), red = x('danger', '#f87171');
+    // [icon, text, colour, full width]
+    const facts: [string, string, string?, boolean?][] = self
+      ? [['user', 'You drive this unit yourself — sign in on your phone with your owner login for GPS check-in and POD.', undefined, true]]
+      : joined
+        ? ([
+            ['clock', 'Seen ' + ago(d.last_seen_at)],
+            ['gps', d.location_on ? 'Location on' : 'Location off', d.location_on ? okc : red],
+            d.app_platform ? ['phone', d.app_platform === 'android' ? 'Android' + (d.installed_app ? ' · app' : ' · browser') : d.app_platform === 'ios' ? 'iPhone' + (d.installed_app ? ' · Home Screen' : ' · Safari') : String(d.app_platform)] : null,
+            d.current_trip ? ['trips', 'On ' + (d.current_trip.origin || '?') + ' → ' + (d.current_trip.destination || '?'), x('link', '#7cc0ff'), true] : null,
+          ].filter(Boolean) as [string, string, string?, boolean?][])
+        : st === 'invited'
+          ? [
+              ['send', 'Sent ' + ago(inv.last_sent_at) + (inv.email ? ' by email' : ' as a link') + (inv.resend_count ? ' · resent ' + inv.resend_count + '×' : '')],
+              ['clock', 'Expires in ' + daysLeft(inv.expires_at) + ' days'],
+            ]
+          : st === 'expired'
+            ? [['clock', 'The invite link expired — send a fresh one.', undefined, true]]
+            : st === 'suspended'
+              ? [['lock', 'Access paused by you · their app shows “Access paused”', undefined, true]]
+              : [['alert', 'Not on the app: no GPS check-in, no live tracking — POD and detention proof stay manual.', red, true]];
     const chips: ReactNode[] = [];
     if (joined || st === 'suspended') {
       const n = (d.perms || []).length;
@@ -635,33 +667,58 @@ export function DriverAccess({ drivers, carrier, orgId }: { drivers: Row[]; carr
     } else if (st === 'invited' && inv.preset) chips.push(<DaPill key="p" tone="blue">{(PRESET_NAME[inv.preset] || 'Custom') + ' on join'}</DaPill>);
     if (d.license_exp && new Date(d.license_exp) < new Date()) chips.push(<DaPill key="l" tone="bad" dot>License expired</DaPill>);
     const s = STATUS[st] || STATUS.not_invited;
-    const ink3 = x('ink3', '#93a4bd');
+    const acts = self ? [] : actions(d);
+    const actRows: ActSpec[][] = acts.length === 3 ? [acts] : acts.reduce<ActSpec[][]>((a, v, i) => (i % 2 ? a[a.length - 1].push(v) : a.push([v]), a), []);
+    const ava: [string, string] = joined ? (d.online ? ['#0883F7', '#1d4ed8'] : ['#0EA5A4', '#0F766E']) : st === 'invited' ? ['#F59E0B', '#D97706'] : self ? ['#0883F7', '#0A6FD6'] : ['#64748B', '#334155'];
+    const tint = need ? 'rgba(239,68,68,0.09)' : joined ? 'rgba(8,131,247,0.08)' : st === 'invited' ? 'rgba(245,158,11,0.09)' : 'rgba(148,163,184,0.07)';
     return (
-      <View key={d.id} style={{ marginTop: 10, paddingVertical: 13, paddingHorizontal: 14, borderWidth: 1, borderColor: need ? 'rgba(239,68,68,0.35)' : 'rgba(148,163,184,0.18)', borderRadius: 14, backgroundColor: x('panel', 'rgba(255,255,255,0.03)'), gap: 12 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <View>
-            <View style={{ width: 44, height: 44, borderRadius: 22, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
-              <Grad colors={joined && d.online ? ['#0883F7', '#1d4ed8'] : ['#475569', '#334155']} angle={135} />
-              <Text style={{ fontFamily: w[800], fontSize: 15, color: '#FFFFFF' }}>{initials(d.name)}</Text>
+      <View key={d.id} style={{ marginTop: 12, borderWidth: 1, borderColor: need ? 'rgba(239,68,68,0.35)' : p.line, borderRadius: 18, backgroundColor: dark ? 'rgba(255,255,255,0.03)' : '#FFFFFF', overflow: 'hidden', boxShadow: dark ? undefined : '0px 10px 24px -18px rgba(15,23,42,0.35)' }}>
+        <View style={{ padding: 14, gap: 11, overflow: 'hidden' }}>
+          <Grad colors={[tint, 'rgba(0,0,0,0)']} angle={160} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <View>
+              <View style={{ width: 48, height: 48, borderRadius: 16, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
+                <Grad colors={ava} angle={135} />
+                <Text style={{ fontFamily: w[800], fontSize: 16, color: '#FFFFFF' }}>{initials(d.name)}</Text>
+              </View>
+              {joined && d.online ? <View style={{ position: 'absolute', right: -3, bottom: -3, width: 14, height: 14, borderRadius: 7, backgroundColor: '#22c55e', borderWidth: 2.5, borderColor: dark ? '#111c31' : '#FFFFFF' }} /> : null}
             </View>
-            {joined && d.online ? <View style={{ position: 'absolute', right: -1, bottom: -1, width: 12, height: 12, borderRadius: 6, backgroundColor: '#22c55e', borderWidth: 2, borderColor: '#111c31' }} /> : null}
+            <View style={{ flex: 1 }}>
+              <Text numberOfLines={1} style={{ fontFamily: w[800], fontSize: 16, lineHeight: 22, color: p.ink }}>{d.name || 'Driver'}</Text>
+              <Text numberOfLines={2} style={{ fontFamily: w[400], fontSize: 12.5, lineHeight: 18, color: ink3 }}>{meta}</Text>
+            </View>
+            <Pressable accessibilityRole="button" accessibilityLabel={'Edit ' + (d.name || 'driver')} hitSlop={6} onPress={() => openEdit(d)}
+              style={({ pressed }) => ({ width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: p.ghost, borderWidth: 1, borderColor: p.ghostLine, opacity: pressed ? 0.7 : 1 })}>
+              <Icon name="pen" size={16} color={p.ghostInk} sw={2} />
+            </Pressable>
           </View>
-          <View style={{ flex: 1 }}>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
-              <Text style={{ fontFamily: w[800], fontSize: 15.68, lineHeight: 24.3, color: p.ink }}>{d.name || 'Driver'}</Text>
-              <DaPill tone={self ? 'blue' : s.cls} dot>{self ? 'This is you' : joined && d.online ? 'Joined · online' : s.label}</DaPill>
-            </View>
-            <Text style={{ fontFamily: w[400], fontSize: 12.8, lineHeight: 19.84, color: ink3, marginTop: 2 }}>{meta}</Text>
-            <Text style={{ fontFamily: w[400], fontSize: 12.8, lineHeight: 19.84, color: need ? x('danger', '#fca5a5') : ink3, marginTop: 2 }}>{live}</Text>
-            {chips.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>{chips}</View> : null}
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
+            <DaPill tone={self ? 'blue' : s.cls} dot>{self ? 'This is you' : joined && d.online ? 'Joined · online' : s.label}</DaPill>
+            {chips}
+          </View>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: 7, borderRadius: 13, paddingVertical: 10, paddingHorizontal: 11, backgroundColor: need ? 'rgba(239,68,68,0.08)' : dark ? 'rgba(255,255,255,0.045)' : '#F5F8FC' }}>
+            {facts.map(([ic, t, c, full]) => (
+              <View key={t} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 7, width: full ? '100%' : '50%', paddingRight: 6 }}>
+                <View style={{ height: 18, justifyContent: 'center' }}><Icon name={ic} size={14} color={c || ink3} sw={2} /></View>
+                <Text style={{ flex: 1, fontFamily: c ? w[600] : w[400], fontSize: 12.5, lineHeight: 18, color: c || p.ink, opacity: c ? 1 : 0.8 }}>{t}</Text>
+              </View>
+            ))}
           </View>
         </View>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 6 }}>{self ? edit(d) : actions(d)}</View>
-        {!self && !['joined', 'suspended', 'invited'].includes(st) ? (
-          <Text style={{ fontFamily: w[400], fontSize: 11.52, lineHeight: 16.7, color: ink3, marginTop: -6 }}>Custom access — you choose exactly what this driver can see and do.</Text>
+        {actRows.length ? (
+          <View style={{ padding: 12, gap: 8, borderTopWidth: 1, borderTopColor: p.line, backgroundColor: dark ? 'rgba(0,0,0,0.14)' : '#FAFCFE' }}>
+            {need || st === 'expired' || st === 'revoked' ? (
+              <Text style={{ fontFamily: w[400], fontSize: 12, lineHeight: 17, color: ink3 }}>You choose exactly what this driver can see and do.</Text>
+            ) : null}
+            {actRows.map((r, i) => (
+              <View key={i} style={{ flexDirection: 'row', gap: 8 }}>
+                {r.map((a) => <Act key={a.key} a={a} onPress={() => run(a.key, d)} />)}
+              </View>
+            ))}
+          </View>
         ) : null}
         {self ? (
-          <View style={{ borderRadius: 16, borderWidth: 1, borderColor: 'rgba(8,131,247,0.38)', padding: 14, overflow: 'hidden' }}>
+          <View style={{ margin: 12, marginTop: 0, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(8,131,247,0.38)', padding: 14, overflow: 'hidden' }}>
             <Grad colors={[dark ? 'rgba(8,131,247,0.20)' : 'rgba(8,131,247,0.13)', 'rgba(8,131,247,0.03)']} angle={135} />
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
               <View style={{ width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', boxShadow: '0px 8px 18px -8px rgba(8,131,247,0.8)' }}>
@@ -690,9 +747,9 @@ export function DriverAccess({ drivers, carrier, orgId }: { drivers: Row[]; carr
                 ['users', 'Someone else drives it', 'Tap below and enter the driver’s own ' + (sameEmail(d) ? 'email' : 'phone number') + ', not yours.'],
               ] as [string, string, string][]
             ).map(([ic, t, sub]) => (
-              <View key={t} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10 }}>
-                <View style={{ width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(8,131,247,0.16)' }}>
-                  <Icon name={ic} size={14} color={x('link', '#7cc0ff')} sw={2.3} />
+              <View key={t} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 8, borderRadius: 13, borderWidth: 1, borderColor: ic === 'check' ? 'rgba(34,197,94,0.35)' : p.line, paddingVertical: 9, paddingHorizontal: 10, backgroundColor: dark ? 'rgba(255,255,255,0.04)' : 'rgba(255,255,255,0.7)' }}>
+                <View style={{ width: 30, height: 30, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: ic === 'check' ? 'rgba(34,197,94,0.16)' : 'rgba(8,131,247,0.16)' }}>
+                  <Icon name={ic} size={15} color={ic === 'check' ? x('ok', '#4ade80') : x('link', '#7cc0ff')} sw={2.3} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={{ fontFamily: w[700], fontSize: 13.12, lineHeight: 18.5, color: p.ink }}>{t}</Text>

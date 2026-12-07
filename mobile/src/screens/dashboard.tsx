@@ -19,7 +19,7 @@ import { collapseNotifs, goNotif, NotifRow } from '@/screens/alerts';
 import { hydrate, peekRpc, rpcCached, warm } from '@/lib/rcache';
 import { FadeIn, SkelCard } from '@/components/skeleton';
 import { openFinanceOn } from '@/lib/finance';
-import { AccountStatusCard } from '@/screens/dash/account-status';
+import { AccountStatusCard, type StatusExtra } from '@/screens/dash/account-status';
 import { AvailabilityCard } from '@/screens/dash/availability';
 import { CoiBanner } from '@/screens/dash/coi-banner';
 import { onPosted, openPostingForm, openQuickPost } from '@/screens/post-truck';
@@ -267,9 +267,7 @@ function Body({ d: all, reload }: { d: Data; reload: () => unknown }) {
     );
   // Everything about getting set up and approved (profile, documents, review, approved) is said once, by the
   // Account status card (owner's ask, 7 Dec 2026: no second card for the same purpose). It sits here, at the
-  // top, until the account is approved; after that it stays lower on the page. The cards above are enforcement.
-  const enforcement = hero !== null;
-  const approved = obDone && !!compOk;
+  // top: open until the account is approved, folded after. The cards above are enforcement.
 
   const dueAmt = invs.filter((i) => i.status === 'sent').reduce((a, i) => a + (Number(i.fee) || 0), 0);
   const paidAmt = invs.filter((i) => i.status === 'paid').reduce((a, i) => a + (Number(i.fee) || 0), 0);
@@ -280,10 +278,6 @@ function Body({ d: all, reload }: { d: Data; reload: () => unknown }) {
     onbJump(4); // the onboarding Documents step (sessionStorage lb:onb:jump on the web)
     go('onboarding');
   };
-  const statusCard = (
-    <AccountStatusCard obDone={obDone} obSubmitted={obSubmitted} compOk={!!compOk} paused={paused} reqs={reqs} pct={prog.pct} started={prog.started} reloadKey={all}
-      onOnboarding={() => go('onboarding')} onDocs={openDocs} onAccount={() => go('account')} />
-  );
   const gapGo = (g: any) => {
     const r = String(g.route || '/account').replace(/^\//, '').split('/')[0];
     const isDocs = r === 'documents' || g.key === 'compliance' || /^doc(_expiring)?:/.test(String(g.key || ''));
@@ -296,6 +290,22 @@ function Body({ d: all, reload }: { d: Data; reload: () => unknown }) {
     go(r);
   };
 
+  // what used to be the amber "expires in N days" banners and the "Complete your setup" card now lives inside
+  // the one Account status card (owner's ask, 7 Dec 2026)
+  const extras: StatusExtra[] = [
+    ...expGaps.map((g) => ({
+      key: String(g.key), label: String(g.label || ''), color: gold, onPress: openDocs,
+      onDismiss: () => {
+        AsyncStorage.setItem('lb:dismiss:' + g.key, String(Date.now())).catch(() => {});
+        setDismissed((v) => ({ ...v, [g.key]: true }));
+      },
+    })),
+    ...gaps.map((g, i) => ({ key: String(g.key || 'g' + i), tag: toneOf(g.tone).label, label: String(g.label || ''), color: toneOf(g.tone).c, onPress: () => gapGo(g) })),
+  ];
+  const statusCard = (
+    <AccountStatusCard tour="dash-setup" extras={extras} obDone={obDone} obSubmitted={obSubmitted} compOk={!!compOk} paused={paused} reqs={reqs} pct={prog.pct} started={prog.started} reloadKey={all}
+      onOnboarding={() => go('onboarding')} onDocs={openDocs} onAccount={() => go('account')} />
+  );
   const nd = d.notifications || {};
   const notes: any[] = collapseNotifs((Array.isArray(noteRows) ? noteRows : Array.isArray(nd.recent) ? nd.recent : []).filter((n: any) => !n.read_at && !readIds.includes(n.id)));
   const unread = nd.unread || 0;
@@ -324,28 +334,10 @@ function Body({ d: all, reload }: { d: Data; reload: () => unknown }) {
       {activeTrip ? <TripHero t={activeTrip} /> : null}
       {all.rateables.length ? <RateCard key={all.rateables[0].trip_id} r={all.rateables[0]} /> : null}
       {hero}
-      {enforcement || approved ? null : statusCard}
+      {statusCard}
       <NoaBanner />
       <CoiBanner openAvail={() => openQuickPost('empty')} />
 
-      {expGaps.map((g) => (
-        <View key={g.key} style={[st.banner, { backgroundColor: p.banner.amber[0] }]}>
-          <Text style={[st.bannerT, { color: p.banner.amber[1] }]}>⏳</Text>
-          <Text onPress={openDocs} style={[st.bannerT, { flex: 1, color: p.banner.amber[1] }]}>
-            {g.label}
-          </Text>
-          <Text
-            accessibilityRole="button"
-            accessibilityLabel="Hide this reminder for 2 days"
-            onPress={() => {
-              AsyncStorage.setItem('lb:dismiss:' + g.key, String(Date.now())).catch(() => {});
-              setDismissed((v) => ({ ...v, [g.key]: true }));
-            }}
-            style={{ fontSize: 20, lineHeight: 20, color: p.banner.amber[1], paddingHorizontal: 4 }}>
-            ×
-          </Text>
-        </View>
-      ))}
       {dueAmt > 0 ? <Banner tone="amber" onPress={() => go('finance')} lead="ℹ" text={money(dueAmt) + ' in dispatch fees due — pays off in Finance, clears when LoadBoot confirms your receipt'} /> : null}
       {owed && (owed.amt > 0 || owed.fly > 0) ? (
         <Pressable onPress={() => (openFinanceOn('in'), go('finance'))} style={[st.banner, { backgroundColor: 'rgba(34,197,94,0.12)', borderWidth: 1, borderColor: 'rgba(34,197,94,0.35)' }]}>
@@ -378,26 +370,6 @@ function Body({ d: all, reload }: { d: Data; reload: () => unknown }) {
       </TourTarget>
 
       <AvailabilityCard onChanged={reload} onPost={(k) => openPostingForm(null, k || 'empty')} />
-
-      {enforcement || approved ? statusCard : null}
-
-      {gaps.length ? (
-        <CpCard tour="dash-setup">
-          <CardHead title="Complete your setup" sub={acct.onboarding_complete ? 'Almost there' : 'Action needed'} />
-          {gaps.map((g, i) => {
-            const t = toneOf(g.tone);
-            return (
-              <Pressable key={g.key || i} onPress={() => gapGo(g)} style={[st.rowbtn, { borderLeftColor: t.c, backgroundColor: t.bg }]}>
-                <Text style={{ flex: 1, fontFamily: w[600], fontSize: 14.4, lineHeight: 20, color: p.ink }}>
-                  <Text style={{ fontFamily: w[700], color: t.c }}>{t.label}</Text>
-                  {'  ' + g.label}
-                </Text>
-                <Text style={{ fontFamily: w[700], fontSize: 17.6, color: t.c }}>›</Text>
-              </Pressable>
-            );
-          })}
-        </CpCard>
-      ) : null}
 
       {pending.length ? (
         <CpCard>
