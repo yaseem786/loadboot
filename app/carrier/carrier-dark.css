@@ -299,3 +299,8 @@ html[data-lbtheme="dark"] input[type="file"]:not([hidden])::file-selector-button
 /* fix 23 Oct 2026: dark auth card shows the white-text logo */
 .lb-logo-on-light { display: none; }
 .lb-logo-on-dark { display: block; }
+
+/* premium pass 7 Dec 2026 — account */
+.acx .cp-ac-mail{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.14)}
+.acx .cp-ac-mail b{color:#eaf1fb}
+.acx .cp-ac-mail span{color:#93a4bd}

@@ -13,6 +13,9 @@
 //     opts.onEdit      "Edit" button (carrier portal: opens the existing form — the form's own save path is reused)
 //     opts.compact     first 8 answered tiles + "+N more" (My Profile)
 //     opts.bare        grid only, no card chrome (inside an existing card)
+//     opts.fold        carrier portal only (premium pass, 7 Dec 2026 — same card as the native app): folded to a header,
+//                 a progress line "n of m set" and the first three answers; a tap on the header opens it (answers packed
+//                 in rows with no gaps + a full-width Edit button). Opens by itself when a suggestion is pending.
 //     opts.fillCompat  tiles carry the dispatcher work sheet's classes (dw-grid / dw-f / .k / .v) and the catalog
 //                 labels, so carrier-fill.js keeps editing empty fields in place and pinning provenance pills.
 // Mobile-first: 2 columns under 600px, 1 column under 380px.
@@ -77,6 +80,46 @@ const CSS = `
 .lbp-sug .lbp-btn{padding:5px 10px;font-size:.74rem}
 .lbp-more{margin-top:8px;color:var(--lbp-blue-l);font-weight:700;font-size:.8rem;background:none;border:0;cursor:pointer;padding:0}
 .lbp-empty{color:var(--lbp-muted);font-weight:600;padding:6px 2px}
+.lbp.fold{padding:0;border-radius:18px;overflow:hidden}
+.lbp-fold-head{display:flex;flex-direction:column;gap:12px;width:100%;padding:14px;background:none;border:0;color:inherit;font:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.lbp-fold-head:active{opacity:.92}
+.lbp-fold-head:focus-visible{outline:2px solid var(--lbp-blue-l);outline-offset:-3px;border-radius:18px}
+.lbp-fold-top{display:flex;align-items:center;gap:12px}
+.lbp-fold-ico{flex:none;width:42px;height:42px;border-radius:13px;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#0883F7,#0A6FD6);box-shadow:0 8px 18px -8px rgba(8,131,247,.8)}
+.lbp-fold-tx{flex:1;min-width:0}
+.lbp-fold-t{display:block;font-weight:800;font-size:1rem;line-height:1.3;letter-spacing:-.02em;color:#fff}
+.lbp-fold-s{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-weight:600;font-size:.76rem;line-height:1.43;color:var(--lbp-muted)}
+.lbp-fold-chev{flex:none;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.09);transition:transform .26s cubic-bezier(.2,.8,.2,1)}
+.lbp.fold.open .lbp-fold-chev{transform:rotate(180deg)}
+.lbp-fold-prog{display:flex;align-items:center;gap:10px}
+.lbp-fold-bar{flex:1;height:6px;border-radius:3px;background:rgba(255,255,255,.10);overflow:hidden}
+.lbp-fold-bar i{display:block;height:6px;border-radius:3px;background:#3B9DFF}
+.lbp-fold-bar i.full{background:#34D399}
+.lbp-fold-n{font-weight:800;font-size:.75rem;color:var(--lbp-ink2);font-variant-numeric:tabular-nums;white-space:nowrap}
+.lbp-fold-sum{display:flex;flex-wrap:wrap;gap:6px}
+.lbp-fold-sum[hidden],.lbp-fold-pend[hidden],.lbp-fold-none[hidden]{display:none}
+.lbp-fold-chip{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-radius:99px;border:1px solid rgba(255,255,255,.10);background:rgba(255,255,255,.06);padding:4px 10px;font-weight:600;font-size:.75rem;line-height:1.42;color:var(--lbp-ink2)}
+.lbp-fold-chip b{font-weight:800;color:#fff;margin-left:.5em}
+.lbp-fold-chip.more{border-color:transparent;background:rgba(59,157,255,.16);font-weight:800;color:#7CC0FF}
+.lbp-fold-pend{font-weight:700;font-size:.78rem;line-height:1.44;color:var(--lbp-orange)}
+.lbp-fold-none{font-weight:600;font-size:.8rem;line-height:1.45;color:var(--lbp-muted)}
+.lbp-fold-body{padding:0 10px 14px;border-top:1px solid rgba(255,255,255,.08)}
+.lbp-fold-body[hidden]{display:none}
+.lbp.fold.open .lbp-fold-body{animation:lbpFold .26s cubic-bezier(.2,.8,.2,1)}
+@keyframes lbpFold{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.lbp.fold.open .lbp-fold-body{animation:none}.lbp-fold-chev{transition:none}}
+.lbp-rows{display:flex;flex-direction:column;gap:8px;padding:12px 4px 0}
+.lbp-row{display:flex;align-items:stretch;gap:8px}
+.lbp.fold .lbp-tile{flex:1 1 0;min-height:60px;display:flex;flex-direction:column;justify-content:center;border-radius:13px;padding:9px 10px;border-color:rgba(255,255,255,.12);background:rgba(255,255,255,.055)}
+.lbp.fold .lbp-tile.empty{opacity:1;border-color:rgba(255,255,255,.10);background:transparent}
+.lbp.fold .lbp-tile.empty .k,.lbp.fold .lbp-tile.empty .v{opacity:.6}
+.lbp.fold .lbp-tile .k{display:block;font-size:.625rem;line-height:1.45;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lbp.fold .lbp-tile .v{font-size:.86rem;line-height:1.45}
+.lbp.fold .lbp-sug .row{justify-content:space-between;padding-top:12px;border-top:1px solid rgba(255,255,255,.07)}
+.lbp-fold-orph{display:flex;flex-direction:column;gap:6px;padding:0 4px}
+.lbp-fold-edit{display:flex;align-items:center;justify-content:center;width:calc(100% - 8px);min-height:46px;margin:10px 4px 0;border:0;border-radius:13px;background:linear-gradient(135deg,#0883F7,#0A6FD6);color:#fff;font-family:inherit;font-weight:800;font-size:.875rem;cursor:pointer}
+.lbp.fold .lbp-btn{font-family:inherit;font-weight:800;font-size:.74rem}
+.lbp-fold-edit:active{opacity:.88}
 @media(max-width:600px){.lbp-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:380px){.lbp-grid{grid-template-columns:minmax(0,1fr)}}
 `;
@@ -112,12 +155,63 @@ function suggestionBlock(x, opts) {
   return box;
 }
 
+// opts.fold — the carrier portal's folding card (twin of mobile/src/screens/account/prefs.tsx PrefsCard)
+const svg = (d, size, stroke, sw) => { const h = document.createElement('span'); h.style.display = 'flex'; h.innerHTML = '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="' + stroke + '" stroke-width="' + sw + '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>'; return h; };
+function foldCard(pf, opts, tiles, sugs, viewer) {
+  const set = tiles.filter((t) => t.value != null); const answered = set.length; const total = tiles.length;
+  const show = opts.compact ? set : tiles;
+  const title = opts.title || 'Dispatch preferences';
+  const wide = (t) => t.sug.length > 0 || String(t.value == null ? '' : t.value).length > 16;
+  // Rows with no holes: short answers sit two to a row, a long one takes the row, and a short one left without a
+  // partner takes its row too — so every row ends on the same right edge.
+  const rows = []; let lone = null;
+  show.forEach((t) => { if (wide(t)) { if (lone) rows.push([lone]); lone = null; rows.push([t]); } else if (lone) { rows.push([lone, t]); lone = null; } else lone = t; });
+  if (lone) rows.push([lone]);
+  const tile = (t) => el('div', { class: 'lbp-tile' + (t.value == null ? ' empty' : ''), 'data-pref': t.field }, [
+    el('div', { class: 'k' }, t.label),
+    el('div', { class: 'v' }, t.value == null ? 'Not set' : t.value),
+    t.value != null ? provenance(t.src, viewer) : null,
+    ...t.sug.map((x) => suggestionBlock(x, opts)),
+  ].filter(Boolean));
+  const pct = total ? Math.round((answered / total) * 100) : 0;
+  const summary = sugs.length ? el('div', { class: 'lbp-fold-pend' }, sugs.length + ' suggestion' + (sugs.length > 1 ? 's' : '') + ' from your dispatcher — tap to review')
+    : answered ? el('div', { class: 'lbp-fold-sum' }, set.slice(0, 3).map((t) => el('span', { class: 'lbp-fold-chip' }, [t.label, el('b', null, String(t.value))])).concat(answered > 3 ? [el('span', { class: 'lbp-fold-chip more' }, '+' + (answered - 3) + ' more')] : []))
+    : el('div', { class: 'lbp-fold-none' }, 'Nothing set yet — tell us how you run so loads match you.');
+  const head = el('button', { type: 'button', class: 'lbp-fold-head' }, [
+    el('div', { class: 'lbp-fold-top' }, [
+      el('span', { class: 'lbp-fold-ico' }, svg('<rect x="8" y="2" width="8" height="4" rx="1" fill="rgba(207,230,255,.35)"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 12h6M9 16h6"/>', 20, '#fff', 1.9)),
+      el('span', { class: 'lbp-fold-tx' }, [el('span', { class: 'lbp-fold-t' }, title), el('span', { class: 'lbp-fold-s' }, opts.sub || '')]),
+      el('span', { class: 'lbp-fold-chev' }, svg('<path d="M6 9l6 6 6-6"/>', 15, '#C3D1E6', 2.4)),
+    ]),
+    el('div', { class: 'lbp-fold-prog' }, [el('div', { class: 'lbp-fold-bar' }, el('i', { class: pct === 100 ? 'full' : '', style: 'width:' + pct + '%' })), el('span', { class: 'lbp-fold-n' }, answered + ' of ' + total + ' set')]),
+    summary,
+  ]);
+  const grid = el('div', { class: 'lbp-rows' }, rows.map((r) => el('div', { class: 'lbp-row' }, r.map(tile))));
+  const orphan = sugs.filter((x) => !FIELDS.some((f) => f[0] === x.field)).map((x) => suggestionBlock(x, opts));
+  const body = el('div', { class: 'lbp-fold-body' }, [
+    grid,
+    orphan.length ? el('div', { class: 'lbp-fold-orph' }, orphan) : null,
+    typeof opts.onEdit === 'function' ? el('button', { type: 'button', class: 'lbp-fold-edit', onClick: opts.onEdit }, answered ? 'Edit preferences' : 'Set preferences') : null,
+  ].filter(Boolean));
+  const root = el('div', { class: 'lbp fold', 'data-lb': 'prefs-card' }, [head, body]);
+  const setOpen = (open) => {
+    root.classList.toggle('open', open); body.hidden = !open; summary.hidden = open;
+    head.setAttribute('aria-expanded', open ? 'true' : 'false');
+    head.setAttribute('aria-label', 'Dispatch preferences, ' + answered + ' of ' + total + ' set' + (open ? ', collapse' : ', expand'));
+  };
+  head.addEventListener('click', () => setOpen(!root.classList.contains('open')));
+  setOpen(sugs.length > 0);   // a waiting suggestion needs an answer, so the card opens by itself
+  root.lbpGrid = grid;
+  return root;
+}
+
 export function prefsCard(pf, opts) {
   opts = opts || {}; ensureCss(); pf = pf || {};
   const viewer = opts.viewer || 'carrier';
   const sources = opts.sources || {};
   const sugs = (opts.suggestions || []).filter((x) => x && x.status === 'pending' && (x.tbl === 'prefs' || !x.tbl));
   const tiles = FIELDS.map(([field, label, fmt]) => ({ field, label, value: fmt(pf), src: sources[field] || null, sug: sugs.filter((x) => x.field === field) }));
+  if (opts.fold && viewer === 'carrier') return foldCard(pf, opts, tiles, sugs, viewer);
   const answered = tiles.filter((t) => t.value != null);
   let show = tiles; let hidden = 0;
   if (opts.compact) { show = answered.slice(0, 8); hidden = answered.length - show.length; }

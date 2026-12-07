@@ -23,6 +23,8 @@ function sic(n) {
     card: '<rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/>',
     headset: '<path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/>',
     file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/>',
+    folder: '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><path d="M2 10h20"/>',
+    clipboard: '<path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M9 12h6M9 16h6"/>',
     alert: '<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>'
   };
   return '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (P[n] || P.file) + '</svg>';
@@ -190,7 +192,7 @@ export async function renderPremiumAccount(host, ctx) {
     +   '<div class="ringwrap"><svg class="ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.9" fill="none" stroke="#e3ecf6" stroke-width="3.6"/><circle cx="18" cy="18" r="15.9" fill="none" stroke="#12a150" stroke-width="3.6" stroke-linecap="round" stroke-dasharray="100" stroke-dashoffset="' + ringOff.toFixed(1) + '" transform="rotate(-90 18 18)"/><text x="18" y="17" text-anchor="middle" font-size="8" font-weight="800" fill="#0b1b33">' + okDocs + '/' + totalDocs + '</text><text x="18" y="24" text-anchor="middle" font-size="3.4" fill="#9aa7bd" style="fill:var(--lbc-x-ink3,#9aa7bd)">verified</text></svg>'
     +     '<div><div style="font-weight:800;font-size:.98rem">Compliance packet</div><div class="mini">' + ([needDocs ? needDocs + ' still needed' : '', revDocs ? revDocs + ' in review' : ''].filter(Boolean).join(' \u00b7 ') || 'All required documents verified \u2713') + '</div></div></div>'
     +   '<div>' + docHtml + '</div>'
-    +   '<div style="margin-top:12px">' + (compliant ? '<button class="btn sm" data-go="documents">Open Documents</button>' : '<button class="btn sm" data-go="onboarding">Finish onboarding &rarr;</button> <button class="btn ghost sm" data-go="documents">Open Documents</button>') + '</div>'
+    +   '<div class="cp-ac-stack">' + (compliant ? '<button class="btn block cp-ac-big" data-go="documents">' + sic('folder') + 'Open documents</button>' : '<button class="btn block cp-ac-big" data-go="onboarding">' + sic('clipboard') + 'Finish onboarding</button><button class="btn ghost block cp-ac-big" data-go="documents">' + sic('folder') + 'Open documents</button>') + '</div>'
     +   '<div class="hint">Uploading moves an item to <b>In review</b>; the Command Center approves it and every screen updates together.</div></div>'
     + '<div class="card" id="s-biz"><div class="sec-h" style="align-items:center"><div class="sec-ico ic-navy">' + sic('building') + '</div><div class="sec-t">Business profile</div>' + (compliant ? '<span class="cpa-autopill">&#10003; verified</span>' : (_stageRev ? '<span class="cpa-autopill" style="background:var(--ice);color:var(--blue);border-color:#9cc5f4">&#9203; In review</span>' : '')) + '</div><div class="sec-s">Legal identity from your approved authority &amp; W-9. Changing a verified detail re-opens review.</div>'
     +   '<div class="grid2"><div class="field"><label>Legal entity</label><input class="acx-cred" id="acx-entity" value="' + esc(name) + '" readonly></div><div class="field"><label>Entity type</label><select id="acx-etype">' + [['', 'Choose\u2026'], ['llc', 'LLC'], ['sole_prop', 'Sole proprietor'], ['corporation', 'Corporation']].map((o) => '<option value="' + o[0] + '"' + ((biz.entity_type || '') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></div>'
@@ -262,7 +264,7 @@ export async function renderPremiumAccount(host, ctx) {
     +   '<div style="margin-top:11px;display:flex;flex-direction:column;gap:8px"><button class="btn sm block" id="acx-addpay">' + (pay && pay.exists ? 'Update payout details' : 'Add payout details') + '</button><button class="btn sec sm block" data-go="finance">Open finance &amp; statements</button></div></div>'
     + '<div class="card" id="s-support"><div class="sec-h"><div class="sec-ico ic-slate">' + sic('headset') + '</div><div class="sec-t">Support</div></div><div class="sec-s">Real people, fast replies.</div>'
     +   '<a class="btn block" style="text-decoration:none;margin-bottom:9px" href="https://wa.me/18153651168" target="_blank" rel="noopener">&#128172; WhatsApp us</a>'
-    +   '<div class="grid2"><a class="btn sec sm block" style="text-decoration:none" href="mailto:hello@loadboot.com">&#9993; Email support</a><a class="btn sec sm block" style="text-decoration:none" href="mailto:dispatch@loadboot.com">&#128667; Dispatch desk</a></div></div>'
+    +   '<div class="cp-ac-mails">' + [['Email support', 'hello@loadboot.com'], ['Dispatch desk', 'dispatch@loadboot.com']].map(function (m) { return '<a class="cp-ac-mail" href="mailto:' + m[1] + '" aria-label="' + m[0] + ', ' + m[1] + '"><b>' + m[0] + '</b><span>' + m[1] + '</span></a>'; }).join('') + '</div></div>'
     + '<div class="card" id="s-legal"><div class="sec-h"><div class="sec-ico ic-navy">' + sic('file') + '</div><div class="sec-t">Legal &amp; policies</div></div>'
     +   '<a class="pol" href="/privacy.html" target="_blank" rel="noopener" style="text-decoration:none;color:inherit"><span class="rt">Privacy Policy</span><span class="go">&rsaquo;</span></a>'
     +   '<a class="pol" href="/terms.html" target="_blank" rel="noopener" style="text-decoration:none;color:inherit"><span class="rt">Terms of Service</span><span class="go">&rsaquo;</span></a>'
@@ -588,8 +590,8 @@ export async function renderPremiumAccount(host, ctx) {
     try { var s9 = await pocketFieldSources(); srcRows = (s9 && s9.rows) || []; } catch (_) {}
     try { var g9 = await pocketFieldSuggestions(); sugRows = (g9 && g9.rows) || []; } catch (_) {}
     var openForm = function () { form.hidden = false; try { form.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (_) {} };
-    var card = prefsCard(dp, { viewer: 'carrier', sources: prefsSourcesMap(srcRows), suggestions: sugRows,
-      sub: (dp.updated_at ? 'Last saved ' + new Date(dp.updated_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ' \u00b7 ' : '') + 'what your dispatcher and brokers match on',
+    var card = prefsCard(dp, { fold: true, title: 'Your answers', viewer: 'carrier', sources: prefsSourcesMap(srcRows), suggestions: sugRows,
+      sub: (dp.updated_at ? 'Last saved ' + new Date(dp.updated_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ' \u00b7 ' : '') + 'what dispatch and brokers match on',
       onEdit: openForm,
       onDecide: async function (x, ok) { var r2 = await pocketFieldSuggestionDecide(x.id, ok); if (!r2 || r2.error) throw new Error((r2 && (r2.message || r2.error)) || 'failed'); toast(ok ? (x.label || x.field) + ' is now ' + x.new_text : 'Kept your value'); if (ok) setTimeout(function () { try { renderPremiumAccount(host, ctx); } catch (_) { location.reload(); } }, 900); } });
     cardHost.innerHTML = ''; cardHost.appendChild(card);
