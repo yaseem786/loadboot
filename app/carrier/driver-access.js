@@ -4,13 +4,27 @@
 // review the driver's own CDL/medical uploads, pause/resume/remove. Everything is enforced server-side
 // (driver_gate); this file only shapes the choices and shows the truth the server returns.
 // UI primitives (h, mount, openModal, lbToast, icon, cardHead) come from app.js via window.__lbUI.
+// Premium pass (7 Dec 2026, same as the native app's fleet/access.tsx): one card per driver with the Edit pen in
+// the corner, the facts in one panel and ONE action bar of equal-height buttons (two a row); the owner's own
+// email/phone on a driver gets the "This looks like you — No invite needed" card. "Require the app on Android"
+// was taken off this page at the owner's ask; the setting itself is untouched on the server.
 import { myCarrierOrg, driverAccessList, driverPermissionCatalog, carrierInviteDriver, driverInviteResend, driverInviteRevoke,
-  driverGrantsSet, driverSetStatus, driverOrgSettings, driverDocsForOwner, driverDocReview } from '../shared/api.js';
+  driverGrantsSet, driverSetStatus, driverDocsForOwner, driverDocReview } from '../shared/api.js';
 import { signedDocumentUrl } from '../shared/storage.js';
 import { getClient } from '../shared/supabaseClient.js';
 import { getUser } from '../shared/session.js';
 
 const UI = () => window.__lbUI;
+// the three glyphs this page needs that app.js's icon() has no path for (same paths as the native app)
+const XIC = { file: 'M6 2h9l5 5v15H6zM14 2v6h6M9 13h6M9 17h4', pen: 'M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z', copy: 'M9 9h11v11H9zM5 15H4a1 1 0 01-1-1V4a1 1 0 011-1h10a1 1 0 011 1v1' };
+const ic = (name, size, sw) => {
+  const { h, icon } = UI();
+  const el = XIC[name] ? h('span', { class: 'cp-ic', html: '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="' + XIC[name] + '"/></svg>' }) : icon(name, size);
+  if (sw) { const svg = el.querySelector('svg'); if (svg) svg.setAttribute('stroke-width', String(sw)); }
+  return el;
+};
+/** an empty list, said the same way everywhere on the Fleet page: icon badge, what is missing, what to do — left-aligned */
+const emptyRow = (icon, title, sub) => { const { h } = UI(); return h('div', { class: 'cp-fl-empty' }, [h('span', { class: 'cp-fl-empty-ic' }, [ic(icon, 18, 2)]), h('div', null, [h('b', null, title), h('span', null, sub)])]); };
 let _cat = null;                       // { catalog:[], presets:[] } — static, cached per page load
 async function catalog() { if (!_cat) _cat = await driverPermissionCatalog(); return _cat; }
 
@@ -226,7 +240,7 @@ async function docsModal(d, ctx) {
 export async function mountDriverAccess(host, opts) {
   const { h, mount, lbToast } = UI();
   const ctx = { carrier: (opts && opts.carrier) || 'Your carrier', refresh: null };
-  let rows = [], settings = { require_android_app: true };
+  let rows = [];
   let channel = null; let refreshTimer = null;
   // Owner-operator detection: a fleet driver whose email or phone matches the OWNER's login is the owner themself.
   // They do not need a driver login (the owner account already has the driver tools), and the accept RPC would
@@ -239,68 +253,119 @@ export async function mountDriverAccess(host, opts) {
   const isSelf = (x) => !selfOverride.has(x.id) && ((x.email && meEmail && x.email.toLowerCase() === meEmail) || (mePhone && mePhone.length === 10 && digits(x.phone) === mePhone));
 
   async function load() {
-    try { [rows, settings] = await Promise.all([driverAccessList(), driverOrgSettings(null)]); }
+    try { rows = await driverAccessList(); }
     catch (e) { mount(host, h('div', { class: 'cp-muted' }, (e && e.message) || 'Could not load driver access.')); return; }
     paint();
     runDeepLink();
   }
   ctx.refresh = () => { clearTimeout(refreshTimer); refreshTimer = setTimeout(load, 250); };
 
+  const sameEmail = (d) => !!(d.email && meEmail && d.email.toLowerCase() === meEmail);
+  const openEdit = (d) => opts.onEdit && opts.onEdit(opts.drivers.find((x) => x.id === d.id) || d);
+  const inviteLink = (d) => ((d.invite || {}).token ? 'https://loadboot.com/app/carrier/driver-invite.html?t=' + d.invite.token : '');
+
+  // one action bar per driver: at most two buttons a row, all the same height — Edit lives in the card's corner
   function actions(d) {
-    const b = (label, cls, fn, attrs) => h('button', Object.assign({ class: 'cp-btn cp-btn-sm ' + (cls || 'ghost'), onClick: fn }, attrs || {}), label);
-    const edit = b('Edit', 'ghost', () => opts.onEdit && opts.onEdit(opts.drivers.find((x) => x.id === d.id) || d));
     const st = d.app_status;
-    if (st === 'joined') return [b('Manage access', 'ghost', () => manageModal(d, ctx), { 'data-da': 'access' }), b('Documents' + (d.docs_pending ? ' · ' + d.docs_pending + ' to review' : ''), d.docs_pending ? '' : 'ghost', () => docsModal(d, ctx), { 'data-da': 'docs' }), edit];
-    if (st === 'suspended') return [b('Manage access', 'ghost', () => manageModal(d, ctx), { 'data-da': 'access' }), b('Resume', '', async () => { try { await driverSetStatus(d.user_id, 'active'); lbToast((d.name || 'Driver') + ' resumed.', 'success'); load(); } catch (e) { lbToast((e && e.message) || 'Failed', 'urgent'); } }), edit];
+    if (st === 'joined') return [
+      { key: 'manage', icon: 'shield', title: 'Access', kind: 'primary' },
+      { key: 'docs', icon: 'file', title: 'Docs', kind: 'ghost', badge: d.docs_pending || 0 },
+    ];
+    if (st === 'suspended') return [
+      { key: 'resume', icon: 'refresh', title: 'Resume', kind: 'primary' },
+      { key: 'manage', icon: 'shield', title: 'Access', kind: 'ghost' },
+    ];
     if (st === 'invited') {
-      const inv = d.invite || {}; const link = inv.token ? 'https://loadboot.com/app/carrier/driver-invite.html?t=' + inv.token : '';
-      return [
-        b('Resend', 'ghost', async () => { try { const r = await driverInviteResend(inv.id); lbToast(r.emailed ? 'Invite re-sent to ' + (inv.email || 'the driver') : 'Invite renewed — share the link.', 'success', 'Resent'); load(); } catch (e) { lbToast((e && e.message) || 'Failed', 'urgent'); } }),
-        link ? b('Copy link', 'ghost', async () => { try { await navigator.clipboard.writeText(link); lbToast('Invite link copied.', 'success', 'Copied'); } catch (_) { prompt('Copy this link', link); } }) : null,
-        (link && (inv.phone || d.phone)) ? h('a', { class: 'cp-btn cp-btn-sm ghost', href: waLink(inv.phone || d.phone, inviteText(ctx.carrier, link)), target: '_blank', rel: 'noopener' }, 'WhatsApp') : null,
-        b('Revoke', 'da-danger', async () => { if (!confirm('Revoke this invite? The link stops working immediately.')) return; try { await driverInviteRevoke(inv.id); lbToast('Invite revoked.', 'warning'); load(); } catch (e) { lbToast((e && e.message) || 'Failed', 'urgent'); } }),
-        edit,
-      ].filter(Boolean);
+      const link = inviteLink(d);
+      const out = [{ key: 'resend', icon: 'send', title: 'Resend', kind: 'primary' }];
+      if (link && ((d.invite || {}).phone || d.phone)) out.push({ key: 'wa', icon: 'phone', title: 'WhatsApp', kind: 'wa' });
+      if (link) out.push({ key: 'copy', icon: 'copy', title: 'Copy link', kind: 'ghost' });
+      out.push({ key: 'revoke', icon: 'lock', title: 'Revoke', kind: 'danger' });
+      return out;
     }
-    return [b('Invite & set permissions', '', () => inviteModal(d, ctx), { style: 'background:#FC5305', 'data-da': 'invite' }), edit,
-      h('div', { class: 'da-hint' }, 'Custom access \u2014 you choose exactly what this driver can see and do.')];
+    return [{ key: 'invite', icon: 'mail', title: st === 'expired' ? 'Send a fresh invite' : 'Invite & set permissions', kind: 'orange' }];
+  }
+  async function run(key, d) {
+    const inv = d.invite || {};
+    if (key === 'manage') return manageModal(d, ctx);
+    if (key === 'docs') return docsModal(d, ctx);
+    if (key === 'invite') return inviteModal(d, ctx);
+    if (key === 'resume') { try { await driverSetStatus(d.user_id, 'active'); lbToast((d.name || 'Driver') + ' resumed.', 'success'); load(); } catch (e) { lbToast((e && e.message) || 'Failed', 'urgent'); } return; }
+    if (key === 'copy') { const link = inviteLink(d); try { await navigator.clipboard.writeText(link); lbToast('Invite link copied.', 'success', 'Copied'); } catch (_) { prompt('Copy this link', link); } return; }
+    if (key === 'revoke') { if (!confirm('Revoke this invite? The link stops working immediately.')) return; try { await driverInviteRevoke(inv.id); lbToast('Invite revoked.', 'warning'); load(); } catch (e) { lbToast((e && e.message) || 'Failed', 'urgent'); } return; }
+    if (key === 'resend') { try { const r = await driverInviteResend(inv.id); lbToast(r.emailed ? 'Invite re-sent to ' + (inv.email || 'the driver') : 'Invite renewed — share the link.', 'success', 'Resent'); load(); } catch (e) { lbToast((e && e.message) || 'Failed', 'urgent'); } }
+  }
+  /** one button of a driver card's action bar — every kind is the same height and shares the row equally */
+  function actBtn(a, d) {
+    const inv = d.invite || {};
+    const label = (a.title === 'Access' ? 'Manage access' : a.title === 'Docs' ? 'Documents' : a.title) + (a.badge ? ', ' + a.badge + ' to review' : '');
+    const kids = [ic(a.icon, 15, 2.1), h('span', { class: 'cp-fl-act-t' }, a.title), a.badge ? h('span', { class: 'cp-fl-act-n' }, String(a.badge)) : null].filter(Boolean);
+    const da = a.key === 'manage' ? 'access' : a.key;
+    if (a.key === 'wa') return h('a', { class: 'cp-fl-act wa', 'data-da': da, 'aria-label': label, href: waLink(inv.phone || d.phone, inviteText(ctx.carrier, inviteLink(d))), target: '_blank', rel: 'noopener' }, kids);
+    return h('button', { type: 'button', class: 'cp-fl-act ' + a.kind, 'data-da': da, 'aria-label': label, onClick: () => run(a.key, d) }, kids);
   }
 
   function card(d) {
     const st = d.app_status; const joined = st === 'joined';
-    const meta = [d.phone, d.license_no ? 'Lic ' + d.license_no + (d.license_state ? ' (' + d.license_state + ')' : '') : null, d.last_unit ? 'Unit ' + d.last_unit : null].filter(Boolean).join(' · ') || '—';
-    let live = joined ? [
-      'Last seen ' + ago(d.last_seen_at),
-      d.location_on ? 'Location sharing on' : 'Location off',
-      d.app_platform ? (d.app_platform === 'android' ? 'Android' + (d.installed_app ? ' · app installed' : ' · browser only') : d.app_platform === 'ios' ? 'iPhone' + (d.installed_app ? ' · on Home Screen' : ' · Safari') : d.app_platform) : null,
-      d.current_trip ? 'On ' + (d.current_trip.origin || '?') + ' → ' + (d.current_trip.destination || '?') : null,
-    ].filter(Boolean).join(' · ')
-      : st === 'invited' ? 'Sent ' + ago(d.invite && d.invite.last_sent_at) + (d.invite && d.invite.email ? ' by email' : ' as a link') + ' · expires in ' + daysLeft(d.invite && d.invite.expires_at) + ' days' + (d.invite && d.invite.resend_count ? ' · resent ' + d.invite.resend_count + '×' : '')
-      : st === 'expired' ? 'The invite link expired — resend a fresh one.'
-      : st === 'suspended' ? 'Access paused by you · their app shows “Access paused”'
-      : 'Not on the app: no GPS check-in, no live tracking, POD and detention proof stay manual.';
+    const meta = [d.phone, d.license_no ? 'Lic ' + d.license_no + (d.license_state ? ' (' + d.license_state + ')' : '') : null, d.last_unit ? 'Unit ' + d.last_unit : null].filter(Boolean).join(' · ') || 'No phone or license on file';
+    const inv = d.invite || {};
     const self = isSelf(d) && ['not_invited', 'expired', 'revoked'].includes(st);
-    if (self) live = 'You drive this unit yourself — sign in on your phone with your owner login for GPS check-in and POD.';
+    const need = st === 'not_invited' && !self;
+    // [icon, text, tone, full width]
+    const facts = self ? [['user', 'You drive this unit yourself — sign in on your phone with your owner login for GPS check-in and POD.', '', true]]
+      : joined ? [
+        ['clock', 'Seen ' + ago(d.last_seen_at)],
+        ['gps', d.location_on ? 'Location on' : 'Location off', d.location_on ? 'ok' : 'bad'],
+        d.app_platform ? ['phone', d.app_platform === 'android' ? 'Android' + (d.installed_app ? ' · app' : ' · browser') : d.app_platform === 'ios' ? 'iPhone' + (d.installed_app ? ' · Home Screen' : ' · Safari') : String(d.app_platform)] : null,
+        d.current_trip ? ['trips', 'On ' + (d.current_trip.origin || '?') + ' → ' + (d.current_trip.destination || '?'), 'link', true] : null,
+      ].filter(Boolean)
+      : st === 'invited' ? [
+        ['send', 'Sent ' + ago(inv.last_sent_at) + (inv.email ? ' by email' : ' as a link') + (inv.resend_count ? ' · resent ' + inv.resend_count + '×' : '')],
+        ['clock', 'Expires in ' + daysLeft(inv.expires_at) + ' days'],
+      ]
+      : st === 'expired' ? [['clock', 'The invite link expired — send a fresh one.', '', true]]
+      : st === 'suspended' ? [['lock', 'Access paused by you · their app shows “Access paused”', '', true]]
+      : [['alert', 'Not on the app: no GPS check-in, no live tracking — POD and detention proof stay manual.', 'bad', true]];
     const chips = [];
     if (joined || st === 'suspended') { const p = (d.perms || []).length; chips.push(h('span', { class: 'da-pill blue' }, d.preset ? ({ driver: 'Driver only', book: 'Driver + book loads', lead: 'Lead driver', full: 'Full trust' }[d.preset] || 'Custom') : 'Custom')); chips.push(h('span', { class: 'da-pill dim' }, (11 + p) + ' permissions')); if (d.docs_pending) chips.push(h('span', { class: 'da-pill warn' }, [h('i'), d.docs_pending + ' doc' + (d.docs_pending > 1 ? 's' : '') + ' to review'])); }
-    else if (st === 'invited' && d.invite && d.invite.preset) chips.push(h('span', { class: 'da-pill blue' }, ({ driver: 'Driver only', book: 'Driver + book loads', lead: 'Lead driver', full: 'Full trust' }[d.invite.preset] || 'Custom') + ' on join'));
+    else if (st === 'invited' && inv.preset) chips.push(h('span', { class: 'da-pill blue' }, ({ driver: 'Driver only', book: 'Driver + book loads', lead: 'Lead driver', full: 'Full trust' }[inv.preset] || 'Custom') + ' on join'));
     if (d.license_exp && new Date(d.license_exp) < new Date()) chips.push(h('span', { class: 'da-pill bad' }, [h('i'), 'License expired']));
-    return h('div', { class: 'da-card' + (st === 'not_invited' && !self ? ' need' : ''), 'data-driver': d.id }, [
-      h('div', { class: 'da-av' + (joined && d.online ? ' on' : '') }, initials(d.name)),
-      h('div', { class: 'da-body' }, [
-        h('div', { class: 'da-name' }, [d.name || 'Driver', ' ', pill(h, st, d.online)]),
-        h('div', { class: 'da-meta' }, meta),
-        h('div', { class: 'da-meta ' + (st === 'not_invited' && !self ? 'need' : '') }, live),
-        chips.length ? h('div', { class: 'da-chips' }, chips) : null,
-      ].filter(Boolean)),
-      h('div', { class: 'da-acts' }, self ? [edit0(d)] : actions(d)),
-      self ? h('div', { class: 'da-self' }, [h('span', { style: 'font-size:18px;line-height:1' }, '🪪'), h('div', null, [
-        h('div', null, [h('b', null, 'Looks like this is you'), ' — same ' + ((d.email && meEmail && d.email.toLowerCase() === meEmail) ? 'email' : 'phone') + ' as your owner login. You don’t need a separate driver account: your owner login already has the driver tools (GPS check-in, POD, trips).']),
-        h('button', { class: 'cp-btn cp-btn-sm ghost', onClick: () => { selfOverride.add(d.id); paint(); inviteModal(d, ctx); } }, 'Driver is a different person →'),
-      ])]) : null,
+    const acts = self ? [] : actions(d);
+    const actRows = acts.length === 3 ? [acts] : acts.reduce((a, v, i) => { if (i % 2) a[a.length - 1].push(v); else a.push([v]); return a; }, []);
+    const tone = need ? 'need' : joined ? (d.online ? 'online' : 'joined') : st === 'invited' ? 'invited' : self ? 'self' : 'idle';
+    const what = sameEmail(d) ? 'email' : 'phone number';
+    return h('div', { class: 'da-card cp-fl-drv ' + tone, 'data-driver': d.id }, [
+      h('div', { class: 'cp-fl-drv-top' }, [
+        h('div', { class: 'cp-fl-drv-head' }, [
+          h('div', { class: 'cp-fl-av' }, initials(d.name)),
+          h('div', { class: 'cp-fl-drv-id' }, [h('b', null, d.name || 'Driver'), h('span', null, meta)]),
+          h('button', { type: 'button', class: 'cp-fl-pen', 'aria-label': 'Edit ' + (d.name || 'driver'), title: 'Edit', 'data-da': 'edit', onClick: () => openEdit(d) }, [ic('pen', 16, 2)]),
+        ]),
+        h('div', { class: 'da-chips cp-fl-chips' }, [self ? h('span', { class: 'da-pill blue' }, [h('i'), 'This is you']) : pill(h, st, d.online)].concat(chips)),
+        h('div', { class: 'cp-fl-facts' }, facts.map((f) => h('div', { class: 'cp-fl-fact' + (f[3] ? ' full' : '') + (f[2] ? ' ' + f[2] : '') }, [ic(f[0], 14, 2), h('span', null, f[1])]))),
+      ]),
+      actRows.length ? h('div', { class: 'cp-fl-bar' }, [
+        (need || st === 'expired' || st === 'revoked') ? h('div', { class: 'cp-fl-bar-hint' }, 'You choose exactly what this driver can see and do.') : null,
+      ].concat(actRows.map((r) => h('div', { class: 'cp-fl-bar-row' }, r.map((a) => actBtn(a, d))))).filter(Boolean)) : null,
+      self ? h('div', { class: 'cp-fl-self' }, [
+        h('div', { class: 'cp-fl-self-head' }, [
+          h('span', { class: 'cp-fl-self-ic' }, [ic('idcard', 22, 2)]),
+          h('div', null, [h('div', { class: 'cp-fl-eyebrow' }, 'THIS LOOKS LIKE YOU'), h('div', { class: 'cp-fl-self-t' }, 'No invite needed')]),
+        ]),
+        h('p', { class: 'cp-fl-self-p' }, 'This driver has the same ' + what + ' as your owner login. Your own login already has the driver tools — GPS check-in, POD and trips.'),
+        h('div', { class: 'cp-fl-self-why' }, [
+          h('b', null, 'Why we did not send an invite'),
+          h('span', null, sameEmail(d)
+            ? 'An invite to this email would land in your own inbox — the driver would never get it. This stops you inviting yourself by mistake.'
+            : 'An invite to this number would come to your own phone — the driver would never get it. This stops you inviting yourself by mistake.'),
+        ]),
+        h('div', { class: 'cp-fl-opt ok' }, [h('span', { class: 'cp-fl-opt-ic' }, [ic('check', 15, 2.3)]), h('div', null, [h('b', null, 'You drive this truck yourself'), h('span', null, 'Nothing to do — you are ready.')])]),
+        h('div', { class: 'cp-fl-opt' }, [h('span', { class: 'cp-fl-opt-ic' }, [ic('users', 15, 2.3)]), h('div', null, [h('b', null, 'Someone else drives it'), h('span', null, 'Tap below and enter the driver’s own ' + what + ', not yours.')])]),
+        // the invite form opens empty where it matched, so the owner's own address is not sent again by habit
+        h('button', { type: 'button', class: 'cp-btn cp-fl-self-btn', onClick: () => { const dd = sameEmail(d) ? Object.assign({}, d, { email: '' }) : Object.assign({}, d, { phone: '' }); selfOverride.add(d.id); paint(); inviteModal(dd, ctx); } }, [ic('users', 16, 2), 'Driver is someone else']),
+      ]) : null,
     ].filter(Boolean));
   }
-  function edit0(d) { return h('button', { class: 'cp-btn cp-btn-sm ghost', onClick: () => opts.onEdit && opts.onEdit(opts.drivers.find((x) => x.id === d.id) || d) }, 'Edit'); }
 
   function paint() {
     const n = (s) => rows.filter((d) => d.app_status === s).length;
@@ -311,20 +376,11 @@ export async function mountDriverAccess(host, opts) {
       let ok = 0; for (const d of uninvited) { try { await carrierInviteDriver(d.id, d.email, d.phone || null, null, 'driver', ['email']); ok++; } catch (_) {} }
       lbToast(ok + ' of ' + uninvited.length + ' invites sent.', ok ? 'success' : 'urgent', 'Bulk invite'); load();
     } }, 'Invite all ' + uninvited.length + ' by email') : null;
-    const req = h('label', { class: 'da-setting' }, [
-      h('input', { type: 'checkbox', checked: settings.require_android_app ? 'checked' : null, onChange: async (e) => { try { settings = await driverOrgSettings(e.currentTarget.checked); lbToast(settings.require_android_app ? 'Android drivers must use the Play Store app.' : 'Android drivers may use the browser.', 'success', 'Saved'); } catch (er) { lbToast((er && er.message) || 'Failed', 'urgent'); } } }),
-      h('span', null, [h('b', null, 'Require the app on Android'), h('small', null, 'GPS check-in and background tracking only work in the installed app. iPhone drivers get a Home-Screen guide either way.')]),
-    ]);
+    const kpi = (n, label, icon, tone) => h('div', { class: n && tone ? tone : '' }, [h('span', { class: 'cp-fl-kpi-ic' }, [ic(icon, 17, 2)]), h('div', null, [h('b', null, String(n)), h('span', null, label)])]);
     mount(host, [
-      h('div', { class: 'da-kpis' }, [
-        h('div', null, [h('b', null, String(rows.length)), h('span', null, 'Drivers')]),
-        h('div', null, [h('b', { style: 'color:var(--lbc-x-ok,#4ade80)' }, String(joined)), h('span', null, 'On the app')]),
-        h('div', null, [h('b', { style: 'color:var(--lbc-x-gold,#fbbf24)' }, String(pending)), h('span', null, 'Invite pending')]),
-        h('div', null, [h('b', { style: none ? 'color:var(--lbc-x-danger,#f87171)' : '' }, String(none)), h('span', null, 'Not on the app')]),
-      ]),
+      h('div', { class: 'da-kpis cp-fl-kpis' }, [kpi(rows.length, 'Drivers', 'users', ''), kpi(joined, 'On the app', 'check', 'ok'), kpi(pending, 'Invite pending', 'mail', 'gold'), kpi(none, 'Not on the app', 'phone', 'bad')]),
       bulk ? h('div', { style: 'margin:0 0 10px' }, bulk) : null,
-      rows.length ? h('div', null, rows.map(card)) : h('div', { class: 'cp-muted' }, 'No drivers yet. Add your first driver — then invite them so their phone tracks the truck.'),
-      req,
+      rows.length ? h('div', { class: 'cp-fl-drvs' }, rows.map(card)) : emptyRow('users', 'No drivers yet', 'Add your first driver, then invite them — their phone tracks the truck and proves each delivery.'),
     ].filter(Boolean));
   }
 

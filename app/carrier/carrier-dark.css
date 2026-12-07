@@ -311,3 +311,28 @@ html[data-lbtheme="dark"] input[type="file"]:not([hidden])::file-selector-button
 .acx .cp-ac-mail{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.14)}
 .acx .cp-ac-mail b{color:#eaf1fb}
 .acx .cp-ac-mail span{color:#93a4bd}
+/* premium pass 7 Dec 2026 — fleet */
+.cp-fl-empty{border-color:rgba(148,163,184,.28)}
+.cp-fl-empty-ic{background:rgba(8,131,247,.14);color:#7CC0FF}
+.cp-fl-head-ic.blue,.cp-fl-note .cp-ic,.cp-fl-step-btn{color:#7CC0FF}
+.cp-fl-tile,.cp-fl-svc,.da-kpis.cp-fl-kpis>div,.da-card.cp-fl-drv{background:rgba(255,255,255,.03)}
+.da-card.cp-fl-drv{box-shadow:none}
+.cp-fl-step-n{border-color:rgba(148,163,184,.5)}
+.cp-fl-step.done .cp-fl-step-n{color:#06281B}
+.cp-fl-count,.cp-fl-svc-ic,.cp-fl-kpi-ic{background:rgba(255,255,255,.07)}
+.cp-fl-count.on{background:rgba(52,211,153,.16)}
+.cp-fl-svc{border-color:rgba(255,255,255,.10)}
+.cp-fl-svc:hover{border-color:rgba(255,255,255,.22)}
+.cp-fl-svc.on{border-color:#0883F7;background:rgba(8,131,247,.16)}
+.cp-fl-svc.on .cp-fl-svc-ic{background:#0883F7}
+.cp-fl-kpis>.ok .cp-fl-kpi-ic{background:rgba(34,197,94,.15)}.cp-fl-kpis>.gold .cp-fl-kpi-ic{background:rgba(245,158,11,.16)}.cp-fl-kpis>.bad .cp-fl-kpi-ic{background:rgba(239,68,68,.14)}
+.cp-fl-drv.online .cp-fl-av::after{border-color:#111c31}
+.cp-fl-pen,.cp-fl-act.ghost{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.14);color:#eaf1fb}
+.cp-fl-pen:hover{background:rgba(255,255,255,.12)}
+.cp-fl-facts{background:rgba(255,255,255,.045)}
+.cp-fl-bar{background:rgba(0,0,0,.14)}
+.cp-fl-self{background-image:linear-gradient(135deg,rgba(8,131,247,.20),rgba(8,131,247,.03))}
+.cp-fl-self-why{background:rgba(255,255,255,.05)}
+.cp-fl-opt{background:rgba(255,255,255,.04)}
+/* the dark sheet leaves the --lbc-x-* roles unset (their light-on-dark fallbacks apply); these blocks name light fallbacks, so set the roles here */
+.cp-fl-ready,.cp-fl-svc-card,.cp-fl-kpis,.cp-fl-drv,.cp-fl-empty,.cp-fl-wa,.cp-fl-fine{--lbc-x-ink:#eaf1fb;--lbc-x-ink2:#a9b8cf;--lbc-x-ink3:#93a4bd;--lbc-x-line:rgba(255,255,255,.10);--lbc-x-ok:#34d399;--lbc-x-gold:#fbbf24;--lbc-x-danger:#f87171;--lbc-x-link:#7cc0ff}
