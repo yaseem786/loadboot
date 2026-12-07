@@ -70,6 +70,10 @@ How each native screen is checked against the web portal (used for part 1, 2 Dec
 - Premium pass (7 Dec 2026, native-only, no web twin): `node nat.mjs <prem|premb> <off|on>` (prem = a brand-new carrier with no truck, driver or
   document; premb = an approved one: Dashboard, the lanes sheet, Fleet, Account) and `node nat.mjs unconf off` (sign-in with an
   unconfirmed email → the confirm card → Send again → a fresh sign-up).
+- Premium pass on the web (7 Dec 2026): `web.mjs` has the same `prem` / `premr` / `premb` / `unconf` modes as `nat.mjs`, `W=1280` runs it at
+  laptop width, and `OUT=<dir>` picks the screenshot folder. Step files: `steps28.mjs` (unconfirmed sign-in with mode `unconf`; two-factor set-up
+  with mode `sett` and `'#settings'`), `steps29.mjs` (Account status card, `'#dashboard'`), `steps30.mjs` (Know your number + preference questions,
+  `'#dashboard'`), `steps31.mjs` (Fleet, `'#fleet'`), `steps32.mjs` (Account, `'#account'`). Each takes a `PRE=`/`PFX=` file-name prefix (see its first lines).
 - `python3 side.py ref/x.png nat/x.png out.png [scale]` — web left, native right.
 
 Run from a folder where `playwright` resolves (e.g. a scratch folder with
