@@ -20,7 +20,7 @@ const PORTAL = Deno.env.get('LB_PORTAL_URL') ?? 'https://loadboot.com/app/carrie
 
 const CORS = {
   'access-control-allow-origin': '*',
-  'access-control-allow-headers': 'authorization, x-client-info, apikey, content-type',
+  'access-control-allow-headers': 'authorization, x-client-info, apikey, content-type, x-lb-app',
   'access-control-allow-methods': 'POST, OPTIONS',
 };
 const json = (b: unknown, s = 200) =>

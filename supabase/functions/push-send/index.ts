@@ -20,7 +20,7 @@ import { FCM_PREFIX, sendFcm } from "../_shared/fcm.ts";
 //   APNS_BUNDLE_ID — com.loadboot.app (default)
 //   APNS_ENV       — production (default) | sandbox (TestFlight/dev builds use sandbox for
 //                    development-signed apps; TestFlight builds themselves use production)
-const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
+const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-lb-app", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
 async function isStaff(auth: string, url: string, anon: string): Promise<boolean> { try { const r = await fetch(`${url}/rest/v1/rpc/get_my_staff_context`, { method: "POST", headers: { Authorization: auth, apikey: anon, "Content-Type": "application/json" }, body: "{}" }); if (!r.ok) return false; const d = await r.json(); return !!(d && d.is_staff); } catch { return false; } }
 

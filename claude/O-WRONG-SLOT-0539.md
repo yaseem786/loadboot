@@ -98,3 +98,10 @@ end;
   re-run had never reached the function. The carrier upload uses a plain `fetch` with the three allowed headers, so it was
   not affected. Fix: allow `x-client-info` and `x-lb-app`. Deployed staging v20 and prod v18 (with the owner's yes);
   both preflights checked. **Any new edge function that CC calls through `functions.invoke` needs both headers in its CORS list.**
+
+- **Same CORS gap in three more functions (7 Dec 2026, owner's yes):** `stripe-autopay`, `push-send` and `ai-assist`
+  allowed `x-client-info` but not `x-lb-app`. Added it. Staging: stripe-autopay v11, ai-assist v17 (repo already had
+  the header; staging did not), push-send v21 (also picks up the current `_shared/fcm.ts`, the same file push-worker
+  already runs; push-send calls `sendFcm` without a receipt, so its payload is unchanged). Preflight with `x-lb-app`
+  checked on all three. **Prod: not yet.** `admin-user-update` does not exist on prod, so nothing to fix there.
+  Separate, not fixed: `ai-assist` still calls `gemini-1.5-flash`, a retired model (doc-precheck v7 moved off it).
