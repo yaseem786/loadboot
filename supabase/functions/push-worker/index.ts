@@ -33,19 +33,28 @@ async function apnsJwt(teamId: string, keyId: string, p8: string): Promise<strin
   const sig = new Uint8Array(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, new TextEncoder().encode(`${header}.${claims}`)));
   const token = `${header}.${claims}.${b64url(sig)}`; _apnsJwt = { token, iat: now }; return token;
 }
-async function sendApns(tok: string, title: string, body: string, url: string, tag: string): Promise<{ ok: boolean; dead: boolean }> {
+async function sendApns(tok: string, title: string, body: string, url: string, tag: string): Promise<{ ok: boolean; dead: boolean; status?: number; reason?: string }> {
   const teamId = Deno.env.get("APNS_TEAM_ID"), keyId = Deno.env.get("APNS_KEY_ID"), p8 = Deno.env.get("APNS_P8");
-  if (!teamId || !keyId || !p8) return { ok: false, dead: false };
-  const host = (Deno.env.get("APNS_ENV") || "production") === "sandbox" ? "https://api.sandbox.push.apple.com" : "https://api.push.apple.com";
-  const r = await fetch(`${host}/3/device/${tok}`, {
-    method: "POST",
-    headers: { authorization: `bearer ${await apnsJwt(teamId, keyId, p8)}`, "apns-topic": Deno.env.get("APNS_BUNDLE_ID") || "com.loadboot.app", "apns-push-type": "alert", "apns-priority": "10", "apns-collapse-id": tag.slice(0, 64), "content-type": "application/json" },
-    body: JSON.stringify({ aps: { alert: { title, body }, sound: "default", "thread-id": "investor" }, url }),
-  });
-  if (r.ok) return { ok: true, dead: false };
-  let reason = ""; try { reason = ((await r.json()) as { reason?: string }).reason || ""; } catch { /* */ }
-  if (r.status === 403 && reason === "ExpiredProviderToken") _apnsJwt = null;
-  return { ok: false, dead: r.status === 410 || (r.status === 400 && ["BadDeviceToken", "DeviceTokenNotForTopic", "Unregistered"].includes(reason)) };
+  if (!teamId || !keyId || !p8) return { ok: false, dead: false, reason: "apns not configured" };
+  // APNS_ENV names the server tried first. A device token only works on the server its build was signed for (Xcode /
+  // development profile = sandbox; ad hoc, TestFlight and App Store = production), and Apple answers 400 BadDeviceToken
+  // on the other one - so that answer gets one try on the other server before the token is called dead.
+  const SB = "https://api.sandbox.push.apple.com", PROD = "https://api.push.apple.com";
+  const hosts = (Deno.env.get("APNS_ENV") || "production") === "sandbox" ? [SB, PROD] : [PROD, SB];
+  let status = 0, reason = "";
+  for (let i = 0; i < hosts.length; i++) {
+    const r = await fetch(`${hosts[i]}/3/device/${tok}`, {
+      method: "POST",
+      headers: { authorization: `bearer ${await apnsJwt(teamId, keyId, p8)}`, "apns-topic": Deno.env.get("APNS_BUNDLE_ID") || "com.loadboot.app", "apns-push-type": "alert", "apns-priority": "10", "apns-collapse-id": tag.slice(0, 64), "content-type": "application/json" },
+      body: JSON.stringify({ aps: { alert: { title, body }, sound: "default", "thread-id": "investor" }, url }),
+    });
+    if (r.ok) { if (i) console.log("[apns] delivered by the other server:", hosts[i] === SB ? "sandbox" : "production"); return { ok: true, dead: false }; }
+    status = r.status; reason = ""; try { reason = ((await r.json()) as { reason?: string }).reason || ""; } catch { /* */ }
+    if (status === 403 && reason === "ExpiredProviderToken") _apnsJwt = null;
+    if (!(status === 400 && reason === "BadDeviceToken")) break;
+  }
+  // Apple's own word (BadDeviceToken on both servers = a dead token, DeviceTokenNotForTopic = wrong APNS_BUNDLE_ID) goes on the receipt.
+  return { ok: false, status, reason: "apns " + (reason || status), dead: status === 410 || (status === 400 && ["BadDeviceToken", "DeviceTokenNotForTopic", "Unregistered"].includes(reason)) };
 }
 type Row = { id: number; title: string; body: string | null; url: string | null; tag: string | null; label?: string; subs: { endpoint: string; p256dh: string; auth: string; rk?: string }[] };
 // bl_comm_0632: each device's answer goes back to svc_push_done as subs[{rk, ok, status, reason}] -> app_private.push_deliveries.
@@ -71,7 +80,7 @@ Deno.serve(async (req: Request) => {
       const note = (s: { rk?: string }, ok: boolean, status?: number, reason?: string) => { if (s.rk) subs.push({ rk: s.rk, ok, status, reason: reason ? String(reason).slice(0, 120) : undefined }); };
       await Promise.all((r.subs || []).map(async (s) => {
         try {
-          if (s.endpoint.startsWith(APNS_PREFIX)) { const a = await sendApns(s.endpoint.slice(APNS_PREFIX.length), r.title, r.body || "", url, tag); note(s, a.ok, undefined, a.ok ? undefined : (a.dead ? "apns dead token" : "apns refused")); if (a.ok) sent++; else { failed++; if (a.dead) dead.push(s.endpoint); } return; }
+          if (s.endpoint.startsWith(APNS_PREFIX)) { const a = await sendApns(s.endpoint.slice(APNS_PREFIX.length), r.title, r.body || "", url, tag); note(s, a.ok, a.status, a.ok ? undefined : (a.reason || "apns refused")); if (a.ok) sent++; else { failed++; if (a.dead) dead.push(s.endpoint); } return; }
           if (s.endpoint.startsWith(FCM_PREFIX)) { const f = await sendFcm(s.endpoint.slice(FCM_PREFIX.length), r.title, r.body || "", url, tag, s.p256dh === "fcm2", { rk: s.rk, ack: ACK_URL, label: r.label }); note(s, f.ok, f.status, f.detail ? `${f.reason}: ${f.detail}` : f.reason); if (f.ok) sent++; else { failed++; if (f.dead) dead.push(s.endpoint); } return; }
           if (!pub || !priv) { failed++; note(s, false, 0, "web push not configured"); return; }
           await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL: 86400, urgency: "high", topic: tag.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 32) });
