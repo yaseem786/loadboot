@@ -27,4 +27,8 @@ As `driver@lb.test`: 16 refusals, all the server's own permission messages ("You
 "for the account owner"). The Fleet tab uses the same gate as the web's `driver-mode.js:33`.
 **Found (web and native alike, not changed):** the driver sees Support, but `cc_pocket_my_issues` and
 `cc_pocket_raise_issue` refuse a driver with "not a carrier account": the ticket list says "Failed to load." and sending
-a ticket fails. A server change, so it is the owner's call (A-to-Z list).
+a ticket fails. **Fixed the same day at the owner's request: `bl_drv_0633`** (both RPCs accept an active driver through
+`driver_gate`, `driver_rpc_policy` rows → `support.chat`; a driver sees only his own tickets, the owner only his).
+Staging applied and checked in a rolled-back transaction; prod waits for the owner's yes.
+**Also found, not changed (owner's call):** a driver may add/delete the carrier's emergency contacts (`profile.edit_own`)
+but `cc_emergency_contacts` (the list) has no driver policy row, so the driver's Safety page cannot list them.
