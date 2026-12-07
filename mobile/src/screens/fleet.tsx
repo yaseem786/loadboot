@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 
-import { CardHead, CpBtn, CpCard, Icon, money, Pill, RowS, RowT } from '@/components/cp';
+import { CardHead, CpBtn, CpCard, Grad, Icon, money, Pill, RowS, RowT } from '@/components/cp';
 import { Field, Row as CpRow, Select, Sheet } from '@/components/cpx';
 import { alertToast, toast } from '@/components/toast';
 import { rpc, useCarrier } from '@/lib/carrier';
@@ -19,7 +19,8 @@ import { FadeIn, SkelCard } from '@/components/skeleton';
 import { onFleetSaved, openDriverForm, openTruckForm } from '@/lib/fleet-forms';
 import { ask, DriverAccess } from '@/screens/fleet/access';
 import { EldCard } from '@/screens/fleet/eld';
-import { Chip2, DateField } from '@/screens/post-truck';
+import { Empty } from '@/screens/fleet/empty';
+import { DateField } from '@/screens/post-truck';
 import { useCp, w } from '@/theme/cp';
 
 type Row = Record<string, any>;
@@ -191,7 +192,7 @@ function Optimization() {
     return (
       <CpCard>
         <IconHead icon="chart" title="Fleet optimization" sub="last 90 days" />
-        <Muted>{!st.d ? 'Loading…' : 'Analytics appear after your first delivered trips — per-truck utilization, $/mile and your best lanes.'}</Muted>
+        {!st.d ? <Muted>Loading…</Muted> : <Empty icon="chart" title="No delivered trips yet" sub="After your first deliveries this shows each truck’s utilization, $/mile and your best-paying lanes." />}
       </CpCard>
     );
   return (
@@ -273,14 +274,27 @@ function Alerts({ trucks }: { trucks: Row[] }) {
 
 // ---------------------------------------------------------------- Services you offer (:7257)
 
-const SERVICES = ['Hazmat', 'Team drivers', 'Liftgate', 'Tarping', 'TWIC', 'Drop and hook', 'Expedited', 'White glove', 'Multi-stop', 'Pallet jack'];
+// what the carrier offers, and what each one means to a shipper (name = the value the matching engine stores)
+const SERVICES: [name: string, icon: string, means: string][] = [
+  ['Hazmat', 'alert', 'Placarded freight'],
+  ['Team drivers', 'users', 'Two drivers, non-stop'],
+  ['Liftgate', 'upload', 'Deliver with no dock'],
+  ['Tarping', 'shield', 'Covered flatbed loads'],
+  ['TWIC', 'idcard', 'Ports & secure sites'],
+  ['Drop and hook', 'refresh', 'Swap trailers, no wait'],
+  ['Expedited', 'zap', 'Time-critical runs'],
+  ['White glove', 'handshake', 'Inside delivery'],
+  ['Multi-stop', 'pin', 'Several picks or drops'],
+  ['Pallet jack', 'tools', 'Unload it yourself'],
+];
 
 function Services() {
+  const { p, x, dark } = useCp();
   const [cur, setCur] = useState<string[] | null>(() => {
     const v = peekRpc<Row>('cc_my_services');
     return v === undefined ? null : (v && v.services) || [];
   });
-  const [msg, setMsg] = useState('');
+  const [msg, setMsg] = useState<{ t: string; bad?: boolean } | null>(null);
   useEffect(() => {
     let on = true;
     soft(rpcCached<Row>('cc_my_services'), {}).then((v) => on && setCur((v && v.services) || []));
@@ -289,32 +303,74 @@ function Services() {
     };
   }, []);
   const flip = async (o: string) => {
-    const next = cur!.includes(o) ? cur!.filter((q) => q !== o) : [...cur!, o];
+    const before = cur!;
+    const next = before.includes(o) ? before.filter((q) => q !== o) : [...before, o];
     setCur(next);
     try {
       await rpc('cc_set_my_services', { p_services: next });
-      setMsg('Saved ✓ (live)');
-      setTimeout(() => setMsg(''), 1600);
+      setMsg({ t: 'Saved — live on the next matching run' });
+      setTimeout(() => setMsg(null), 1800);
     } catch (e) {
-      setMsg(errOf(e, 'Could not save.'));
+      setCur(before); // the tile must not stay lit when the server did not take it
+      setMsg({ t: errOf(e, 'Could not save.'), bad: true });
     }
   };
+  const n = cur ? SERVICES.filter(([o]) => cur.includes(o)).length : 0;
+  const ok = x('ok', '#34d399');
   return (
     <CpCard>
-      <CardHead title="Services you offer" sub="Live — the matching engine reads this on every run" />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 12 }}>
+        <View style={{ width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(8,131,247,0.15)' }}>
+          <Icon name="tag" size={21} color={dark ? '#7CC0FF' : '#0A6FD6'} sw={2.1} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={{ fontFamily: w[800], fontSize: 16.5, lineHeight: 23, color: p.ink }}>Services you offer</Text>
+          <Text style={{ fontFamily: w[400], fontSize: 12.48, lineHeight: 18.4, color: p.ink2 }}>Tick everything your trucks can run</Text>
+        </View>
+        {cur ? (
+          <View style={{ borderRadius: 99, paddingVertical: 4, paddingHorizontal: 10, backgroundColor: n ? 'rgba(52,211,153,0.16)' : dark ? 'rgba(255,255,255,0.07)' : '#F1F5F9' }}>
+            <Text style={{ fontFamily: w[800], fontSize: 11.52, lineHeight: 17, color: n ? ok : p.ink2 }}>{n + ' of ' + SERVICES.length}</Text>
+          </View>
+        ) : null}
+      </View>
       {!cur ? (
         <Muted>Loading…</Muted>
       ) : (
         <>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {SERVICES.map((o) => (
-              <Chip2 key={o} on={cur.includes(o)} onPress={() => flip(o)}>
-                {o}
-              </Chip2>
-            ))}
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', margin: -4 }}>
+            {SERVICES.map(([o, icon, means]) => {
+              const on = cur.includes(o);
+              return (
+                <View key={o} style={{ width: '50%', padding: 4 }}>
+                  <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={o + ' — ' + means} onPress={() => flip(o)}
+                    style={({ pressed }) => ({ flex: 1, minHeight: 66, flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 14, borderWidth: 1.5, paddingVertical: 9, paddingHorizontal: 9, overflow: 'hidden', opacity: pressed ? 0.85 : 1,
+                      borderColor: on ? '#0883F7' : dark ? 'rgba(255,255,255,0.10)' : '#E2E8F2', backgroundColor: on ? (dark ? 'rgba(8,131,247,0.16)' : '#EEF6FF') : dark ? 'rgba(255,255,255,0.03)' : '#FFFFFF' })}>
+                    <View style={{ width: 28, height: 28, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? '#0883F7' : dark ? 'rgba(255,255,255,0.07)' : '#F1F5F9' }}>
+                      <Icon name={on ? 'check' : icon} size={15} color={on ? '#FFFFFF' : p.ink2} sw={on ? 2.8 : 1.9} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ fontFamily: w[700], fontSize: 13.12, lineHeight: 17.5, color: p.ink }}>{o}</Text>
+                      <Text numberOfLines={2} style={{ fontFamily: w[400], fontSize: 11.2, lineHeight: 15.4, color: p.ink2 }}>{means}</Text>
+                    </View>
+                  </Pressable>
+                </View>
+              );
+            })}
           </View>
-          {msg ? <RowS style={{ marginTop: 6 }}>{msg}</RowS> : null}
-          <RowS style={{ marginTop: 8 }}>List every service your trucks can run — loads that require a service you have not listed are never auto-pushed to you; add one and the very next matching run includes you.</RowS>
+          {msg ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10 }}>
+              {msg.bad ? null : <Icon name="check" size={13} color={ok} sw={2.8} />}
+              <Text style={{ flex: 1, fontFamily: w[700], fontSize: 12.48, lineHeight: 18, color: msg.bad ? x('danger', '#f87171') : ok }}>{msg.t}</Text>
+            </View>
+          ) : null}
+          <View style={{ flexDirection: 'row', gap: 9, marginTop: 12, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 12, backgroundColor: 'rgba(8,131,247,0.09)', borderWidth: 1, borderColor: 'rgba(8,131,247,0.22)' }}>
+            <View style={{ marginTop: 2 }}>
+              <Icon name="info" size={15} color={dark ? '#7CC0FF' : '#0A6FD6'} sw={2} />
+            </View>
+            <Text style={{ flex: 1, fontFamily: w[400], fontSize: 12.48, lineHeight: 18.6, color: p.ink2 }}>
+              A load that needs a service you have not ticked is never pushed to you. Tick it and the very next matching run includes you — it saves the moment you tap.
+            </Text>
+          </View>
         </>
       )}
     </CpCard>
@@ -406,7 +462,7 @@ function ServiceLog({ trucks }: { trucks: Row[] }) {
           </Item>
         ))
       ) : (
-        <Muted>No service records yet. Log your first service.</Muted>
+        <Empty icon="tools" title="No service records yet" sub="Log oil changes, tires and inspections — we remind you before the next one is due." />
       )}
       {form ? <ServiceForm trucks={trucks} onClose={() => setForm(false)} onSaved={load} /> : null}
     </CpCard>
@@ -473,7 +529,7 @@ function Trucks({ trucks, drivers }: { trucks: Row[]; drivers: Row[] }) {
     }
     setSaving('');
   };
-  if (!trucks.length) return <Muted>No trucks yet. Add your first truck.</Muted>;
+  if (!trucks.length) return <Empty icon="truck" title="No trucks yet" sub="Add your first truck — loads are matched to its equipment, size and home base." />;
   return (
     <View>
       {trucks.map((t) => {
@@ -512,6 +568,85 @@ function Trucks({ trucks, drivers }: { trucks: Row[]; drivers: Row[] }) {
         );
       })}
     </View>
+  );
+}
+
+// ---------------------------------------------------------------- Fleet readiness (was the "Capacity" line, :6570)
+// The web line always said "1 load at a time" — even with no truck and no driver, when nothing can be
+// booked at all. This card says what is true for the fleet as it stands, and the one next step.
+
+function Readiness({ trucks, drivers }: { trucks: Row[]; drivers: Row[] }) {
+  const { p, x, dark } = useCp();
+  const [map, setMap] = useState<Record<string, string>>(() => peekRpc<Record<string, string>>('cc_pocket_truck_drivers') || {});
+  useEffect(() => {
+    let on = true;
+    rpcCached<Record<string, string>>('cc_pocket_truck_drivers').then((v) => on && setMap(v || {}), () => {});
+    return () => {
+      on = false;
+    };
+  }, [trucks, drivers]);
+  const T = trucks.length;
+  const D = drivers.filter((d) => (d.status || 'active') === 'active').length;
+  const crewed = trucks.filter((t) => map[t.id]).length; // trucks with a driver set on them
+  const ready = T > 0 && D > 0;
+  const cap = Math.min(T, Math.max(D, 0)); // one load per truck, and a truck needs a driver to be dispatched
+  const ok = x('ok', '#34d399'), blue = dark ? '#7CC0FF' : '#0A6FD6', amber = x('gold', '#fbbf24');
+  const tone = ready ? ok : amber;
+  const title = !T && !D ? 'Not ready to book yet' : !T ? 'Add a truck to start booking' : !D ? 'Add a driver to start booking'
+    : cap === 1 ? 'You can run 1 load at a time' : 'You can run ' + cap + ' loads at a time';
+  const sub = !T && !D ? 'A load is booked to a truck with a driver on it. Add both and you are ready — it takes a couple of minutes.'
+    : !T ? 'Your driver is in. Now add the truck they drive — loads are matched to its equipment and size.'
+    : !D ? 'Your truck is in. Now add who drives it — if you own and drive, add yourself.'
+    : D < T ? T + ' trucks but ' + D + ' driver' + (D === 1 ? '' : 's') + ' — a truck with no driver cannot be dispatched. Add ' + (T - D === 1 ? 'a driver' : (T - D) + ' drivers') + ' to run ' + T + ' loads at once.'
+    : T === 1 ? 'One truck carries one load. Add a second truck and driver, and a second load can be booked while the first is still rolling.'
+    : 'Each truck carries its own load at the same time. Invite every driver to the app so each truck is tracked separately.';
+  const steps: [boolean, string, string, (() => void) | null][] = [
+    [T > 0, T ? T + ' truck' + (T === 1 ? '' : 's') + ' added' : 'Add your first truck', 'Add truck', T ? null : () => openTruckForm(null)],
+    [D > 0, D ? D + ' driver' + (D === 1 ? '' : 's') + ' added' : 'Add your first driver', 'Add driver', D ? null : () => openDriverForm(null)],
+    [T > 0 && crewed >= T, !T || !D ? 'Set a driver on each truck' : crewed >= T ? 'Every truck has its driver' : crewed + ' of ' + T + ' trucks have a driver set', '', null],
+  ];
+  const tile = (n: string, label: string, color?: string) => (
+    <View style={{ flex: 1, borderWidth: 1, borderColor: p.line, borderRadius: 12, paddingVertical: 9, paddingHorizontal: 11, backgroundColor: dark ? 'rgba(255,255,255,0.03)' : '#FFFFFF' }}>
+      <Text style={{ fontFamily: w[800], fontSize: 20, lineHeight: 24, color: color ?? p.ink, fontVariant: ['tabular-nums'] }}>{n}</Text>
+      <Text style={{ fontFamily: w[400], fontSize: 11.52, lineHeight: 16, color: p.ink2 }}>{label}</Text>
+    </View>
+  );
+  return (
+    <CpCard style={{ borderColor: ready ? 'rgba(52,211,153,0.38)' : 'rgba(251,191,36,0.42)' }}>
+      <Grad colors={[ready ? 'rgba(52,211,153,0.11)' : 'rgba(251,191,36,0.11)', 'rgba(0,0,0,0)']} angle={135} />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <View style={{ width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: ready ? 'rgba(52,211,153,0.18)' : 'rgba(251,191,36,0.18)' }}>
+          <Icon name="truck" size={22} color={tone} sw={2} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={{ fontFamily: w[800], fontSize: 10.5, letterSpacing: 1.1, color: tone }}>{ready ? 'FLEET CAPACITY' : 'FLEET SETUP'}</Text>
+          <Text style={{ fontFamily: w[800], fontSize: 16.5, lineHeight: 23, color: p.ink }}>{title}</Text>
+        </View>
+      </View>
+      <Text style={{ fontFamily: w[400], fontSize: 13.12, lineHeight: 20, color: p.ink2, marginTop: 10 }}>{sub}</Text>
+      <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
+        {tile(String(T), 'Trucks')}
+        {tile(String(D), 'Drivers')}
+        {tile(String(cap), 'Loads at once', ready ? ok : undefined)}
+      </View>
+      {steps.every(([done]) => done) ? null : (
+        <View style={{ marginTop: 12, borderTopWidth: 1, borderTopColor: p.line }}>
+          {steps.map(([done, label, btn, act], i) => (
+            <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 46, borderBottomWidth: i < 2 ? 1 : 0, borderBottomColor: p.line }}>
+              <View style={{ width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: done ? ok : 'transparent', borderWidth: done ? 0 : 1.5, borderColor: dark ? 'rgba(148,163,184,0.5)' : '#B6C2D2' }}>
+                {done ? <Icon name="check" size={13} color={dark ? '#06281B' : '#FFFFFF'} sw={3} /> : <Text style={{ fontFamily: w[800], fontSize: 11, color: p.ink2 }}>{i + 1}</Text>}
+              </View>
+              <Text style={{ flex: 1, fontFamily: done ? w[400] : w[700], fontSize: 13.6, lineHeight: 19.5, color: done ? p.ink2 : p.ink }}>{label}</Text>
+              {act ? (
+                <Pressable accessibilityRole="button" onPress={act} hitSlop={6} style={({ pressed }) => ({ borderRadius: 10, paddingVertical: 7, paddingHorizontal: 12, backgroundColor: pressed ? 'rgba(8,131,247,0.22)' : 'rgba(8,131,247,0.13)' })}>
+                  <Text style={{ fontFamily: w[800], fontSize: 12.48, color: blue }}>{'+ ' + btn}</Text>
+                </Pressable>
+              ) : null}
+            </View>
+          ))}
+        </View>
+      )}
+    </CpCard>
   );
 }
 
@@ -590,7 +725,6 @@ export default function Fleet() {
       </View>
     );
   const { drivers, trucks } = data;
-  const n = Math.max(trucks.length, 1);
   return (
     <DeepScroll key={round} contentContainerStyle={{ padding: 14, paddingBottom: 28, gap: 14 }} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={pulling} onRefresh={pull} />}>
       <FadeIn style={{ gap: 14 }}>
@@ -598,14 +732,7 @@ export default function Fleet() {
       <FleetPlan />
       <Optimization />
       <EldCard />
-      <CpCard style={{ borderLeftWidth: 4, borderLeftColor: '#0883F7' }}>
-        <RowT>{'🚚 Capacity: ' + n + ' load' + (n === 1 ? '' : 's') + ' at a time'}</RowT>
-        <RowS style={{ marginTop: 4 }}>
-          {trucks.length <= 1
-            ? 'You can run ONE load at a time. Add another truck so a second load can be booked while the first is still rolling — each truck runs its own load, with its own driver. Add the truck below, add its driver, then tap “Invite & set permissions” so their phone tracks that load.'
-            : 'Each of your ' + trucks.length + ' trucks can carry its own load at the same time (' + trucks.length + ' concurrent loads). Invite each driver to the app so every truck is tracked separately.'}
-        </RowS>
-      </CpCard>
+      <Readiness trucks={trucks} drivers={drivers} />
       <DeepTarget tab="fleet" ids={['driver', 'drivers']}>
         <CpCard tour="fleet-list">
           <CardHead title="Drivers" sub={drivers.length + ' total'} />

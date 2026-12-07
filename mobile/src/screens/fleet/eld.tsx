@@ -7,7 +7,7 @@ import * as Clipboard from 'expo-clipboard';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Linking, Pressable, Text, View } from 'react-native';
 
-import { CpBtn, CpCard, Icon, RowS } from '@/components/cp';
+import { CpBtn, CpCard, Grad, Icon, RowS } from '@/components/cp';
 import { Field, Select } from '@/components/cpx';
 import { toast } from '@/components/toast';
 import { rpc } from '@/lib/carrier';
@@ -107,8 +107,8 @@ function Note({ tone, children }: { tone: Tone; children: ReactNode }) {
   );
 }
 const B = ({ children }: { children: ReactNode }) => <Text style={{ fontFamily: w[700] }}>{children}</Text>;
-const WaBtn = ({ title, msg }: { title: string; msg: string }) => (
-  <Pressable accessibilityRole="link" onPress={() => wa(msg)} style={{ alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', borderRadius: 12, paddingVertical: 8, paddingHorizontal: 13, backgroundColor: '#25D366' }}>
+const WaBtn = ({ title, msg, wide }: { title: string; msg: string; wide?: boolean }) => (
+  <Pressable accessibilityRole="link" onPress={() => wa(msg)} style={{ alignSelf: wide ? 'stretch' : 'flex-start', alignItems: 'center', minHeight: wide ? 46 : 44, justifyContent: 'center', borderRadius: 12, paddingVertical: 8, paddingHorizontal: 13, backgroundColor: '#25D366' }}>
     <Text style={{ fontFamily: w[800], fontSize: 13.44, color: '#0b1526' }}>{title}</Text>
   </Pressable>
 );
@@ -261,7 +261,7 @@ export function EldCard() {
     );
   };
 
-  const fine = { fontFamily: w[400], fontSize: 12.16, lineHeight: 18.24, color: p.ink2, textAlign: 'center' as const };
+  const fine = { fontFamily: w[400], fontSize: 12.16, lineHeight: 18.24, color: p.ink2 };
   return (
     <CpCard>
       {head}
@@ -339,11 +339,34 @@ export function EldCard() {
             <Text style={[fine, { marginTop: 12 }]}>Read-only. LoadBoot never changes anything in your ELD, never shares the token, and you can disconnect any time. Renting a truck? The ELD inside a rental belongs to the rental company — use your own account, or skip this and keep your dispatcher updated in the group.</Text>
           </View>
         )}
-        <View style={{ borderWidth: 1, borderColor: 'rgba(37,211,102,0.30)', backgroundColor: 'rgba(37,211,102,0.07)', borderRadius: 12, paddingVertical: 11, paddingHorizontal: 13, marginTop: 10 }}>
-          <Text style={{ fontFamily: w[800], fontSize: 13.76, lineHeight: 21.3, color: p.ink, marginBottom: 3 }}>Not sure how to get the token?</Text>
-          <RowS style={{ marginTop: 0, lineHeight: 20, marginBottom: 8 }}>Send us one message and we walk you through it on your screen, step by step — it takes about 10 minutes, and most carriers are done on the first call. You do not need to know anything technical.</RowS>
-          <WaBtn title="WhatsApp us — we will guide you" msg="Hi LoadBoot — I want to connect my ELD to LoadBoot but I do not know how to get the API token. Can you guide me step by step?" />
-          <Text style={[fine, { marginTop: 7 }]}>Mon–Fri we usually reply within a few minutes; outside those hours, the next morning. Prefer to call or WhatsApp? +1 (815) 365-1168 — one number for both, any hour.</Text>
+        <View style={{ borderWidth: 1, borderColor: 'rgba(37,211,102,0.38)', borderRadius: 16, padding: 14, marginTop: 12, overflow: 'hidden' }}>
+          <Grad colors={['rgba(37,211,102,0.16)', 'rgba(37,211,102,0.03)']} angle={135} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <View style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: '#25D366', boxShadow: '0px 8px 18px -8px rgba(37,211,102,0.9)' }}>
+              <Icon name="phone" size={20} color="#FFFFFF" sw={2.1} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontFamily: w[800], fontSize: 10.5, letterSpacing: 1.1, color: x('ok', '#16a34a') }}>FREE SETUP HELP</Text>
+              <Text style={{ fontFamily: w[800], fontSize: 16, lineHeight: 22, color: p.ink }}>We connect it with you</Text>
+            </View>
+          </View>
+          <Text style={{ fontFamily: w[400], fontSize: 13.12, lineHeight: 20, color: p.ink2, marginTop: 10 }}>Not sure how to get the token? Send one message and we walk you through it on your screen.</Text>
+          <View style={{ flexDirection: 'row', gap: 8, marginTop: 10, marginBottom: 12 }}>
+            {(
+              [
+                ['clock', 'About 10 min'],
+                ['check', 'No tech skills'],
+                ['zap', 'Usually 1 call'],
+              ] as [string, string][]
+            ).map(([ic, t]) => (
+              <View key={t} style={{ flex: 1, alignItems: 'center', gap: 4, borderRadius: 11, paddingVertical: 8, paddingHorizontal: 4, backgroundColor: 'rgba(37,211,102,0.10)' }}>
+                <Icon name={ic} size={15} color={x('ok', '#16a34a')} sw={2.2} />
+                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ fontFamily: w[700], fontSize: 11.52, lineHeight: 16, color: p.ink }}>{t}</Text>
+              </View>
+            ))}
+          </View>
+          <WaBtn wide title="WhatsApp us — we will guide you" msg="Hi LoadBoot — I want to connect my ELD to LoadBoot but I do not know how to get the API token. Can you guide me step by step?" />
+          <Text style={[fine, { marginTop: 9 }]}>Mon–Fri we usually reply within a few minutes; outside those hours, the next morning. Call or WhatsApp +1 (815) 365-1168 — one number for both.</Text>
         </View>
       </View>
     </CpCard>

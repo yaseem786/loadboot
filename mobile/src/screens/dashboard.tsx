@@ -11,7 +11,7 @@ import { Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from 're
 import { alertToast } from '@/components/toast';
 import Svg, { Circle, Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 
-import { BoxSvg, CardHead, CpBtn, CpCard, Grad, Icon, money, Pill, RowS, RowT, StatusPill } from '@/components/cp';
+import { BoxSvg, CardHead, CpBtn, CpCard, Grad, Icon, money, RowS, RowT, StatusPill } from '@/components/cp';
 import { TourTarget } from '@/components/tour';
 import { rpc, useCarrier } from '@/lib/carrier';
 import { DeepScroll } from '@/lib/deep';
@@ -19,6 +19,7 @@ import { collapseNotifs, goNotif, NotifRow } from '@/screens/alerts';
 import { hydrate, peekRpc, rpcCached, warm } from '@/lib/rcache';
 import { FadeIn, SkelCard } from '@/components/skeleton';
 import { openFinanceOn } from '@/lib/finance';
+import { AccountStatusCard } from '@/screens/dash/account-status';
 import { AvailabilityCard } from '@/screens/dash/availability';
 import { CoiBanner } from '@/screens/dash/coi-banner';
 import { onPosted, openPostingForm, openQuickPost } from '@/screens/post-truck';
@@ -416,17 +417,8 @@ function Body({ d: all, reload }: { d: Data; reload: () => unknown }) {
 
       <AvailabilityCard onChanged={reload} onPost={(k) => openPostingForm(null, k || 'empty')} />
 
-      <CpCard onPress={() => go('account')} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-        <View>
-          <RowT>Account status</RowT>
-          <RowS>Verification & onboarding - tap to review</RowS>
-        </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <StatusPill status={acct.onboarding_stage || ov.onboarding_stage || 'pending'} />
-          <Pill label={ov.compliance_ok ? 'Compliant' : 'Docs needed'} tone={ov.compliance_ok ? 'green' : 'amber'} />
-          <CpBtn size="sm" title="Review" onPress={() => go('account')} />
-        </View>
-      </CpCard>
+      <AccountStatusCard obDone={obDone} obSubmitted={obSubmitted} compOk={!!compOk} paused={paused} reqs={reqs} pct={prog.pct} started={prog.started} reloadKey={all}
+        onOnboarding={() => go('onboarding')} onDocs={openDocs} onAccount={() => go('account')} />
 
       {gaps.length ? (
         <CpCard tour="dash-setup">

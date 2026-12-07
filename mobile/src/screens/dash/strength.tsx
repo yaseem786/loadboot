@@ -386,13 +386,15 @@ function Ask(props: {
     case 'lanes':
       body = (
         <>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            <MxIn ref={fromRef} value={from} onChangeText={setFrom} placeholder="From (City, ST)" style={{ flex: 1, minWidth: 130 }} />
-            <MxIn value={to} onChangeText={setTo} placeholder="To (City, ST)" style={{ flex: 1, minWidth: 130 }} onSubmitEditing={addLane} />
-            <Pressable accessibilityRole="button" onPress={addLane} style={{ backgroundColor: '#0883F7', borderRadius: 10, paddingVertical: 9, paddingHorizontal: 16, justifyContent: 'center' }}>
-              <Text style={{ fontFamily: w[800], fontSize: 13.33, color: '#fff' }}>Add</Text>
-            </Pressable>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <MxIn ref={fromRef} value={from} onChangeText={setFrom} placeholder="From (City, ST)" style={{ flex: 1, minWidth: 0 }} />
+            <Text style={{ fontFamily: w[800], fontSize: 15, color: ink3 }}>→</Text>
+            <MxIn value={to} onChangeText={setTo} placeholder="To (City, ST)" style={{ flex: 1, minWidth: 0 }} onSubmitEditing={addLane} />
           </View>
+          <Pressable accessibilityRole="button" accessibilityState={{ disabled: !from.trim() || !to.trim() }} onPress={addLane}
+            style={({ pressed }) => ({ height: 46, marginTop: 8, borderRadius: 12, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: '#0883F7', backgroundColor: pressed ? 'rgba(8,131,247,0.24)' : 'rgba(8,131,247,0.12)', opacity: from.trim() && to.trim() ? 1 : 0.55 })}>
+            <Text style={{ fontFamily: w[800], fontSize: 14.08, color: link }}>+ Add this lane</Text>
+          </Pressable>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
             {lanes.map((lane, i) => (
               <Pressable key={i + lane} accessibilityRole="button" accessibilityLabel={'Remove ' + lane} onPress={() => setLanes((l) => l.filter((_, j) => j !== i))} style={{ backgroundColor: 'rgba(8,131,247,0.14)', borderWidth: 1, borderColor: 'rgba(8,131,247,0.35)', borderRadius: 999, paddingVertical: 6, paddingHorizontal: 12 }}>

@@ -1,14 +1,15 @@
 // Driver Access, owner side — a native copy of app/carrier/driver-access.js (bl_drv_0344): the four
 // counters, one card per driver (invited · joined · online · paused), "Invite & set permissions",
 // "Manage access", the driver's own documents (approve / reject), resend / copy / WhatsApp / revoke,
-// "Invite all … by email" and "Require the app on Android". Same words, same server calls; the server
+// "Invite all … by email". ("Require the app on Android" was taken off this page at the owner's ask, 7 Dec 2026; the setting itself is untouched on the server.) Same words, same server calls; the server
 // enforces everything (driver_gate) — this file only shapes the choices.
 // Not copied: the #fleet/driver/<id> deep links (the native app has no Fleet deep links yet).
 import * as Clipboard from 'expo-clipboard';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Alert, AppState, Linking, Platform, Pressable, Share, Text, View } from 'react-native';
 
-import { CpBtn, Grad, RowS, RowT } from '@/components/cp';
+import { CpBtn, Grad, Icon, RowS, RowT } from '@/components/cp';
+import { Empty } from '@/screens/fleet/empty';
 import { Field, Sheet } from '@/components/cpx';
 import { toast } from '@/components/toast';
 import { useAuth } from '@/lib/auth';
@@ -476,7 +477,6 @@ export function DriverAccess({ drivers, carrier, orgId }: { drivers: Row[]; carr
   const { p, x, dark } = useCp();
   const { session } = useAuth();
   const [rows, setRows] = useState<Row[] | null>(null);
-  const [settings, setSettings] = useState<Row>({ require_android_app: true });
   const [failed, setFailed] = useState('');
   const [popup, setPopup] = useState<Popup>(null);
   const [selfOverride, setSelfOverride] = useState<string[]>([]);
@@ -485,11 +485,10 @@ export function DriverAccess({ drivers, carrier, orgId }: { drivers: Row[]; carr
 
   const load = useCallback(async () => {
     try {
-      const [r, s] = await Promise.all([rpc<Row[]>('cc_driver_access_list'), rpc<Row>('cc_driver_org_settings', { p_require_android_app: null })]);
+      const r = await rpc<Row[]>('cc_driver_access_list');
       if (!alive.current) return;
       setFailed('');
       setRows(r || []);
-      setSettings(s || { require_android_app: true });
     } catch (e) {
       if (alive.current) setFailed(errOf(e, 'Could not load driver access.'));
     }
@@ -694,43 +693,29 @@ export function DriverAccess({ drivers, carrier, orgId }: { drivers: Row[]; carr
       toast(ok + ' of ' + uninvited.length + ' invites sent.', ok ? 'success' : 'urgent', 'Bulk invite');
       load();
     });
-  const toggleReq = async () => {
-    try {
-      const s = await rpc<Row>('cc_driver_org_settings', { p_require_android_app: !settings.require_android_app });
-      setSettings(s || {});
-      toast(s?.require_android_app ? 'Android drivers must use the Play Store app.' : 'Android drivers may use the browser.', 'success', 'Saved');
-    } catch (e) {
-      toast(errOf(e, 'Failed'), 'urgent');
-    }
-  };
-  const kpi = (n: number, label: string, color?: string) => (
+  const kpi = (n: number, label: string, icon: string, color?: string, soft?: string) => (
     <View style={{ width: '50%', padding: 4 }}>
-      <View style={{ backgroundColor: x('panel', 'rgba(255,255,255,0.04)'), borderWidth: 1, borderColor: 'rgba(148,163,184,0.18)', borderRadius: 12, paddingVertical: 9, paddingHorizontal: 12 }}>
-        <Text style={{ fontFamily: w[800], fontSize: 20.8, lineHeight: 22.9, color: color ?? p.ink, fontVariant: ['tabular-nums'] }}>{String(n)}</Text>
-        <Text style={{ fontFamily: w[400], fontSize: 11.52, lineHeight: 17.86, color: x('ink3', '#93a4bd') }}>{label}</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 58, backgroundColor: dark ? 'rgba(255,255,255,0.03)' : '#FFFFFF', borderWidth: 1, borderColor: p.line, borderRadius: 14, paddingVertical: 9, paddingHorizontal: 10 }}>
+        <View style={{ width: 30, height: 30, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: n && soft ? soft : dark ? 'rgba(255,255,255,0.07)' : '#F1F5F9' }}>
+          <Icon name={icon} size={17} color={n && color ? color : x('ink3', '#93a4bd')} sw={2} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={{ fontFamily: w[800], fontSize: 19, lineHeight: 22, color: n && color ? color : p.ink, fontVariant: ['tabular-nums'] }}>{String(n)}</Text>
+          <Text style={{ fontFamily: w[400], fontSize: 11.52, lineHeight: 15, color: x('ink3', '#93a4bd') }}>{label}</Text>
+        </View>
       </View>
     </View>
   );
-  const on = !!settings.require_android_app;
   return (
     <View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', margin: -4, marginBottom: 8 }}>
-        {kpi(rows.length, 'Drivers')}
-        {kpi(joined, 'On the app', x('ok', '#4ade80'))}
-        {kpi(pending, 'Invite pending', x('gold', '#fbbf24'))}
-        {kpi(none, 'Not on the app', none ? x('danger', '#f87171') : undefined)}
+        {kpi(rows.length, 'Drivers', 'users')}
+        {kpi(joined, 'On the app', 'check', x('ok', '#4ade80'), 'rgba(34,197,94,0.15)')}
+        {kpi(pending, 'Invite pending', 'mail', x('gold', '#fbbf24'), 'rgba(245,158,11,0.16)')}
+        {kpi(none, 'Not on the app', 'phone', x('danger', '#f87171'), 'rgba(239,68,68,0.14)')}
       </View>
       {uninvited.length > 1 ? <CpBtn size="sm" title={'Invite all ' + uninvited.length + ' by email'} fill={ORANGE} shadow="none" onPress={bulk} style={{ marginBottom: 10 }} /> : null}
-      {rows.length ? rows.map(card) : <RowS style={{ textAlign: 'center', paddingVertical: 14 }}>No drivers yet. Add your first driver — then invite them so their phone tracks the truck.</RowS>}
-      <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: on }} onPress={toggleReq} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginTop: 14, padding: 12, borderWidth: 1, borderStyle: 'dashed', borderColor: 'rgba(148,163,184,0.3)', borderRadius: 12 }}>
-        <View style={{ width: 16, height: 16, marginTop: 3, borderRadius: 3, borderWidth: on ? 0 : 1.5, borderColor: dark ? '#8EA2C3' : '#64748B', backgroundColor: on ? '#0883F7' : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
-          {on ? <Text style={{ fontFamily: w[800], fontSize: 11, lineHeight: 14, color: '#FFFFFF' }}>✓</Text> : null}
-        </View>
-        <View style={{ flex: 1 }}>
-          <Text style={{ fontFamily: w[700], fontSize: 14.08, lineHeight: 21.8, color: p.ink }}>Require the app on Android</Text>
-          <Text style={{ fontFamily: w[400], fontSize: 12.16, lineHeight: 18.24, color: x('ink3', '#93a4bd') }}>GPS check-in and background tracking only work in the installed app. iPhone drivers get a Home-Screen guide either way.</Text>
-        </View>
-      </Pressable>
+      {rows.length ? rows.map(card) : <Empty icon="users" title="No drivers yet" sub="Add your first driver, then invite them — their phone tracks the truck and proves each delivery." />}
 
       {popup?.k === 'invite' ? <InviteSheet d={popup.d} ctx={ctx} onClose={() => setPopup(null)} onReady={(r, phone) => setPopup({ k: 'ready', d: popup.d, r, phone })} /> : null}
       {popup?.k === 'ready' ? <ReadySheet d={popup.d} r={popup.r} phone={popup.phone} ctx={ctx} onClose={() => setPopup(null)} /> : null}

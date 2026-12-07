@@ -19,6 +19,8 @@ type AuthState = {
   signIn: (email: string, password: string) => Promise<string | null>;
   /** create a carrier account (web: signUp() in app/shared/session.js); result says what happened */
   signUp: (email: string, password: string, meta: Record<string, unknown>) => Promise<{ error?: string; exists?: boolean; confirm?: boolean }>;
+  /** email the sign-up confirmation link again (an account whose address is not confirmed yet); null = sent */
+  resendConfirm: (email: string) => Promise<string | null>;
   /** email a reset link; the link opens this app's "Set a new password" page (src/app/reset.tsx) */
   resetPassword: (email: string) => Promise<string | null>;
   /** a reset link opened the app and its one-time session is in use: only "Set a new password" may show */
@@ -183,6 +185,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (data?.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) return { exists: true };
       if (!data?.session) return { confirm: true };
       return {};
+    },
+    async resendConfirm(email) {
+      const { error } = await supabase.auth.resend({ type: 'signup', email: clean(email).toLowerCase(), options: { emailRedirectTo: CONFIRM_URL } });
+      return error ? error.message : null;
     },
     async resetPassword(email) {
       const { error } = await supabase.auth.resetPasswordForEmail(clean(email).toLowerCase(), { redirectTo: RESET_URL });

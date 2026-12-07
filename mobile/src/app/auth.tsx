@@ -67,7 +67,7 @@ export default function Auth() {
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const params = useLocalSearchParams<{ signup?: string }>();
-  const { signIn, signUp, resetPassword } = useAuth();
+  const { signIn, signUp, resetPassword, resendConfirm } = useAuth();
 
   const [hint, setHint] = useState<Role | null>(null);
   const [role, setRole] = useState<Role>('carrier');
@@ -85,6 +85,8 @@ export default function Auth() {
   const [smsOk, setSmsOk] = useState(false);
   const [msg, setMsg] = useState<{ text: string; ok?: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
+  // the "confirm your email" card: which address, whether it is a brand-new account, and the resend state
+  const [conf, setConf] = useState<{ email: string; fresh: boolean; state: 'idle' | 'busy' | 'sent'; wait: number; err?: string } | null>(null);
   const emailRef = useRef<InputRef>(null);
 
   useEffect(() => {
@@ -108,6 +110,22 @@ export default function Auth() {
   function setMode(s: boolean) {
     setSignup(s);
     setMsg(null);
+    setConf(null);
+  }
+  // "Send again" is held for 60 s after each send (Supabase refuses a second one inside a minute)
+  const waiting = !!conf && conf.wait > 0;
+  useEffect(() => {
+    if (!waiting) return;
+    const t = setInterval(() => setConf((c) => (c && c.wait > 0 ? { ...c, wait: c.wait - 1 } : c)), 1000);
+    return () => clearInterval(t);
+  }, [waiting]);
+  async function sendAgain() {
+    if (!conf || conf.state === 'busy' || conf.wait > 0) return;
+    const em = conf.email;
+    setConf({ ...conf, state: 'busy', err: undefined });
+    const err = await resendConfirm(em).catch((e: Error) => e.message || 'failed');
+    const slow = !!err && /rate|security purposes|seconds|too many/i.test(err);
+    setConf((c) => (c && c.email === em ? { ...c, state: err ? 'idle' : 'sent', wait: err && !slow ? 0 : 60, err: !err ? undefined : slow ? 'We just sent one. Give it a minute to arrive, then you can send another.' : 'We could not send it just now. Check your connection and try again.' } : c));
   }
   function pick(k: Role) {
     setRole(k);
@@ -120,6 +138,7 @@ export default function Auth() {
 
   async function submit() {
     setMsg(null);
+    setConf(null);
     const em = email.trim();
     if (!em || !pass) return setMsg({ text: 'Enter your email and password.' });
     if (signup && !name.trim()) return setMsg({ text: 'Enter your name.' });
@@ -139,7 +158,7 @@ export default function Auth() {
           setMsg({ text: 'That email already has a LoadBoot account. Sign in below — or tap “Forgot password?” if you do not remember it.' });
         } else if (r.confirm) {
           setMode(false);
-          setMsg({ ok: true, text: '✓ Account created! We emailed a confirmation link to ' + em + '. Click it (check spam too), then sign in here.' });
+          setConf({ email: em, fresh: true, state: 'idle', wait: 60 });
         }
         return; // with a session the app opens by itself
       }
@@ -148,6 +167,7 @@ export default function Auth() {
       if (err) throw new Error(err);
     } catch (e) {
       const raw = String((e as Error)?.message || '').trim();
+      if (/not confirmed/i.test(raw)) return setConf({ email: em, fresh: false, state: 'idle', wait: 0 });
       const net = !raw || raw === '{}' || raw === '__lb_slow__' || /failed to fetch|networkerror|network request failed|load failed|fetch|timeout|timed out|50[234]|gateway/i.test(raw);
       setMsg({ text: net ? 'We could not reach LoadBoot just now. Your password was not rejected — please wait a minute and try again.' : raw });
     } finally {
@@ -288,7 +308,51 @@ export default function Auth() {
               </View>
             ) : null}
 
-            <Text style={{ fontFamily: w[400], fontSize: 13.6, lineHeight: 21.08, minHeight: 13.6, marginTop: 10, color: msg?.ok ? '#16A34A' : '#DC2626' }}>{msg?.text ?? ''}</Text>
+            {conf ? (
+              <View accessibilityRole="alert" style={[s.conf, { backgroundColor: dark ? 'rgba(8,131,247,0.10)' : '#F2F8FF', borderColor: dark ? 'rgba(59,157,255,0.38)' : '#BFDDFD' }]}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                  <View style={[s.confIc, { backgroundColor: dark ? 'rgba(8,131,247,0.22)' : '#DCEBFE' }]}>
+                    <Icon name="mail" size={20} color={dark ? '#7CC0FF' : '#0A6FD6'} sw={2} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontFamily: w[800], fontSize: 10.5, letterSpacing: 1.1, color: dark ? '#7CC0FF' : '#0A6FD6' }}>{conf.fresh ? 'ACCOUNT CREATED' : 'ONE STEP LEFT'}</Text>
+                    <Text style={{ fontFamily: w[800], fontSize: 16.5, lineHeight: 23, color: p.ink }}>Confirm your email to sign in</Text>
+                  </View>
+                </View>
+                <Text style={{ fontFamily: w[400], fontSize: 13.76, lineHeight: 21.3, color: p.ink, opacity: 0.85, marginTop: 10 }}>
+                  We sent a confirmation link to <Text style={{ fontFamily: w[700] }}>{conf.email}</Text>. Open that email and tap the link, then sign in here.
+                </Text>
+                {['Check your inbox — and the Spam or Junk folder.', 'The email comes from LoadBoot. It can take a minute or two.', 'Open the link on this phone and it brings you straight back.'].map((t) => (
+                  <View key={t} style={{ flexDirection: 'row', gap: 8, marginTop: 7 }}>
+                    <View style={{ marginTop: 3 }}>
+                      <Icon name="check" size={13} color={dark ? '#4ADE80' : '#16A34A'} sw={2.8} />
+                    </View>
+                    <Text style={{ flex: 1, fontFamily: w[400], fontSize: 13.12, lineHeight: 19.6, color: p.ink, opacity: 0.8 }}>{t}</Text>
+                  </View>
+                ))}
+                {conf.state === 'sent' ? (
+                  <Text style={{ fontFamily: w[700], fontSize: 13.12, lineHeight: 19.6, color: dark ? '#4ADE80' : '#16A34A', marginTop: 12 }}>{'✓ Sent again to ' + conf.email}</Text>
+                ) : conf.err ? (
+                  <Text style={{ fontFamily: w[600], fontSize: 13.12, lineHeight: 19.6, color: dark ? '#FBBF24' : '#B45309', marginTop: 12 }}>{conf.err}</Text>
+                ) : null}
+                <CpBtn
+                  icon="send"
+                  title={conf.state === 'busy' ? 'Sending…' : conf.wait > 0 ? 'Send again in ' + conf.wait + ' s' : 'Send confirmation link again'}
+                  disabled={conf.state === 'busy' || conf.wait > 0}
+                  onPress={sendAgain}
+                  style={{ alignSelf: 'stretch', marginTop: 12 }}
+                />
+                <Text style={{ fontFamily: w[400], fontSize: 12.16, lineHeight: 18.2, color: p.ink, opacity: 0.6, marginTop: 9, textAlign: 'center' }}>
+                  Wrong address?{' '}
+                  <Text style={link} onPress={() => setMode(true)}>
+                    Create the account again
+                  </Text>{' '}
+                  with the right one.
+                </Text>
+              </View>
+            ) : (
+              <Text style={{ fontFamily: w[400], fontSize: 13.6, lineHeight: 21.08, minHeight: 13.6, marginTop: 10, color: msg?.ok ? '#16A34A' : '#DC2626' }}>{msg?.text ?? ''}</Text>
+            )}
             <CpBtn size="lg" title={busy ? (signup ? 'Creating…' : 'Signing in…') : signup ? 'Create account' : 'Sign in'} onPress={submit} disabled={busy} style={{ marginTop: 18 }} />
 
             <Text style={s.toggle}>
@@ -393,6 +457,8 @@ const s = StyleSheet.create({
   cc: { width: 112, height: 52, flexDirection: 'row', alignItems: 'center', gap: 4 },
   eye: { position: 'absolute', right: 10, top: 0, bottom: 0, justifyContent: 'center', paddingHorizontal: 6, opacity: 0.6 },
   box: { width: 16, height: 16, borderWidth: 1, borderRadius: 3, marginTop: 2, alignItems: 'center', justifyContent: 'center' },
+  conf: { borderWidth: 1, borderRadius: 16, padding: 16, marginTop: 14 },
+  confIc: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   toggle: { fontFamily: w[400], fontSize: 13.76, lineHeight: 21.33, color: '#64748B', marginTop: 14 },
   staff: { marginTop: 20, paddingTop: 16, borderTopWidth: 1 },
   scrim: { flex: 1, backgroundColor: 'rgba(2,6,23,0.55)', justifyContent: 'center', padding: 24 },

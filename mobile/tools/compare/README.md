@@ -67,6 +67,9 @@ How each native screen is checked against the web portal (used for part 1, 2 Dec
   SMS opt-in card, then "Yes, text me"; `smserr` = the server refuses it).
 - Two-factor check (0.6): `STEPS=./steps26.mjs node web.mjs mfa <off|on>` then `node nat.mjs mfa <off|on>` (the gate, a short code,
   a refused code, then 123456 → the portal; the canned verify hands back an aal2 token).
+- Premium pass (7 Dec 2026, native-only, no web twin): `node nat.mjs <prem|premb> <off|on>` (prem = a brand-new carrier with no truck, driver or
+  document; premb = an approved one: Dashboard, the lanes sheet, Fleet, Account) and `node nat.mjs unconf off` (sign-in with an
+  unconfirmed email → the confirm card → Send again → a fresh sign-up).
 - `python3 side.py ref/x.png nat/x.png out.png [scale]` — web left, native right.
 
 Run from a folder where `playwright` resolves (e.g. a scratch folder with

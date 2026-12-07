@@ -522,13 +522,13 @@ function Page({ d, ov, go, email, meta, signOut, reload, pulling, setPulling, da
             ) : (
               <Text style={{ marginVertical: 6, fontFamily: w[400], fontSize: 11.52, color: a.rs }}>✓ Everything on file is verified.</Text>
             )}
-            <View style={{ marginTop: 12, gap: 6 }}>
+            <View style={{ marginTop: 12, gap: 8 }}>
               {compliant ? (
-                <ABtn title="Open Documents" onPress={() => go('documents')} />
+                <ABtn big block title="Open Documents" onPress={() => go('documents')} />
               ) : (
                 <>
-                  <ABtn title="Finish onboarding →" onPress={() => go('onboarding')} />
-                  <ABtn kind="ghost" title="Open Documents" onPress={() => go('documents')} />
+                  <ABtn big block title="Finish onboarding →" onPress={() => go('onboarding')} />
+                  <ABtn big block kind="ghost" title="Open Documents" onPress={() => go('documents')} />
                 </>
               )}
             </View>
