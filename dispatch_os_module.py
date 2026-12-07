@@ -308,11 +308,11 @@ def _hero(kicker, h1, lead, cta=('carrier-application.html', 'Apply as a carrier
             '<div class="reveal d3" style="display:flex;gap:12px;flex-wrap:wrap;margin-top:24px"><a href="%s" class="btn btn-primary">%s &rarr;</a><a href="%s" class="btn btn-secondary" style="background:rgba(255,255,255,.08);color:#fff;border:1px solid rgba(255,255,255,.25)">%s</a></div>'
             '</div></section>') % (kicker, h1, lead, ('<div class="reveal d2" style="display:flex;flex-wrap:wrap;gap:10px;margin-top:22px">%s</div>' % ch) if ch else '', cta[0], cta[1], cta2[0], cta2[1])
 
-def _article_schema(fname, h1, desc, pub='2026-09-25'):
+def _article_schema(fname, h1, desc, pub='2026-09-25', mod=None):   # mod: dateModified after a real content edit (sitemap <lastmod> reads it)
     e = lambda s: _plain(s).replace('"', "'")
     return ('<script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"%s","description":"%s","image":"https://loadboot.com/og-image.png?v=3",'
             '"author":{"@type":"Organization","name":"LoadBoot","url":"https://loadboot.com/"},"publisher":{"@type":"Organization","name":"LoadBoot","logo":{"@type":"ImageObject","url":"https://loadboot.com/icon-512.png?v=3"}},'
-            '"datePublished":"%s","dateModified":"%s","mainEntityOfPage":"https://loadboot.com/%s"}</script>') % (e(h1), e(desc), pub, pub, fname)
+            '"datePublished":"%s","dateModified":"%s","mainEntityOfPage":"https://loadboot.com/%s"}</script>') % (e(h1), e(desc), pub, mod or pub, fname)
 
 def _service_schema(fname, name, stype, desc):
     e = lambda s: _plain(s).replace('"', "'")
@@ -504,7 +504,7 @@ def _page_vs():
     ]
     fh, fs = _faq_html(faq)
     body += fh + _cta('Both, on one login', 'Create a carrier account in five minutes. Use the platform free; add a dedicated dispatcher whenever you want one.', href='create-carrier-account.html', label='Create a carrier account')
-    schema = _article_schema(fname, h1, desc) + fs
+    schema = _article_schema(fname, h1, desc, mod='2026-12-07') + fs   # 7 Dec TMS cluster page session
     return fname, title, desc, body, schema
 
 # ---- 5. broker-agents.html -----------------------------------------------------------------------
