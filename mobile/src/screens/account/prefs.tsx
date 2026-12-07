@@ -36,6 +36,21 @@ export function PrefsCard({ dp, sources, sugs, sub, onEdit, onDecided, compact, 
   const orphan = pend.filter((x) => !PREF_FIELDS.some((f) => f[0] === x.field));
   const pct = every.length ? answered / every.length : 0;
   const wide = (t: (typeof every)[number]) => t.sug.length > 0 || String(t.value ?? '').length > 16;
+  // Rows with no holes: short answers sit two to a row, a long one takes the row, and a short one left without a
+  // partner takes its row too — so every row ends on the same right edge.
+  const rows: (typeof every)[] = [];
+  let lone: (typeof every)[number] | null = null;
+  for (const t of tiles) {
+    if (wide(t)) {
+      if (lone) rows.push([lone]);
+      lone = null;
+      rows.push([t]);
+    } else if (lone) {
+      rows.push([lone, t]);
+      lone = null;
+    } else lone = t;
+  }
+  if (lone) rows.push([lone]);
   return (
     <View style={{ marginTop: 6, marginBottom: 12, borderRadius: 18, borderWidth: 1, borderColor: 'rgba(255,255,255,0.09)', overflow: 'hidden', boxShadow: '0px 18px 40px -30px rgba(15,30,54,0.8)' }}>
       <Grad colors={['#10223B', '#0A1020']} angle={135} />
@@ -83,19 +98,21 @@ export function PrefsCard({ dp, sources, sugs, sub, onEdit, onDecided, compact, 
       </Pressable>
       {open ? (
         <View style={{ paddingHorizontal: 10, paddingBottom: 14, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.08)' }}>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', paddingTop: 10 }}>
-            {tiles.map((t) => (
-              <View key={t.field} style={{ width: wide(t) ? '100%' : '50%', padding: 4 }}>
-                <View style={{ flex: 1, minHeight: 58, borderRadius: 12, borderWidth: 1, borderStyle: t.value == null ? 'dashed' : 'solid', borderColor: t.value == null ? 'rgba(255,255,255,0.10)' : 'rgba(255,255,255,0.12)', backgroundColor: t.value == null ? 'transparent' : 'rgba(255,255,255,0.055)', paddingVertical: 8, paddingHorizontal: 10 }}>
-                  <View style={{ opacity: t.value == null ? 0.6 : 1 }}>
-                    <Text numberOfLines={1} style={{ fontFamily: w[800], fontSize: 10, lineHeight: 14.5, letterSpacing: 0.7, textTransform: 'uppercase', color: '#7F92B3' }}>{t.label}</Text>
-                    <Text style={{ marginTop: 2, fontFamily: w[700], fontSize: 13.76, lineHeight: 19.95, color: '#FFFFFF' }}>{t.value == null ? 'Not set' : t.value}</Text>
-                    {t.value != null && provenance(t.src) ? <Text style={{ marginTop: 3, fontFamily: w[700], fontSize: 10.88, lineHeight: 15.8, color: '#F9A86B' }}>{provenance(t.src)}</Text> : null}
+          <View style={{ paddingTop: 12, paddingHorizontal: 4, gap: 8 }}>
+            {rows.map((r) => (
+              <View key={r[0].field} style={{ flexDirection: 'row', alignItems: 'stretch', gap: 8 }}>
+                {r.map((t) => (
+                  <View key={t.field} style={{ flex: 1, minHeight: 60, justifyContent: 'center', borderRadius: 13, borderWidth: 1, borderStyle: t.value == null ? 'dashed' : 'solid', borderColor: t.value == null ? 'rgba(255,255,255,0.10)' : 'rgba(255,255,255,0.12)', backgroundColor: t.value == null ? 'transparent' : 'rgba(255,255,255,0.055)', paddingVertical: 9, paddingHorizontal: 12 }}>
+                    <View style={{ opacity: t.value == null ? 0.6 : 1 }}>
+                      <Text numberOfLines={1} style={{ fontFamily: w[800], fontSize: 10, lineHeight: 14.5, letterSpacing: 0.7, textTransform: 'uppercase', color: '#7F92B3' }}>{t.label}</Text>
+                      <Text style={{ marginTop: 2, fontFamily: w[700], fontSize: 13.76, lineHeight: 19.95, color: '#FFFFFF' }}>{t.value == null ? 'Not set' : t.value}</Text>
+                      {t.value != null && provenance(t.src) ? <Text style={{ marginTop: 3, fontFamily: w[700], fontSize: 10.88, lineHeight: 15.8, color: '#F9A86B' }}>{provenance(t.src)}</Text> : null}
+                    </View>
+                    {t.sug.map((x) => (
+                      <SugBox key={x.id} x={x} onDecided={onDecided} />
+                    ))}
                   </View>
-                  {t.sug.map((x) => (
-                    <SugBox key={x.id} x={x} onDecided={onDecided} />
-                  ))}
-                </View>
+                ))}
               </View>
             ))}
           </View>
