@@ -85,3 +85,16 @@ begin
   return jsonb_build_object('id', p_doc, 'from', v_old, 'to', p_type, 'requirement', v_key);
 end;
 ```
+
+## Later: doc-precheck v7 and v8 (6–7 Dec 2026)
+
+- **v7** (`b2343b9`, 6 Dec): Google retired the 2.x Gemini models (404), so prod had 1 AI answer in 66 uploads
+  since 2 Nov. The model list is now `gemini-3.1-flash-lite` → `3.5-flash-lite` → `flash-lite-latest` → `flash-latest`,
+  and every attempt is written to `ai_error` as `tried`. Staging v19 passed on a real upload; prod v16.
+- **v8** (`2f4582c`, 7 Dec): CC → Documents "Run AI check" (`ccRerunDocPrecheck`, `app/shared/api.js`) calls
+  `sb.functions.invoke`, which sends `x-client-info` and our global `x-lb-app` header. The function's CORS list allowed
+  only `authorization, apikey, content-type`, so the browser dropped the POST after the preflight: the logs show only
+  `OPTIONS 200`, and the row got `ai_status: http_error`, "Failed to send a request to the Edge Function". The staff
+  re-run had never reached the function. The carrier upload uses a plain `fetch` with the three allowed headers, so it was
+  not affected. Fix: allow `x-client-info` and `x-lb-app`. Deployed staging v20 and prod v18 (with the owner's yes);
+  both preflights checked. **Any new edge function that CC calls through `functions.invoke` needs both headers in its CORS list.**
