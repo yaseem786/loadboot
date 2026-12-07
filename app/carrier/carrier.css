@@ -1156,3 +1156,37 @@ div.cpx-req-actions.cpx-req-actions .cpx-req-bw > .cp-btn:first-child { padding:
 .cp-fl-wa-facts span:last-child{font-weight:700;font-size:.72rem;line-height:1.39;color:var(--lbc-x-ink,#0b1220);white-space:nowrap}
 .cp-fl-wa-btn{display:flex;align-items:center;justify-content:center;min-height:46px;box-sizing:border-box;border-radius:12px;padding:8px 13px;background:#25D366;color:#0b1526;font-weight:800;font-size:.84rem;text-decoration:none}
 .cp-fl-wa-btn:hover{filter:brightness(.96)}
+/* premium pass 7 Dec 2026 — auth + 2FA */
+/* sign-in: the "confirm your email" card (an unconfirmed address, and right after sign-up) */
+.cp-pa-conf { border: 1px solid #BFDDFD; background: #F2F8FF; border-radius: 16px; padding: 16px; margin-top: 14px; text-align: left; }
+.cp-pa-conf-h { display: flex; align-items: center; gap: 12px; }
+.cp-pa-conf-ic { flex: none; width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: #DCEBFE; color: #0A6FD6; font-size: 20px; }
+.cp-pa-eyebrow { font-size: 10.5px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: #0A6FD6; line-height: 1.4; }
+.cp-pa-conf-t { font-size: 16.5px; font-weight: 800; line-height: 23px; color: #0f172a; }
+.cp-pa-conf-p { font-size: 13.76px; line-height: 21.3px; color: rgba(15,23,42,.85); margin: 10px 0 0; }
+.cp-pa-conf-p b { font-weight: 700; overflow-wrap: anywhere; }
+.cp-pa-tip { display: flex; gap: 8px; margin-top: 7px; font-size: 13.12px; line-height: 19.6px; color: rgba(15,23,42,.8); }
+.cp-pa-tip-ic { flex: none; font-size: 13px; margin-top: 3px; line-height: 1; color: #16A34A; }
+.cp-pa-note { font-size: 13.12px; line-height: 19.6px; margin-top: 12px; overflow-wrap: anywhere; }
+.cp-pa-note.ok { font-weight: 700; color: #16A34A; }
+.cp-pa-note.warn { font-weight: 600; color: #B45309; }
+.cp-btn.cp-pa-send { width: 100%; margin-top: 12px; padding: 13px 14px; border-radius: 12px; gap: 8px; }
+.cp-pa-send-ic { display: inline-flex; font-size: 17px; }
+.cp-pa-wrong { font-size: 12.16px; line-height: 18.2px; color: rgba(15,23,42,.6); margin: 9px 0 0; text-align: center; }
+.cp-pa-wrong a { color: var(--lb-blue, #0883F7); font-weight: 700; cursor: pointer; text-decoration: none; }
+/* Settings: the two-factor set-up dialog */
+.cp-pa-mfa { display: flex; flex-direction: column; gap: 12px; }
+.cp-pa-step { display: flex; align-items: flex-start; gap: 10px; }
+.cp-pa-step-n { flex: none; width: 26px; height: 26px; border-radius: 50%; background: #0883F7; color: #fff; font-size: 13px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+.cp-pa-step-t { font-size: 14.6px; font-weight: 800; line-height: 21px; color: #0f172a; }
+.cp-pa-step-s { font-size: 12.6px; line-height: 18.5px; color: #64748b; }
+.cp-pa-qr { background: #fff; border-radius: 14px; padding: 12px; display: flex; justify-content: center; border: 1px solid #DCE5F0; }
+.cp-pa-qr img, .cp-pa-qr svg { display: block; width: 200px; height: 200px; max-width: 100%; }
+.cp-pa-keybox { border: 1px solid #DCE5F0; background: #F6F9FC; border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.cp-pa-keybox .cp-pa-eyebrow { color: #64748b; }
+.cp-pa-key { font-size: 15px; font-weight: 800; line-height: 23px; letter-spacing: .08em; color: #0f172a; user-select: all; overflow-wrap: anywhere; }
+.cp-btn.cp-pa-copy { width: 100%; margin: 0; background: #fff; border: 1px solid #DCE5F0; color: #0f172a; }
+.cp-btn.cp-pa-copy.done { background: #ECFDF3; border-color: #A7E3BE; color: #15803D; }
+.cp-in.cp-pa-code { height: 52px; text-align: center; font-weight: 800; font-size: 22px; letter-spacing: 8px; }
+.cp-in.cp-pa-code::placeholder { font-weight: 800; letter-spacing: 8px; }
+.cp-btn.cp-pa-on { width: 100%; margin: 0; padding: 14px; border-radius: 13px; font-size: 15px; }

@@ -734,6 +734,47 @@ function authScreen() {
     h('label', { style: 'display:flex;gap:9px;align-items:flex-start;margin:9px 0 0;cursor:pointer' }, [smsOk,
       h('span', { style: 'font-size:11.5px;line-height:1.45;opacity:.8' }, ['Optional \u2014 tick to agree to receive text messages from LoadBoot at the mobile number above about your loads and account (dispatch updates, check calls, paperwork requests). Consent is not a condition of creating an account or of purchasing anything. Message frequency varies. Msg & data rates may apply. Reply STOP to opt out, HELP for help. See our ', h('a', { href: '/terms.html#s11', target: '_blank', rel: 'noopener' }, 'Terms'), ' and ', h('a', { href: '/privacy.html#sms', target: '_blank', rel: 'noopener' }, 'Privacy Policy'), '.'])])]);
   const err = h('div', { class: 'cp-err' });
+  // premium pass (7 Dec 2026, same as the native app): an account whose email is not confirmed yet gets a card that
+  // says what to do and can send the link again, instead of the bare "Email not confirmed". Same card after sign-up.
+  // conf = { email, fresh (a brand-new account), state: idle|busy|sent, wait (seconds until "send again" is allowed), err }
+  const confBox = h('div', { class: 'cp-pa-conf', role: 'alert', style: 'display:none' });
+  let conf = null, confTick = null;
+  const PA_IC = (d, sw) => '<svg width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + (sw || 2) + '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
+  const PA_MAIL = PA_IC('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>'), PA_CHECK = PA_IC('<path d="M20 6 9 17l-5-5"/>', 2.8), PA_SEND = PA_IC('<path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/>');
+  // the link is emailed again through the same Supabase call the driver-invite page uses (kept here, not imported from
+  // session.js, so an older cached session.js can never break this page's imports)
+  const resendConfirm = async (em9) => { const { getClient } = await import('../shared/supabaseClient.js'); const sb9 = await getClient(); const { error } = await sb9.auth.resend({ type: 'signup', email: String(em9 || '').trim().toLowerCase() }); return error ? (error.message || 'failed') : null; };
+  const paintConf = () => {
+    if (!conf) { confBox.style.display = 'none'; err.style.display = ''; mount(confBox, []); return; }
+    err.style.display = 'none'; confBox.style.display = '';
+    const busy9 = conf.state === 'busy', hold9 = conf.wait > 0;
+    mount(confBox, [
+      h('div', { class: 'cp-pa-conf-h' }, [h('span', { class: 'cp-pa-conf-ic', html: PA_MAIL }), h('div', null, [h('div', { class: 'cp-pa-eyebrow' }, conf.fresh ? 'ACCOUNT CREATED' : 'ONE STEP LEFT'), h('div', { class: 'cp-pa-conf-t' }, 'Confirm your email to sign in')])]),
+      h('p', { class: 'cp-pa-conf-p' }, ['We sent a confirmation link to ', h('b', null, conf.email), '. Open that email and tap the link, then sign in here.']),
+      ...['Check your inbox — and the Spam or Junk folder.', 'The email comes from LoadBoot. It can take a minute or two.', 'Open the link, then come back to this page and sign in.'].map((t9) => h('div', { class: 'cp-pa-tip' }, [h('span', { class: 'cp-pa-tip-ic', html: PA_CHECK }), h('span', null, t9)])),
+      conf.state === 'sent' ? h('div', { class: 'cp-pa-note ok' }, '✓ Sent again to ' + conf.email) : conf.err ? h('div', { class: 'cp-pa-note warn' }, conf.err) : null,
+      h('button', { type: 'button', class: 'cp-btn cp-pa-send', disabled: busy9 || hold9, onClick: sendAgain }, [h('span', { class: 'cp-pa-send-ic', html: PA_SEND }), busy9 ? 'Sending…' : hold9 ? 'Send again in ' + conf.wait + ' s' : 'Send confirmation link again']),
+      h('p', { class: 'cp-pa-wrong' }, ['Wrong address? ', h('a', { onClick: () => setMode(true) }, 'Create the account again'), ' with the right one.']),
+    ]);
+  };
+  // "Send again" is held for 60 s after each send (Supabase refuses a second one inside a minute)
+  const setConf = (c9) => {
+    conf = c9; if (confTick) { clearInterval(confTick); confTick = null; }
+    if (conf && conf.wait > 0) confTick = setInterval(() => {
+      if (!conf || !document.body.contains(confBox)) { clearInterval(confTick); confTick = null; return; }
+      conf.wait -= 1; if (conf.wait <= 0) { conf.wait = 0; clearInterval(confTick); confTick = null; }
+      paintConf();
+    }, 1000);
+    paintConf();
+  };
+  async function sendAgain() {
+    if (!conf || conf.state === 'busy' || conf.wait > 0) return;
+    const em9 = conf.email;
+    setConf(Object.assign({}, conf, { state: 'busy', err: null }));
+    const e9 = await resendConfirm(em9).catch((x9) => (x9 && x9.message) || 'failed');
+    const slow9 = !!e9 && /rate|security purposes|seconds|too many/i.test(e9);
+    if (conf && conf.email === em9) setConf(Object.assign({}, conf, { state: e9 ? 'idle' : 'sent', wait: e9 && !slow9 ? 0 : 60, err: !e9 ? null : slow9 ? 'We just sent one. Give it a minute to arrive, then you can send another.' : 'We could not send it just now. Check your connection and try again.' }));
+  }
   // bl_drv_0344f: the same login serves drivers (invited by a carrier, role=driver). A driver arrives with ?role=driver
   // (Driver App links, welcome email, sign-out) or with the hint we store once they have joined. In driver mode the
   // screen says Driver, explains the invite rule, and hides "Create an account" — a driver must never mint a carrier org.
@@ -790,7 +831,7 @@ function authScreen() {
                         : (AG ? agc[2] : ROLE_COPY[ROLE]);
     extra.style.display = s ? 'block' : 'none';
     btn.textContent = s ? 'Create account' : 'Sign in';
-    err.textContent = ''; err.className = 'cp-err';
+    err.textContent = ''; err.className = 'cp-err'; setConf(null);
     mount(toggle, s ? [document.createTextNode('Already have an account? '), h('a', { onClick: () => setMode(false) }, 'Sign in')]
       : DRVH ? [document.createTextNode('New driver? Your carrier invites you from their Fleet page — the invite email sets up your login. Not a driver? Pick your role above.')]
       : [document.createTextNode(AG ? 'New here? ' : 'New carrier? '), h('a', { onClick: () => setMode(true) }, AG ? 'Create your account' : 'Create an account')]);
@@ -827,7 +868,7 @@ function authScreen() {
     setMode(false); showStep(); try { email.focus({ preventScroll: true }); } catch (_) {}
   };
   btn.onclick = async () => {
-    err.textContent = ''; err.className = 'cp-err';
+    err.textContent = ''; err.className = 'cp-err'; setConf(null);
     const em = email.value.trim(), pw = pass.value;
     if (!em || !pw) { err.textContent = 'Enter your email and password.'; return; }
     if (signup && !name.value.trim()) { err.textContent = 'Enter your name.'; return; }
@@ -848,7 +889,7 @@ function authScreen() {
           btn.disabled = false;
           return;
         }
-        if (!data || !data.session) { setMode(false); err.className = 'cp-err ok'; err.textContent = '✓ Account created! We emailed a confirmation link to ' + em + '. Click it (check spam too), then sign in here.'; btn.disabled = false; return; }
+        if (!data || !data.session) { setMode(false); setConf({ email: em, fresh: true, state: 'idle', wait: 60 }); btn.disabled = false; return; }
         // bl_disp_0610: the old Supabase-Auth SMS code (window.prompt) is gone - it never had a provider. Dispatchers
         // verify their number by a WhatsApp code in the application form; carriers by the voice-code card (bl_onb_0490).
         boot(); return;
@@ -858,6 +899,7 @@ function authScreen() {
     } catch (e) {
       // bl_ux_0606: a slow or unreachable server used to leave a blank error ("{}", "Failed to fetch", empty).
       const raw9 = String((e && e.message) || '').trim();
+      if (/not confirmed/i.test(raw9)) { setConf({ email: em, fresh: false, state: 'idle', wait: 0 }); btn.disabled = false; btn.textContent = signup ? 'Create account' : 'Sign in'; return; }
       const net9 = !raw9 || raw9 === '{}' || raw9 === '__lb_slow__' || /failed to fetch|networkerror|load failed|fetch|timeout|timed out|50[234]|gateway/i.test(raw9);
       err.textContent = net9 ? 'We could not reach LoadBoot just now. Your password was not rejected — please wait a minute and try again.' : raw9;
       btn.disabled = false; btn.textContent = signup ? 'Create account' : 'Sign in';
@@ -886,7 +928,7 @@ function authScreen() {
     + '</div>'
     + '<div style="margin-top:12px;font-size:12px;font-weight:600;color:var(--lbc-x-ink3,#8ea2c3);letter-spacing:.01em">Salaried &nbsp;·&nbsp; per-truck &nbsp;·&nbsp; performance bonus &nbsp;·&nbsp; or refer &amp; earn 1%</div>'
     + '<div style="margin-top:20px;color:var(--lbc-x-ink3,#94a3b8);font-weight:500;font-size:13px;letter-spacing:.02em">The Operating System for Trucking</div>';
-  const formWrap = h('div', null, [changeRole, title, sub, h('label', { class: 'cp-lbl' }, 'Email'), email, h('label', { class: 'cp-lbl' }, 'Password'), passWrap, extra, err, btn, toggle, forgot,
+  const formWrap = h('div', null, [changeRole, title, sub, h('label', { class: 'cp-lbl' }, 'Email'), email, h('label', { class: 'cp-lbl' }, 'Password'), passWrap, extra, err, confBox, btn, toggle, forgot,
     h('div', { class: 'cp-staff' }, [document.createTextNode('Staff member? '), h('a', { href: '/app/command-center/' }, 'Open the Command Center →')])].filter(Boolean));
   if (changeRole) changeRole.onclick = () => { roleChosen = false; paintRoles(); showStep(); };
   paintRoles(); showStep();
@@ -3589,6 +3631,7 @@ async function appView(user) {
     (function () {
       const st9 = h('div', { class: 'cp-err' });
       const host9 = h('div');
+      let pend9 = null;   // a two-factor set-up that was started but not finished yet — reopening the dialog shows the same key
       async function draw9() {
         host9.innerHTML = '';
         let fs9 = { totp: [] }; try { fs9 = await mfaListFactors(); } catch (_) {}
@@ -3606,21 +3649,52 @@ async function appView(user) {
             h('button', { class: 'cp-btn cp-btn-sm', style: 'margin-left:auto', onClick: async (e9) => {
               const b9 = e9.currentTarget; b9.disabled = true; st9.textContent = '';
               try {
-                const en9 = await mfaEnrollTotp();
-                const code9 = h('input', { class: 'cp-in', inputmode: 'numeric', maxlength: '6', placeholder: '6-digit code from the app', style: 'text-align:center;font-weight:800;letter-spacing:.3em' });
-                const em9 = h('div', { class: 'cp-err' });
-                const close9 = openModal('🔐 Set up two-factor', [
-                  h('div', { class: 'cp-row-s', style: 'margin-bottom:8px' }, '1. Open Google Authenticator (or any TOTP app) → add account → scan this code.'),
-                  en9.totp && en9.totp.qr_code ? h('div', { style: 'background:#fff;border-radius:12px;padding:10px;display:flex;justify-content:center' }, /^data:/i.test(en9.totp.qr_code) ? h('img', { src: en9.totp.qr_code, alt: 'Scan with your authenticator app', width: 200, height: 200 }) : h('div', { html: en9.totp.qr_code })) : null,  // ux-audit 2026-09-24: Supabase sends a data: URI; injecting it as HTML printed the prefix beside the code
-                  h('div', { class: 'cp-row-s', style: 'margin:8px 0;word-break:break-all' }, 'Can’t scan? Enter this key manually: ' + ((en9.totp && en9.totp.secret) || '')),
-                  h('div', { class: 'cp-row-s', style: 'margin-bottom:6px' }, '2. Type the 6-digit code the app shows:'),
-                  code9, em9,
-                  h('button', { class: 'cp-btn', style: 'width:100%;margin-top:8px', onClick: async (ev9) => {
-                    const vb9 = ev9.currentTarget; vb9.disabled = true; em9.textContent = '';
-                    try { await mfaVerify(en9.id, code9.value); close9(); haptic('success'); lbToast('Two-factor authentication is ON — you’ll be asked for a code at sign-in.', 'success'); await draw9(); }
-                    catch (er9) { em9.textContent = (er9 && er9.message) || 'Wrong code — try again.'; vb9.disabled = false; }
-                  } }, 'Activate 2FA'),
-                ].filter(Boolean));
+                // premium pass (7 Dec 2026, same as the native app): closing and reopening this dialog keeps the SAME key.
+                // It used to enrol again on every "Enable" — a new key each time, so the codes from the key the carrier
+                // had already added to their authenticator app were all "wrong".
+                const en9 = pend9 || (pend9 = await mfaEnrollTotp());
+                const sec9 = (en9.totp && en9.totp.secret) || '';
+                const code9 = h('input', { class: 'cp-in cp-pa-code', inputmode: 'numeric', maxlength: '6', placeholder: '000000', autocomplete: 'one-time-code', 'aria-label': '6-digit code from the app' });
+                const em9 = h('div', { class: 'cp-err', style: 'margin-top:8px' });
+                const step9 = (n9, t9, s9) => h('div', { class: 'cp-pa-step' }, [h('span', { class: 'cp-pa-step-n' }, String(n9)), h('div', null, [h('div', { class: 'cp-pa-step-t' }, t9), h('div', { class: 'cp-pa-step-s' }, s9)])]);
+                // Supabase sends the QR as `data:image/svg+xml;utf-8,<svg…>` with the SVG written raw; a "#" in it (a colour)
+                // would cut the image short in the browser, so the SVG part is encoded before it goes into <img src>
+                const qrSrc9 = (q9) => { if (!/^data:image\/svg\+xml/i.test(q9)) return q9; let x9 = q9.slice(q9.indexOf(',') + 1); try { x9 = decodeURIComponent(x9); } catch (_) {} return /^\s*</.test(x9) ? 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(x9) : q9; };
+                // "copied" is said on the button itself: a toast would sit behind this dialog
+                let ct9 = null;
+                const key9 = h('div', { class: 'cp-pa-key' }, (sec9.match(/.{1,4}/g) || []).join(' '));
+                const copy9 = h('button', { type: 'button', class: 'cp-btn ghost cp-pa-copy', onClick: async () => {
+                  let ok9 = false;
+                  try { await navigator.clipboard.writeText(sec9); ok9 = true; }
+                  catch (_) { try { const r9 = document.createRange(); r9.selectNodeContents(key9); const g9 = window.getSelection(); g9.removeAllRanges(); g9.addRange(r9); ok9 = document.execCommand('copy'); g9.removeAllRanges(); } catch (_2) {} }
+                  if (!ok9) return;
+                  haptic('light'); copy9.textContent = '✓ Copied — paste it in the app'; copy9.classList.add('done');
+                  clearTimeout(ct9); ct9 = setTimeout(() => { copy9.textContent = 'Copy the key'; copy9.classList.remove('done'); }, 4000);
+                } }, 'Copy the key');
+                const go9 = h('button', { class: 'cp-btn cp-pa-on', disabled: true, onClick: async () => {
+                  go9.disabled = true; go9.textContent = 'Checking…'; em9.textContent = '';
+                  try { await mfaVerify(en9.id, code9.value.replace(/\D/g, '')); pend9 = null; close9(); haptic('success'); lbToast('Two-factor authentication is ON — you’ll be asked for a code at sign-in.', 'success'); await draw9(); }
+                  catch (er9) {
+                    const m9 = String((er9 && er9.message) || '');
+                    em9.textContent = /invalid totp|invalid.*code|verification/i.test(m9)
+                      ? 'That code did not match. Use the newest code for “LoadBoot” in your authenticator app, and check your phone’s date & time is set to automatic.'
+                      : /not found|expired/i.test(m9) ? 'This set-up expired. Close this, tap Enable again and add the new key to your authenticator app.'
+                      : m9 || 'Wrong code — try again.';
+                    if (/not found|expired/i.test(m9)) pend9 = null;   // that key is gone on the server: the next Enable makes a fresh one
+                    go9.textContent = 'Turn on two-factor'; go9.disabled = code9.value.length !== 6;
+                  }
+                } }, 'Turn on two-factor');
+                code9.addEventListener('input', () => { const v9 = code9.value.replace(/\D/g, '').slice(0, 6); if (v9 !== code9.value) code9.value = v9; em9.textContent = ''; go9.disabled = v9.length !== 6; });
+                code9.addEventListener('keydown', (k9) => { if (k9.key === 'Enter' && !go9.disabled) go9.click(); });
+                const close9 = openModal('Set up two-factor', h('div', { class: 'cp-pa-mfa' }, [
+                  step9(1, 'Add LoadBoot to your authenticator app', 'Google Authenticator, Microsoft Authenticator, Authy — any of them works. Scan this code with the app.'),
+                  en9.totp && en9.totp.qr_code ? h('div', { class: 'cp-pa-qr' }, /^data:/i.test(en9.totp.qr_code) ? h('img', { src: qrSrc9(en9.totp.qr_code), alt: 'Scan with your authenticator app', width: 200, height: 200 }) : h('div', { html: en9.totp.qr_code })) : null,  // ux-audit 2026-09-24: Supabase sends a data: URI; injecting it as HTML printed the prefix beside the code
+                  h('div', { class: 'cp-pa-keybox' }, [h('div', { class: 'cp-pa-eyebrow' }, 'SETUP KEY · TIME-BASED'), key9, h('div', { class: 'cp-pa-step-s' }, 'Can’t scan? Add this key by hand in the app (“Enter a setup key”).'), copy9]),
+                  step9(2, 'Type the 6-digit code the app shows', 'The code changes every 30 seconds — use the newest one.'),
+                  code9, em9, go9,
+                ]));
+                // the dialog focuses its first field (the code box, at the bottom): start at step 1 instead
+                [0, 80, 250].forEach((d9) => setTimeout(() => { const mc9 = code9.closest('.cp-modal-card'); if (mc9 && !code9.value) mc9.scrollTop = 0; }, d9));
               } catch (er9) { st9.textContent = (er9 && er9.message) || 'Could not start 2FA setup.'; }
               b9.disabled = false;
             } }, 'Enable')]));

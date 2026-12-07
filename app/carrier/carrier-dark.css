@@ -336,3 +336,19 @@ html[data-lbtheme="dark"] input[type="file"]:not([hidden])::file-selector-button
 .cp-fl-opt{background:rgba(255,255,255,.04)}
 /* the dark sheet leaves the --lbc-x-* roles unset (their light-on-dark fallbacks apply); these blocks name light fallbacks, so set the roles here */
 .cp-fl-ready,.cp-fl-svc-card,.cp-fl-kpis,.cp-fl-drv,.cp-fl-empty,.cp-fl-wa,.cp-fl-fine{--lbc-x-ink:#eaf1fb;--lbc-x-ink2:#a9b8cf;--lbc-x-ink3:#93a4bd;--lbc-x-line:rgba(255,255,255,.10);--lbc-x-ok:#34d399;--lbc-x-gold:#fbbf24;--lbc-x-danger:#f87171;--lbc-x-link:#7cc0ff}
+/* premium pass 7 Dec 2026 — auth + 2FA */
+.cp-pa-conf { background: rgba(8,131,247,.10); border-color: rgba(59,157,255,.38); }
+.cp-pa-conf-ic { background: rgba(8,131,247,.22); color: #7CC0FF; }
+.cp-pa-eyebrow { color: #7CC0FF; }
+.cp-pa-conf-t, .cp-pa-step-t, .cp-pa-key { color: #eaf1fb; }
+.cp-pa-conf-p { color: rgba(234,241,251,.85); }
+.cp-pa-tip { color: rgba(234,241,251,.8); }
+.cp-pa-tip-ic, .cp-pa-note.ok { color: #4ADE80; }
+.cp-pa-note.warn { color: #FBBF24; }
+.cp-pa-wrong { color: rgba(234,241,251,.6); }
+.cp-pa-wrong a { color: #7CC0FF; }
+.cp-pa-step-s, .cp-pa-keybox .cp-pa-eyebrow { color: #8ea2c3; }
+.cp-pa-qr { border-color: transparent; }
+.cp-pa-keybox { background: rgba(255,255,255,.04); border-color: rgba(255,255,255,.10); }
+.cp-btn.cp-pa-copy { background: rgba(255,255,255,.07); border-color: rgba(255,255,255,.14); color: #eaf1fb; }
+.cp-btn.cp-pa-copy.done { background: rgba(52,211,153,.14); border-color: rgba(52,211,153,.4); color: #4ADE80; }
