@@ -49,6 +49,8 @@ if (mode === 'prem') {
     cc_prefs_profile_strength: { score: 0, sections: STRONG.map(([key, weight]) => ({ key, weight, filled: false })) }, cc_breakeven: null,
     cc_fleet_fmcsa_check: null, cc_fleet_maintenance: [], cc_pocket_fleet_alerts: [], pay_due_items: null, cc_pocket_available_loads: [], cc_pocket_field_suggestions: { rows: [] } });
 }
+// premr = the new carrier after submitting: profile in review, one document rejected with the reviewer's note
+if (mode === 'premr') { Object.assign(RPC, ACCT); Object.assign(RPC, { cc_pocket_overview: { carrier: 'NEW ROAD LLC', compliance_ok: false, org_id: 'o1', onboarding_stage: 'in_review', trips_active: 0 }, cc_carrier_dashboard: { kpis: {}, account: { onboarding_complete: false, onboarding_stage: 'in_review' }, setup_gaps: [{ key: 'compliance', label: 'Upload your compliance documents', tone: 'urgent', route: '/documents' }, { key: 'phone', label: 'Verify your phone number', tone: 'info', route: '/account' }], notifications: { unread: 0, recent: [] }, active_trips: [] }, cc_pocket_compliance: { ...DOCS_REQS, requirements: DOCS_REQS.requirements.map((r) => (r.doc_type === 'insurance' ? { ...r, note: 'Certificate holder must read LoadBoot LLC, 30 N Gould St, Sheridan, WY.' } : r)) }, cc_my_payment_profile: { exists: true, bank_name: 'JPMorgan Chase', account_last4: '4821', verified: false }, cc_pocket_trips: [], pay_due_items: null, cc_pocket_available_loads: [], cc_pocket_field_suggestions: { rows: [] } }); }
 if (mode === 'premb') {
   Object.assign(RPC, ACCT);
   Object.assign(RPC, {
@@ -187,6 +189,8 @@ if (/^confirm/.test(mode)) {
   await page.getByPlaceholder('Company / carrier name').fill('New Road LLC'); await page.getByPlaceholder('Your full name').fill('Sam Carter'); await page.getByPlaceholder('Mobile number').last().fill('8155550142');
   await page.getByText('Create account', { exact: true }).last().click(); await page.waitForTimeout(1500);
   await page.screenshot({ path: out('unconf-created'), fullPage: true });
+} else if (mode === 'premr') {
+  await page.waitForTimeout(2500); await page.setViewportSize({ width: 360, height: 2600 }); await page.waitForTimeout(1200); await page.screenshot({ path: out('premr-dash') });
 } else if (mode === 'prem' || mode === 'premb') {
   const tall = async (n, h = 7000) => { await page.setViewportSize({ width: 360, height: h }); await page.waitForTimeout(1200); await page.screenshot({ path: out(n) }); await page.setViewportSize({ width: 360, height: 780 }); await page.waitForTimeout(400); };
   await page.waitForTimeout(2500); // the profile question sheet opens by itself 1.6 s in

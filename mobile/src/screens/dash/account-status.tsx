@@ -4,10 +4,13 @@
 // Nothing new is read from the server: the same answers the dashboard already holds.
 import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
+import Svg, { Circle } from 'react-native-svg';
 
 import { CpBtn, CpCard, Grad, Icon } from '@/components/cp';
 import { peekRpc, rpcCached } from '@/lib/rcache';
 import { useCp, w } from '@/theme/cp';
+
+const RING = 2 * Math.PI * 20;
 
 type Step = { key: string; icon: string; title: string; sub: string; state: 'done' | 'wait' | 'todo'; go: () => void };
 
@@ -52,69 +55,82 @@ export function AccountStatusCard(props: {
   const next = steps.find((s) => s.state === 'todo');
 
   const ok = x('ok', '#34d399'), blue = dark ? '#7CC0FF' : '#0A6FD6', red = x('danger', '#f87171');
-  const tone = paused ? red : approved ? ok : blue;
-  const head = paused ? 'Account paused' : approved ? (done === 4 ? 'Approved — you are all set' : 'Approved — booking is unlocked') : profileIn ? (compOk ? 'Final approval in progress' : 'Under review') : 'Finish setup to book loads';
+  const badDoc = mand.find((r) => ['rejected', 'expired'].includes(st(r)));
+  const alarm = paused || (!!bad && !approved);
+  const tone = alarm ? red : approved ? ok : blue;
+  const head = paused ? 'Account paused' : approved ? (done === 4 ? 'Approved — all set' : 'Approved — booking open') : bad ? (bad === 1 ? '1 document needs you' : bad + ' documents need you') : profileIn ? (compOk ? 'Final approval in progress' : 'Under review') : 'Finish your setup';
   const cta = paused ? null
     : next?.key === 'profile' ? (props.started ? 'Resume onboarding' : 'Start onboarding')
     : next?.key === 'docs' ? (bad ? 'Fix documents' : 'Upload documents')
     : next?.key === 'payout' ? 'Add payout account' : null;
 
   return (
-    <CpCard style={{ padding: 0, borderColor: paused ? 'rgba(239,68,68,0.4)' : approved ? 'rgba(52,211,153,0.4)' : p.line }}>
-      <View style={{ padding: 16, paddingBottom: 14, overflow: 'hidden' }}>
-        <Grad colors={[paused ? 'rgba(239,68,68,0.10)' : approved ? 'rgba(52,211,153,0.13)' : 'rgba(8,131,247,0.10)', 'rgba(0,0,0,0)']} angle={135} />
+    <CpCard style={{ padding: 0, borderColor: alarm ? 'rgba(239,68,68,0.4)' : approved ? 'rgba(52,211,153,0.4)' : p.line }}>
+      <View style={{ padding: 16, paddingBottom: 16, overflow: 'hidden', borderBottomWidth: 1, borderBottomColor: p.line }}>
+        <Grad colors={[alarm ? 'rgba(239,68,68,0.10)' : approved ? 'rgba(52,211,153,0.13)' : 'rgba(8,131,247,0.10)', 'rgba(0,0,0,0)']} angle={135} />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <View style={{ width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: paused ? 'rgba(239,68,68,0.16)' : approved ? 'rgba(52,211,153,0.18)' : 'rgba(8,131,247,0.16)' }}>
-            <Icon name={approved && !paused ? 'check' : 'shield'} size={22} color={tone} sw={2.2} />
+          <View style={{ width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: alarm ? 'rgba(239,68,68,0.16)' : approved ? 'rgba(52,211,153,0.18)' : 'rgba(8,131,247,0.16)' }}>
+            <Icon name={alarm ? 'alert' : approved ? 'check' : 'shield'} size={22} color={tone} sw={2.2} />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={{ fontFamily: w[800], fontSize: 10.5, letterSpacing: 1.1, color: tone }}>ACCOUNT STATUS</Text>
             <Text style={{ fontFamily: w[800], fontSize: 16.5, lineHeight: 23, color: p.ink }}>{head}</Text>
           </View>
-          <View style={{ alignItems: 'flex-end' }}>
-            <Text style={{ fontFamily: w[800], fontSize: 20, lineHeight: 22, color: p.ink }}>
-              {done}
-              <Text style={{ fontFamily: w[700], fontSize: 13, color: p.ink2 }}>/4</Text>
-            </Text>
-            <Text style={{ fontFamily: w[400], fontSize: 10.88, lineHeight: 15, color: p.ink2 }}>complete</Text>
+          <View accessibilityRole="progressbar" accessibilityLabel={done + ' of 4 complete'} accessibilityValue={{ min: 0, max: 4, now: done }} style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}>
+            <Svg width={48} height={48} style={{ position: 'absolute' }}>
+              <Circle cx={24} cy={24} r={20} fill="none" stroke={dark ? 'rgba(255,255,255,0.12)' : '#DCE5F0'} strokeWidth={5} />
+              <Circle cx={24} cy={24} r={20} fill="none" stroke={paused ? red : done === 4 ? ok : '#0883F7'} strokeWidth={5} strokeLinecap="round" strokeDasharray={`${(done / 4) * RING} ${RING}`} transform="rotate(-90 24 24)" />
+            </Svg>
+            <Text style={{ fontFamily: w[800], fontSize: 13.5, color: p.ink }}>{done + '/4'}</Text>
           </View>
         </View>
-        <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 4, now: done }} style={{ flexDirection: 'row', gap: 5, marginTop: 14 }}>
-          {steps.map((s) => (
-            <View key={s.key} style={{ flex: 1, height: 6, borderRadius: 99, backgroundColor: s.state === 'done' ? ok : s.state === 'wait' ? '#0883F7' : dark ? 'rgba(255,255,255,0.10)' : '#E2E8F2', opacity: s.state === 'wait' ? 0.55 : 1 }} />
-          ))}
-        </View>
+        {badDoc && !approved ? (
+          <Text style={{ fontFamily: w[400], fontSize: 12.8, lineHeight: 19, color: p.ink, opacity: 0.85, marginTop: 10 }}>
+            <Text style={{ fontFamily: w[700] }}>{badDoc.name}</Text>
+            {badDoc.note ? ' — ' + (String(badDoc.note).length > 110 ? String(badDoc.note).slice(0, 110).replace(/\s+\S*$/, '') + '…' : String(badDoc.note)) : st(badDoc) === 'expired' ? ' has expired — upload the new one.' : ' was not accepted — upload it again.'}
+          </Text>
+        ) : profileIn && !approved && !paused ? (
+          <Text style={{ fontFamily: w[400], fontSize: 12.8, lineHeight: 19, color: p.ink, opacity: 0.8, marginTop: 10 }}>{compOk ? 'Every document passed review. Our team gives the final sign-off.' : 'Our team is checking your details and documents.'} You get a notification the moment booking unlocks.</Text>
+        ) : null}
       </View>
 
-      <View style={{ paddingHorizontal: 16 }}>
+      <View style={{ paddingHorizontal: 16, paddingTop: 6 }}>
         {steps.map((s, i) => {
           const c = s.state === 'done' ? ok : s.state === 'wait' ? blue : p.ink2;
+          const chipBg = s.state === 'done' ? 'rgba(52,211,153,0.16)' : s.state === 'wait' ? 'rgba(8,131,247,0.14)' : dark ? 'rgba(255,255,255,0.07)' : '#EEF2F7';
+          const isNext = next?.key === s.key && !paused;
           return (
             <Pressable key={s.key} accessibilityRole="button" accessibilityLabel={s.title + ' — ' + s.sub} onPress={s.go}
-              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11, borderTopWidth: i ? 1 : 0, borderTopColor: p.line, opacity: pressed ? 0.7 : 1 })}>
-              <View style={{ width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: s.state === 'done' ? 'rgba(52,211,153,0.16)' : s.state === 'wait' ? 'rgba(8,131,247,0.14)' : dark ? 'rgba(255,255,255,0.06)' : '#F1F5F9' }}>
-                <Icon name={s.state === 'done' ? 'check' : s.state === 'wait' ? 'clock' : s.icon} size={16} color={c} sw={s.state === 'done' ? 2.6 : 1.9} />
+              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'stretch', gap: 12, opacity: pressed ? 0.7 : 1 })}>
+              {/* the rail: a numbered dot and the line down to the next step */}
+              <View style={{ width: 34, alignItems: 'center' }}>
+                <View style={{ width: 2, height: 9, backgroundColor: i ? (steps[i - 1].state === 'done' ? ok : p.line) : 'transparent' }} />
+                <View style={{ width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: s.state === 'done' ? ok : isNext ? '#0883F7' : chipBg, borderWidth: s.state === 'todo' && !isNext ? 1 : 0, borderColor: p.line }}>
+                  {s.state === 'done' ? <Icon name="check" size={16} color={dark ? '#06281B' : '#FFFFFF'} sw={3} /> : s.state === 'wait' ? <Icon name="clock" size={16} color={blue} sw={2} /> : <Icon name={s.icon} size={16} color={isNext ? '#FFFFFF' : p.ink2} sw={1.9} />}
+                </View>
+                <View style={{ width: 2, flex: 1, minHeight: 9, backgroundColor: i < steps.length - 1 ? (s.state === 'done' ? ok : p.line) : 'transparent' }} />
               </View>
-              <View style={{ flex: 1 }}>
-                <Text style={{ fontFamily: w[700], fontSize: 14.4, lineHeight: 20.5, color: p.ink }}>{s.title}</Text>
-                <Text style={{ fontFamily: w[400], fontSize: 12.48, lineHeight: 18.4, color: s.state === 'todo' && s.key === 'docs' && bad ? red : p.ink2 }}>{s.sub}</Text>
+              <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 9 }}>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontFamily: w[700], fontSize: 14.4, lineHeight: 20.5, color: p.ink }}>{s.title}</Text>
+                  <Text style={{ fontFamily: w[400], fontSize: 12.48, lineHeight: 18, color: s.state === 'todo' && s.key === 'docs' && bad ? red : p.ink2 }}>{s.sub}</Text>
+                </View>
+                <View style={{ borderRadius: 99, paddingVertical: 3, paddingHorizontal: 8, backgroundColor: isNext ? 'rgba(8,131,247,0.14)' : chipBg }}>
+                  <Text style={{ fontFamily: w[800], fontSize: 9.8, letterSpacing: 0.5, color: isNext ? blue : c }}>{s.state === 'done' ? 'DONE' : s.state === 'wait' ? 'IN REVIEW' : isNext ? 'NEXT' : 'TO DO'}</Text>
+                </View>
+                <Icon name="chevR" size={15} color={p.ink2} sw={2.2} />
               </View>
-              <Text style={{ fontFamily: w[800], fontSize: 10.2, letterSpacing: 0.6, color: c }}>{s.state === 'done' ? 'DONE' : s.state === 'wait' ? 'IN REVIEW' : 'TO DO'}</Text>
-              <Icon name="chevR" size={15} color={p.ink2} sw={2.2} />
             </Pressable>
           );
         })}
       </View>
 
-      <View style={{ padding: 16, paddingTop: 6 }}>
+      <View style={{ padding: 16, paddingTop: 10 }}>
         {cta && next ? (
-          <CpBtn title={cta + ' →'} onPress={next.go} style={{ alignSelf: 'stretch' }} />
+          <CpBtn title={cta + ' →'} fill={bad && next.key === 'docs' ? ['#DC2626', '#F87171'] : undefined} onPress={next.go} style={{ alignSelf: 'stretch' }} />
         ) : (
           <CpBtn ghost title="Review account" onPress={props.onAccount} style={{ alignSelf: 'stretch' }} />
         )}
-        {!cta && !paused && !approved ? (
-          <Text style={{ fontFamily: w[400], fontSize: 12.16, lineHeight: 18.2, color: p.ink2, marginTop: 8 }}>Nothing more is needed from you right now — we notify you the moment booking unlocks.</Text>
-        ) : null}
       </View>
     </CpCard>
   );

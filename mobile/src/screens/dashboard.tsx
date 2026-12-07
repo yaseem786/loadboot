@@ -179,15 +179,14 @@ function Body({ d: all, reload }: { d: Data; reload: () => unknown }) {
   const [sugs, setSugs] = useState<any[]>(() => (peekRpc('cc_pocket_field_suggestions', {}) || {}).rows || []);
   const [readIds, setReadIds] = useState<string[]>([]);
   const [noteRows, setNoteRows] = useState<any[] | undefined>(() => peekRpc<any[]>(NOTES[0], NOTES[1]));
-  // the "approved" card is a one-glance notice: once closed with × it stays closed on this phone
-  const approvedKey = 'lb:approved:seen:' + (ov.org_id || '');
-  const [approvedSeen, setApprovedSeen] = useState<boolean | undefined>(undefined);
   const [tourOver, setTourOver] = useState(false);
 
   const gapsAll: any[] = Array.isArray(d.setup_gaps) ? d.setup_gaps : [];
   const isExp = (g: any) => /^doc_expiring:/.test(String(g.key || ''));
   const expGaps = gapsAll.filter((g) => isExp(g) && !dismissed[g.key]);
-  const gaps = gapsAll.filter((g) => !isExp(g));
+  // onboarding and document gaps are the Account status card's job; what is left here is everything else
+  const ownedByStatus = (g: any) => g.key === 'compliance' || /^doc:/.test(String(g.key || '')) || /^\/?documents/.test(String(g.route || '')) || /onboard/i.test(String(g.label || '') + String(g.key || ''));
+  const gaps = gapsAll.filter((g) => !isExp(g) && !ownedByStatus(g));
 
   useEffect(() => {
     let alive = true;
@@ -203,7 +202,6 @@ function Body({ d: all, reload }: { d: Data; reload: () => unknown }) {
       } catch {}
       if (alive) setTourOver(s === 'done' || s === 'skipped');
     }, () => {});
-    AsyncStorage.getItem(approvedKey).then((v) => alive && setApprovedSeen(!!v), () => alive && setApprovedSeen(false));
     rpcCached('cc_pocket_get_profile').then((v) => alive && setProfile(v || {}), () => alive && setProfile((cur: any) => (cur === undefined ? null : cur)));
     rpcCached<any>('pay_due_items', {})
       .then((r) => alive && setOwed(owedOf(r)))
@@ -225,7 +223,7 @@ function Body({ d: all, reload }: { d: Data; reload: () => unknown }) {
   const compOk = comp && typeof comp.mandatory_ok === 'boolean' ? comp.mandatory_ok : ov.compliance_ok;
   const ap = ov.appeal_open || null;
   const paused = ov.account_status === 'paused';
-  const danger = x('danger', '#f87171'), gold = x('gold', '#fbbf24'), okc = x('ok', '#34d399');
+  const danger = x('danger', '#f87171'), gold = x('gold', '#fbbf24');
   const prog = onboardingPct(profile, comp);
 
   let hero: ReactNode = null;
@@ -267,49 +265,11 @@ function Body({ d: all, reload }: { d: Data; reload: () => unknown }) {
         <CpBtn ghost title="Track request →" onPress={() => go('reinstate')} />
       </Hero>
     );
-  else if (rejReqs.length)
-    hero = (
-      <Hero border="rgba(239,68,68,0.45)" tint="rgba(239,68,68,0.08)" circle={['rgba(239,68,68,0.14)', '⚠']} circleInk={danger} title={rejReqs.length + ' document(s) need your action'}
-        sub={[rejReqs.map((r) => r.name + (r.note ? ' — ' + (String(r.note).length > 96 ? String(r.note).slice(0, 96).replace(/\s+\S*$/, '') + '…' : String(r.note)) : '')).join('  ·  ')]}>
-        <CpBtn title="Fix now →" fill={['#DC2626', '#F87171']} onPress={() => (onbJump(4), go('onboarding'))} />
-      </Hero>
-    );
-  else if (obDone && compOk)
-    hero = approvedSeen === false ? (
-      <Approved
-        onGo={() => go('loads')}
-        onClose={() => {
-          AsyncStorage.setItem(approvedKey, '1').catch(() => {});
-          setApprovedSeen(true);
-        }}
-      />
-    ) : null;
-  else if (compOk && obSubmitted)
-    hero = (
-      <Hero border="rgba(59,157,255,0.35)" circle={['rgba(59,157,255,0.14)', '🔎']} title="Documents verified ✓ — final approval in progress"
-        sub={['Every document passed review. Our team gives the final sign-off — you’ll be notified the moment booking unlocks.']}>
-        <CpBtn ghost title="View status" onPress={() => go('account')} />
-      </Hero>
-    );
-  else if (obDone) hero = null;
-  else if (obSubmitted)
-    hero = (
-      <Hero border="rgba(52,211,153,0.3)" circle={['rgba(52,211,153,0.14)', '✓']} circleInk={okc} glow="rgba(52,211,153,0.5)" title="Profile submitted — under review"
-        sub={['Our team is verifying your details and documents. You’ll get a notification the moment you’re approved and booking unlocks.']}>
-        <CpBtn ghost title="View status" onPress={() => go('account')} />
-      </Hero>
-    );
-  else
-    hero = (
-      <Hero border="rgba(59,157,255,0.28)" ring={profile === undefined ? '…' : profile === null ? 0 : prog.pct} title="Submit your profile to get loads" sub={['Enter your DOT — we auto-fill from FMCSA. ~5 minutes.']}>
-        <CpBtn
-          title={profile === undefined || profile === null ? 'Submit Your Profile →' : prog.started ? 'Resume onboarding →' : 'Start onboarding →'}
-          fill={['#0883F7', '#3B9DFF']}
-          shadow="0px 10px 26px -10px rgba(8,131,247,0.65)"
-          onPress={() => go('onboarding')}
-        />
-      </Hero>
-    );
+  // Everything about getting set up and approved (profile, documents, review, approved) is said once, by the
+  // Account status card (owner's ask, 7 Dec 2026: no second card for the same purpose). It sits here, at the
+  // top, until the account is approved; after that it stays lower on the page. The cards above are enforcement.
+  const enforcement = hero !== null;
+  const approved = obDone && !!compOk;
 
   const dueAmt = invs.filter((i) => i.status === 'sent').reduce((a, i) => a + (Number(i.fee) || 0), 0);
   const paidAmt = invs.filter((i) => i.status === 'paid').reduce((a, i) => a + (Number(i.fee) || 0), 0);
@@ -320,6 +280,10 @@ function Body({ d: all, reload }: { d: Data; reload: () => unknown }) {
     onbJump(4); // the onboarding Documents step (sessionStorage lb:onb:jump on the web)
     go('onboarding');
   };
+  const statusCard = (
+    <AccountStatusCard obDone={obDone} obSubmitted={obSubmitted} compOk={!!compOk} paused={paused} reqs={reqs} pct={prog.pct} started={prog.started} reloadKey={all}
+      onOnboarding={() => go('onboarding')} onDocs={openDocs} onAccount={() => go('account')} />
+  );
   const gapGo = (g: any) => {
     const r = String(g.route || '/account').replace(/^\//, '').split('/')[0];
     const isDocs = r === 'documents' || g.key === 'compliance' || /^doc(_expiring)?:/.test(String(g.key || ''));
@@ -360,6 +324,7 @@ function Body({ d: all, reload }: { d: Data; reload: () => unknown }) {
       {activeTrip ? <TripHero t={activeTrip} /> : null}
       {all.rateables.length ? <RateCard key={all.rateables[0].trip_id} r={all.rateables[0]} /> : null}
       {hero}
+      {enforcement || approved ? null : statusCard}
       <NoaBanner />
       <CoiBanner openAvail={() => openQuickPost('empty')} />
 
@@ -381,9 +346,6 @@ function Body({ d: all, reload }: { d: Data; reload: () => unknown }) {
           </Text>
         </View>
       ))}
-      {obDone && comp && comp.mandatory_ok === false ? (
-        <Banner tone="red" onPress={() => go('documents')} lead={<Icon name="alert" size={15} color={p.banner.red[1]} />} text="Please verify your compliance documents" />
-      ) : null}
       {dueAmt > 0 ? <Banner tone="amber" onPress={() => go('finance')} lead="ℹ" text={money(dueAmt) + ' in dispatch fees due — pays off in Finance, clears when LoadBoot confirms your receipt'} /> : null}
       {owed && (owed.amt > 0 || owed.fly > 0) ? (
         <Pressable onPress={() => (openFinanceOn('in'), go('finance'))} style={[st.banner, { backgroundColor: 'rgba(34,197,94,0.12)', borderWidth: 1, borderColor: 'rgba(34,197,94,0.35)' }]}>
@@ -417,8 +379,7 @@ function Body({ d: all, reload }: { d: Data; reload: () => unknown }) {
 
       <AvailabilityCard onChanged={reload} onPost={(k) => openPostingForm(null, k || 'empty')} />
 
-      <AccountStatusCard obDone={obDone} obSubmitted={obSubmitted} compOk={!!compOk} paused={paused} reqs={reqs} pct={prog.pct} started={prog.started} reloadKey={all}
-        onOnboarding={() => go('onboarding')} onDocs={openDocs} onAccount={() => go('account')} />
+      {enforcement || approved ? statusCard : null}
 
       {gaps.length ? (
         <CpCard tour="dash-setup">
@@ -581,37 +542,7 @@ function StatTile({ label, value, icon, tone, onPress }: { label: string; value:
   );
 }
 
-/** the one status card at the top: round badge (or the % ring), title, explanation, button(s) */
-/**
- * "Approved — booking is unlocked". Native-only polish asked for by the owner (3 Dec 2026): a compact
- * card with a × so the carrier can put it away after one look (the web card has no close).
- */
-function Approved({ onGo, onClose }: { onGo: () => void; onClose: () => void }) {
-  const { p, x, dark } = useCp();
-  const ok = x('ok', '#34d399');
-  return (
-    <CpCard style={{ borderColor: 'rgba(52,211,153,0.45)', padding: 16 }}>
-      <Grad colors={[dark ? 'rgba(52,211,153,0.14)' : 'rgba(52,211,153,0.16)', 'rgba(52,211,153,0)']} angle={135} />
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <View style={{ width: 44, height: 44, borderRadius: 22, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', boxShadow: '0px 8px 20px -8px rgba(22,163,74,0.7)' }}>
-          <Grad colors={['#16A34A', '#34D399']} angle={135} />
-          <Icon name="check" size={22} color="#FFFFFF" sw={2.6} />
-        </View>
-        <View style={{ flex: 1 }}>
-          <Text style={{ fontFamily: w[800], fontSize: 10.5, letterSpacing: 1.1, color: ok }}>ACCOUNT APPROVED</Text>
-          <RowT style={{ fontSize: 16.5, lineHeight: 23 }}>Booking is unlocked</RowT>
-        </View>
-        <Pressable accessibilityRole="button" accessibilityLabel="Close" hitSlop={10} onPress={onClose}
-          style={({ pressed }) => ({ width: 30, height: 30, borderRadius: 15, alignSelf: 'flex-start', alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? 'rgba(52,211,153,0.28)' : 'rgba(52,211,153,0.14)' })}>
-          <Text style={{ fontFamily: w[700], fontSize: 18, lineHeight: 20, color: p.ink2 }}>×</Text>
-        </Pressable>
-      </View>
-      <RowS style={{ marginTop: 10 }}>Your documents are verified and your account is live. Direct broker requests and the load board are open for you.</RowS>
-      <CpBtn title="Start booking loads →" fill={['#16A34A', '#34D399']} shadow="0px 10px 22px -10px rgba(22,163,74,0.7)" onPress={onGo} style={{ marginTop: 14, alignSelf: 'stretch' }} />
-    </CpCard>
-  );
-}
-
+/** the one enforcement card at the top: round badge, title, explanation, button(s) */
 function Hero(props: { border: string; tint?: string; circle?: [string, string]; circleInk?: string; glow?: string; ring?: number | string; title: string; titleColor?: string; sub: string[]; children: ReactNode }) {
   const { p, x } = useCp();
   const pct = typeof props.ring === 'number' ? props.ring : 0;

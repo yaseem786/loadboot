@@ -649,7 +649,7 @@ export function DriverAccess({ drivers, carrier, orgId }: { drivers: Row[]; carr
           <View style={{ flex: 1 }}>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
               <Text style={{ fontFamily: w[800], fontSize: 15.68, lineHeight: 24.3, color: p.ink }}>{d.name || 'Driver'}</Text>
-              <DaPill tone={s.cls} dot>{joined && d.online ? 'Joined · online' : s.label}</DaPill>
+              <DaPill tone={self ? 'blue' : s.cls} dot>{self ? 'This is you' : joined && d.online ? 'Joined · online' : s.label}</DaPill>
             </View>
             <Text style={{ fontFamily: w[400], fontSize: 12.8, lineHeight: 19.84, color: ink3, marginTop: 2 }}>{meta}</Text>
             <Text style={{ fontFamily: w[400], fontSize: 12.8, lineHeight: 19.84, color: need ? x('danger', '#fca5a5') : ink3, marginTop: 2 }}>{live}</Text>
@@ -661,15 +661,53 @@ export function DriverAccess({ drivers, carrier, orgId }: { drivers: Row[]; carr
           <Text style={{ fontFamily: w[400], fontSize: 11.52, lineHeight: 16.7, color: ink3, marginTop: -6 }}>Custom access — you choose exactly what this driver can see and do.</Text>
         ) : null}
         {self ? (
-          <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 12, backgroundColor: 'rgba(8,131,247,0.1)', borderWidth: 1, borderColor: 'rgba(8,131,247,0.35)' }}>
-            <Text style={{ fontSize: 18, lineHeight: 20 }}>🪪</Text>
-            <View style={{ flex: 1 }}>
-              <Text style={{ fontFamily: w[400], fontSize: 12.8, lineHeight: 19.2, color: x('ink', '#dbe7f7') }}>
-                <Text style={{ fontFamily: w[700] }}>Looks like this is you</Text>
-                {' — same ' + (sameEmail(d) ? 'email' : 'phone') + ' as your owner login. You don’t need a separate driver account: your owner login already has the driver tools (GPS check-in, POD, trips).'}
-              </Text>
-              <CpBtn size="sm" ghost title="Driver is a different person →" onPress={() => { setSelfOverride((v) => [...v, d.id]); setPopup({ k: 'invite', d }); }} style={{ marginTop: 6 }} />
+          <View style={{ borderRadius: 16, borderWidth: 1, borderColor: 'rgba(8,131,247,0.38)', padding: 14, overflow: 'hidden' }}>
+            <Grad colors={[dark ? 'rgba(8,131,247,0.20)' : 'rgba(8,131,247,0.13)', 'rgba(8,131,247,0.03)']} angle={135} />
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <View style={{ width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', boxShadow: '0px 8px 18px -8px rgba(8,131,247,0.8)' }}>
+                <Grad colors={['#0883F7', '#0A6FD6']} angle={135} />
+                <Icon name="idcard" size={22} color="#FFFFFF" sw={2} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontFamily: w[800], fontSize: 10.5, letterSpacing: 1.1, color: x('link', '#7cc0ff') }}>THIS LOOKS LIKE YOU</Text>
+                <Text style={{ fontFamily: w[800], fontSize: 15.5, lineHeight: 21, color: p.ink }}>No invite needed</Text>
+              </View>
             </View>
+            <Text style={{ fontFamily: w[400], fontSize: 13.12, lineHeight: 19.8, color: p.ink, opacity: 0.85, marginTop: 10 }}>
+              {'This driver has the same ' + (sameEmail(d) ? 'email' : 'phone number') + ' as your owner login. Your own login already has the driver tools — GPS check-in, POD and trips.'}
+            </Text>
+            <View style={{ marginTop: 10, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 12, backgroundColor: dark ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.75)', borderWidth: 1, borderColor: p.line }}>
+              <Text style={{ fontFamily: w[800], fontSize: 12.48, lineHeight: 18, color: p.ink, marginBottom: 4 }}>Why we did not send an invite</Text>
+              <Text style={{ fontFamily: w[400], fontSize: 12.48, lineHeight: 18.6, color: p.ink, opacity: 0.8 }}>
+                {sameEmail(d)
+                  ? 'An invite to this email would land in your own inbox — the driver would never get it. This stops you inviting yourself by mistake.'
+                  : 'An invite to this number would come to your own phone — the driver would never get it. This stops you inviting yourself by mistake.'}
+              </Text>
+            </View>
+            {(
+              [
+                ['check', 'You drive this truck yourself', 'Nothing to do — you are ready.'],
+                ['users', 'Someone else drives it', 'Tap below and enter the driver’s own ' + (sameEmail(d) ? 'email' : 'phone number') + ', not yours.'],
+              ] as [string, string, string][]
+            ).map(([ic, t, sub]) => (
+              <View key={t} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10 }}>
+                <View style={{ width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(8,131,247,0.16)' }}>
+                  <Icon name={ic} size={14} color={x('link', '#7cc0ff')} sw={2.3} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontFamily: w[700], fontSize: 13.12, lineHeight: 18.5, color: p.ink }}>{t}</Text>
+                  <Text style={{ fontFamily: w[400], fontSize: 12.16, lineHeight: 17.5, color: ink3 }}>{sub}</Text>
+                </View>
+              </View>
+            ))}
+            <CpBtn
+              icon="users"
+              fit
+              title="Driver is someone else"
+              // the invite form opens empty where it matched, so the owner's own address is not sent again by habit
+              onPress={() => { setSelfOverride((v) => [...v, d.id]); setPopup({ k: 'invite', d: sameEmail(d) ? { ...d, email: '' } : { ...d, phone: '' } }); }}
+              style={{ alignSelf: 'stretch', marginTop: 12 }}
+            />
           </View>
         ) : null}
       </View>
