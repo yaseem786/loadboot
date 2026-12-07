@@ -6547,8 +6547,18 @@ function tripStepper(status) {
     catch (e) { mount(content, h('div', { class: 'cp-card' }, h('div', { class: 'cp-muted' }, (e && e.message) || 'Failed to load.'))); return; }
     drivers = drivers || []; trucks = trucks || [];
 
+    // premium pass (7 Dec 2026), same as the native Fleet page: an icon with its own stroke (three glyphs icon() has no
+    // path for), and one left-aligned empty state — icon badge, what is missing, what to do.
+    const FL_XIC = { info: 'M12 22a10 10 0 100-20 10 10 0 000 20zM12 16v-5M12 8h.01' };
+    const flIc = (name, size, sw) => {
+      const el = FL_XIC[name] ? h('span', { class: 'cp-ic', html: '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="' + FL_XIC[name] + '"/></svg>' }) : icon(name, size);
+      if (sw) { const svg = el.querySelector('svg'); if (svg) svg.setAttribute('stroke-width', String(sw)); }
+      return el;
+    };
+    const flEmpty = (ic9, title, sub) => h('div', { class: 'cp-fl-empty' }, [h('span', { class: 'cp-fl-empty-ic' }, [flIc(ic9, 18, 2)]), h('div', null, [h('b', null, title), h('span', null, sub)])]);
     const driverList = h('div');
     const truckList = h('div');
+    const readyHost = h('div');
     // bl_drv_0344: invite / permissions / live status live in driver-access.js; the legacy list below is only the fallback if the module fails to load.
     let _daMounted = false;
     const renderDrivers = () => { if (_daMounted) return; _daMounted = true; import('./driver-access.js').then((m) => m.mountDriverAccess(driverList, { drivers, onEdit: driverForm, carrier: ov.carrier, orgId: ov.org_id || null })).catch(() => { _daMounted = false; renderDriversLegacy(); }); };
@@ -6561,7 +6571,7 @@ function tripStepper(status) {
         ].filter(Boolean)),
       ]),
       d.license_exp ? h('div', { class: 'cp-row-s' }, 'License expires ' + d.license_exp + (d.medical_exp ? ' · Medical ' + d.medical_exp : '')) : null,
-    ].filter(Boolean)))) : h('div', { class: 'cp-muted' }, 'No drivers yet. Add your first driver.'));
+    ].filter(Boolean)))) : flEmpty('users', 'No drivers yet', 'Add your first driver, then invite them \u2014 their phone tracks the truck and proves each delivery.'));
     // Loading capability is derived from liftgate + dock height + pallet jack. It rides on
     // the truck card because it is the first thing that decides whether a load is even
     // possible — and because an unanswered one costs the carrier the freight that pays best.
@@ -6578,7 +6588,7 @@ function tripStepper(status) {
           Object.keys(_truckDrivers).forEach((k) => { if (now && _truckDrivers[k] === now) delete _truckDrivers[k]; });
           if (now) _truckDrivers[t.id] = now; else delete _truckDrivers[t.id];
           lbToast(now ? ((r && r.driver_name) || 'Driver') + ' is now on Unit ' + t.unit_no + '.' : 'Unit ' + t.unit_no + ' has no driver set.', 'success', 'Fleet updated');
-          renderTrucks();
+          renderTrucks(); renderReady();
         } catch (e) { sel.value = was; sel.disabled = false; lbToast((e && e.message) || 'Could not save the driver.', 'urgent', 'Not saved'); }
       } }, [h('option', { value: '' }, 'No driver set')].concat(usable.map((d) => h('option', { value: d.id }, d.name || 'Driver'))));
       sel.value = _truckDrivers[t.id] || '';
@@ -6601,7 +6611,43 @@ function tripStepper(status) {
         (prof && prof.code === 'unknown') ? h('button', { class: 'cpx-banner amber', style: 'margin-top:8px', onClick: () => truckForm(t) },
           [h('span', null, [icon('alert', 15), '']), h('span', null, 'Tell us about the ' + prof.ask + ' — until we know, we cannot promise a shipper how this truck loads'), h('span', { class: 'cpx-b-go' }, '\u203a')]) : null,
       ].filter(Boolean));
-    })) : h('div', { class: 'cp-muted' }, 'No trucks yet. Add your first truck.'));
+    })) : flEmpty('truck', 'No trucks yet', 'Add your first truck \u2014 loads are matched to its equipment, size and home base.'));
+    // Fleet readiness (was the "Capacity" line). That line always said "1 load at a time" — even with no truck and no
+    // driver, when nothing can be booked at all. This card says what is true for the fleet as it stands, and the one next step.
+    const renderReady = () => {
+      const T = trucks.length;
+      const D = drivers.filter((d) => (d.status || 'active') === 'active').length;
+      const crewed = trucks.filter((t) => _truckDrivers[t.id]).length;   // trucks with a driver set on them
+      const ready = T > 0 && D > 0;
+      const cap = Math.min(T, Math.max(D, 0));   // one load per truck, and a truck needs a driver to be dispatched
+      const title = !T && !D ? 'Not ready to book yet' : !T ? 'Add a truck to start booking' : !D ? 'Add a driver to start booking'
+        : cap === 1 ? 'You can run 1 load at a time' : 'You can run ' + cap + ' loads at a time';
+      const sub = !T && !D ? 'A load is booked to a truck with a driver on it. Add both and you are ready \u2014 it takes a couple of minutes.'
+        : !T ? 'Your driver is in. Now add the truck they drive \u2014 loads are matched to its equipment and size.'
+        : !D ? 'Your truck is in. Now add who drives it \u2014 if you own and drive, add yourself.'
+        : D < T ? T + ' trucks but ' + D + ' driver' + (D === 1 ? '' : 's') + ' \u2014 a truck with no driver cannot be dispatched. Add ' + (T - D === 1 ? 'a driver' : (T - D) + ' drivers') + ' to run ' + T + ' loads at once.'
+        : T === 1 ? 'One truck carries one load. Add a second truck and driver, and a second load can be booked while the first is still rolling.'
+        : 'Each truck carries its own load at the same time. Invite every driver to the app so each truck is tracked separately.';
+      const steps = [
+        [T > 0, T ? T + ' truck' + (T === 1 ? '' : 's') + ' added' : 'Add your first truck', 'Add truck', T ? null : () => truckForm(null)],
+        [D > 0, D ? D + ' driver' + (D === 1 ? '' : 's') + ' added' : 'Add your first driver', 'Add driver', D ? null : () => driverForm(null)],
+        [T > 0 && crewed >= T, !T || !D ? 'Set a driver on each truck' : crewed >= T ? 'Every truck has its driver' : crewed + ' of ' + T + ' trucks have a driver set', '', null],
+      ];
+      const tile = (n, label, cls) => h('div', { class: 'cp-fl-tile' + (cls ? ' ' + cls : '') }, [h('b', null, String(n)), h('span', null, label)]);
+      mount(readyHost, h('div', { class: 'cp-card cp-fl-ready ' + (ready ? 'ok' : 'setup'), 'data-lb': 'fleet-ready' }, [
+        h('div', { class: 'cp-fl-head' }, [
+          h('span', { class: 'cp-fl-head-ic' }, [flIc('truck', 22, 2)]),
+          h('div', null, [h('div', { class: 'cp-fl-eyebrow' }, ready ? 'FLEET CAPACITY' : 'FLEET SETUP'), h('div', { class: 'cp-fl-title' }, title)]),
+        ]),
+        h('p', { class: 'cp-fl-sub' }, sub),
+        h('div', { class: 'cp-fl-tiles' }, [tile(T, 'Trucks'), tile(D, 'Drivers'), tile(cap, 'Loads at once', ready ? 'ok' : '')]),
+        steps.every((x) => x[0]) ? null : h('div', { class: 'cp-fl-steps' }, steps.map((x, i) => h('div', { class: 'cp-fl-step' + (x[0] ? ' done' : '') }, [
+          h('span', { class: 'cp-fl-step-n' }, x[0] ? [flIc('check', 13, 3)] : String(i + 1)),
+          h('span', { class: 'cp-fl-step-t' }, x[1]),
+          x[3] ? h('button', { type: 'button', class: 'cp-fl-step-btn', onClick: x[3] }, '+ ' + x[2]) : null,
+        ].filter(Boolean)))),
+      ].filter(Boolean)));
+    };
     (async () => {
       try {
         const rows = await truckLoadingProfiles();
@@ -6609,7 +6655,7 @@ function tripStepper(status) {
         if (Object.keys(_loadProfiles).length) renderTrucks();
       } catch (_) {}
     })();
-    (async () => { try { _truckDrivers = (await pocketTruckDrivers()) || {}; if (Object.keys(_truckDrivers).length) renderTrucks(); } catch (_) {} })();
+    (async () => { try { _truckDrivers = (await pocketTruckDrivers()) || {}; if (Object.keys(_truckDrivers).length) { renderTrucks(); renderReady(); } } catch (_) {} })();
 
     async function inviteDriverToApp(d) {
       try {
@@ -7189,7 +7235,7 @@ function tripStepper(status) {
           h('button', { class: 'cp-btn cp-btn-sm ghost', onClick: async () => { if (!confirm('Delete this service record?')) return; try { await fleetServiceDelete(r.id); loadService(); } catch (e) { alert((e && e.message) || 'Could not delete.'); } } }, 'Delete'),
         ]),
         r.next_due_date ? h('div', { class: 'cp-row-s', style: r.due_soon ? 'color:#d97706' : '' }, (r.due_soon ? '⏰ ' : '') + 'Next due ' + r.next_due_date) : null,
-      ].filter(Boolean)))) : h('div', { class: 'cp-muted' }, 'No service records yet. Log your first service.'));
+      ].filter(Boolean)))) : flEmpty('tools', 'No service records yet', 'Log oil changes, tires and inspections \u2014 we remind you before the next one is due.'));
     }
     function serviceForm() {
       const truck = h('select', { class: 'cp-in' }, [h('option', { value: '' }, 'No specific truck')].concat(trucks.map(t => h('option', { value: t.id }, 'Unit ' + t.unit_no))));
@@ -7214,7 +7260,7 @@ function tripStepper(status) {
       (async () => {
         let d9; try { d9 = await carrierFleetOptimization(90); } catch (_) { mount(host9, h('span')); return; }
         const tr9 = (d9 && d9.trucks) || []; const ln9 = (d9 && d9.top_lanes) || [];
-        if (!tr9.length) { mount(host9, [cardHead([icon('chart',15),' Fleet optimization'], 'last 90 days'), h('div', { class: 'cp-muted' }, 'Analytics appear after your first delivered trips — per-truck utilization, $/mile and your best lanes.')]); return; }
+        if (!tr9.length) { mount(host9, [cardHead([icon('chart',15),' Fleet optimization'], 'last 90 days'), flEmpty('chart', 'No delivered trips yet', 'After your first deliveries this shows each truck\u2019s utilization, $/mile and your best-paying lanes.')]); return; }
         mount(host9, [cardHead([icon('chart',15),' Fleet optimization'], 'last ' + (d9.window_days || 90) + ' days — real delivered trips'),
           h('div', { class: 'cp-row-s', style: 'margin-bottom:6px' }, 'Which trucks earn and which sit — and the lanes that pay you best. Assign trucks on every trip to sharpen this.'),
           ...tr9.map((t9) => h('div', { class: 'cp-row', style: 'flex-wrap:wrap' }, [
@@ -7238,12 +7284,7 @@ function tripStepper(status) {
       assignCard9,
       optCard9,
       eldCard9,
-      h('div', { class: 'cp-card', style: 'border-left:4px solid #0883F7' }, [
-        h('div', { class: 'cp-row-t' }, '\ud83d\ude9a Capacity: ' + Math.max(trucks.length, 1) + ' load' + (Math.max(trucks.length, 1) === 1 ? '' : 's') + ' at a time'),
-        h('div', { class: 'cp-row-s', style: 'margin-top:4px' }, trucks.length <= 1
-          ? 'You can run ONE load at a time. Add another truck so a second load can be booked while the first is still rolling \u2014 each truck runs its own load, with its own driver. Add the truck below, add its driver, then tap \u201cInvite & set permissions\u201d so their phone tracks that load.'
-          : 'Each of your ' + trucks.length + ' trucks can carry its own load at the same time (' + trucks.length + ' concurrent loads). Invite each driver to the app so every truck is tracked separately.'),
-      ]),
+      readyHost,
       h('div', { class: 'cp-card', 'data-lb': 'drivers-card', 'data-tour': 'fleet-list' }, [
         cardHead('Drivers', drivers.length + ' total'),
         h('button', { class: 'cp-btn cp-btn-sm', style: 'margin-bottom:12px', 'data-lb': 'add-driver', onClick: () => driverForm(null) }, '+ Add driver'),
@@ -7256,23 +7297,40 @@ function tripStepper(status) {
       ]),
       (() => {
       // cxj — Services you offer: LIVE input to the matching engine (read on every automated run).
-      const OPTS = ['Hazmat', 'Team drivers', 'Liftgate', 'Tarping', 'TWIC', 'Drop and hook', 'Expedited', 'White glove', 'Multi-stop', 'Pallet jack'];
-      const card = h('div', { class: 'cp-card' }, [cardHead('Services you offer', 'Live — the matching engine reads this on every run'), h('div', { class: 'cp-muted' }, 'Loading…')]);
+      // what the carrier offers, and what each one means to a shipper (name = the value the matching engine stores)
+      const OPTS = [['Hazmat', 'alert', 'Placarded freight'], ['Team drivers', 'users', 'Two drivers, non-stop'], ['Liftgate', 'upload', 'Deliver with no dock'], ['Tarping', 'shield', 'Covered flatbed loads'], ['TWIC', 'idcard', 'Ports & secure sites'],
+        ['Drop and hook', 'refresh', 'Swap trailers, no wait'], ['Expedited', 'zap', 'Time-critical runs'], ['White glove', 'handshake', 'Inside delivery'], ['Multi-stop', 'pin', 'Several picks or drops'], ['Pallet jack', 'tools', 'Unload it yourself']];
+      const count = h('span', { class: 'cp-fl-count', style: 'display:none' }, '');
+      const head = h('div', { class: 'cp-fl-head' }, [
+        h('span', { class: 'cp-fl-head-ic blue' }, [flIc('tag', 21, 2.1)]),
+        h('div', null, [h('div', { class: 'cp-fl-title' }, 'Services you offer'), h('div', { class: 'cp-fl-head-sub' }, 'Tick everything your trucks can run')]),
+        count,
+      ]);
+      const body = h('div', null, h('div', { class: 'cp-muted' }, 'Loading…'));
+      const card = h('div', { class: 'cp-card cp-fl-svc-card' }, [head, body]);
       (async () => {
         let cur = []; try { cur = ((await myServices()) || {}).services || []; } catch (_) {}
         const state = new Set(cur);
-        const note = h('div', { class: 'cp-row-s', style: 'margin-top:8px' }, 'List every service your trucks can run — loads that require a service you have not listed are never auto-pushed to you; add one and the very next matching run includes you.');
-        const saveMsg = h('span', { class: 'cp-row-s' }, '');
-        const chips = h('div', { style: 'display:flex;flex-wrap:wrap;gap:8px' }, OPTS.map(o => {
-          const b = h('button', { class: 'cp-chip2' + (state.has(o) ? ' on' : ''), onClick: async () => {
-            if (state.has(o)) state.delete(o); else state.add(o);
-            b.classList.toggle('on');
-            try { await setMyServices([...state]); saveMsg.textContent = 'Saved ✓ (live)'; setTimeout(() => { saveMsg.textContent = ''; }, 1600); }
-            catch (e) { saveMsg.textContent = (e && e.message) || 'Could not save.'; }
-          } }, o);
+        const saveMsg = h('div', { class: 'cp-fl-saved', 'aria-live': 'polite' });
+        let msgT = null;
+        const say = (t, bad) => { clearTimeout(msgT); mount(saveMsg, t ? [bad ? null : flIc('check', 13, 2.8), h('span', null, t)].filter(Boolean) : []); saveMsg.classList.toggle('bad', !!bad); };
+        const paintCount = () => { const n = OPTS.filter((o) => state.has(o[0])).length; count.textContent = n + ' of ' + OPTS.length; count.classList.toggle('on', n > 0); count.style.display = ''; };
+        const tiles = h('div', { class: 'cp-fl-svcs' }, OPTS.map((o) => {
+          const icHost = h('span', { class: 'cp-fl-svc-ic' });
+          const b = h('button', { type: 'button', class: 'cp-fl-svc', role: 'checkbox', 'aria-label': o[0] + ' — ' + o[2] }, [icHost, h('span', { class: 'cp-fl-svc-tx' }, [h('b', null, o[0]), h('span', null, o[2])])]);
+          const paintTile = () => { const on = state.has(o[0]); b.classList.toggle('on', on); b.setAttribute('aria-checked', on ? 'true' : 'false'); mount(icHost, on ? flIc('check', 15, 2.8) : flIc(o[1], 15, 1.9)); };
+          b.onclick = async () => {
+            const was = state.has(o[0]);
+            if (was) state.delete(o[0]); else state.add(o[0]);
+            paintTile(); paintCount();
+            try { await setMyServices([...state]); say('Saved — live on the next matching run'); msgT = setTimeout(() => say(''), 1800); }
+            catch (e) { if (was) state.add(o[0]); else state.delete(o[0]); paintTile(); paintCount(); say((e && e.message) || 'Could not save.', true); }   // the tile must not stay lit when the server did not take it
+          };
+          paintTile();
           return b;
         }));
-        mount(card, [cardHead('Services you offer', 'Live — the matching engine reads this on every run'), chips, h('div', { style: 'margin-top:6px' }, saveMsg), note]);
+        paintCount();
+        mount(body, [tiles, saveMsg, h('div', { class: 'cp-fl-note' }, [flIc('info', 15, 2), h('span', null, 'A load that needs a service you have not ticked is never pushed to you. Tick it and the very next matching run includes you — it saves the moment you tap.')])]);
       })();
       return card;
     })(),
@@ -7282,7 +7340,7 @@ function tripStepper(status) {
         serviceHost,
       ]),
     ]));
-    renderDrivers(); renderTrucks(); loadService();
+    renderDrivers(); renderTrucks(); renderReady(); loadService();
   }
 
   /* ----- Finance ----- */

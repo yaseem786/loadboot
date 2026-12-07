@@ -163,15 +163,19 @@ export async function mountEldCard(host, opts = {}) {
       ]),
     ]);
 
-    const helpBox = () => h('div', { style: 'border:1px solid rgba(37,211,102,.30);background:rgba(37,211,102,.07);border-radius:12px;padding:11px 13px;margin-top:10px' }, [
-      h('div', { style: 'font-weight:800;font-size:.86rem;margin-bottom:3px' }, 'Not sure how to get the token?'),
-      h('div', { class: 'cp-row-s', style: 'line-height:1.6;margin-bottom:8px' },
-        'Send us one message and we walk you through it on your screen, step by step — it takes about 10 minutes, and most carriers are done on the first call. You do not need to know anything technical.'),
-      h('a', { class: 'cp-btn cp-btn-sm', style: 'background:#25D366;color:#0b1526;font-weight:800;text-decoration:none;display:inline-block',
+    // premium pass (7 Dec 2026, same as the native ELD card): the help offer as its own card — who, how long, one button
+    const helpBox = () => h('div', { class: 'cp-fl-wa' }, [
+      h('div', { class: 'cp-fl-head' }, [
+        h('span', { class: 'cp-fl-wa-ic' }, [icon('phone', 20)]),
+        h('div', null, [h('div', { class: 'cp-fl-eyebrow' }, 'FREE SETUP HELP'), h('div', { class: 'cp-fl-title' }, 'We connect it with you')]),
+      ]),
+      h('p', { class: 'cp-fl-sub' }, 'Not sure how to get the token? Send one message and we walk you through it on your screen.'),
+      h('div', { class: 'cp-fl-wa-facts' }, [['clock', 'About 10 min'], ['check', 'No tech skills'], ['zap', 'Usually 1 call']].map((f) => h('div', null, [icon(f[0], 15), h('span', null, f[1])]))),
+      h('a', { class: 'cp-fl-wa-btn',
         href: waHref('Hi LoadBoot — I want to connect my ELD to LoadBoot but I do not know how to get the API token. Can you guide me step by step?'),
         target: '_blank', rel: 'noopener noreferrer' }, 'WhatsApp us — we will guide you'),
-      h('div', { class: 'cp-muted', style: 'margin-top:7px;font-size:.76rem;line-height:1.5' },
-        'Mon–Fri we usually reply within a few minutes; outside those hours, the next morning. Prefer to call or WhatsApp? +1 (815) 365-1168 — one number for both, any hour.'),
+      h('div', { class: 'cp-fl-fine', style: 'margin-top:9px' },
+        'Mon–Fri we usually reply within a few minutes; outside those hours, the next morning. Call or WhatsApp +1 (815) 365-1168 — one number for both.'),
     ]);
 
     const webhookBox = () => {
@@ -206,9 +210,9 @@ export async function mountEldCard(host, opts = {}) {
         ]),
         prov === 'generic' ? webhookBox() : h('div', null, [
           h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;align-items:center' }, [tokIn, h('div', { style: 'display:flex;gap:8px;align-items:center' }, [eye, connectBtn])]),
-          mine && mine.status === 'active' && mine.has_api_token ? h('div', { class: 'cp-muted', style: 'margin-top:4px;font-size:.78rem' }, 'Pasting a new token replaces the saved one after it passes the test.') : null,
+          mine && mine.status === 'active' && mine.has_api_token ? h('div', { class: 'cp-fl-fine', style: 'margin-top:4px' }, 'Pasting a new token replaces the saved one after it passes the test.') : null,
           result,
-          h('div', { class: 'cp-muted', style: 'margin-top:8px;font-size:.76rem;line-height:1.5' }, 'Read-only. LoadBoot never changes anything in your ELD, never shares the token, and you can disconnect any time. Renting a truck? The ELD inside a rental belongs to the rental company — use your own account, or skip this and keep your dispatcher updated in the group.'),
+          h('div', { class: 'cp-fl-fine', style: 'margin-top:8px' }, 'Read-only. LoadBoot never changes anything in your ELD, never shares the token, and you can disconnect any time. Renting a truck? The ELD inside a rental belongs to the rental company — use your own account, or skip this and keep your dispatcher updated in the group.'),
         ]),
         helpBox(),
       ]),
