@@ -466,11 +466,11 @@ def _page_ai():
 # ---- 4. truck-dispatcher-vs-dispatch-software.html ----------------------------------------------
 def _page_vs():
     fname = 'truck-dispatcher-vs-dispatch-software.html'
-    title = 'Truck Dispatcher vs Dispatch Software (TMS) for Owner-Operators — Which One Do You Need? | LoadBoot'
-    desc = 'Truck dispatcher vs dispatch software: what a TMS for owner-operators does, what a human dispatcher does, what each costs, and why LoadBoot puts both on one platform at a flat 5% of line-haul with no software fee.'
+    title = 'Truck Dispatcher vs TMS Dispatch Software: Cost for Owner-Operators | LoadBoot'
+    desc = 'What TMS dispatch software costs an owner-operator (about $20 to $40 a month for 1 or 2 trucks), what a dispatcher costs (5 to 10%), and when to use each.'
     h1 = 'Truck dispatcher vs dispatch software: which one does an owner-operator actually need?'
     body = DOS_CSS + _hero('Dispatcher, TMS, or both', h1,
-        'A TMS for owner-operators costs $30&ndash;$150 a month and gives you screens. A dispatcher costs 5&ndash;10% and gives you loads. Most one-truck carriers end up paying for both and using half of each. This page lays out what each one does, what it costs, and how LoadBoot collapses the two.',
+        'Published TMS plans for owner-operators run about $20&ndash;$40 a month for one or two trucks and give you screens. A dispatcher costs 5&ndash;10% and gives you loads. Most one-truck carriers end up paying for both and using half of each. This page lays out what each one does, what it costs, and how LoadBoot collapses the two.',
         cta2=('pricing.html', 'See pricing'),
         chips=(('$0', 'software fee on LoadBoot'), ('5%', 'of line-haul, at delivery'), ('1', 'login for dispatch, docs, GPS, money')))
     body += ('<section><div class="wrap dos-wrap">' + _head('Side by side', 'What each one does for a one-truck carrier', '') +
@@ -481,17 +481,23 @@ def _page_vs():
              '<tr><td>Tracking &amp; detention proof</td><td>Sometimes, with an ELD contract</td><td>Check calls</td><td class="us">Phone or ELD GPS, geofenced stamps, claims drafted from evidence</td></tr>'
              '<tr><td>Documents &amp; compliance</td><td>Folders and reminders</td><td>They chase paperwork</td><td class="us">Vault with AI pre-check, expiry reminders, human review</td></tr>'
              '<tr><td>Invoicing &amp; settlements</td><td>Templates; QuickBooks export</td><td>Rarely</td><td class="us">Ledger, factoring NOA routing, one receipt per trip, QuickBooks</td></tr>'
-             '<tr><td>Cost</td><td>$30&ndash;$150 / month, per seat, always</td><td>5&ndash;10% of gross, sometimes setup fees</td><td class="us">Flat 5% of line-haul at delivery; $0 on weeks you do not run; no software fee</td></tr>'
+             '<tr><td>Cost</td><td>About $20&ndash;$40 / month for 1&ndash;2 trucks, roughly $45&ndash;$200 for 3&ndash;14; billed every month</td><td>5&ndash;10% of gross, sometimes setup fees</td><td class="us">Flat 5% of line-haul at delivery; $0 on weeks you do not run; no software fee</td></tr>'
              '<tr><td>When it fails</td><td>You stop using it and keep paying</td><td>They vanish when a load goes wrong</td><td class="us">Pause or switch dispatcher in-app; 30 days&rsquo; notice to leave</td></tr>'
              '</tbody></table></div>'
-             '<p class="reveal" style="color:#64748b;font-size:.85rem;margin-top:14px;max-width:820px">TMS price range reflects published owner-operator plans across the category in 2026; dispatcher fee range is what carriers report and dispatch companies publish. Neither column names a specific vendor.</p>'
+             '<p class="reveal" style="color:#64748b;font-size:.85rem;margin-top:14px;max-width:820px">TMS prices are the published monthly plans of owner-operator TMS vendors, checked December 2026; dispatcher fee range is what carriers report and dispatch companies publish. Neither column names a specific vendor.</p>'
              '</div></section>')
+    body += _prose('What TMS dispatch software costs',
+        'An owner-operator TMS &mdash; loads, rate cons, invoices, IFTA miles &mdash; is sold as a monthly plan priced by fleet size. Published 2026 plans run about <b>$20&ndash;$40 a month for one or two trucks</b>, roughly $45&ndash;$80 for three to seven, and up to about $200 for eight to fourteen; mileage, fuel-card and ELD add-ons cost extra. You pay it every month, loaded or not, and it does not find you a load.',
+        'On LoadBoot the software part costs a carrier nothing: the board, the document vault, GPS tracking, settlements and QuickBooks invoices. The only charge is the flat 5% of line-haul on loads a LoadBoot dispatcher books and you deliver.',
+        '<b>Running a dispatch company?</b> If you are shopping for a TMS to manage many carriers under your own dispatch business, LoadBoot is not sold as that software. LoadBoot&rsquo;s dispatchers work inside the platform as LoadBoot&rsquo;s own team; if that is the job you want, see <a href="us-truck-dispatcher.html">the US truck dispatcher role</a>.',
+        id='tms-dispatch-cost')
     body += _prose('When you only need software',
         'If you have your own broker relationships, enjoy working the board, and mainly need somewhere to keep rate cons, PODs and invoices straight, a TMS is the right buy &mdash; and on LoadBoot that part costs nothing: the board, the document vault, GPS tracking, settlements and QuickBooks sync are free to a carrier whether or not you ever use a dispatcher. <a href="features.html">Every feature</a>.')
     body += _prose('When you need a dispatcher',
         'If the board is eating your evenings, if you are new authority and brokers are not calling back, or if you run more than one truck and cannot be on the phone for all of them, a dispatcher pays for itself the first week they book above your floor. The catch with most dispatch services is everything this site is about: who they are, who checks them, who approves the rate con, and how you leave. <a href="how-loadboot-dispatch-works.html">How LoadBoot dispatch works, A to Z</a>.')
     body += dos_layers()
     faq = [
+     ('How much does TMS dispatch software cost?', 'Published owner-operator plans run about $20 to $40 a month for one or two trucks and roughly $45 to $200 as the fleet grows, plus add-ons for mileage or ELD, billed every month whether you run or not. A dispatcher is a percentage instead, usually 5 to 10% of gross. LoadBoot charges no software fee; its flat 5% of line-haul applies only to loads a LoadBoot dispatcher books and you deliver.'),
      ('What is the best TMS for owner-operators?', 'The one you will actually open. For a one-truck carrier the jobs that matter are documents, rate cons, tracking proof and invoicing. LoadBoot gives a carrier those for free, with a dispatcher available on the same login at a flat 5% of line-haul when you want one.'),
      ('Do I need dispatch software if I have a dispatcher?', 'You need the records: rate cons, GPS stamps, PODs, invoices. On LoadBoot the dispatcher and the records live on the same platform, so the question goes away.'),
      ('Is 5% cheaper than a TMS subscription?', 'They are different things. A TMS bills every month whether you run or not; LoadBoot bills 5% of line-haul only on loads your dispatcher books and you deliver, and nothing for the software. Run your own numbers with the <a href="cost-per-mile-calculator.html">cost-per-mile calculator</a>.'),
