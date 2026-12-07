@@ -84,6 +84,7 @@ await page.route('**/*', async (route) => {
     if (u.pathname.startsWith('/auth/v1/user')) return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify(user) });
     if (mode === 'mfa' && /\/auth\/v1\/factors\/f1\/challenge/.test(u.pathname)) return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify({ id: 'ch1', type: 'totp', expires_at: Math.floor(Date.now() / 1000) + 300 }) });
     if (mode === 'mfa' && /\/auth\/v1\/factors\/f1\/verify/.test(u.pathname)) { const c = (JSON.parse(route.request().postData() || '{}') || {}).code; console.log('mfa verify', c); const aal2 = () => { const [h0, b0, s0] = session.access_token.split('.'); return h0 + '.' + btoa(JSON.stringify({ ...JSON.parse(atob(b0.replace(/-/g, '+').replace(/_/g, '/'))), aal: 'aal2' })).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_') + '.' + s0; }; if (c === '123456') session.access_token = aal2(); return c === '123456' ? route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify(session) }) : route.fulfill({ status: 422, headers: cors, contentType: 'application/json', body: JSON.stringify({ code: 'mfa_verification_failed', error_code: 'mfa_verification_failed', msg: 'Invalid TOTP code entered', message: 'Invalid TOTP code entered' }) }); }
+    if (u.pathname.startsWith('/auth/v1/factors') && route.request().method() === 'POST') return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify({ id: 'f-1', type: 'totp', totp: { qr_code: 'data:image/svg+xml;utf-8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="white"/><rect x="1" y="1" width="3" height="3"/><rect x="6" y="1" width="3" height="3"/><rect x="1" y="6" width="3" height="3"/><rect x="5" y="5" width="1" height="1"/><rect x="7" y="7" width="2" height="2"/></svg>', secret: 'G6W2KSLU53LPKZCVOA7XU5GXQA2LMHYC', uri: 'otpauth://totp/LoadBoot:sam%40newroad.com?secret=G6W2KSLU53LPKZCVOA7XU5GXQA2LMHYC&issuer=LoadBoot' } }) });
     if (u.pathname.startsWith('/auth/v1/factors')) return route.fulfill({ headers: cors, contentType: 'application/json', body: '[]' });
     const m = u.pathname.match(/\/rest\/v1\/rpc\/(.+)$/);
     if (m && process.env.RPCLOG && /update_my_carrier_profile|cc_set_my_business|cc_carrier_request_reverify|cc_driver_(update|doc)/.test(m[1])) console.log('RPC', m[1], route.request().postData());
@@ -202,6 +203,24 @@ if (/^confirm/.test(mode)) {
   await page.getByLabel('Menu').click(); await page.waitForTimeout(900);
   await page.getByLabel('Open your account').click(); await page.waitForTimeout(3500);
   await tall(mode + '-acct', 6200);
+  if (mode === 'premb') {
+    // the preferences card open, the two-factor set-up sheet, My Profile
+    await page.getByLabel(/^Dispatch preferences, /).first().click(); await page.waitForTimeout(700);
+    await tall('premb-acct-open', 7400);
+    await page.getByLabel('Menu').click(); await page.waitForTimeout(900);
+    await page.getByText('Settings', { exact: true }).last().click(); await page.waitForTimeout(3500);
+    await page.getByText('Enable', { exact: true }).first().click(); await page.waitForTimeout(1500);
+    await page.screenshot({ path: out('premb-2fa') });
+    await page.getByText('Copy the key').click(); await page.waitForTimeout(500);
+    await page.getByPlaceholder('000000').fill('123456'); await page.waitForTimeout(300);
+    await page.screenshot({ path: out('premb-2fa-copied') });
+    await page.getByLabel('Close').last().click(); await page.waitForTimeout(600);
+    await page.getByLabel('Menu').click(); await page.waitForTimeout(900);
+    await page.getByText('My Profile', { exact: true }).last().click(); await page.waitForTimeout(3500);
+    await tall('premb-profile', 4200);
+    await page.getByLabel(/^Dispatch preferences, /).first().click(); await page.waitForTimeout(700);
+    await tall('premb-profile-open', 5200);
+  }
 } else if (mode === 'post') {
   // Post your truck: quick post, the full form, backhaul, edit a posting (web twin: steps4.mjs)
   const tall = async (n) => { await page.setViewportSize({ width: 360, height: 2400 }); await page.waitForTimeout(700); await page.screenshot({ path: out(n) }); await page.setViewportSize({ width: 360, height: 780 }); await page.waitForTimeout(300); };

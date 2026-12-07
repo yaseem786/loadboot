@@ -524,11 +524,11 @@ function Page({ d, ov, go, email, meta, signOut, reload, pulling, setPulling, da
             )}
             <View style={{ marginTop: 12, gap: 8 }}>
               {compliant ? (
-                <ABtn big block title="Open Documents" onPress={() => go('documents')} />
+                <ABtn big block icon="folder" title="Open documents" onPress={() => go('documents')} style={{ minHeight: 48 }} />
               ) : (
                 <>
-                  <ABtn big block title="Finish onboarding →" onPress={() => go('onboarding')} />
-                  <ABtn big block kind="ghost" title="Open Documents" onPress={() => go('documents')} />
+                  <ABtn big block icon="clipboard" title="Finish onboarding" onPress={() => go('onboarding')} style={{ minHeight: 48 }} />
+                  <ABtn big block kind="ghost" icon="folder" title="Open documents" onPress={() => go('documents')} style={{ minHeight: 48 }} />
                 </>
               )}
             </View>
@@ -591,7 +591,7 @@ function Page({ d, ov, go, email, meta, signOut, reload, pulling, setPulling, da
           </ACard>
 
           <ACard lit={lit === 's-disp'} onLayout={(y) => setY('s-disp', y)} icon="truck" title="Dispatch preferences" sub="Drives the load-matching engine — better in, better loads.">
-            <PrefsCard dp={dp} sources={d.sources} sugs={d.sugs} sub={(dp.updated_at ? 'Last saved ' + shortDay(dp.updated_at) + ' · ' : '') + 'what your dispatcher and brokers match on'} onEdit={() => setFormOpen(true)} onDecided={(ok) => ok && setTimeout(reload, 900)} />
+            <PrefsCard title="Your answers" dp={dp} sources={d.sources} sugs={d.sugs} sub={(dp.updated_at ? 'Last saved ' + shortDay(dp.updated_at) + ' · ' : '') + 'what dispatch and brokers match on'} onEdit={() => setFormOpen(true)} onDecided={(ok) => ok && setTimeout(reload, 900)} />
             {formOpen ? <DispatchForm f={form} set={(x) => setForm((f) => ({ ...f, ...x }))} hazWarn={hazWarn && form.hazmat} onHazmat={flipHazmat} busy={dispBusy} saved={dispSaved} onSave={saveDispatch} /> : null}
           </ACard>
 
@@ -628,8 +628,13 @@ function Page({ d, ov, go, email, meta, signOut, reload, pulling, setPulling, da
           <ACard lit={lit === 's-support'} onLayout={(y) => setY('s-support', y)} icon="support" title="Support" sub="Real people, fast replies.">
             <ABtn big block icon="chat" title="WhatsApp us" onPress={() => Linking.openURL('https://wa.me/18153651168').catch(() => {})} style={{ marginBottom: 9 }} />
             <View style={{ flexDirection: 'row', gap: 9 }}>
-              <ABtn kind="sec" block icon="mail" title="Email support" onPress={() => Linking.openURL('mailto:hello@loadboot.com').catch(() => {})} style={{ flex: 1 }} />
-              <ABtn kind="sec" block icon="truck" title="Dispatch desk" onPress={() => Linking.openURL('mailto:dispatch@loadboot.com').catch(() => {})} style={{ flex: 1 }} />
+              {([['Email support', 'hello@loadboot.com'], ['Dispatch desk', 'dispatch@loadboot.com']] as [string, string][]).map(([t, mail]) => (
+                <Pressable key={mail} accessibilityRole="button" accessibilityLabel={t + ', ' + mail} onPress={() => Linking.openURL('mailto:' + mail).catch(() => {})}
+                  style={({ pressed }) => ({ flex: 1, minHeight: 54, borderRadius: 13, alignItems: 'center', justifyContent: 'center', paddingVertical: 8, paddingHorizontal: 6, backgroundColor: a.sec, borderWidth: 1, borderColor: a.ghostLine, opacity: pressed ? 0.85 : 1 })}>
+                  <Text numberOfLines={1} style={{ fontFamily: w[800], fontSize: 13.6, lineHeight: 19, color: a.secInk }}>{t}</Text>
+                  <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ fontFamily: w[400], fontSize: 10, lineHeight: 15, letterSpacing: -0.2, color: a.rs }}>{mail}</Text>
+                </Pressable>
+              ))}
             </View>
           </ACard>
 

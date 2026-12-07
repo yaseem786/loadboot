@@ -191,7 +191,13 @@ function Page({ round, pulling, onPull }: { round: number; pulling: boolean; onP
   // ---- Security
   const [secErr, setSecErr] = useState('');
   const [mfaBusy, setMfaBusy] = useState(false);
-  const [enroll, setEnroll] = useState<{ id: string; qr: string; secret: string } | null>(null);
+  const [enroll, setEnroll] = useState<{ id: string; qr: string; secret: string; uri: string } | null>(null);
+  // the set-up sheet can be closed and reopened without making a new key: the key the carrier already put in their
+  // authenticator app must still be the one we check (a new enrolment = a new key = every code "wrong")
+  const [mfaOpen, setMfaOpen] = useState(false);
+  const [showQr, setShowQr] = useState(false);
+  const [keyCopied, setKeyCopied] = useState(false);
+  const [noApp, setNoApp] = useState(false);
   const [code, setCode] = useState('');
   const [codeErr, setCodeErr] = useState('');
   const [verifying, setVerifying] = useState(false);
@@ -200,6 +206,7 @@ function Page({ round, pulling, onPull }: { round: number; pulling: boolean; onP
 
   const redrawMfa = () => verifiedFactor().then(setMfa, () => {});
   const startMfa = async () => {
+    if (enroll) return setMfaOpen(true); // same key as before — nothing to ask the server
     setMfaBusy(true);
     setSecErr('');
     try {
@@ -212,7 +219,11 @@ function Page({ round, pulling, onPull }: { round: number; pulling: boolean; onP
       if (error) throw new Error(/already exists/i.test(error.message || '') ? 'Two-factor is already set up on this account. Turn it off first to set it up again.' : error.message || 'Could not start 2FA setup.');
       setCode('');
       setCodeErr('');
-      setEnroll({ id: data.id, qr: (data.totp && data.totp.qr_code) || '', secret: (data.totp && data.totp.secret) || '' });
+      setShowQr(false);
+      setKeyCopied(false);
+      setNoApp(false);
+      setEnroll({ id: data.id, qr: (data.totp && data.totp.qr_code) || '', secret: (data.totp && data.totp.secret) || '', uri: (data.totp && data.totp.uri) || '' });
+      setMfaOpen(true);
     } catch (e) {
       setSecErr((e as Error).message || 'Could not start 2FA setup.');
     }
@@ -225,14 +236,22 @@ function Page({ round, pulling, onPull }: { round: number; pulling: boolean; onP
     try {
       const ch = await supabase.auth.mfa.challenge({ factorId: enroll.id });
       if (ch.error) throw ch.error;
-      const v = await supabase.auth.mfa.verify({ factorId: enroll.id, challengeId: ch.data.id, code: code.trim() });
+      const v = await supabase.auth.mfa.verify({ factorId: enroll.id, challengeId: ch.data.id, code: code.replace(/\D/g, '') });
       if (v.error) throw v.error;
       setEnroll(null);
+      setMfaOpen(false);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       toast('Two-factor authentication is ON — you’ll be asked for a code at sign-in.', 'success');
       await redrawMfa();
     } catch (e) {
-      setCodeErr((e as Error).message || 'Wrong code — try again.');
+      const m = String((e as Error).message || '');
+      setCodeErr(
+        /invalid totp|invalid.*code|verification/i.test(m)
+          ? 'That code did not match. Use the newest code for “LoadBoot” in your authenticator app, and check your phone’s date & time is set to automatic.'
+          : /not found|expired/i.test(m)
+            ? 'This set-up expired. Close this, tap Enable again and add the new key to your authenticator app.'
+            : m || 'Wrong code — try again.',
+      );
     }
     setVerifying(false);
   };
@@ -479,27 +498,44 @@ function Page({ round, pulling, onPull }: { round: number; pulling: boolean; onP
         </ACard>
       </ScrollView>
 
-      {enroll ? (
-        <Sheet title="Set up two-factor" onClose={() => setEnroll(null)}>
-          <Text style={{ fontFamily: w[400], fontSize: 13.6, lineHeight: 21, color: a.sub }}>1. Open Google Authenticator (or any TOTP app) → add account → scan this code.</Text>
-          {enroll.qr ? <View style={{ backgroundColor: '#FFFFFF', borderRadius: 12, padding: 10, alignItems: 'center' }}>{qrView(enroll.qr)}</View> : null}
-          <Text selectable style={{ fontFamily: w[400], fontSize: 13.6, lineHeight: 21, color: a.sub }}>
-            Can’t scan? Enter this key manually: <Text style={{ fontFamily: w[800], color: a.ink }}>{enroll.secret}</Text>
-          </Text>
-          <ABtn
-            kind="sec"
-            title="Copy the key"
-            onPress={() =>
-              Clipboard.setStringAsync(enroll.secret).then(
-                () => toast('Key copied — paste it into your authenticator app', 'success'),
-                () => {},
-              )
-            }
-          />
-          <Text style={{ fontFamily: w[400], fontSize: 13.6, lineHeight: 21, color: a.sub }}>2. Type the 6-digit code the app shows:</Text>
-          <AInput value={code} onChangeText={(t) => setCode(t.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" maxLength={6} placeholder="6-digit code from the app" style={{ height: 46, textAlign: 'center', fontFamily: w[800], letterSpacing: 4.8 }} />
+      {enroll && mfaOpen ? (
+        <Sheet title="Set up two-factor" onClose={() => setMfaOpen(false)}>
+          <MfaStep n={1} title="Add LoadBoot to your authenticator app" sub="Google Authenticator, Microsoft Authenticator, Authy — any of them works." />
+          {enroll.uri ? (
+            <ABtn big block icon="shield" title="Open my authenticator app"
+              onPress={() => Linking.openURL(enroll.uri).then(() => setNoApp(false), () => setNoApp(true))} />
+          ) : null}
+          {noApp ? <ARs style={{ color: a.dark ? '#FBBF24' : '#B45309' }}>No authenticator app answered on this phone. Install one, or copy the key below and add it by hand (“Enter a setup key”).</ARs> : null}
+          <View style={{ borderRadius: 14, borderWidth: 1, borderColor: a.dark ? 'rgba(255,255,255,0.10)' : '#DCE5F0', backgroundColor: a.dark ? 'rgba(255,255,255,0.04)' : '#F6F9FC', padding: 12, gap: 8 }}>
+            <Text style={{ fontFamily: w[800], fontSize: 10.5, letterSpacing: 1, color: a.sub }}>SETUP KEY · TIME-BASED</Text>
+            <Text selectable style={{ fontFamily: w[800], fontSize: 15, lineHeight: 23, letterSpacing: 1.2, color: a.ink }}>{(enroll.secret.match(/.{1,4}/g) || []).join(' ')}</Text>
+            <ABtn block kind={keyCopied ? 'sec' : 'ghost'} icon={keyCopied ? 'check' : undefined} title={keyCopied ? 'Copied — paste it in the app' : 'Copy the key'}
+              onPress={() =>
+                Clipboard.setStringAsync(enroll.secret).then(
+                  () => {
+                    // said on the button itself: a toast would sit behind this sheet
+                    Haptics.selectionAsync().catch(() => {});
+                    setKeyCopied(true);
+                    setTimeout(() => setKeyCopied(false), 4000);
+                  },
+                  () => {},
+                )
+              }
+            />
+          </View>
+          {enroll.qr ? (
+            showQr ? (
+              <View style={{ backgroundColor: '#FFFFFF', borderRadius: 14, padding: 12, alignItems: 'center' }}>{qrView(enroll.qr)}</View>
+            ) : (
+              <Pressable accessibilityRole="button" onPress={() => setShowQr(true)} style={{ alignSelf: 'center', paddingVertical: 6, paddingHorizontal: 10 }}>
+                <Text style={{ fontFamily: w[700], fontSize: 13, color: a.dark ? '#7CC0FF' : '#0A6FD6' }}>Setting up on another device? Show QR code</Text>
+              </Pressable>
+            )
+          ) : null}
+          <MfaStep n={2} title="Type the 6-digit code the app shows" sub="The code changes every 30 seconds — use the newest one." />
+          <AInput value={code} onChangeText={(t) => { setCodeErr(''); setCode(t.replace(/\D/g, '').slice(0, 6)); }} keyboardType="number-pad" autoComplete="one-time-code" textContentType="oneTimeCode" placeholder="000000" style={{ height: 52, textAlign: 'center', fontFamily: w[800], fontSize: 22, letterSpacing: 8 }} />
           {codeErr ? <ARs style={{ color: a.dark ? '#F87171' : '#B91C1C' }}>{codeErr}</ARs> : null}
-          <ABtn big block title={verifying ? 'Checking…' : 'Activate 2FA'} busy={verifying} onPress={activate} />
+          <ABtn big block title={verifying ? 'Checking…' : 'Turn on two-factor'} busy={verifying} disabled={code.length !== 6} onPress={activate} />
         </Sheet>
       ) : null}
 
@@ -515,6 +551,22 @@ function Page({ round, pulling, onPull }: { round: number; pulling: boolean; onP
       ) : null}
 
       {ask ? <Confirm title={ask.title} body={ask.body} ok={ask.ok} onAnswer={answer} /> : null}
+    </View>
+  );
+}
+
+/** a numbered step heading in the two-factor set-up sheet */
+function MfaStep({ n, title, sub }: { n: number; title: string; sub: string }) {
+  const a = useAx();
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
+      <View style={{ width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: '#0883F7' }}>
+        <Text style={{ fontFamily: w[800], fontSize: 13, color: '#FFFFFF' }}>{String(n)}</Text>
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text style={{ fontFamily: w[800], fontSize: 14.6, lineHeight: 21, color: a.ink }}>{title}</Text>
+        <Text style={{ fontFamily: w[400], fontSize: 12.6, lineHeight: 18.5, color: a.sub }}>{sub}</Text>
+      </View>
     </View>
   );
 }
