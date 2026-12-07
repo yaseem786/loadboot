@@ -516,7 +516,8 @@ typed number), searchable Help center, Raise an issue with attachments (to docum
 browser preview light + dark (`node nat.mjs sup`, web twin `steps18.mjs`). Not yet sent for real on staging or on a phone.
 **7 Dec 2026 (driver login, rolled-back staging transaction):** `cc_pocket_my_issues` and `cc_pocket_raise_issue` refuse
 `driver@lb.test` with "not a carrier account", so a driver's Support shows "Failed to load." under tickets and cannot send
-one — the web (`app.js` :9012) does the same. Server change = owner's decision; not changed. See `tools/rpc-check/README.md`.
+one — the web (`app.js` :9012) did the same. Fixed for both by `migrations/bl_drv_0633_driver_support_tickets.sql` (owner's
+request, staging 7 Dec 2026; prod after his yes). A driver sees only his own tickets. See `tools/rpc-check/README.md`.
 
 ### 2.17 Safety (`loadSafety` :9346)
 "Call 911", "24/7 Dispatch support", "Report a problem on this trip" sheet (6 kinds, what you
