@@ -29,6 +29,10 @@ As `driver@lb.test`: 16 refusals, all the server's own permission messages ("You
 `cc_pocket_raise_issue` refuse a driver with "not a carrier account": the ticket list says "Failed to load." and sending
 a ticket fails. **Fixed the same day at the owner's request: `bl_drv_0633`** (both RPCs accept an active driver through
 `driver_gate`, `driver_rpc_policy` rows → `support.chat`; a driver sees only his own tickets, the owner only his).
-Staging applied and checked in a rolled-back transaction; prod waits for the owner's yes.
-**Also found, not changed (owner's call):** a driver may add/delete the carrier's emergency contacts (`profile.edit_own`)
-but `cc_emergency_contacts` (the list) has no driver policy row, so the driver's Safety page cannot list them.
+Staging and prod applied 7 Dec 2026 (prod with his yes; md5 equal to staging, anon SECURITY DEFINER 36, names unchanged).
+**Gate blind spot (found the same day):** `app_private.caller_rpc_name()` cannot see `LANGUAGE sql` frames (Postgres writes
+`SQL function "x" statement 1`, the pattern wants a bracket), so `driver_gate` refuses a driver in every SQL-language RPC,
+whatever `driver_rpc_policy` says: `cc_trip_stops_progress`, `cc_emergency_contacts`, `cc_emergency_contact_delete`.
+A NEW driver RPC must be plpgsql, or it is closed to drivers. Do not "fix" the pattern: SQL helpers like `my_any_org`
+run inside allowed plpgsql RPCs and would then be named instead (no row → deny). `bl_drv_0634` rewrote
+`cc_trip_stops_progress` as plpgsql (staging); the two emergency-contact RPCs wait for the owner's decision on who sees whose.
