@@ -514,6 +514,9 @@ Done 3 Dec 2026 (`src/screens/support.tsx`, `src/lib/support.ts`): desk (WhatsAp
 typed number), searchable Help center, Raise an issue with attachments (to document review) and the offline outbox
 (`lb_ticket_outbox`, sent on sign-in and when the connection returns), Your tickets, Reported trip issues. Checked in the
 browser preview light + dark (`node nat.mjs sup`, web twin `steps18.mjs`). Not yet sent for real on staging or on a phone.
+**7 Dec 2026 (driver login, rolled-back staging transaction):** `cc_pocket_my_issues` and `cc_pocket_raise_issue` refuse
+`driver@lb.test` with "not a carrier account", so a driver's Support shows "Failed to load." under tickets and cannot send
+one — the web (`app.js` :9012) does the same. Server change = owner's decision; not changed. See `tools/rpc-check/README.md`.
 
 ### 2.17 Safety (`loadSafety` :9346)
 "Call 911", "24/7 Dispatch support", "Report a problem on this trip" sheet (6 kinds, what you
