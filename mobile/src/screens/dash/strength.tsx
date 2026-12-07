@@ -8,21 +8,22 @@ import { useCallback, useEffect, useRef, useState, type ComponentRef, type React
 import { Pressable, Text, TextInput, View, type TextInputProps, type TextStyle } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 
+import { Grad, Icon } from '@/components/cp';
 import { Sheet } from '@/components/cpx';
 import { rpc, useCarrier } from '@/lib/carrier';
 import { peekRpc, rpcCached } from '@/lib/rcache';
 import { useCp, w } from '@/theme/cp';
 
 const SEC: Record<string, { icon: string; title: string; sub: string; pct: number }> = {
-  lanes: { icon: '🛣️', title: 'Your favorite lanes', sub: 'We push loads on these lanes to the top of your board.', pct: 15 },
-  home_base: { icon: '📍', title: 'Home base & radius', sub: 'How far from home do you want to run?', pct: 15 },
-  equipment: { icon: '🚛', title: 'Your equipment', sub: 'Only see loads your trailer can actually haul.', pct: 15 },
-  rate_floor: { icon: '💵', title: 'Your minimum rate', sub: 'We flag anything under your floor before you waste a call.', pct: 10 },
-  home_time: { icon: '🏠', title: 'Home time', sub: 'Matches plan your reloads around getting you home.', pct: 10 },
-  load_size: { icon: '📦', title: 'Load size', sub: 'Full truckload, partials, or both?', pct: 10 },
-  facility: { icon: '🏭', title: 'Facility likes & dislikes', sub: 'We remember which docks treat drivers right.', pct: 10 },
-  weekends: { icon: '📅', title: 'Weekend driving', sub: 'Should we offer Saturday/Sunday pickups?', pct: 5 },
-  boards: { icon: '🖥️', title: 'Load board access', sub: 'Optional — if you run DAT or Truckstop, your dedicated dispatcher can work those boards for you too.', pct: 10 },
+  lanes: { icon: 'trips', title: 'Your favorite lanes', sub: 'We push loads on these lanes to the top of your board.', pct: 15 },
+  home_base: { icon: 'pin', title: 'Home base & radius', sub: 'How far from home do you want to run?', pct: 15 },
+  equipment: { icon: 'truck', title: 'Your equipment', sub: 'Only see loads your trailer can actually haul.', pct: 15 },
+  rate_floor: { icon: 'wallet', title: 'Your minimum rate', sub: 'We flag anything under your floor before you waste a call.', pct: 10 },
+  home_time: { icon: 'dash', title: 'Home time', sub: 'Matches plan your reloads around getting you home.', pct: 10 },
+  load_size: { icon: 'loads', title: 'Load size', sub: 'Full truckload, partials, or both?', pct: 10 },
+  facility: { icon: 'building', title: 'Facility likes & dislikes', sub: 'We remember which docks treat drivers right.', pct: 10 },
+  weekends: { icon: 'clock', title: 'Weekend driving', sub: 'Should we offer Saturday/Sunday pickups?', pct: 5 },
+  boards: { icon: 'clipboard', title: 'Load board access', sub: 'Optional — if you run DAT or Truckstop, your dedicated dispatcher can work those boards for you too.', pct: 10 },
 };
 const ORDER = ['lanes', 'home_base', 'equipment', 'rate_floor', 'home_time', 'load_size', 'facility', 'weekends', 'boards'];
 const EQUIP = ['Dry Van', 'Reefer', 'Flatbed', 'Step Deck', 'Power Only', 'Hotshot', 'Box Truck', 'Cargo Van', 'Sprinter Van'];
@@ -34,6 +35,16 @@ const LAST_KEY = 'lb:psx:last'; // same key as the web's localStorage
 // The web keeps the last answer for the life of the page; here it is kept per carrier so a second
 // account on the same phone never sees the first one's ring.
 let cache: { org?: string; s: any } | null = null;
+
+/** a section's icon: a white line icon on the brand-blue tile (was an emoji) */
+function SecIcon({ name, size }: { name: string; size: number }) {
+  return (
+    <View style={{ width: size, height: size, borderRadius: size * 0.32, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', boxShadow: '0px 8px 16px -9px rgba(8,131,247,0.75)' }}>
+      <Grad colors={['#0883F7', '#0A6FD6']} angle={135} />
+      <Icon name={name} size={size * 0.5} color="#FFFFFF" sw={2} />
+    </View>
+  );
+}
 
 /** ringSVG(score, size) */
 function Ring({ score, size = 84 }: { score: number; size?: number }) {
@@ -160,7 +171,7 @@ export function StrengthCard({ autoAsk = true, reloadKey }: { autoAsk?: boolean;
                   accessibilityRole="button"
                   onPress={() => openAsk(key, { back: true })}
                   style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 13, paddingHorizontal: 10, borderRadius: 12, borderWidth: 1, borderColor: pressed ? 'rgba(8,131,247,0.25)' : 'transparent', backgroundColor: pressed ? 'rgba(8,131,247,0.08)' : 'transparent' })}>
-                  <Text style={{ width: 30, textAlign: 'center', fontSize: 20 }}>{m.icon}</Text>
+                  <SecIcon name={m.icon} size={38} />
                   <View style={{ flex: 1 }}>
                     <Text style={{ fontFamily: w[700], fontSize: 15.04, lineHeight: 23.3, color: ink }}>{m.title}</Text>
                     <Text style={{ fontFamily: w[400], fontSize: 12.48, lineHeight: 19.3, color: ink3 }}>{m.sub}</Text>
@@ -539,8 +550,8 @@ function Ask(props: {
             <Text style={{ fontFamily: w[800], fontSize: 13.6, lineHeight: 21, color: okc }}>{'✓ Saved — profile now ' + props.score + '% (was ' + props.gain + '%)'}</Text>
           </View>
         ) : null}
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Text style={{ fontSize: 24 }}>{meta.icon}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <SecIcon name={meta.icon} size={44} />
           <View style={{ backgroundColor: 'rgba(252,83,5,0.15)', borderWidth: 1, borderColor: 'rgba(252,83,5,0.4)', borderRadius: 999, paddingVertical: 3, paddingHorizontal: 10 }}>
             <Text style={{ fontFamily: w[800], fontSize: 12, lineHeight: 18.6, color: warn }}>{'+' + meta.pct + '% better matches'}</Text>
           </View>
