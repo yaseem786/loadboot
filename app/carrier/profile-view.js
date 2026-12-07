@@ -221,7 +221,7 @@ export async function renderMyProfile(host){
       +'<div class="card">'+fmcsa+'</div>'
       +'</div>';
     // bl_pref_0536 — the same Dispatch preferences card the dispatcher and CC see, compact; Edit → Account → Dispatch
-    try { var ph9 = host.querySelector('#lbmp-prefs'); if (ph9) { ph9.innerHTML = ''; ph9.appendChild(prefsCard(dp || {}, { compact: true, viewer: 'carrier', sub: 'What your dispatcher and brokers match on', onEdit: function () { try { location.hash = '#account'; } catch (_) {} } })); } } catch (_) {}
+    try { var ph9 = host.querySelector('#lbmp-prefs'); if (ph9) { ph9.innerHTML = ''; ph9.appendChild(prefsCard(dp || {}, { fold: true, compact: true, viewer: 'carrier', sub: 'What your dispatcher and brokers match on', onEdit: function () { try { location.hash = '#account'; } catch (_) {} } })); } } catch (_) {}
     // wire tabs
     // Truck + operating detail, rendered from the same module as Carrier 360 so there is
     // one version of the truth. Everything is read-only here; the amber panel turns whatever

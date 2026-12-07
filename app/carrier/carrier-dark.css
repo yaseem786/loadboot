@@ -307,3 +307,7 @@ html[data-lbtheme="dark"] input[type="file"]:not([hidden])::file-selector-button
 .cp-as-chev { background: rgba(255,255,255,.08); }
 .cp-as-extras { background: rgba(255,255,255,.035); }
 .cp-as .cp-btn.ghost.cp-as-btn { background: rgba(255,255,255,.06); color: #eaf1fb; border-color: rgba(255,255,255,.12); }
+/* premium pass 7 Dec 2026 — account */
+.acx .cp-ac-mail{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.14)}
+.acx .cp-ac-mail b{color:#eaf1fb}
+.acx .cp-ac-mail span{color:#93a4bd}
