@@ -6,9 +6,10 @@
 -- cannot name — see bl_drv_0634 — so it refused the driver).
 --
 -- Now (the owner agreed to this suggestion, 7 Dec 2026):
---  * cc_emergency_contacts      — the CALLER's own contacts (created_by = me; the owner also keeps rows with no
---                                 created_by). A driver never sees the owner's family or another driver's.
---  * cc_emergency_contact_delete — only a row the caller added (owner: also rows with no created_by).
+--  * cc_emergency_contacts      — the CALLER's own contacts (created_by = me). The owner also keeps every row that no
+--                                 driver of his org added (no created_by, or added by staff — the training sandbox seeds
+--                                 one with created_by = staff). A driver never sees the owner's family or another driver's.
+--  * cc_emergency_contact_delete — only a row the caller may list (same rule).
 --  * cc_driver_emergency_contacts (new, owner only) — the contacts each ACTIVE driver member added, read-only, grouped
 --                                 per driver, for the owner to call a driver's family after an accident.
 --  * cc_emergency_contact_add   — unchanged (plpgsql already; created_by defaults to auth.uid()).
@@ -28,7 +29,8 @@ begin
   return query
     select jsonb_build_object('id', e.id, 'name', e.name, 'relation', e.relation, 'phone', e.phone)
       from app_private.emergency_contacts e
-     where e.carrier_id = v_org and (e.created_by = auth.uid() or (v_owner and e.created_by is null))
+     where e.carrier_id = v_org and (e.created_by = auth.uid() or (v_owner and (e.created_by is null or not exists (
+       select 1 from public.organization_memberships m where m.org_id = v_org and m.user_id = e.created_by and m.member_role = 'driver'))))
      order by e.created_at;
 end $function$;
 
@@ -43,7 +45,8 @@ begin
   if v_org is null then raise exception 'no carrier context' using errcode = '42501'; end if;
   v_owner := exists (select 1 from public.organizations o where o.id = v_org and o.owner_user_id = auth.uid());
   delete from app_private.emergency_contacts e
-   where e.id = p_id and e.carrier_id = v_org and (e.created_by = auth.uid() or (v_owner and e.created_by is null));
+   where e.id = p_id and e.carrier_id = v_org and (e.created_by = auth.uid() or (v_owner and (e.created_by is null or not exists (
+       select 1 from public.organization_memberships m where m.org_id = v_org and m.user_id = e.created_by and m.member_role = 'driver'))));
 end $function$;
 
 create or replace function public.cc_driver_emergency_contacts()
