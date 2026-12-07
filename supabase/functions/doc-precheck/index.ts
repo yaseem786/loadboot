@@ -1,4 +1,4 @@
-// doc-precheck v7 — instant ADVISORY AI pre-check for the carrier portal's document upload.
+// doc-precheck v8 — instant ADVISORY AI pre-check for the carrier portal's document upload.
 // Same strict checklists as lc-doc-check, but authenticated with the carrier's own session JWT
 // (no visitor key, no storage write — the portal's normal upload flow handles storage).
 // Verdict is ADVISORY ONLY: the UI may warn/redirect the carrier, staff verification stays final.
@@ -25,6 +25,9 @@
 // v2: every certificate-holder instruction now carries LoadBoot's FULL legal name and address.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 
+// v8 (7 Dec 2026): CORS now allows x-client-info + x-lb-app. CC "Run AI check" calls through sb.functions.invoke, which
+// sends both; the old list (authorization, apikey, content-type) made the browser drop the POST after the preflight, so
+// every staff re-run failed with "Failed to send a request to the Edge Function" and never reached Gemini.
 // v7 (6 Dec 2026): tested with the staging key that day — gemini-2.5-flash, -2.5-flash-lite, -2.0-flash and -2.0-flash-lite
 //     all answer 404 "no longer available", and gemini-flash-latest answered 503 "high demand" or hung 20 s. That is
 //     the whole outage (prod: 1 AI answer in 66 uploads since 2 Nov). Answered 200 that day: gemini-3.1-flash-lite
@@ -54,7 +57,7 @@ function slotCheck(v: any, slot: string) {
   v.wrong_slot = !!(v.detected_type && v.detected_type !== "other" && v.detected_type !== slot && slot !== "other"
     && !(SAME_SLOT[slot] || []).includes(v.detected_type) && v.detected_confidence !== "low");
 }
-const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
+const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-lb-app", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
 
 // The one place the certificate holder is defined. Everything quotes this.
