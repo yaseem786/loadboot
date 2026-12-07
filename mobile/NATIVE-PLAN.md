@@ -46,7 +46,7 @@ One codebase (Expo, `mobile/`) builds both apps. A screen is written once; the i
    iPhone is what the phone test must show. Left, with the owner: (a) iPhone trip walk with the app in the background,
    (b) camera on both phones (6 Dec 2026: Scan to PDF builds the PDF on the itel; the owner then asked for the PDF to go
    straight into a document row or a trip — built on web + native the same day and passed on the itel, see the
-   checklist's Documents entry; the iPhone camera run is still open), (c) Apple push key (.p8) → EAS + staging `APNS_*` secrets, (d) Firebase: the project and
+   checklist's Documents entry; the iPhone camera run is still open), (c) Apple push key (.p8) → staging `APNS_*` secrets — **7 Dec 2026: key `LoadBoot APNs` made at developer.apple.com, the owner set all 5 on staging** (`APNS_BUNDLE_ID=com.loadboot.app.dev`, `APNS_ENV=sandbox`; the installed expo-notifications 58.1.10 plugin writes `aps-environment=development`, so sandbox is right). Not yet proven: no `apns:` row on staging yet — the iPhone (back 8 Dec) must sign in, Allow notifications, then a test push; a `[push] not registered …` line in Metro means the token failed. EAS was skipped (our server talks to APNs itself; my reading, not checked in the Expo docs, is that EAS's key only serves Expo's push service), (d) Firebase: the project and
    `mobile/google-services.json` exist (3 Dec); still to confirm: `FCM_SERVICE_ACCOUNT` on staging + an Android build made after 3 Dec, (e) push-worker / push-send deployed on staging.
    Staging test trip: `caa7e45c-8485-4ed0-a69b-1904ddaf7718` (TRUCKING ENTERPRISE INC, planned, TEST-1).
    **6 Dec 2026:** Android push works end to end on staging: push-worker/push-send are deployed (3 Dec), the itel's `fcm:` token
