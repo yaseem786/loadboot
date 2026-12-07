@@ -1,5 +1,5 @@
 -- bl_comm_0632 — push delivery receipts, phone health, "card only when needed", FCM daily delivery data
--- (handoff of 6 Dec 2026: "professional, 1 crore users ke liye"). STAGING first; PROD only with the owner's yes.
+-- (handoff of 6 Dec 2026: "professional, 1 crore users ke liye"). STAGING 6 Dec 2026; PROD 7 Dec 2026 (owner's yes).
 --
 -- 1. Receipts. svc_push_claim now writes one app_private.push_deliveries row per (outbox row, device) with a random
 --    receipt_key and hands the key to push-worker, which puts it in the FCM data (lb_rk) of a chat-style build

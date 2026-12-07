@@ -1,5 +1,5 @@
 -- bl_comm_0630 — "Send me a test" for the native app's Auto-start card (handoff of 6 Dec 2026, after bl_comm_0629).
--- STAGING 6 Dec 2026. PROD: not yet (needs the owner's yes).
+-- STAGING 6 Dec 2026. PROD 7 Dec 2026 (owner: "prod pe rollout kar do").
 --
 -- Phones like the itel A60s (HiOS) deliver no push to a swiped-away app until LoadBoot's Auto-start is ON (itel test,
 -- staging push_outbox 24-26). The dashboard card (mobile/src/screens/dash/autostart.tsx) opens that setting and then lets

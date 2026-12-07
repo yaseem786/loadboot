@@ -7,17 +7,26 @@ Owner's rule during the work: maker steps must be checked, not guessed.
 
 ## Status
 
-| Piece | Staging | Prod |
+| Piece | Staging | Prod (7 Dec 2026, owner said "prod pe rollout kar do") |
 |---|---|---|
-| Migration `migrations/bl_comm_0632_push_receipts.sql` | applied 6 Dec 2026 (+ 0632b–e anchor patches, all folded into the file) | **not applied** — needs the owner's yes |
-| Edge `push-worker` v8 (per-device results + receipt key + analytics label) | deployed | not deployed |
-| Edge `push-ack` (new, verify_jwt off) | deployed | not deployed |
-| Edge `fcm-data-pull` (new, daily cron `fcm-data-pull` 09:17 UTC) | deployed; Google answers 403 until the API is switched on | not deployed |
+| Migration `migrations/bl_comm_0632_push_receipts.sql` | applied 6 Dec (+ 0632b–e) | applied 7 Dec as one migration `bl_comm_0632_push_receipts`; all 12 functions md5-identical to staging |
+| `cc_push_test_me` (bl_comm_0630) | applied 6 Dec | applied 7 Dec |
+| Edge `push-worker` (receipt key + analytics label) | v8 | v10 (prod v9 was the same base code) |
+| Edge `push-ack` (verify_jwt off) | v1 | v1 — GET 405, bad body 400, unknown key 204 |
+| Edge `fcm-data-pull` + cron `fcm-data-pull` 09:17 UTC | v2; pull works, 14 rows on 7 Dec (all empty: too few messages) | v1 — answers **"FCM_SERVICE_ACCOUNT not set"**: prod has no such secret |
 | Native (`mobile/modules/lb-push` v3) + JS | in `main` | needs a new EAS build |
-| CC → CRM & outreach → **Push health** (`#/push-health`) | in `main` (web deploys from main) | reads staging/prod by env |
+| CC → CRM & outreach → **Push health** (`#/push-health`) | in `main` | in `main` |
 
-Prod order when he says yes: migration → `push-ack` → `push-worker` → `fcm-data-pull` (+ cron), then `cc_push_test_me` (bl_comm_0630)
-before the native app goes to prod. Check the anon SECURITY DEFINER list by NAME after (must stay 36 prod, 35 staging).
+Anon SECURITY DEFINER on prod after rollout: 36, same names (none of the new functions).
+
+**Open on prod:** the edge secret `FCM_SERVICE_ACCOUNT` is missing on prod (Supabase → Edge Functions → Secrets). Without
+it prod sends NO push to the native Android app (push-worker answers "FCM not configured" per device) and fcm-data-pull
+cannot read Google's numbers. The owner pastes the same Firebase service-account JSON as staging
+(`firebase-adminsdk-fbsvc@loadboot-14e70`, which already has "Firebase Cloud Messaging API Viewer" since 7 Dec).
+
+Google side (7 Dec 2026): FCM Data API enabled; role `roles/firebasecloudmessaging.viewer` ("Firebase Cloud Messaging
+API Viewer") on `firebase-adminsdk-fbsvc@loadboot-14e70.iam.gserviceaccount.com`. "Firebase Cloud Messaging Viewer"
+(`roles/firebasenotifications.viewer`) also carries `fcmdata.deliverydata.list` but Google marks it Deprecated.
 
 ## How it works
 
