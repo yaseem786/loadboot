@@ -10,16 +10,35 @@ import { pushLayer, popLayer } from '../shared/backnav.js';
 import { lockPage, unlockPage } from '../shared/ui/scrollLock.js';   // bl_ui_0413: page lock behind every sheet/drawer
 
 const SEC = {
-  lanes:      { icon: '🛣️', title: 'Your favorite lanes', sub: 'We push loads on these lanes to the top of your board.', pct: 15 },
-  home_base:  { icon: '📍', title: 'Home base & radius', sub: 'How far from home do you want to run?', pct: 15 },
-  equipment:  { icon: '🚛', title: 'Your equipment', sub: 'Only see loads your trailer can actually haul.', pct: 15 },
-  rate_floor: { icon: '💵', title: 'Your minimum rate', sub: 'We flag anything under your floor before you waste a call.', pct: 10 },
-  home_time:  { icon: '🏠', title: 'Home time', sub: 'Matches plan your reloads around getting you home.', pct: 10 },
-  load_size:  { icon: '📦', title: 'Load size', sub: 'Full truckload, partials, or both?', pct: 10 },
-  facility:   { icon: '🏭', title: 'Facility likes & dislikes', sub: 'We remember which docks treat drivers right.', pct: 10 },
-  weekends:   { icon: '📅', title: 'Weekend driving', sub: 'Should we offer Saturday/Sunday pickups?', pct: 5 },
-  boards:     { icon: '🖥️', title: 'Load board access', sub: 'Optional — if you run DAT or Truckstop, your dedicated dispatcher can work those boards for you too.', pct: 10 },
+  lanes:      { icon: 'trips', title: 'Your favorite lanes', sub: 'We push loads on these lanes to the top of your board.', pct: 15 },
+  home_base:  { icon: 'pin', title: 'Home base & radius', sub: 'How far from home do you want to run?', pct: 15 },
+  equipment:  { icon: 'truck', title: 'Your equipment', sub: 'Only see loads your trailer can actually haul.', pct: 15 },
+  rate_floor: { icon: 'wallet', title: 'Your minimum rate', sub: 'We flag anything under your floor before you waste a call.', pct: 10 },
+  home_time:  { icon: 'dash', title: 'Home time', sub: 'Matches plan your reloads around getting you home.', pct: 10 },
+  load_size:  { icon: 'loads', title: 'Load size', sub: 'Full truckload, partials, or both?', pct: 10 },
+  facility:   { icon: 'building', title: 'Facility likes & dislikes', sub: 'We remember which docks treat drivers right.', pct: 10 },
+  weekends:   { icon: 'clock', title: 'Weekend driving', sub: 'Should we offer Saturday/Sunday pickups?', pct: 5 },
+  boards:     { icon: 'clipboard', title: 'Load board access', sub: 'Optional — if you run DAT or Truckstop, your dedicated dispatcher can work those boards for you too.', pct: 10 },
 };
+// Premium pass (7 Dec 2026): a section's icon is a white line icon on the brand-blue tile (was an emoji) — the same
+// paths and tile as the native app (mobile/src/screens/dash/strength.tsx, SecIcon).
+const SEC_ICON = {
+  trips: 'M3 11l19-9-9 19-2-8-8-2z',
+  pin: 'M12 21s6.5-6 6.5-10.5a6.5 6.5 0 10-13 0C5.5 15 12 21 12 21zM12 12.6a2.4 2.4 0 100-4.8 2.4 2.4 0 000 4.8',
+  truck: 'M3 7h13v10H3zM16 10h3l2 3v4h-5M6 20a2 2 0 100-4 2 2 0 000 4zM18 20a2 2 0 100-4 2 2 0 000 4z',
+  wallet: 'M3 7a2 2 0 012-2h12v4M3 7v10a2 2 0 002 2h14a2 2 0 002-2v-6a2 2 0 00-2-2H5a2 2 0 01-2-2M17 13h.01',
+  dash: 'M3 12l9-9 9 9M5 10v10h14V10',
+  loads: 'M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16zM3.3 7l8.7 5 8.7-5M12 22V12',
+  building: 'M3 21h18M5 21V7l7-4 7 4v14M9 9h.01M15 9h.01M9 13h.01M15 13h.01',
+  clock: 'M12 22a10 10 0 100-20 10 10 0 000 20zM12 6v6l4 2',
+  clipboard: 'M9 3h6v3H9zM7 4H5v18h14V4h-2M9 12h6M9 16h6',
+};
+function secIcon(name, size) {
+  const g = Math.round(size * 0.5);
+  return '<span aria-hidden="true" style="width:' + size + 'px;height:' + size + 'px;border-radius:' + (size * 0.32).toFixed(1) + 'px;flex:none;display:inline-flex;align-items:center;justify-content:center;'
+    + 'background:linear-gradient(135deg,#0883F7,#0A6FD6);box-shadow:0 8px 16px -9px rgba(8,131,247,.75);color:#fff">'
+    + '<svg width="' + g + '" height="' + g + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="' + (SEC_ICON[name] || '') + '"/></svg></span>';
+}
 const ORDER = ['lanes', 'home_base', 'equipment', 'rate_floor', 'home_time', 'load_size', 'facility', 'weekends', 'boards'];
 const EQUIP = ['Dry Van', 'Reefer', 'Flatbed', 'Step Deck', 'Power Only', 'Hotshot', 'Box Truck', 'Cargo Van', 'Sprinter Van'];   // bl_ux_0509: vans were missing here (onboarding + Fleet already had them)
 const FAC_LIKES = ['Drop & hook', 'Fast loading', 'Overnight parking', 'Flexible appointment', 'Driver restrooms'];
@@ -129,7 +148,7 @@ export async function openChecklist(refreshHost) {
     + ORDER.map((key) => {
       const m = SEC[key], st = bykey[key] || {};
       return '<div class="psx-row" data-sec="' + key + '">'
-        + '<span style="font-size:1.25rem;width:30px;text-align:center">' + m.icon + '</span>'
+        + secIcon(m.icon, 38)
         + '<div style="flex:1"><div style="color:var(--lbc-x-ink,#eaf1fb);font-weight:700;font-size:.94rem">' + m.title + '</div>'
         + '<div style="color:var(--lbc-x-ink3,#8ea2c3);font-size:.78rem">' + m.sub + '</div></div>'
         + (st.filled
@@ -153,8 +172,8 @@ function bodyFor(key, p) {
   p = p || {};
   const eb = p.external_boards || {};
   switch (key) {
-    case 'lanes': return '<div style="display:flex;gap:8px;flex-wrap:wrap"><input class="mx-in" id="mxFrom" list="lb-uscities" placeholder="From (City, ST)" style="flex:1;min-width:130px"><input class="mx-in" id="mxTo" list="lb-uscities" placeholder="To (City, ST)" style="flex:1;min-width:130px">'
-      + '<button type="button" id="mxAddLane" style="background:#0883F7;color:#fff;border:0;border-radius:10px;padding:9px 16px;font-weight:800;cursor:pointer">Add</button></div>'
+    case 'lanes': return '<div style="display:flex;align-items:center;gap:6px"><input class="mx-in" id="mxFrom" list="lb-uscities" placeholder="From (City, ST)" style="flex:1;min-width:0;width:0"><span aria-hidden="true" style="color:var(--lbc-x-ink3,#8ea2c3);font-weight:800;font-size:15px">→</span><input class="mx-in" id="mxTo" list="lb-uscities" placeholder="To (City, ST)" style="flex:1;min-width:0;width:0"></div>'
+      + '<button type="button" id="mxAddLane" aria-disabled="true" style="display:block;width:100%;height:46px;margin-top:8px;border-radius:12px;border:1.5px solid #0883F7;background:rgba(8,131,247,.12);color:var(--lbc-x-link,#7cc0ff);font:inherit;font-weight:800;font-size:14.08px;cursor:pointer;opacity:.55">+ Add this lane</button>'
       + '<div id="mxLaneList" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">' + (Array.isArray(p.preferred_lanes) ? p.preferred_lanes.map(laneChipHTML).join('') : '') + '</div>';
     case 'home_base': { const rad = p.operating_radius_miles;
       return '<input class="mx-in" id="mxCity" list="lb-uscities" placeholder="Home city (City, ST)" value="' + String(p.home_base || '').replace(/"/g, '&quot;') + '" style="width:100%;box-sizing:border-box;margin-bottom:10px">'
@@ -206,9 +225,9 @@ export async function openMicroAsk(key, refreshHost, opts) {
   const wrap = sheet('<div class="psx-anim">'
     + '<div id="psxGain"></div>'
     + '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">'
-    + '<div><span style="font-size:1.5rem">' + meta.icon + '</span>'
-    + '<span style="background:rgba(252,83,5,.15);border:1px solid rgba(252,83,5,.4);color:var(--lbc-x-warn,#ff8a50);border-radius:999px;padding:3px 10px;font-size:.75rem;font-weight:800;margin-left:8px;vertical-align:6px">+' + meta.pct + '% better matches</span>'
-    + '<div style="font-weight:800;color:var(--lbc-x-ink,#eaf1fb);font-size:1.08rem;margin-top:6px">' + meta.title + '</div>'
+    + '<div><div style="display:flex;align-items:center;gap:12px">' + secIcon(meta.icon, 44)
+    + '<span style="background:rgba(252,83,5,.15);border:1px solid rgba(252,83,5,.4);color:var(--lbc-x-warn,#ff8a50);border-radius:999px;padding:3px 10px;font-size:.75rem;font-weight:800">+' + meta.pct + '% better matches</span></div>'
+    + '<div style="font-weight:800;color:var(--lbc-x-ink,#eaf1fb);font-size:1.08rem;margin-top:10px">' + meta.title + '</div>'
     + '<div style="color:var(--lbc-x-ink3,#8ea2c3);font-size:.86rem;margin-top:2px">' + meta.sub + '</div></div>'
     + '<button type="button" id="psxX" style="background:none;border:0;color:var(--lbc-x-ink3,#8ea2c3);font-size:1.4rem;cursor:pointer;line-height:1">×</button></div>'
     + '<div style="margin:16px 0 18px" id="psxBody">' + bodyFor(key, p) + '</div>'
@@ -230,7 +249,16 @@ export async function openMicroAsk(key, refreshHost, opts) {
     tmp.innerHTML = laneChipHTML(lane); const el2 = tmp.firstChild; el2.onclick = () => el2.remove();
     list.appendChild(el2); f.value = ''; t.value = ''; f.focus();
   };
-  const al = wrap.querySelector('#mxAddLane'); if (al) al.addEventListener('click', addLane);
+  const al = wrap.querySelector('#mxAddLane');
+  if (al) {
+    al.addEventListener('click', addLane);
+    // the button is full strength only once both ends are typed; Enter in "To" adds the lane (as on the phone)
+    const f9 = wrap.querySelector('#mxFrom'), t9 = wrap.querySelector('#mxTo');
+    const ready = () => { const ok = !!(f9.value.trim() && t9.value.trim()); al.style.opacity = ok ? '1' : '.55'; al.setAttribute('aria-disabled', ok ? 'false' : 'true'); };
+    [f9, t9].forEach((i9) => i9.addEventListener('input', ready));
+    al.addEventListener('click', ready);
+    t9.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addLane(); ready(); } });
+  }
   wrap.querySelectorAll('#mxLaneList [data-lane]').forEach((el2) => { el2.onclick = () => el2.remove(); });
   const close = () => { wrap.remove(); psxUnwind(); refreshCard(); };
   wrap.querySelector('#psxX').onclick = close;
