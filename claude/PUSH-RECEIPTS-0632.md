@@ -14,7 +14,7 @@ Owner's rule during the work: maker steps must be checked, not guessed.
 | Edge `push-worker` (receipt key + analytics label) | v8 | v10 (prod v9 was the same base code) |
 | Edge `push-ack` (verify_jwt off) | v1 | v1 — GET 405, bad body 400, unknown key 204 |
 | Edge `fcm-data-pull` + cron `fcm-data-pull` 09:17 UTC | v2; pull works, 14 rows on 7 Dec (all empty: too few messages) | v1 — first answered "FCM_SERVICE_ACCOUNT not set"; owner added the secret 7 Dec, pull 09:20 UTC: 14 rows, no errors |
-| Native (`mobile/modules/lb-push` v3) + JS | in `main` | needs a new EAS build |
+| Native (`mobile/modules/lb-push` v3) + JS | in `main` | EAS dev build `4fb9621c` (7 Dec 2026): itel receipt test passed |
 | CC → CRM & outreach → **Push health** (`#/push-health`) | in `main` | in `main` |
 
 Anon SECURITY DEFINER on prod after rollout: 36, same names (none of the new functions).

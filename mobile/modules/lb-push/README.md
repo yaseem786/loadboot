@@ -51,3 +51,4 @@ Xiaomi / Oppo / Vivo / Huawei-type phones once notifications are allowed: `src/s
   (dontkillmyapp.com, read 6 Dec 2026), and closes itself when a push arrives with the app closed.
 - An older build (v2) sends no receipts, so it never gets `missed` and never sees the card.
 - Not compiled here (no Android SDK in the cloud session): the first EAS build is the compile check.
+- **Passed 7 Dec 2026 on the itel A60s (staging):** EAS dev build `4fb9621c` compiled LbPush v3 first time (no Kotlin error). On open the app checked in (`app_devices`: native_version 3, can_ack, battery unrestricted, bucket 5, needs_fix false — so no Auto-start card, as designed). App swiped away, `cc_push_test_me(0)` → push_outbox 42 sent 15:10:43 UTC via `fcm2`; receipt `received` 15:10:52 with `fg:false`, `shown:true`, logo shown once; tap opened the Dashboard and `opened` arrived 15:14:18. Not yet seen: a phone that misses a push (needs_fix → card), iPhone.
