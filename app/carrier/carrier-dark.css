@@ -299,3 +299,11 @@ html[data-lbtheme="dark"] input[type="file"]:not([hidden])::file-selector-button
 /* fix 23 Oct 2026: dark auth card shows the white-text logo */
 .lb-logo-on-light { display: none; }
 .lb-logo-on-dark { display: block; }
+
+/* premium pass 7 Dec 2026 — account status */
+.cp-card.cp-as { --cp-as-tone: #7CC0FF; --cp-as-blue: #7CC0FF; --cp-as-soft: rgba(255,255,255,.07); --cp-as-line: rgba(255,255,255,.09); --cp-as-ok: #34d399; --cp-as-oncheck: #06281B; --cp-as-ink: #eaf1fb; --cp-as-ink2: #8ea2c3; }
+.cp-card.cp-as.alarm { --cp-as-tone: #f87171; }
+.cp-as-ring-bg { stroke: rgba(255,255,255,.12); }
+.cp-as-chev { background: rgba(255,255,255,.08); }
+.cp-as-extras { background: rgba(255,255,255,.035); }
+.cp-as .cp-btn.ghost.cp-as-btn { background: rgba(255,255,255,.06); color: #eaf1fb; border-color: rgba(255,255,255,.12); }

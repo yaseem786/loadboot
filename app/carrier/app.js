@@ -3759,12 +3759,11 @@ async function appView(user) {
     // 2 days, then back until the renewal is approved — the server stops sending it the moment the new COI is valid).
     const _dismissed = (g) => { try { const t = Number(localStorage.getItem('lb:dismiss:' + g.key) || 0); return t > 0 && Date.now() - t < 2 * 86400000; } catch (_) { return false; } };
     const expGaps = gapsAll.filter((g) => /^doc_expiring:/.test(String(g.key || '')) && !_dismissed(g));
-    const gaps = gapsAll.filter((g) => !/^doc_expiring:/.test(String(g.key || '')));
-    const setupCard = gaps.length ? h('div', { class: 'cp-card', 'data-tour': 'dash-setup' }, [
-      cardHead('Complete your setup', acct.onboarding_complete ? 'Almost there' : 'Action needed'),
-      h('div', null, gaps.map(g => { const t = toneOf(g.tone); return h('button', {
-        class: 'cp-rowbtn', style: 'border-left:4px solid ' + t.c + ';background:' + t.bg,
-        onClick: () => {
+    // Premium pass (7 Dec 2026, same as the native app): onboarding and document gaps are the Account status card's
+    // job; what is left (and the "expires in N days" reminders) shows inside that card as "Also needs you".
+    const _ownedByStatus = (g) => g.key === 'compliance' || /^doc:/.test(String(g.key || '')) || /^\/?documents/.test(String(g.route || '')) || /onboard/i.test(String(g.label || '') + String(g.key || ''));
+    const gaps = gapsAll.filter((g) => !/^doc_expiring:/.test(String(g.key || '')) && !_ownedByStatus(g));
+    const gapGo = (g) => {
           const _r = (g.route || '/account').replace(/^\//, '').split('/')[0];
           const _isDocs = _r === 'documents' || g.key === 'compliance' || /^doc(_expiring)?:/.test(String(g.key || ''));
           const _isOnb = /onboard/i.test(String(g.label || '') + String(g.key || ''));
@@ -3781,10 +3780,7 @@ async function appView(user) {
             go('onboarding'); return;
           }
           go(_r);
-        } }, [
-        h('span', null, [h('span', { style: 'color:' + t.c + ';font-weight:700;margin-right:8px' }, t.label), g.label]),
-        h('span', { class: 'cp-go', style: 'color:' + t.c }, '›')]); })),
-    ]) : null;
+    };
 
     // bl_fill_0534 — the dispatcher may SUGGEST a value for a field the carrier set (weekends, haul type, equipment…).
     // Accept writes it as the carrier's own answer (stamped carrier · 'accepted suggestion #id'); Keep mine closes it.
@@ -3844,51 +3840,12 @@ async function appView(user) {
     ]);
     const annCards = (anns || []).map(a => h('div', { class: 'cp-ann ' + (a.kind || 'info') }, [h('div', { class: 'cp-ann-t' }, a.title), a.body ? h('div', { class: 'cp-ann-b' }, a.body) : null].filter(Boolean)));
 
-    const acctStrip = h('div', { class: 'cp-card cp-row-click', style: 'display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;cursor:pointer', onClick: () => go('account') }, [
-      h('div', null, [h('div', { class: 'cp-row-t' }, 'Account status'), h('div', { class: 'cp-row-s' }, 'Verification & onboarding - tap to review')]),
-      h('div', { style: 'display:flex;gap:8px;align-items:center' }, [
-        pill(acct.onboarding_stage || ov.onboarding_stage || 'pending'),
-        h('span', { class: 'cp-pill ' + (ov.compliance_ok ? 'green' : 'amber') }, ov.compliance_ok ? 'Compliant' : 'Docs needed'),
-        h('button', { class: 'cp-btn cp-btn-sm' + (ov.compliance_ok ? '' : ' cp-attn-pulse'), onClick: (e) => { e.stopPropagation(); go('account'); } }, 'Review'),
-      ]),
-    ]);
     // Premium onboarding strip (prototype design) — % = real profile completeness.
     const _obDone = !!acct.onboarding_complete;
     const _obStage = String(acct.onboarding_stage || ov.onboarding_stage || '').toLowerCase();
     const _obSubmitted = ['submitted', 'in_review', 'review', 'compliance_check', 'changes_requested'].indexOf(_obStage) >= 0;
-    let _obPct = _obDone ? 100 : 0;
-    const _obRing = h('div', { style: 'width:64px;height:64px;border-radius:50%;flex:none;background:conic-gradient(#0883F7 0%, rgba(255,255,255,.1) 0);display:flex;align-items:center;justify-content:center;box-shadow:0 0 26px -6px rgba(8,131,247,.55)' },
-      h('div', { style: 'width:52px;height:52px;border-radius:50%;background:var(--lbc-x-field,#111c31);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px' }, '\u2026'));
-    const _obBtn = h('button', { class: 'cp-btn', style: 'margin:0;background:linear-gradient(135deg,#0883F7,#3b9dff);box-shadow:0 10px 26px -10px rgba(8,131,247,.65)', onClick: () => {
-      try { const _rej2 = ((comp && comp.requirements) || []).some(r => ['rejected', 'expired'].indexOf(String(r.status || '').toLowerCase()) >= 0); if (_rej2) sessionStorage.setItem('lb:onb:jump', '4'); } catch (_) {}
-      go('onboarding');
-    } }, 'Submit Your Profile \u2192');
-    const _approvedHero = h('div', { class: 'cp-card', style: 'display:flex;align-items:center;gap:18px;flex-wrap:wrap;border-color:rgba(52,211,153,.45);margin-bottom:14px;background:linear-gradient(135deg,rgba(52,211,153,.08),transparent)' }, [
-      h('div', { style: 'width:64px;height:64px;border-radius:50%;flex:none;background:rgba(52,211,153,.16);color:var(--lbc-x-ok,#34d399);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:26px;box-shadow:0 0 26px -8px rgba(52,211,153,.6)' }, '\ud83c\udf89'),
-      h('div', { style: 'flex:1;min-width:220px' }, [
-        h('div', { class: 'cp-row-t', style: 'font-size:1.08rem' }, 'Approved \u2014 booking is unlocked'),
-        h('div', { class: 'cp-row-s' }, 'Your documents are verified and your account is live. Direct broker requests and the load board are open for you.'),
-      ]),
-      h('button', { class: 'cp-btn', style: 'margin:0;background:linear-gradient(135deg,#16a34a,#34d399)', onClick: () => go('loads') }, 'Start booking loads \u2192'),
-    ]);
     const _rejReqs = ((comp && comp.requirements) || []).filter(r => r.mandatory && ['rejected', 'expired'].indexOf(String(r.status || '').toLowerCase()) >= 0);   // bl_ob_0532b — optional never counts
-    const _fixHero = _rejReqs.length ? h('div', { class: 'cp-card', style: 'display:flex;align-items:center;gap:18px;flex-wrap:wrap;border-color:rgba(239,68,68,.45);margin-bottom:14px;background:linear-gradient(135deg,rgba(239,68,68,.08),transparent)' }, [
-      h('div', { style: 'width:64px;height:64px;border-radius:50%;flex:none;background:rgba(239,68,68,.14);color:var(--lbc-x-danger,#f87171);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:26px' }, '\u26a0'),
-      h('div', { style: 'flex:1;min-width:220px' }, [
-        h('div', { class: 'cp-row-t', style: 'font-size:1.08rem' }, _rejReqs.length + ' document(s) need your action'),
-        h('div', { class: 'cp-row-s' }, _rejReqs.map(r => r.name + (r.note ? ' \u2014 ' + (String(r.note).length > 96 ? String(r.note).slice(0, 96).replace(/\s+\S*$/, '') + '\u2026' : String(r.note)) : '')).join('  \u00b7  ')),
-      ]),
-      h('button', { class: 'cp-btn', style: 'margin:0;background:linear-gradient(135deg,#dc2626,#f87171)', onClick: () => { try { sessionStorage.setItem('lb:onb:jump', '4'); } catch (_) {} go('onboarding'); } }, 'Fix now \u2192'),
-    ]) : null;
     const _compOk = (comp && typeof comp.mandatory_ok === 'boolean') ? comp.mandatory_ok : ov.compliance_ok;
-    const _docsOkHero = h('div', { class: 'cp-card', style: 'display:flex;align-items:center;gap:18px;flex-wrap:wrap;border-color:rgba(59,157,255,.35);margin-bottom:14px' }, [
-      h('div', { style: 'width:64px;height:64px;border-radius:50%;flex:none;background:rgba(59,157,255,.14);color:var(--lbc-x-link,#3b9dff);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:26px' }, '\ud83d\udd0e'),
-      h('div', { style: 'flex:1;min-width:220px' }, [
-        h('div', { class: 'cp-row-t', style: 'font-size:1.08rem' }, 'Documents verified \u2713 \u2014 final approval in progress'),
-        h('div', { class: 'cp-row-s' }, 'Every document passed review. Our team gives the final sign-off \u2014 you\u2019ll be notified the moment booking unlocks.'),
-      ]),
-      h('button', { class: 'cp-btn ghost', style: 'margin:0', onClick: () => go('account') }, 'View status'),
-    ]);
     const _pausedHero = (ov.account_status === 'paused') ? h('div', { class: 'cp-card', style: 'display:flex;align-items:center;gap:18px;flex-wrap:wrap;border-color:rgba(239,68,68,.45);margin-bottom:14px' }, [
       h('div', { style: 'width:64px;height:64px;border-radius:50%;flex:none;background:rgba(239,68,68,.15);color:var(--lbc-x-danger,#f87171);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:26px' }, '\u23f8'),
       h('div', { style: 'flex:1;min-width:220px' }, [
@@ -3929,7 +3886,7 @@ async function appView(user) {
       ]),
       h('button', { class: 'cp-btn ghost', style: 'margin:0', onClick: () => go('reinstate') }, 'Track request \u2192'),
     ]) : null;
-    const _revokedHero = (_obStage === 'rejected' && !_fixHero) ? h('div', { class: 'cp-card', style: 'display:flex;align-items:center;gap:18px;flex-wrap:wrap;border-color:rgba(239,68,68,.45);margin-bottom:14px' }, [
+    const _revokedHero = (_obStage === 'rejected' && !_rejReqs.length) ? h('div', { class: 'cp-card', style: 'display:flex;align-items:center;gap:18px;flex-wrap:wrap;border-color:rgba(239,68,68,.45);margin-bottom:14px' }, [
       h('div', { style: 'width:64px;height:64px;border-radius:50%;flex:none;background:rgba(239,68,68,.15);color:var(--lbc-x-danger,#f87171);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:26px' }, '\u26d4'),
       h('div', { style: 'flex:1;min-width:220px' }, [
         h('div', { class: 'cp-row-t', style: 'font-size:1.08rem;color:var(--lbc-x-danger,#f87171)' }, 'Account access revoked \u2014 booking is locked'),
@@ -3940,46 +3897,141 @@ async function appView(user) {
         h('button', { class: 'cp-btn ghost', style: 'margin:0', onClick: () => go('account') }, 'Review my account'),
       ]),
     ]) : null;
-    const onbHero = _pausedHero ? _pausedHero : _revokedHero ? _revokedHero : _moreInfoHero ? _moreInfoHero : _poaHero ? _poaHero : _reviewHero ? _reviewHero : _fixHero ? _fixHero : (_obDone && _compOk) ? _approvedHero : (_compOk && _obSubmitted) ? _docsOkHero : _obDone ? null : _obSubmitted ? h('div', { class: 'cp-card', style: 'display:flex;align-items:center;gap:18px;flex-wrap:wrap;border-color:rgba(52,211,153,.3);margin-bottom:14px' }, [
-      h('div', { style: 'width:64px;height:64px;border-radius:50%;flex:none;background:rgba(52,211,153,.14);color:var(--lbc-x-ok,#34d399);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:26px;box-shadow:0 0 26px -8px rgba(52,211,153,.5)' }, '\u2713'),
-      h('div', { style: 'flex:1;min-width:220px' }, [
-        h('div', { class: 'cp-row-t', style: 'font-size:1.08rem' }, 'Profile submitted \u2014 under review'),
-        h('div', { class: 'cp-row-s' }, 'Our team is verifying your details and documents. You\u2019ll get a notification the moment you\u2019re approved and booking unlocks.'),
-      ]),
-      h('button', { class: 'cp-btn ghost', style: 'margin:0', onClick: () => go('account') }, 'View status'),
-    ]) : h('div', { class: 'cp-card', style: 'display:flex;align-items:center;gap:18px;flex-wrap:wrap;border-color:rgba(59,157,255,.28);margin-bottom:14px' }, [
-      _obRing,
-      h('div', { style: 'flex:1;min-width:220px' }, [
-        h('div', { class: 'cp-row-t', style: 'font-size:1.08rem' }, 'Submit your profile to get loads'),
-        h('div', { class: 'cp-row-s' }, 'Enter your DOT \u2014 we auto-fill from FMCSA. ~5 minutes.'),
-      ]),
-      _obBtn,
-    ]);
-    if (onbHero) (async () => { try {
-      const pr = (await pocketGetProfile()) || {};
-      // Name and company are real answers the carrier typed at signup, so they count —
-      // and starting above zero is deliberate, people finish what looks part-done.
-      // What was wrong: the mandatory documents were not in the denominator at all, so the
-      // ring could read 100% on an account that still could not book a load. They are now.
-      const _prog = lbOnboardingPct(pr, comp);
-      _obPct = _prog.pct;
-      _obRing.style.background = 'conic-gradient(#0883F7 ' + _obPct + '%, rgba(255,255,255,.1) 0)';
-      _obRing.firstChild.textContent = _obPct + '%';
-      // "Resume" has to mean resume. It used to key off pct > 0, and since signup always
-      // fills the company in, it read "Resume onboarding" to someone who had never opened
-      // the wizard. Only what the wizard itself collects counts as having started.
-      _obBtn.textContent = (_prog.started ? 'Resume onboarding \u2192' : 'Start onboarding \u2192');
-    } catch (_) { _obRing.firstChild.textContent = '0%'; } })();
+    // Enforcement only. Everything about getting set up and approved (profile, documents, review, approved) is said
+    // once, by the Account status card below (owner's ask, 7 Dec 2026: no second card for the same purpose).
+    const onbHero = _pausedHero ? _pausedHero : _revokedHero ? _revokedHero : _moreInfoHero ? _moreInfoHero : _poaHero ? _poaHero : _reviewHero ? _reviewHero : null;
+
+    // ---- Account status (premium pass, 7 Dec 2026 — the web twin of mobile/src/screens/dash/account-status.tsx) ----
+    // "What stands between me and booking loads?" as four checkpoints and one next step. Nothing new is read from the
+    // server: the dashboard's own answers plus the payment profile the NOA card already reads.
+    const _payProm = myPaymentProfile();
+    const statusCard = h('div', { class: 'cp-card cp-as', 'data-tour': 'dash-setup' });
+    (() => {
+      const svg = (body, size, sw) => h('span', { class: 'cp-as-ic', html: '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + sw + '" stroke-linecap="round" stroke-linejoin="round">' + body + '</svg>' });
+      const IC = {
+        shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>', check: '<polyline points="20 6 9 17 4 12"/>',
+        alert: '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>',
+        clock: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>', chev: '<path d="m9 6 6 6-6 6"/>',
+        building: '<path d="M3 21h18M5 21V7l8-4v18M19 21V11l-6-3"/><path d="M9 9v.01M9 12v.01M9 15v.01M9 18v.01"/>',
+        docs: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h6"/>',
+        bank: '<path d="M3 21h18M5 10h14M5 10l7-5 7 5M6 10v9M18 10v9M10 10v9M14 10v9"/>',
+      };
+      const paused = ov.account_status === 'paused';
+      const reqs = (comp && comp.requirements) || [];
+      const mand = reqs.filter((r) => r.mandatory);
+      const st = (r) => String(r.status || '').toLowerCase();
+      const valid = mand.filter((r) => st(r) === 'valid').length;
+      const review = mand.filter((r) => st(r) === 'pending').length;
+      const bad = mand.filter((r) => ['rejected', 'expired'].indexOf(st(r)) >= 0).length;
+      const badDoc = mand.find((r) => ['rejected', 'expired'].indexOf(st(r)) >= 0);
+      const compOk = !!_compOk;
+      const approved = _obDone && compOk;
+      const profileIn = _obDone || _obSubmitted;
+      const phase = approved ? 'ok' : 'setup';
+      const openDocs = () => { if (_obDone) { go('documents'); return; } try { sessionStorage.setItem('lb:onb:jump', '4'); } catch (_) {} go('onboarding'); };
+      const openOnb = () => { try { if (reqs.some((r) => ['rejected', 'expired'].indexOf(st(r)) >= 0)) sessionStorage.setItem('lb:onb:jump', '4'); } catch (_) {} go('onboarding'); };
+      const openAcct = () => go('account');
+      // what used to be the amber "expires in N days" banners and the "Complete your setup" card
+      let extras = [
+        ...expGaps.map((g) => ({ key: String(g.key), label: String(g.label || ''), color: 'var(--lbc-x-gold,#fbbf24)', dismiss: true,
+          go: () => { window.__lbDeepEnt = { tab: _obDone ? 'documents' : 'onboarding', id: String(g.doc_type || '') }; openDocs(); } })),
+        ...gaps.map((g, i) => ({ key: String(g.key || 'g' + i), tag: toneOf(g.tone).label, label: String(g.label || ''), color: toneOf(g.tone).c, go: () => gapGo(g) })),
+      ];
+      let pay; let prog = { pct: _obDone ? 100 : 0, started: false };
+      // Open while there is setup to do; folded once approved. The carrier's own click wins, and is remembered per phase
+      // (so the card folds again by itself on the day the account is approved).
+      let tap = null; try { const v = localStorage.getItem('lb:acctstatus:' + phase); if (v === '1' || v === '0') tap = v === '1'; } catch (_) {}
+      const paint = () => {
+        const payOn = !!pay && !!(pay.exists || pay.factoring_noa);
+        const payWait = payOn && pay.exists && pay.verified === false;
+        const steps = [
+          { key: 'profile', icon: 'building', title: 'Company profile', state: profileIn ? 'done' : 'todo', go: openOnb,
+            sub: profileIn ? 'Submitted' : prog.started ? prog.pct + '% filled in — pick up where you left off' : 'DOT, equipment and home base — about 5 minutes' },
+          { key: 'docs', icon: 'docs', title: 'Documents', state: compOk ? 'done' : review && !bad && valid + review === mand.length ? 'wait' : 'todo', go: openDocs,
+            sub: compOk ? 'All required documents verified' : !mand.length ? 'Insurance, authority, W-9 and agreement'
+              : valid + ' of ' + mand.length + ' verified' + (bad ? ' · ' + bad + ' need' + (bad === 1 ? 's' : '') + ' your action' : review ? ' · ' + review + ' in review' : '') },
+          { key: 'approval', icon: 'shield', title: 'LoadBoot approval', state: approved ? 'done' : profileIn ? 'wait' : 'todo', go: openAcct,
+            sub: approved ? 'Approved — booking is unlocked' : profileIn ? (compOk ? 'Final sign-off in progress' : 'Our team is reviewing your details') : 'Starts when your profile and documents are in' },
+          { key: 'payout', icon: 'bank', title: 'Payout account', state: payOn ? (payWait ? 'wait' : 'done') : 'todo', go: openAcct,
+            sub: pay === undefined ? 'Checking…' : payOn ? (pay.factoring_noa ? 'Paid through your factoring company' : (pay.bank_name || 'Bank account') + (pay.account_last4 ? ' ••' + pay.account_last4 : '') + (payWait ? ' · being verified' : ' · verified')) : 'Where your settlements are sent' },
+        ];
+        const done = steps.filter((x) => x.state === 'done').length;
+        const next = steps.find((x) => x.state === 'todo');
+        const alarm = paused || (!!bad && !approved);
+        const head = paused ? 'Account paused' : approved ? (done === 4 ? 'Approved — all set' : 'Approved — booking open') : bad ? (bad === 1 ? '1 document needs you' : bad + ' documents need you') : profileIn ? (compOk ? 'Final approval in progress' : 'Under review') : 'Finish your setup';
+        const cta = paused ? null
+          : next && next.key === 'profile' ? (prog.started ? 'Resume onboarding' : 'Start onboarding')
+          : next && next.key === 'docs' ? (bad ? 'Fix documents' : 'Upload documents')
+          : next && next.key === 'payout' ? 'Add payout account' : null;
+        const open = tap === null ? !approved : tap;
+        const left = steps.length - done + extras.length;
+        const fold = paused ? 'Tap to see your account steps' : left === 0 ? 'All complete · tap to open' : cta ? 'Next: ' + cta + (left > 1 ? ' · ' + (left - 1) + ' more' : '') : left + (left === 1 ? ' item' : ' items') + ' left · tap to open';
+        const RING = 2 * Math.PI * 20;
+        const note = !open ? null : (badDoc && !approved) ? h('div', { class: 'cp-as-note' }, [h('b', null, badDoc.name),
+            badDoc.note ? ' — ' + (String(badDoc.note).length > 110 ? String(badDoc.note).slice(0, 110).replace(/\s+\S*$/, '') + '…' : String(badDoc.note)) : st(badDoc) === 'expired' ? ' has expired — upload the new one.' : ' was not accepted — upload it again.'])
+          : (profileIn && !approved && !paused) ? h('div', { class: 'cp-as-note soft' }, (compOk ? 'Every document passed review. Our team gives the final sign-off.' : 'Our team is checking your details and documents.') + ' You get a notification the moment booking unlocks.')
+          : null;
+        statusCard.className = 'cp-card cp-as' + (alarm ? ' alarm' : approved ? ' ok' : '') + (open ? ' open' : '');
+        mount(statusCard, [
+          h('button', { type: 'button', class: 'cp-as-head', 'aria-expanded': open ? 'true' : 'false', 'aria-label': 'Account status — ' + head + (open ? ', collapse' : ', expand'),
+            onClick: () => { tap = !open; try { localStorage.setItem('lb:acctstatus:' + phase, tap ? '1' : '0'); } catch (_) {} paint(); } }, [
+            h('div', { class: 'cp-as-headrow' }, [
+              h('span', { class: 'cp-as-badge' }, svg(IC[alarm ? 'alert' : approved ? 'check' : 'shield'], open ? 22 : 18, 2.2)),
+              h('span', { class: 'cp-as-tt' }, [
+                h('span', { class: 'cp-as-eyebrow' }, 'ACCOUNT STATUS'),
+                h('span', { class: 'cp-as-title' }, head),
+                open ? null : h('span', { class: 'cp-as-fold' }, fold),
+              ].filter(Boolean)),
+              h('span', { class: 'cp-as-ring', role: 'progressbar', 'aria-label': done + ' of 4 complete', 'aria-valuemin': '0', 'aria-valuemax': '4', 'aria-valuenow': String(done),
+                html: '<svg width="48" height="48" aria-hidden="true"><circle class="cp-as-ring-bg" cx="24" cy="24" r="20" fill="none" stroke-width="5"/><circle cx="24" cy="24" r="20" fill="none" stroke="' + (paused ? 'var(--lbc-x-danger,#f87171)' : done === 4 ? 'var(--lbc-x-ok,#34d399)' : '#0883F7') + '" stroke-width="5" stroke-linecap="round" stroke-dasharray="' + ((done / 4) * RING) + ' ' + RING + '" transform="rotate(-90 24 24)"/></svg><b>' + done + '/4</b>' }),
+              h('span', { class: 'cp-as-chev' }, svg(IC.chev, 14, 2.4)),
+            ]),
+            note,
+          ].filter(Boolean)),
+          open ? h('div', { class: 'cp-as-body' }, [
+            h('div', { class: 'cp-as-steps' }, steps.map((x, i) => {
+              const isNext = !!next && next.key === x.key && !paused;
+              return h('button', { type: 'button', class: 'cp-as-step ' + x.state + (isNext ? ' next' : ''), 'aria-label': x.title + ' — ' + x.sub, onClick: x.go }, [
+                // the rail: a dot and the line down to the next step
+                h('span', { class: 'cp-as-rail' }, [
+                  h('i', { class: 'cp-as-line' + (i ? (steps[i - 1].state === 'done' ? ' on' : '') : ' none') }),
+                  h('span', { class: 'cp-as-dot' }, x.state === 'done' ? svg(IC.check, 16, 3) : x.state === 'wait' ? svg(IC.clock, 16, 2) : svg(IC[x.icon], 16, 1.9)),
+                  h('i', { class: 'cp-as-line grow' + (i < steps.length - 1 ? (x.state === 'done' ? ' on' : '') : ' none') }),
+                ]),
+                h('span', { class: 'cp-as-steptx' }, [
+                  h('span', { class: 'cp-as-st' }, x.title),
+                  h('span', { class: 'cp-as-ss' + (x.state === 'todo' && x.key === 'docs' && bad ? ' bad' : '') }, x.sub),
+                ]),
+                h('span', { class: 'cp-as-chip' }, x.state === 'done' ? 'DONE' : x.state === 'wait' ? 'IN REVIEW' : isNext ? 'NEXT' : 'TO DO'),
+                h('span', { class: 'cp-as-go' }, svg(IC.chev, 15, 2.2)),
+              ]);
+            })),
+            extras.length ? h('div', { class: 'cp-as-extras' }, [
+              h('div', { class: 'cp-as-extras-h' }, 'ALSO NEEDS YOU · ' + extras.length),
+              ...extras.map((e) => h('div', { class: 'cp-as-extra' }, [
+                h('button', { type: 'button', class: 'cp-as-extra-b', onClick: e.go }, [
+                  h('i', { class: 'cp-as-bullet', style: 'background:' + e.color }),
+                  h('span', { class: 'cp-as-extra-t' }, [e.tag ? h('b', { style: 'color:' + e.color }, e.tag + ' ') : null, e.label].filter(Boolean)),
+                  e.dismiss ? null : h('span', { class: 'cp-as-go' }, svg(IC.chev, 15, 2.2)),
+                ].filter(Boolean)),
+                e.dismiss ? h('button', { type: 'button', class: 'cp-as-x', 'aria-label': 'Hide this reminder for 2 days', title: 'Hide for 2 days',
+                  onClick: () => { try { localStorage.setItem('lb:dismiss:' + e.key, String(Date.now())); } catch (_) {} extras = extras.filter((y) => y !== e); paint(); } }, '×') : null,
+              ].filter(Boolean))),
+            ]) : null,
+            h('div', { class: 'cp-as-cta' }, (cta && next)
+              ? h('button', { type: 'button', class: 'cp-btn cp-as-btn' + (bad && next.key === 'docs' ? ' red' : ''), onClick: next.go }, cta + ' →')
+              : h('button', { type: 'button', class: 'cp-btn ghost cp-as-btn', onClick: openAcct }, 'Review account')),
+          ].filter(Boolean)) : null,
+        ].filter(Boolean));
+      };
+      paint();
+      _payProm.then((v) => { pay = v || null; paint(); }, () => { pay = null; paint(); });
+      // Name and company are real answers the carrier typed at signup, so they count; the mandatory documents are in
+      // the denominator. "Resume" has to mean resume: only what the wizard itself collects counts as having started.
+      if (!profileIn) (async () => { try { prog = lbOnboardingPct((await pocketGetProfile()) || {}, comp); paint(); } catch (_) {} })();
+    })();
     const _dueAmt = (invs || []).filter(i => i.status === 'sent').reduce((a, i) => a + (Number(i.fee) || 0), 0);
     const topBanners = [
-      ...expGaps.map((g) => { const b = h('div', { class: 'cpx-banner amber', style: 'display:flex;align-items:center;gap:8px;cursor:default' }, [
-        h('span', null, '\u23f3'),
-        h('button', { style: 'flex:1;text-align:left;background:none;border:0;color:inherit;font:inherit;cursor:pointer;padding:0', onClick: () => {
-          window.__lbDeepEnt = { tab: _obDone ? 'documents' : 'onboarding', id: String(g.doc_type || '') };
-          if (_obDone) { go('documents'); return; } try { sessionStorage.setItem('lb:onb:jump', '4'); } catch (_) {} go('onboarding'); } }, g.label),
-        h('button', { 'aria-label': 'Hide this reminder for 2 days', title: 'Hide for 2 days', style: 'background:none;border:0;color:inherit;font-size:20px;line-height:1;cursor:pointer;padding:0 4px', onClick: () => { try { localStorage.setItem('lb:dismiss:' + g.key, String(Date.now())); } catch (_) {} b.remove(); } }, '\u00d7'),
-      ]); return b; }),
-      (_obDone && comp && comp.mandatory_ok === false) ? h('button', { class: 'cpx-banner red', onClick: () => go('documents') }, [h('span', null, [icon('alert',15), '']), h('span', null, 'Please verify your compliance documents'), h('span', { class: 'cpx-b-go' }, '›')]) : null,
       _dueAmt > 0 ? h('button', { class: 'cpx-banner amber', onClick: () => go('finance') }, [h('span', null, 'ℹ'), h('span', null, money(_dueAmt) + ' in dispatch fees due — pays off in Finance, clears when LoadBoot confirms your receipt'), h('span', { class: 'cpx-b-go' }, '›')]) : null,
     ].filter(Boolean);
     // 📥 money OWED TO YOU by brokers (direct-pay) — live banner, disappears once everything is confirmed received
@@ -4090,7 +4142,7 @@ async function appView(user) {
     const noaDash9 = h('div');
     (async () => {
       try {
-        const pp9 = await myPaymentProfile();
+        const pp9 = await _payProm;
         if (!(pp9 && pp9.factoring_noa)) return;
         let docs9 = []; try { docs9 = await carrierListDocuments(); } catch (_) {}
         if ((docs9 || []).some((d9) => d9.type === 'noa')) return;
@@ -4157,7 +4209,7 @@ async function appView(user) {
         h('button', { class: 'cp-btn cp-btn-sm', style: 'flex:none;background:#FC5305;border:0;font-weight:800', onClick: (e9) => { e9.stopPropagation(); go('loads'); } }, 'Open the board →'),
       ]));
     } catch (_) {} })();
-    mount(content, h('div', { class: 'cp-dash' }, [tripHero9, rateCard9, onbHero, noaDash9, coiHost9, ...topBanners, dispStrip9, kpis, availHostD, acctStrip, setupCard, sugHost, prefsHost, promptHost, ...annCards, h('div', { class: 'cp-grid' }, [notifCard, tripsCard, financeCard])].filter(Boolean)));
+    mount(content, h('div', { class: 'cp-dash' }, [tripHero9, rateCard9, onbHero, statusCard, noaDash9, coiHost9, ...topBanners, dispStrip9, kpis, availHostD, sugHost, prefsHost, promptHost, ...annCards, h('div', { class: 'cp-grid' }, [notifCard, tripsCard, financeCard])].filter(Boolean)));
     const econHost = h('div', null); prefsHost.parentNode.insertBefore(econHost, prefsHost.nextSibling);
     try { import('./economics.js').then((m) => m.mountBreakevenCard(econHost)).catch(() => {}); } catch (_) {}
     // Dispatcher card (bl_disp_0409): compact "Meet your dispatcher" + status; the full desk is the Dispatcher tab.
