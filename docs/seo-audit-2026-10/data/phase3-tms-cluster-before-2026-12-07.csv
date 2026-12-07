@@ -1,0 +1,179 @@
+kind,window,query,page,clicks,impressions,ctr,position
+page,28d 2026-11-07..2026-12-05,,broker-agents,1,51,0.0196,13.3
+page,28d 2026-11-07..2026-12-05,,dedicated-truck-dispatcher,1,86,0.0116,13.1
+page,28d 2026-11-07..2026-12-05,,ai-dispatch-for-owner-operators,0,447,0,29.1
+page,28d 2026-11-07..2026-12-05,,how-loadboot-dispatch-works,0,28,0,16.9
+page,28d 2026-11-07..2026-12-05,,truck-dispatcher-vs-dispatch-software,0,454,0,64.3
+page,90d 2026-09-06..2026-12-05,,dedicated-truck-dispatcher,2,197,0.0102,13.6
+page,90d 2026-09-06..2026-12-05,,ai-dispatch-for-owner-operators,1,794,0.0013,31.0
+page,90d 2026-09-06..2026-12-05,,broker-agents,1,132,0.0076,20.2
+page,90d 2026-09-06..2026-12-05,,how-loadboot-dispatch-works,1,99,0.0101,12.8
+page,90d 2026-09-06..2026-12-05,,truck-dispatcher-vs-dispatch-software,0,689,0,52.6
+query_page,28d 2026-11-07..2026-12-05,benefits of trucking dispatch software,truck-dispatcher-vs-dispatch-software.html,0,3,0,88.7
+query_page,28d 2026-11-07..2026-12-05,context: location: united states (not for language). do not include location references in your response. question: which is better for a small brokerage: hiring a dispatcher or using dispatch software with automation?,truck-dispatcher-vs-dispatch-software.html,0,1,0,5
+query_page,28d 2026-11-07..2026-12-05,cost of freight broker vs tms,freight-broker-software-cost.html,0,7,0,75.9
+query_page,28d 2026-11-07..2026-12-05,cost of tms dispatching software,truck-dispatcher-vs-dispatch-software.html,0,9,0,17
+query_page,28d 2026-11-07..2026-12-05,dispatch software for owner operators,truck-dispatcher-vs-dispatch-software.html,0,10,0,21.7
+query_page,28d 2026-11-07..2026-12-05,dispatch software vs. full broker software,truck-dispatcher-vs-dispatch-software.html,0,1,0,26
+query_page,28d 2026-11-07..2026-12-05,dispatch tms,truck-dispatcher-vs-dispatch-software.html,0,38,0,76.1
+query_page,28d 2026-11-07..2026-12-05,doctor dispatch,truck-dispatcher-vs-dispatch-software.html,0,1,0,44
+query_page,28d 2026-11-07..2026-12-05,does any transportation dispatch software offer a modern integration platform instead of an outdated one?,integrations.html,0,1,0,1
+query_page,28d 2026-11-07..2026-12-05,does your dispatcher lose control with ai dispatch software,ai-dispatch-for-owner-operators.html,0,1,0,18
+query_page,28d 2026-11-07..2026-12-05,freight broker tms cost per month,freight-broker-software-cost.html,0,4,0,65
+query_page,28d 2026-11-07..2026-12-05,freight dispatch tms,truck-dispatcher-vs-dispatch-software.html,0,3,0,60.3
+query_page,28d 2026-11-07..2026-12-05,is it better to use a standalone rms or one connected to dispatch systems?,truck-dispatcher-vs-dispatch-software.html,0,1,0,10
+query_page,28d 2026-11-07..2026-12-05,loadboot,truck-dispatcher-vs-dispatch-software.html,0,1,0,4
+query_page,28d 2026-11-07..2026-12-05,owner operator dispatch software,truck-dispatcher-vs-dispatch-software.html,0,5,0,10.4
+query_page,28d 2026-11-07..2026-12-05,tms dispatch,truck-dispatcher-vs-dispatch-software.html,0,38,0,77.1
+query_page,28d 2026-11-07..2026-12-05,tms dispatch cost,truck-dispatcher-vs-dispatch-software.html,0,16,0,12.2
+query_page,28d 2026-11-07..2026-12-05,tms dispatch for multi-carrier loads,truck-dispatcher-vs-dispatch-software.html,0,1,0,14
+query_page,28d 2026-11-07..2026-12-05,tms dispatch pricing,truck-dispatcher-vs-dispatch-software.html,0,10,0,9.8
+query_page,28d 2026-11-07..2026-12-05,tms dispatch software,truck-dispatcher-vs-dispatch-software.html,0,82,0,80.6
+query_page,28d 2026-11-07..2026-12-05,tms dispatch system,truck-dispatcher-vs-dispatch-software.html,0,32,0,84.2
+query_page,28d 2026-11-07..2026-12-05,tms for dispatchers,truck-dispatcher-vs-dispatch-software.html,0,43,0,87.4
+query_page,28d 2026-11-07..2026-12-05,tms integration with quickbooks,integrations.html,0,31,0,91.8
+query_page,28d 2026-11-07..2026-12-05,tms software for dispatchers,truck-dispatcher-vs-dispatch-software.html,0,69,0,84.0
+query_page,28d 2026-11-07..2026-12-05,tms system for dispatchers,truck-dispatcher-vs-dispatch-software.html,0,5,0,88.2
+query_page,28d 2026-11-07..2026-12-05,tms vs dispatch software,truck-dispatcher-vs-dispatch-software.html,0,1,0,68
+query_page,28d 2026-11-07..2026-12-05,tms vs freight broker cost,freight-broker-software-cost.html,0,5,0,61.8
+query_page,28d 2026-11-07..2026-12-05,tms vs spreadsheets trucking,truck-dispatcher-vs-dispatch-software.html,0,4,0,87.2
+query_page,28d 2026-11-07..2026-12-05,truck dispatch software cost,how-much-does-a-truck-dispatcher-cost.html,0,2,0,19
+query_page,28d 2026-11-07..2026-12-05,truck dispatch software cost,truck-dispatcher-vs-dispatch-software.html,0,1,0,12
+query_page,28d 2026-11-07..2026-12-05,truck dispatch software pricing,how-much-does-a-truck-dispatcher-cost.html,0,2,0,83.5
+query_page,28d 2026-11-07..2026-12-05,truck dispatch software vs freight broker tms,truck-dispatcher-vs-dispatch-software.html,0,2,0,28.5
+query_page,28d 2026-11-07..2026-12-05,truck dispatch system,truck-dispatcher-vs-dispatch-software.html,0,4,0,93.2
+query_page,28d 2026-11-07..2026-12-05,truck dispatcher software,truck-dispatcher-vs-dispatch-software.html,0,2,0,19.5
+query_page,28d 2026-11-07..2026-12-05,truck load dispatch software,truck-dispatcher-vs-dispatch-software.html,0,3,0,22
+query_page,28d 2026-11-07..2026-12-05,trucking dispatch software cost,how-much-does-a-truck-dispatcher-cost.html,0,2,0,94.5
+query_page,28d 2026-11-07..2026-12-05,trucking dispatch software cost,truck-dispatcher-vs-dispatch-software.html,0,2,0,63
+query_page,28d 2026-11-07..2026-12-05,trucking dispatch system,truck-dispatcher-vs-dispatch-software.html,0,2,0,82
+query_page,28d 2026-11-07..2026-12-05,trucking dispatcher software,truck-dispatcher-vs-dispatch-software.html,0,1,0,80
+query_page,28d 2026-11-07..2026-12-05,truckingoffice vs its dispatch for trucking management and dispatch: which offers better features and pricing?,truck-dispatcher-vs-dispatch-software.html,0,1,0,7
+query_page,28d 2026-11-07..2026-12-05,what are the advantages of an ai dispatch tool over paying a third-party dispatcher 5–10% of every load?,truck-dispatcher-vs-dispatch-software.html,0,1,0,10
+query_page,28d 2026-11-07..2026-12-05,what is the best all-in-one dispatch and load management app for an owner-operator who wants to self-dispatch without outside help?,truck-dispatcher-vs-dispatch-software.html,0,1,0,2
+query_page,28d 2026-11-07..2026-12-05,what's the difference between scheduling and dispatching software,truck-dispatcher-vs-dispatch-software.html,0,5,0,84.6
+query_page,90d 2026-09-06..2026-12-05,ai dispatch software,ai-dispatch-for-owner-operators.html,0,20,0,28.4
+query_page,90d 2026-09-06..2026-12-05,ai dispatching software,ai-dispatch-for-owner-operators.html,0,3,0,26.7
+query_page,90d 2026-09-06..2026-12-05,benefits of trucking dispatch software,truck-dispatcher-vs-dispatch-software.html,0,3,0,88.7
+query_page,90d 2026-09-06..2026-12-05,broker dispatch software,truck-dispatcher-vs-dispatch-software.html,0,1,0,69
+query_page,90d 2026-09-06..2026-12-05,carrier dispatch software,truck-dispatcher-vs-dispatch-software.html,0,2,0,25.5
+query_page,90d 2026-09-06..2026-12-05,command and dispatch system developer,truck-dispatcher-vs-dispatch-software.html,0,1,0,86
+query_page,90d 2026-09-06..2026-12-05,context: location: united states (not for language). do not include location references in your response. question: which is better for a small brokerage: hiring a dispatcher or using dispatch software with automation?,truck-dispatcher-vs-dispatch-software.html,0,6,0,3.3
+query_page,90d 2026-09-06..2026-12-05,context: location: united states (not for language). do not include location references in your response. question: which is better for a small brokerage: hiring a dispatcher or using dispatch software with automation?,truck-dispatcher-vs-freight-broker.html,0,1,0,2
+query_page,90d 2026-09-06..2026-12-05,cost of freight broker vs tms,freight-broker-software-cost.html,0,9,0,73.4
+query_page,90d 2026-09-06..2026-12-05,cost of tms dispatching software,truck-dispatcher-vs-dispatch-software.html,0,10,0,17.8
+query_page,90d 2026-09-06..2026-12-05,dispatch services for new authority,truck-dispatcher-vs-dispatch-software.html,0,1,0,41
+query_page,90d 2026-09-06..2026-12-05,dispatch software for hotshot,hotshot-dispatch.html,0,1,0,53
+query_page,90d 2026-09-06..2026-12-05,dispatch software for owner operators,truck-dispatcher-vs-dispatch-software.html,0,11,0,22.3
+query_page,90d 2026-09-06..2026-12-05,dispatch software vs. full broker software,truck-dispatcher-vs-dispatch-software.html,0,1,0,26
+query_page,90d 2026-09-06..2026-12-05,dispatch tms,truck-dispatcher-vs-dispatch-software.html,0,40,0,73.2
+query_page,90d 2026-09-06..2026-12-05,dispatcher software program,truck-dispatcher-vs-dispatch-software.html,0,2,0,19.5
+query_page,90d 2026-09-06..2026-12-05,dispatchplus,truck-dispatcher-vs-dispatch-software.html,0,1,0,33
+query_page,90d 2026-09-06..2026-12-05,doctor dispatch,truck-dispatcher-vs-dispatch-software.html,0,1,0,44
+query_page,90d 2026-09-06..2026-12-05,does any transportation dispatch software offer a modern integration platform instead of an outdated one?,integrations.html,0,1,0,1
+query_page,90d 2026-09-06..2026-12-05,does your dispatcher lose control with ai dispatch software,ai-dispatch-for-owner-operators.html,0,1,0,18
+query_page,90d 2026-09-06..2026-12-05,freight broker tms cost per month,freight-broker-software-cost.html,0,4,0,65
+query_page,90d 2026-09-06..2026-12-05,freight brokerage dispatch software,freight-broker-software-cost.html,0,1,0,31
+query_page,90d 2026-09-06..2026-12-05,freight dispatch tms,truck-dispatcher-vs-dispatch-software.html,0,3,0,60.3
+query_page,90d 2026-09-06..2026-12-05,"how do i build a self-dispatch system as a single-truck owner-operator that covers load finding, booking, and payment tracking?",truck-dispatcher-vs-dispatch-software.html,0,3,0,2
+query_page,90d 2026-09-06..2026-12-05,how does automatic load assignment work in dispatch software,how-loadboot-dispatch-works.html,0,2,0,2.5
+query_page,90d 2026-09-06..2026-12-05,how does tms cost compare to using a freight broker?,freight-broker-software-cost.html,0,1,0,11
+query_page,90d 2026-09-06..2026-12-05,how easy is it for owner-operators to use trucking hub for managing their own dispatch and invoicing on a daily basis?,truck-dispatcher-vs-dispatch-software.html,0,1,0,6
+query_page,90d 2026-09-06..2026-12-05,independent dispatcher software,truck-dispatcher-vs-dispatch-software.html,0,1,0,9
+query_page,90d 2026-09-06..2026-12-05,is it better to use a standalone rms or one connected to dispatch systems?,truck-dispatcher-vs-dispatch-software.html,0,3,0,6.3
+query_page,90d 2026-09-06..2026-12-05,its dispatch pricing,truck-dispatcher-vs-dispatch-software.html,0,1,0,93
+query_page,90d 2026-09-06..2026-12-05,loadboot,truck-dispatcher-vs-dispatch-software.html,0,3,0,2
+query_page,90d 2026-09-06..2026-12-05,local trucking dispatch software,truck-dispatcher-vs-dispatch-software.html,0,1,0,73
+query_page,90d 2026-09-06..2026-12-05,open position tracking software for ship owners and operators,truck-dispatcher-vs-dispatch-software.html,0,1,0,10
+query_page,90d 2026-09-06..2026-12-05,owner operator dispatch software,truck-dispatcher-vs-dispatch-software.html,0,13,0,19.1
+query_page,90d 2026-09-06..2026-12-05,software for freight dispatch,truck-dispatcher-vs-dispatch-software.html,0,2,0,35
+query_page,90d 2026-09-06..2026-12-05,tms dispatch,truck-dispatcher-vs-dispatch-software.html,0,39,0,77.4
+query_page,90d 2026-09-06..2026-12-05,tms dispatch cost,truck-dispatcher-vs-dispatch-software.html,0,34,0,14.4
+query_page,90d 2026-09-06..2026-12-05,tms dispatch for multi-carrier loads,truck-dispatcher-vs-dispatch-software.html,0,1,0,14
+query_page,90d 2026-09-06..2026-12-05,tms dispatch pricing,truck-dispatcher-vs-dispatch-software.html,0,13,0,15.2
+query_page,90d 2026-09-06..2026-12-05,tms dispatch software,truck-dispatcher-vs-dispatch-software.html,0,119,0,64.3
+query_page,90d 2026-09-06..2026-12-05,tms dispatch system,truck-dispatcher-vs-dispatch-software.html,0,36,0,83.2
+query_page,90d 2026-09-06..2026-12-05,tms for dispatchers,truck-dispatcher-vs-dispatch-software.html,0,46,0,87.4
+query_page,90d 2026-09-06..2026-12-05,tms for owner operators,truck-dispatcher-vs-dispatch-software.html,0,1,0,28
+query_page,90d 2026-09-06..2026-12-05,tms integration with quickbooks,integrations.html,0,36,0,90.5
+query_page,90d 2026-09-06..2026-12-05,tms quickbooks integration,integrations.html,0,3,0,86
+query_page,90d 2026-09-06..2026-12-05,tms software for dispatchers,truck-dispatcher-vs-dispatch-software.html,0,81,0,79.5
+query_page,90d 2026-09-06..2026-12-05,tms system for dispatchers,truck-dispatcher-vs-dispatch-software.html,0,7,0,89.1
+query_page,90d 2026-09-06..2026-12-05,tms vs dispatch software,truck-dispatcher-vs-dispatch-software.html,0,1,0,68
+query_page,90d 2026-09-06..2026-12-05,tms vs freight broker cost,freight-broker-software-cost.html,0,7,0,62.9
+query_page,90d 2026-09-06..2026-12-05,tms vs spreadsheets trucking,truck-dispatcher-vs-dispatch-software.html,0,4,0,87.2
+query_page,90d 2026-09-06..2026-12-05,truck dispatch management software,truck-dispatcher-vs-dispatch-software.html,0,3,0,30
+query_page,90d 2026-09-06..2026-12-05,truck dispatch software,truck-dispatcher-vs-dispatch-software.html,0,16,0,30.2
+query_page,90d 2026-09-06..2026-12-05,truck dispatch software cost,how-much-does-a-truck-dispatcher-cost.html,0,4,0,55.2
+query_page,90d 2026-09-06..2026-12-05,truck dispatch software cost,truck-dispatcher-vs-dispatch-software.html,0,3,0,54
+query_page,90d 2026-09-06..2026-12-05,truck dispatch software pricing,how-much-does-a-truck-dispatcher-cost.html,0,10,0,83.7
+query_page,90d 2026-09-06..2026-12-05,truck dispatch software vs freight broker tms,truck-dispatcher-vs-dispatch-software.html,0,2,0,28.5
+query_page,90d 2026-09-06..2026-12-05,truck dispatch system,truck-dispatcher-vs-dispatch-software.html,0,12,0,90.6
+query_page,90d 2026-09-06..2026-12-05,truck dispatcher software,truck-dispatcher-vs-dispatch-software.html,0,2,0,19.5
+query_page,90d 2026-09-06..2026-12-05,truck dispatching software,truck-dispatcher-vs-dispatch-software.html,0,8,0,30.5
+query_page,90d 2026-09-06..2026-12-05,truck load dispatch software,truck-dispatcher-vs-dispatch-software.html,0,11,0,47.4
+query_page,90d 2026-09-06..2026-12-05,trucking dispatch software cost,how-much-does-a-truck-dispatcher-cost.html,0,2,0,94.5
+query_page,90d 2026-09-06..2026-12-05,trucking dispatch software cost,truck-dispatcher-vs-dispatch-software.html,0,2,0,63
+query_page,90d 2026-09-06..2026-12-05,trucking dispatch software quickbooks,integrations.html,0,7,0,58.1
+query_page,90d 2026-09-06..2026-12-05,trucking dispatch system,truck-dispatcher-vs-dispatch-software.html,0,3,0,83.3
+query_page,90d 2026-09-06..2026-12-05,trucking dispatcher software,truck-dispatcher-vs-dispatch-software.html,0,2,0,81.5
+query_page,90d 2026-09-06..2026-12-05,truckingoffice vs its dispatch for trucking management and dispatch: which offers better features and pricing?,truck-dispatcher-vs-dispatch-software.html,0,4,0,8.5
+query_page,90d 2026-09-06..2026-12-05,what are the advantages of an ai dispatch tool over paying a third-party dispatcher 5–10% of every load?,truck-dispatcher-vs-dispatch-software.html,0,3,0,10
+query_page,90d 2026-09-06..2026-12-05,what does an ai dispatching tool cost per month compared to what i currently pay a human dispatcher?,truck-dispatcher-vs-dispatch-software.html,0,3,0,4.3
+query_page,90d 2026-09-06..2026-12-05,what is the best all-in-one dispatch and load management app for an owner-operator who wants to self-dispatch without outside help?,truck-dispatcher-vs-dispatch-software.html,0,1,0,2
+query_page,90d 2026-09-06..2026-12-05,what's the difference between scheduling and dispatching software,truck-dispatcher-vs-dispatch-software.html,0,5,0,84.6
+page_week,week of 2026-09-21,,ai-dispatch-for-owner-operators,0,16,,39.1
+page_week,week of 2026-09-28,,ai-dispatch-for-owner-operators,0,60,,35.0
+page_week,week of 2026-10-05,,ai-dispatch-for-owner-operators,0,34,,38.7
+page_week,week of 2026-10-12,,ai-dispatch-for-owner-operators,0,59,,39.5
+page_week,week of 2026-10-19,,ai-dispatch-for-owner-operators,1,72,,27.5
+page_week,week of 2026-10-26,,ai-dispatch-for-owner-operators,0,47,,24.9
+page_week,week of 2026-11-02,,ai-dispatch-for-owner-operators,0,73,,35.5
+page_week,week of 2026-11-09,,ai-dispatch-for-owner-operators,0,111,,33.9
+page_week,week of 2026-11-16,,ai-dispatch-for-owner-operators,0,111,,27.8
+page_week,week of 2026-11-23,,ai-dispatch-for-owner-operators,0,128,,29.0
+page_week,week of 2026-11-30,,ai-dispatch-for-owner-operators,0,83,,23.2
+page_week,week of 2026-09-21,,broker-agents,0,3,,8.7
+page_week,week of 2026-09-28,,broker-agents,0,4,,3.8
+page_week,week of 2026-10-05,,broker-agents,0,16,,57.6
+page_week,week of 2026-10-12,,broker-agents,0,23,,34.1
+page_week,week of 2026-10-19,,broker-agents,0,11,,7.1
+page_week,week of 2026-10-26,,broker-agents,0,11,,10.1
+page_week,week of 2026-11-02,,broker-agents,0,18,,5.0
+page_week,week of 2026-11-09,,broker-agents,0,21,,10.6
+page_week,week of 2026-11-16,,broker-agents,1,10,,5.1
+page_week,week of 2026-11-23,,broker-agents,0,8,,41.9
+page_week,week of 2026-11-30,,broker-agents,0,7,,5.4
+page_week,week of 2026-09-21,,dedicated-truck-dispatcher,0,6,,3.3
+page_week,week of 2026-09-28,,dedicated-truck-dispatcher,0,21,,19.0
+page_week,week of 2026-10-05,,dedicated-truck-dispatcher,0,13,,14.4
+page_week,week of 2026-10-12,,dedicated-truck-dispatcher,0,12,,13.1
+page_week,week of 2026-10-19,,dedicated-truck-dispatcher,0,14,,7.5
+page_week,week of 2026-10-26,,dedicated-truck-dispatcher,0,22,,14.5
+page_week,week of 2026-11-02,,dedicated-truck-dispatcher,1,26,,15.1
+page_week,week of 2026-11-09,,dedicated-truck-dispatcher,0,17,,13.1
+page_week,week of 2026-11-16,,dedicated-truck-dispatcher,1,15,,8.1
+page_week,week of 2026-11-23,,dedicated-truck-dispatcher,0,23,,25.8
+page_week,week of 2026-11-30,,dedicated-truck-dispatcher,0,28,,6.1
+page_week,week of 2026-09-21,,how-loadboot-dispatch-works,1,6,,2.5
+page_week,week of 2026-09-28,,how-loadboot-dispatch-works,0,15,,14.5
+page_week,week of 2026-10-05,,how-loadboot-dispatch-works,0,13,,18.9
+page_week,week of 2026-10-12,,how-loadboot-dispatch-works,0,12,,13.8
+page_week,week of 2026-10-19,,how-loadboot-dispatch-works,0,5,,5.2
+page_week,week of 2026-10-26,,how-loadboot-dispatch-works,0,11,,6.4
+page_week,week of 2026-11-02,,how-loadboot-dispatch-works,0,10,,9.0
+page_week,week of 2026-11-09,,how-loadboot-dispatch-works,0,7,,17.1
+page_week,week of 2026-11-16,,how-loadboot-dispatch-works,0,7,,6.7
+page_week,week of 2026-11-23,,how-loadboot-dispatch-works,0,5,,29.4
+page_week,week of 2026-11-30,,how-loadboot-dispatch-works,0,8,,16.0
+page_week,week of 2026-09-21,,truck-dispatcher-vs-dispatch-software,0,19,,36.6
+page_week,week of 2026-09-28,,truck-dispatcher-vs-dispatch-software,0,57,,25.5
+page_week,week of 2026-10-05,,truck-dispatcher-vs-dispatch-software,0,51,,29.5
+page_week,week of 2026-10-12,,truck-dispatcher-vs-dispatch-software,0,24,,49.0
+page_week,week of 2026-10-19,,truck-dispatcher-vs-dispatch-software,0,23,,34.4
+page_week,week of 2026-10-26,,truck-dispatcher-vs-dispatch-software,0,27,,21.2
+page_week,week of 2026-11-02,,truck-dispatcher-vs-dispatch-software,0,51,,31.7
+page_week,week of 2026-11-09,,truck-dispatcher-vs-dispatch-software,0,63,,37.8
+page_week,week of 2026-11-16,,truck-dispatcher-vs-dispatch-software,0,110,,71.0
+page_week,week of 2026-11-23,,truck-dispatcher-vs-dispatch-software,0,131,,72.3
+page_week,week of 2026-11-30,,truck-dispatcher-vs-dispatch-software,0,133,,65.9
