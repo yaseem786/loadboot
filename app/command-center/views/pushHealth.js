@@ -124,8 +124,11 @@ export function renderPushHealth(host) {
       el('tbody', null, fd.map((d) => {
         const x = d.data || {}; const o = x.messageOutcomePercents || {}; const pf = x.deliveryPerformancePercents || {};
         const cell = (v) => el('td', null, v == null ? '—' : (Math.round(Number(v) * 10) / 10) + '%');
+        const head = [el('td', null, d.day), el('td', null, el('span', { class: 'cc-sub' }, d.package || d.app)), el('td', null, d.label || '(all)')];
+        // Google answers every day but leaves `data` empty when too few messages were sent (privacy threshold)
+        if (!Object.keys(x).length) return el('tr', { class: 'cc-row' }, [...head, el('td', { colspan: String(1 + OUTCOME.length + PERF.length), class: 'cc-sub' }, 'No numbers — too few messages that day (Google hides small volumes).')]);
         return el('tr', { class: 'cc-row' }, [
-          el('td', null, d.day), el('td', null, el('span', { class: 'cc-sub' }, d.package || d.app)), el('td', null, d.label || '(all)'),
+          ...head,
           el('td', null, String(x.countMessagesAccepted ?? '—')),
           ...OUTCOME.map((k) => cell(o[k[0]])), ...PERF.map((k) => cell(pf[k[0]])),
         ]);
