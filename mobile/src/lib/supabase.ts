@@ -11,6 +11,13 @@ import { ENV } from './env';
 // so the value is split across numbered keys.
 const CHUNK = 1800;
 const keyOf = (k: string) => k.replace(/[^A-Za-z0-9._-]/g, '_');
+// iPhone: a keychain value is saved "readable only while the phone is unlocked" unless told otherwise. A running trip
+// posts the truck's location with the phone locked in a pocket, and every request reads the session from here - so a
+// locked iPhone sent nothing (7 Dec 2026: fixes stopped the moment the phone was locked). AFTER_FIRST_UNLOCK keeps the
+// value readable from the first unlock after a restart; it stays encrypted and never leaves this phone. Android ignores it.
+const OPEN = { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK };
+// A session saved before this change still carries the old rule: write it once more, the first time it is read.
+let resaved = Platform.OS !== 'ios';
 
 const secureStorage = {
   async getItem(key: string) {
@@ -23,6 +30,15 @@ const secureStorage = {
       if (p == null) return null;
       parts.push(p);
     }
+    if (!resaved) {
+      resaved = true;
+      try {
+        for (let i = 0; i < n; i++) await SecureStore.setItemAsync(`${k}.${i}`, parts[i], OPEN);
+        await SecureStore.setItemAsync(`${k}.n`, String(n), OPEN);
+      } catch {
+        // Still readable while unlocked; the next sign-in or token refresh saves it the new way.
+      }
+    }
     return parts.join('');
   },
   async setItem(key: string, value: string) {
@@ -30,9 +46,9 @@ const secureStorage = {
     const old = Number(await SecureStore.getItemAsync(`${k}.n`)) || 0;
     const n = Math.ceil(value.length / CHUNK);
     for (let i = 0; i < n; i++) {
-      await SecureStore.setItemAsync(`${k}.${i}`, value.slice(i * CHUNK, (i + 1) * CHUNK));
+      await SecureStore.setItemAsync(`${k}.${i}`, value.slice(i * CHUNK, (i + 1) * CHUNK), OPEN);
     }
-    await SecureStore.setItemAsync(`${k}.n`, String(n));
+    await SecureStore.setItemAsync(`${k}.n`, String(n), OPEN);
     for (let i = n; i < old; i++) await SecureStore.deleteItemAsync(`${k}.${i}`);
   },
   async removeItem(key: string) {
