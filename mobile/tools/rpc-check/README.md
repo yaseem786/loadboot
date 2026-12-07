@@ -35,4 +35,6 @@ Staging and prod applied 7 Dec 2026 (prod with his yes; md5 equal to staging, an
 whatever `driver_rpc_policy` says: `cc_trip_stops_progress`, `cc_emergency_contacts`, `cc_emergency_contact_delete`.
 A NEW driver RPC must be plpgsql, or it is closed to drivers. Do not "fix" the pattern: SQL helpers like `my_any_org`
 run inside allowed plpgsql RPCs and would then be named instead (no row → deny). `bl_drv_0634` rewrote
-`cc_trip_stops_progress` as plpgsql (staging); the two emergency-contact RPCs wait for the owner's decision on who sees whose.
+`cc_trip_stops_progress` as plpgsql; `bl_drv_0635` made emergency contacts per person (both plpgsql now) and added
+`cc_driver_emergency_contacts` (owner reads his drivers', read only) with a card on the web and native Safety page.
+Both on staging and prod 7 Dec 2026 with the owner's yes (md5 equal, anon 36).

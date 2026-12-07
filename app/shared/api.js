@@ -1642,6 +1642,8 @@ export const runStaleBookreqSweep = (days) => rpc('cc_run_stale_bookreq_sweep', 
 export const emergencyContacts = () => rpc('cc_emergency_contacts', {});
 export const emergencyContactAdd = (name, relation, phone) => rpc('cc_emergency_contact_add', { p_name: name, p_relation: relation, p_phone: phone });
 export const emergencyContactDelete = (id) => rpc('cc_emergency_contact_delete', { p_id: id });
+// bl_drv_0635: owner only — each active driver's own emergency contacts, read-only
+export const driverEmergencyContacts = () => rpc('cc_driver_emergency_contacts', {});
 export const reportTripIncident = (o) => rpc('cc_report_trip_incident', { p_trip: o.trip, p_type: o.type, p_need: o.need, p_note: o.note ?? null, p_lat: o.lat, p_lng: o.lng, p_accuracy: o.accuracy ?? null, p_location: o.location ?? null, p_proofs: o.proofs ?? [] });
 export const myTripIncidents = (trip) => rpc('cc_my_trip_incidents', { p_trip: trip ?? null });
 export const safetyIncidents = (status) => rpc('cc_safety_incidents', { p_status: status ?? null });

@@ -20,7 +20,7 @@ import { Grad } from '@/components/cp';
 import { Sheet } from '@/components/cpx';
 import { Glyph } from '@/components/glyph';
 import { FadeIn, Skel } from '@/components/skeleton';
-import { rpc } from '@/lib/carrier';
+import { rpc, useCarrier } from '@/lib/carrier';
 import { uploadDocument, type Picked } from '@/lib/documents';
 import { errMsg, fileProblem } from '@/lib/my-loads';
 import { hydrate, peekRpc, rpcCached } from '@/lib/rcache';
@@ -31,6 +31,8 @@ import { useCp, w } from '@/theme/cp';
 const TRIPS: [string, Record<string, unknown>] = ['cc_pocket_trips', { p_limit: 30 }];
 const INC: [string, Record<string, unknown>] = ['cc_my_trip_incidents', { p_trip: null }];
 const CON: [string, Record<string, unknown>] = ['cc_emergency_contacts', {}];
+// bl_drv_0635: contacts are per person; the owner also reads (never edits) what each of his drivers added
+const DCON: [string, Record<string, unknown>] = ['cc_driver_emergency_contacts', {}];
 const ACTIVE = ['dispatched', 'in_transit', 'at_pickup', 'loaded'];
 const SITE = 'https://loadboot.com';
 const RED = '#dc2626';
@@ -67,13 +69,14 @@ export default function Safety() {
   const [round, setRound] = useState(0);
   const [pulling, setPulling] = useState(false);
   const [sheet, setSheet] = useState<any | null>(null);
+  const { drv } = useCarrier();
   // the kept answers go into state: a bare peekRpc() in the body would be memoised once by the React Compiler
-  const peek = () => ({ trips: peekRpc<any[]>(TRIPS[0], TRIPS[1]), incidents: peekRpc<any[]>(INC[0], INC[1]), contacts: peekRpc<any[]>(CON[0], CON[1]) });
+  const peek = () => ({ trips: peekRpc<any[]>(TRIPS[0], TRIPS[1]), incidents: peekRpc<any[]>(INC[0], INC[1]), contacts: peekRpc<any[]>(CON[0], CON[1]), drvContacts: drv ? [] : peekRpc<any[]>(DCON[0], DCON[1]) });
   const [d, setD] = useState(peek);
   const load = async () => {
     setD(peek()); // kept answers draw at once
     // the web swallows each read's failure and draws what it has (try/catch per read)
-    await Promise.all([TRIPS, INC, CON].map(([n, a]) => rpcCached(n, a).catch(() => null)));
+    await Promise.all((drv ? [TRIPS, INC, CON] : [TRIPS, INC, CON, DCON]).map(([n, a]) => rpcCached(n, a).catch(() => null)));
     setD(peek());
     setRound((n) => n + 1);
     setPulling(false);
@@ -83,7 +86,7 @@ export default function Safety() {
     // one read when the screen opens; pull-to-refresh reads again
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const { trips, incidents, contacts } = d;
+  const { trips, incidents, contacts, drvContacts } = d;
   const trip = (trips || []).find((t) => ACTIVE.includes(String(t.status || '').toLowerCase())) || null;
   return (
     <ScrollView
@@ -102,6 +105,7 @@ export default function Safety() {
       <SosCard trip={trip} loading={trips === undefined} onReport={() => setSheet(trip)} />
       {incidents && incidents.length ? <Reports rows={incidents} round={round} /> : null}
       <Contacts rows={contacts} round={round} onChanged={load} />
+      {drvContacts && drvContacts.length ? <DriverContacts rows={drvContacts} /> : null}
       <Centre />
       {sheet ? <IncidentSheet trip={sheet} onClose={() => setSheet(null)} onDone={load} /> : null}
     </ScrollView>
@@ -252,6 +256,23 @@ function Contacts({ rows, round, onChanged }: { rows: any[] | undefined; round: 
       {err ? <Text style={{ marginTop: 6, fontFamily: w[600], fontSize: 12.8, color: x('danger', '#f87171') }}>{err}</Text> : null}
       <ABtn title={busy ? 'Saving…' : '+ Add contact'} busy={busy} onPress={add} style={{ marginTop: 8, alignSelf: 'flex-start' }} />
       {ask ? <Confirm title="Remove contact?" body={'Remove ' + ask.name + ' from your emergency contacts?'} ok="Remove" onAnswer={remove} /> : null}
+    </ACard>
+  );
+}
+
+/** drvContactsCard (bl_drv_0635) — owner only: each active driver's own emergency contacts, Call only, no edit */
+function DriverContacts({ rows }: { rows: any[] }) {
+  const a = useAx();
+  return (
+    <ACard icon="users" title="Your drivers' emergency contacts" sub="added by each driver · read only">
+      {rows.map((d) => (
+        <View key={d.user_id}>
+          <Text style={{ marginTop: 8, fontFamily: w[700], fontSize: 12.8, color: a.sub }}>{d.driver}</Text>
+          {(d.contacts || []).map((c: any, n: number) => (
+            <ARow key={c.id || n} first={n === 0} title={c.name} sub={(c.relation ? c.relation + ' · ' : '') + c.phone} right={<ABtn title="Call" onPress={() => open('tel:' + c.phone)} />} />
+          ))}
+        </View>
+      ))}
     </ACard>
   );
 }

@@ -18,7 +18,7 @@ import {
   pocketDrivers, pocketUpsertDriver, pocketTrucks, pocketUpsertTruck, pocketTruckDrivers, pocketSetTruckDriver, coiVehicles, vinCoverage, fleetFmcsaCheck, setLegalOwner, truckLoadingProfiles, pocketTeam, pocketSetMember, carrierInviteDriver, myCapacity,
   pocketFleetAlerts, pocketStatement, pocketTripTimeline, pocketMyExceptions, pocketAssignTrip, pocketAdvanceTrip,
   carrierUploadDocument, carrierListDocuments, fmcsaVerify, carrierAgreementSignature, carrierW9,
-  emergencyContacts, emergencyContactAdd, emergencyContactDelete, reportTripIncident, myTripIncidents,
+  emergencyContacts, emergencyContactAdd, emergencyContactDelete, driverEmergencyContacts, reportTripIncident, myTripIncidents,
   pocketGetProfile, pocketSaveProfile, pocketSubmitOnboarding,
   pocketGetPreferences, pocketSavePreferences,
   pocketAvailableLoads, pocketBookLoad, requestBookLoad as _requestBookLoad, carrierBestLoads, getDispatchPrefs, setDispatchPrefs, tripArrive, tripArriveGps, tripDepart, carrierOffers, offerRespond as _offerRespond, carrierShipperTerms, carrierShipperTermsSign,
@@ -9478,6 +9478,8 @@ function tripStepper(status) {
     const active = (trips || []).filter(t => ['dispatched', 'in_transit', 'at_pickup', 'loaded'].includes(String(t.status || '').toLowerCase()));
     let incidents = []; try { incidents = (await myTripIncidents()) || []; } catch (_) {}
     let contacts = []; try { contacts = (await emergencyContacts()) || []; } catch (_) {}
+    // bl_drv_0635: contacts are per person; the owner also reads (never edits) what his drivers added
+    let drvContacts = []; if (!DRV) { try { drvContacts = (await driverEmergencyContacts()) || []; } catch (_) {} }
     const stTxt = { open: ['⏳ Sent — Dispatch verifying', '#92400e', 'rgba(217,119,6,.12)'],
       acknowledged: ['✓ Dispatch responding', '#1e40af', 'rgba(8,131,247,.1)'],
       reschedule_approved: ['✓ Rescheduled — no penalty', '#15803d', 'rgba(22,163,74,.12)'],
@@ -9526,6 +9528,15 @@ function tripStepper(status) {
         catch (e) { cErr.textContent = (e && e.message) || 'Could not save.'; }
       } }, '+ Add contact'),
     ]);
+    const drvContactsCard = drvContacts.length ? h('div', { class: 'cp-card' }, [cardHead("Your drivers' emergency contacts", 'added by each driver · read only'),
+      ...drvContacts.map(d => h('div', null, [
+        h('div', { class: 'cp-row-s', style: 'margin-top:8px;font-weight:700' }, d.driver),
+        ...(d.contacts || []).map(c => h('div', { class: 'cp-row' }, [
+          h('div', null, [h('div', { class: 'cp-row-t' }, c.name), h('div', { class: 'cp-row-s' }, (c.relation ? c.relation + ' · ' : '') + c.phone)]),
+          h('a', { class: 'cp-btn cp-btn-sm', href: 'tel:' + c.phone, style: 'text-decoration:none' }, 'Call'),
+        ])),
+      ])),
+    ]) : null;
     const LINKS = [
       ['Emergency & Rescheduling Policy', 'Verified emergency = reschedule with zero penalty — the full process', '/emergency-rescheduling-policy.html'],
       ['Detention, TONU & Layover pay', 'Your accessorial rights — enforced from the signed rate con', '/detention-pay-policy.html'],
@@ -9539,7 +9550,7 @@ function tripStepper(status) {
       ])),
 
     ]);
-    mount(content, h('div', null, [callRow, sosCard, repCard, contactsCard, centre].filter(Boolean)));
+    mount(content, h('div', null, [callRow, sosCard, repCard, contactsCard, drvContactsCard, centre].filter(Boolean)));
   }
 
   // ── NOTIFICATION CENTRE ──────────────────────────────────────────────────────
