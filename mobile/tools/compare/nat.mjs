@@ -51,7 +51,7 @@ if (mode === 'prem') {
 }
 // premr = the new carrier after submitting: profile in review, one document rejected with the reviewer's note
 if (mode === 'premr') { Object.assign(RPC, ACCT); Object.assign(RPC, { cc_pocket_overview: { carrier: 'NEW ROAD LLC', compliance_ok: false, org_id: 'o1', onboarding_stage: 'in_review', trips_active: 0 }, cc_carrier_dashboard: { kpis: {}, account: { onboarding_complete: false, onboarding_stage: 'in_review' }, setup_gaps: [{ key: 'compliance', label: 'Upload your compliance documents', tone: 'urgent', route: '/documents' }, { key: 'phone', label: 'Verify your phone number', tone: 'info', route: '/account' }], notifications: { unread: 0, recent: [] }, active_trips: [] }, cc_pocket_compliance: { ...DOCS_REQS, requirements: DOCS_REQS.requirements.map((r) => (r.doc_type === 'insurance' ? { ...r, note: 'Certificate holder must read LoadBoot LLC, 30 N Gould St, Sheridan, WY.' } : r)) }, cc_my_payment_profile: { exists: true, bank_name: 'JPMorgan Chase', account_last4: '4821', verified: false }, cc_pocket_trips: [], pay_due_items: null, cc_pocket_available_loads: [], cc_pocket_field_suggestions: { rows: [] } }); }
-if (mode === 'premb') {
+if (mode === 'premb' || mode === 'premn') {
   Object.assign(RPC, ACCT);
   Object.assign(RPC, {
     cc_pocket_overview: { ...RPC.cc_pocket_overview, compliance_ok: true, onboarding_stage: 'approved' },
@@ -62,6 +62,7 @@ if (mode === 'premb') {
     cc_breakeven: { ready: true, breakeven_miles: 1733, weekly_cost: 3900, rpm: 2.5, fee_pct: 10, miles_per_day: 347, driving_days: 5, round_trip_pref: 'prefer',
       scenarios: [{ miles: 1500, over_cost: -525, cost_per_mile: 2.6 }, { miles: 2000, over_cost: 600, cost_per_mile: 1.95 }, { miles: 2500, over_cost: 1725, cost_per_mile: 1.56 }, { miles: 3000, over_cost: 2850, cost_per_mile: 1.3 }] } });
 }
+if (mode === 'premn') { RPC.carrier_fleet_plan = { kpis: { trucks: 2, busy: 1, planned: 0, idle_after_plan: 1, planned_revenue: 0 }, plan: [] }; RPC.carrier_fleet_optimization = { window_days: 90, trucks: [], top_lanes: [] }; }
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 360, height: 780 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
 // 0.9 driver invite (modes inv / invold / invbad / invjoin): driver-join's answers and the sign-in the fast path makes
@@ -192,7 +193,7 @@ if (/^confirm/.test(mode)) {
   await page.screenshot({ path: out('unconf-created'), fullPage: true });
 } else if (mode === 'premr') {
   await page.waitForTimeout(2500); await page.setViewportSize({ width: 360, height: 2600 }); await page.waitForTimeout(1200); await page.screenshot({ path: out('premr-dash') });
-} else if (mode === 'prem' || mode === 'premb') {
+} else if (mode === 'prem' || mode === 'premb' || mode === 'premn') {
   const tall = async (n, h = 7000) => { await page.setViewportSize({ width: 360, height: h }); await page.waitForTimeout(1200); await page.screenshot({ path: out(n) }); await page.setViewportSize({ width: 360, height: 780 }); await page.waitForTimeout(400); };
   await page.waitForTimeout(2500); // the profile question sheet opens by itself 1.6 s in
   await tall(mode + '-dash');

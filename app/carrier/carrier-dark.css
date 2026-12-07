@@ -352,3 +352,12 @@ html[data-lbtheme="dark"] input[type="file"]:not([hidden])::file-selector-button
 .cp-pa-keybox { background: rgba(255,255,255,.04); border-color: rgba(255,255,255,.10); }
 .cp-btn.cp-pa-copy { background: rgba(255,255,255,.07); border-color: rgba(255,255,255,.14); color: #eaf1fb; }
 .cp-btn.cp-pa-copy.done { background: rgba(52,211,153,.14); border-color: rgba(52,211,153,.4); color: #4ADE80; }
+
+/* premium pass 7 Dec 2026 — fleet plan + fleet optimization */
+.cp-fp{--lbc-x-ink:#eaf1fb;--lbc-x-ink2:#a9b8cf;--lbc-x-line:rgba(255,255,255,.10);--lbc-x-ok:#34d399}
+.cp-fp-eyebrow,.cp-fp-how-r>span,.cp-fp-trk,.cp-fp-pill,.cp-fp-reload>span{color:#7CC0FF}
+.cp-fp-how,.cp-fp-item{background:rgba(255,255,255,.03)}
+.cp-fp-trk{background:rgba(8,131,247,.14)}
+.cp-fp-chips span,.cp-fp-bar{background:rgba(255,255,255,.08)}
+.cp-fp-chips span.ok{background:rgba(52,211,153,.16)}
+.cp-fp-reload{background:rgba(8,131,247,.12);border-color:rgba(8,131,247,.30)}

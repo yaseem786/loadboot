@@ -386,7 +386,7 @@ if (mode === 'prem') {
 }
 // premr = the new carrier after submitting: profile in review, one document rejected with the reviewer's note
 if (mode === 'premr') { Object.assign(RPC, ACCT); Object.assign(RPC, { cc_pocket_overview: { carrier: 'NEW ROAD LLC', compliance_ok: false, org_id: 'o1', onboarding_stage: 'in_review', trips_active: 0 }, cc_carrier_dashboard: { kpis: {}, account: { onboarding_complete: false, onboarding_stage: 'in_review' }, setup_gaps: [{ key: 'compliance', label: 'Upload your compliance documents', tone: 'urgent', route: '/documents' }, { key: 'phone', label: 'Verify your phone number', tone: 'info', route: '/account' }], notifications: { unread: 0, recent: [] }, active_trips: [] }, cc_pocket_compliance: { ...DOCS_REQS, requirements: DOCS_REQS.requirements.map((r) => (r.doc_type === 'insurance' ? { ...r, note: 'Certificate holder must read LoadBoot LLC, 30 N Gould St, Sheridan, WY.' } : r)) }, cc_my_payment_profile: { exists: true, bank_name: 'JPMorgan Chase', account_last4: '4821', verified: false }, cc_pocket_trips: [], pay_due_items: null, cc_pocket_available_loads: [], cc_pocket_field_suggestions: { rows: [] } }); }
-if (mode === 'premb') {
+if (mode === 'premb' || mode === 'premn') {
   Object.assign(RPC, ACCT);
   Object.assign(RPC, {
     cc_pocket_overview: { ...RPC.cc_pocket_overview, compliance_ok: true, onboarding_stage: 'approved' },
@@ -399,6 +399,7 @@ if (mode === 'premb') {
 }
 // W=1280 for a laptop-width run; OUT=before|ref picks the screenshot folder a steps file may read from process.env.OUT
 const W = +(process.env.W || 360);
+if (mode === 'premn') { RPC.carrier_fleet_plan = { kpis: { trucks: 2, busy: 1, planned: 0, idle_after_plan: 1, planned_revenue: 0 }, plan: [] }; RPC.carrier_fleet_optimization = { window_days: 90, trucks: [], top_lanes: [] }; }
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: W, height: 780 }, deviceScaleFactor: W > 600 ? 1 : 2, isMobile: W <= 600, hasTouch: W <= 600, serviceWorkers: 'block' });
 // 0.9 driver invite (modes inv / invold / invbad / invjoin): driver-join's answers and the sign-in the fast path makes

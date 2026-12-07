@@ -20,7 +20,7 @@ import { onFleetSaved, openDriverForm, openTruckForm } from '@/lib/fleet-forms';
 import { ask, DriverAccess } from '@/screens/fleet/access';
 import { EldCard } from '@/screens/fleet/eld';
 import { Empty } from '@/screens/fleet/empty';
-import { DateField } from '@/screens/post-truck';
+import { DateField, openPostingForm } from '@/screens/post-truck';
 import { useCp, w } from '@/theme/cp';
 
 type Row = Record<string, any>;
@@ -52,10 +52,94 @@ function Item({ children }: { children: ReactNode }) {
   return <View style={{ borderWidth: 1, borderColor: dark ? 'rgba(255,255,255,0.07)' : '#eef2f8', borderRadius: dark ? 14 : 16, paddingVertical: 13, paddingHorizontal: 14, marginBottom: 10, backgroundColor: dark ? 'rgba(255,255,255,0.025)' : 'transparent' }}>{children}</View>;
 }
 
-// ---------------------------------------------------------------- 🎯 Fleet plan (assign-optimizer.js)
+// ---------------------------------------------------------------- Fleet plan (assign-optimizer.js)
+// Each state says what it means and what to do next: no truck → add one; nothing fits → post the truck; a plan → open it on the board.
+
+const plural = (n: number, one: string, many?: string) => n + ' ' + (n === 1 ? one : many || one + 's');
+
+function PlanHead({ icon, eyebrow, title, pill }: { icon: string; eyebrow: string; title: string; pill?: string }) {
+  const { p, x, dark } = useCp();
+  const blue = dark ? '#7CC0FF' : '#0A6FD6';
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+      <View style={{ width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(8,131,247,0.15)' }}>
+        <Icon name={icon} size={21} color={blue} sw={2.1} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text style={{ fontFamily: w[800], fontSize: 10.5, letterSpacing: 1.1, color: blue }}>{eyebrow}</Text>
+        <Text style={{ fontFamily: w[800], fontSize: 16.5, lineHeight: 23, color: p.ink }}>{title}</Text>
+      </View>
+      {pill ? (
+        <View style={{ borderRadius: 99, paddingVertical: 4, paddingHorizontal: 10, backgroundColor: 'rgba(52,211,153,0.16)' }}>
+          <Text style={{ fontFamily: w[800], fontSize: 11.52, color: (dark ? '#34d399' : x('ok', '#15803d')) }}>{pill}</Text>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+function PlanSub({ children }: { children: ReactNode }) {
+  const { p } = useCp();
+  return <Text style={{ fontFamily: w[400], fontSize: 13.12, lineHeight: 20, color: p.ink2, marginTop: 10 }}>{children}</Text>;
+}
+
+function PlanTiles({ tiles }: { tiles: [string, string, boolean?][] }) {
+  const { p, x, dark } = useCp();
+  return (
+    <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
+      {tiles.map(([n, label, ok], i) => (
+        <View key={i} style={{ flex: 1, borderWidth: 1, borderColor: p.line, borderRadius: 12, paddingVertical: 9, paddingHorizontal: 11, backgroundColor: dark ? 'rgba(255,255,255,0.03)' : '#FFFFFF' }}>
+          <Text style={{ fontFamily: w[800], fontSize: 20, lineHeight: 24, color: ok ? (dark ? '#34d399' : x('ok', '#15803d')) : p.ink, fontVariant: ['tabular-nums'] }}>{n}</Text>
+          <Text style={{ fontFamily: w[400], fontSize: 11.52, lineHeight: 16, color: p.ink2 }}>{label}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function PlanBox({ title, children }: { title?: string; children: ReactNode }) {
+  const { p, dark } = useCp();
+  return (
+    <View style={{ marginTop: 12, borderWidth: 1, borderColor: p.line, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 12, backgroundColor: dark ? 'rgba(255,255,255,0.03)' : '#F8FAFD' }}>
+      {title ? <Text style={{ fontFamily: w[800], fontSize: 11.52, letterSpacing: 0.7, textTransform: 'uppercase', color: p.ink2, marginBottom: 4 }}>{title}</Text> : null}
+      {children}
+    </View>
+  );
+}
+
+function PlanHow({ title, rows }: { title?: string; rows: [string, string][] }) {
+  const { p, dark } = useCp();
+  return (
+    <PlanBox title={title}>
+      {rows.map(([ic, t], i) => (
+        <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: 5 }}>
+          <View style={{ width: 26, height: 26, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(8,131,247,0.12)' }}>
+            <Icon name={ic} size={14} color={dark ? '#7CC0FF' : '#0A6FD6'} sw={2} />
+          </View>
+          <Text style={{ flex: 1, fontFamily: w[400], fontSize: 13.12, lineHeight: 19, color: p.ink }}>{t}</Text>
+        </View>
+      ))}
+    </PlanBox>
+  );
+}
+
+const HOW_PICKS: [string, string][] = [
+  ['truck', 'The truck’s equipment fits the load'],
+  ['chart', 'Best $/mile after the deadhead from that truck’s last drop'],
+  ['refresh', 'A reload is lined up after the delivery'],
+];
+
+function TruckBadge() {
+  const { dark } = useCp();
+  return (
+    <View style={{ width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: dark ? 'rgba(8,131,247,0.14)' : '#EAF3FF' }}>
+      <Icon name="truck" size={15} color={dark ? '#7CC0FF' : '#0A6FD6'} sw={2} />
+    </View>
+  );
+}
 
 function FleetPlan() {
-  const { p, x } = useCp();
+  const { p, x, dark } = useCp();
   const { go } = useCarrier();
   const [st, setSt] = useState<{ d?: Row; err?: string }>(() => {
     const v = peekRpc<Row>('carrier_fleet_plan', {});
@@ -68,112 +152,109 @@ function FleetPlan() {
       on = false;
     };
   }, []);
-  const note = { fontFamily: w[400], fontSize: 13.6, lineHeight: 21, color: p.ink, opacity: 0.7 };
-  const ok = x('ok', '#4ade80');
+  const ok = (dark ? '#34d399' : x('ok', '#15803d')), blue = dark ? '#7CC0FF' : '#0A6FD6';
   const k: Row = (st.d && st.d.kpis) || {};
   const plan: Row[] = (st.d && st.d.plan) || [];
-  const kpi = (label: string, val: string, sub?: string | null, color?: string) => (
-    <View style={{ width: '50%', padding: 4 }}>
-      <View style={{ flex: 1, alignItems: 'center', backgroundColor: x('panel', 'rgba(255,255,255,0.04)'), borderWidth: 1, borderColor: 'rgba(148,163,184,0.18)', borderRadius: 11, paddingVertical: 9, paddingHorizontal: 11 }}>
-        <Text style={{ fontFamily: w[800], fontSize: 16.8, lineHeight: 26, color: color ?? x('ink', '#fff') }}>{val}</Text>
-        <Text style={{ fontFamily: w[400], fontSize: 10.88, lineHeight: 16.9, letterSpacing: 0.65, textTransform: 'uppercase', color: p.ink, opacity: 0.65, marginTop: 2 }}>{label}</Text>
-        {sub ? <Text style={{ fontFamily: w[400], fontSize: 10.88, lineHeight: 16.9, color: p.ink, opacity: 0.55 }}>{sub}</Text> : null}
-      </View>
-    </View>
-  );
+  const T = +k.trucks || 0, busy = +k.busy || 0, free = Math.max(T - busy, 0);
+  const usd = (n: unknown) => '$' + Number(n || 0).toLocaleString('en-US');
+  const item = { borderWidth: 1, borderColor: p.line, borderRadius: 14, padding: 12, backgroundColor: dark ? 'rgba(255,255,255,0.03)' : '#FFFFFF' } as const;
+
+  if (st.err) return (<CpCard><PlanHead icon="pin" eyebrow="FLEET PLAN" title="Plan not available right now" /><PlanSub>{st.err}</PlanSub></CpCard>);
+  if (!st.d) return (<CpCard><PlanHead icon="pin" eyebrow="FLEET PLAN" title="Building your plan…" /><PlanSub>Checking the live board against each of your trucks.</PlanSub></CpCard>);
+  if (!T && !plan.length)
+    return (
+      <CpCard>
+        <PlanHead icon="pin" eyebrow="FLEET PLAN" title="Add a truck to get a plan" />
+        <PlanSub>The plan matches live loads to each of your trucks, so it needs at least one truck to work with.</PlanSub>
+        <PlanHow title="How the plan picks a load" rows={HOW_PICKS} />
+        <CpBtn title="+ Add truck" onPress={() => openTruckForm(null)} style={{ alignSelf: 'stretch', marginTop: 12 }} />
+      </CpCard>
+    );
+  if (!plan.length)
+    return (
+      <CpCard>
+        <PlanHead icon="pin" eyebrow="FLEET PLAN" title={free ? 'No matching loads right now' : 'Every truck is on a load'} />
+        <PlanSub>
+          {free
+            ? plural(free, 'truck is', 'trucks are') + ' free and nothing on the board fits yet. Post where each truck will be empty and matching loads alert you.'
+            : (T === 1 ? 'Your truck is' : 'All ' + T + ' trucks are') + ' busy. The next plan shows here as soon as one comes free.'}
+        </PlanSub>
+        <PlanTiles tiles={[[String(T), 'Trucks'], [String(busy), 'On loads'], [String(free), 'Free', free > 0]]} />
+        <PlanHow title="How the plan picks a load" rows={HOW_PICKS} />
+        {free ? <CpBtn title="Post your truck" onPress={() => openPostingForm(null, 'empty')} style={{ alignSelf: 'stretch', marginTop: 12 }} /> : null}
+      </CpCard>
+    );
+  const planned = +k.planned || plan.length, idle = +k.idle_after_plan || 0;
   return (
     <CpCard>
-      <Text style={{ fontFamily: w[800], fontSize: 16.32, lineHeight: 25.3, color: p.ink }}>🎯 Fleet plan — optimized</Text>
-      <Text style={{ fontFamily: w[400], fontSize: 12.8, lineHeight: 19.84, color: p.ink, opacity: 0.75, marginTop: 2 }}>
-        One pass over the live board for the WHOLE fleet: each load goes to the one truck it fits best — equipment · $/mile · deadhead from each truck’s own last drop · lane history — plus the reload after it.
-      </Text>
-      <View style={{ marginTop: 10 }}>
-        {st.err ? (
-          <Text style={note}>{st.err}</Text>
-        ) : !st.d ? (
-          <Text style={note}>Optimizing the board across your fleet…</Text>
-        ) : (
-          <>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', margin: -4, marginBottom: 8 }}>
-              {kpi('Trucks', String(k.trucks || 0), (k.busy || 0) + ' on loads')}
-              {kpi('Planned', String(k.planned || 0), (k.idle_after_plan || 0) + ' still idle', ok)}
-              {kpi('Plan revenue', '$' + Number(k.planned_revenue || 0).toLocaleString('en-US'), null, ok)}
-              {k.deadhead_pct != null ? kpi('Deadhead', k.deadhead_pct + '%', (k.deadhead_miles || 0) + ' of ' + ((k.loaded_miles || 0) + (k.deadhead_miles || 0)) + ' mi') : null}
-            </View>
-            {!plan.length ? (
-              <Text style={note}>No plannable matches on the board right now — post your trucks and matching loads alert you.</Text>
-            ) : (
-              <>
-                {plan.map((a, i) => {
-                  const why = ['✓ ' + (a.equipment || 'equipment')];
-                  if (a.rpm != null) why.push('$' + a.rpm + '/mi');
-                  if (a.deadhead_mi != null) why.push(a.deadhead_mi + ' mi deadhead');
-                  if (a.lane_trips > 0) why.push('you ran this lane ' + a.lane_trips + '×');
-                  return (
-                    <View key={i} style={[{ borderWidth: 1, borderColor: 'rgba(148,163,184,0.22)', borderRadius: 13, paddingVertical: 11, paddingHorizontal: 13, marginBottom: 10 }, i === 0 ? { borderLeftWidth: 4, borderLeftColor: '#0883F7' } : null]}>
-                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-                        <Text style={{ flexShrink: 1, fontFamily: w[400], fontSize: 12.8, lineHeight: 24.8, color: p.ink }}>
-                          <Text style={{ fontFamily: w[700], fontSize: 16 }}>{'🚛 ' + (a.truck || 'Truck')}</Text>
-                          <Text style={{ opacity: 0.7 }}>{' · ' + (a.equipment || '—') + (a.from_city ? ' · from ' + a.from_city : '')}</Text>
-                        </Text>
-                        <View style={{ borderRadius: 99, paddingVertical: 3, paddingHorizontal: 9, backgroundColor: 'rgba(8,131,247,0.16)' }}>
-                          <Text style={{ fontFamily: w[800], fontSize: 11.52, lineHeight: 17.86, color: x('link', '#7dd3fc') }}>PLANNED</Text>
-                        </View>
-                      </View>
-                      <View style={{ paddingTop: 8 }}>
-                        <Text style={{ fontFamily: w[700], fontSize: 14.72, lineHeight: 22.8, color: p.ink }}>{'⭐ ' + a.lane}</Text>
-                        <Text style={{ fontFamily: w[400], fontSize: 12.48, lineHeight: 19.34, color: p.ink, opacity: 0.72, marginTop: 2 }}>{why.join(' · ') + (a.pickup_date ? ' · PU ' + a.pickup_date : '')}</Text>
-                      </View>
-                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginTop: 10 }}>
-                        <View style={{ alignItems: 'flex-end' }}>
-                          <Text style={{ fontFamily: w[800], fontSize: 16, lineHeight: 24.8, color: ok }}>{'$' + Number(a.rate || 0).toLocaleString('en-US')}</Text>
-                          {a.miles ? <Text style={{ fontFamily: w[400], fontSize: 12, lineHeight: 18.6, color: p.ink, opacity: 0.65 }}>{a.miles + ' mi'}</Text> : null}
-                        </View>
-                        <Pressable accessibilityRole="button" onPress={() => go('loads')} style={{ borderRadius: 9, paddingVertical: 7, paddingHorizontal: 12, backgroundColor: '#0883F7' }}>
-                          <Text style={{ fontFamily: w[800], fontSize: 12.48, color: '#FFFFFF' }}>Open on board →</Text>
-                        </Pressable>
-                      </View>
-                      {a.reload && a.reload.lane ? (
-                        <View style={{ marginTop: 8, paddingVertical: 8, paddingHorizontal: 11, borderRadius: 10, backgroundColor: 'rgba(168,85,247,0.10)', borderWidth: 1, borderColor: 'rgba(168,85,247,0.28)' }}>
-                          <Text style={{ fontFamily: w[400], fontSize: 12.8, lineHeight: 19.84, color: p.ink }}>
-                            🔁 <Text style={{ fontFamily: w[700] }}>Then reload:</Text>
-                            {' ' + a.reload.lane + ' — '}
-                            <Text style={{ fontFamily: w[800], color: ok }}>{'$' + Number(a.reload.rate || 0).toLocaleString('en-US')}</Text>
-                            {(a.reload.rpm != null ? ' · $' + a.reload.rpm + '/mi' : '') + (a.reload.deadhead_mi != null ? ' · ' + a.reload.deadhead_mi + ' mi from your delivery' : '')}
-                            <Text style={{ opacity: 0.6 }}> — a 2-leg plan before you roll.</Text>
-                          </Text>
-                        </View>
-                      ) : null}
+      <PlanHead icon="pin" eyebrow="FLEET PLAN" title={plural(planned, 'load') + ' planned · ' + usd(k.planned_revenue)} pill={T ? planned + ' of ' + T : undefined} />
+      <PlanSub>The best fit on the live board for each free truck, with the reload after it. Booking happens on the board.</PlanSub>
+      <PlanTiles tiles={[[String(planned), 'Planned', true], [String(idle), 'Still idle'], k.deadhead_pct != null ? [k.deadhead_pct + '%', 'Deadhead'] : [String(busy), 'On loads']]} />
+      <View style={{ gap: 10, marginTop: 12 }}>
+        {plan.map((a, i) => {
+          const chips: [string, boolean][] = [];
+          if (a.rpm != null) chips.push(['$' + a.rpm + '/mi', true]);
+          if (a.deadhead_mi != null) chips.push([a.deadhead_mi + ' mi deadhead', false]);
+          if (a.lane_trips > 0) chips.push(['Ran this lane ' + a.lane_trips + '×', false]);
+          if (a.pickup_date) {
+            const dt = new Date(String(a.pickup_date).slice(0, 10) + 'T12:00:00');
+            chips.push(['Pickup ' + (isNaN(dt.getTime()) ? a.pickup_date : dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })), false]);
+          }
+          return (
+            <View key={i} style={item}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <TruckBadge />
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontFamily: w[800], fontSize: 14.72, lineHeight: 19, color: p.ink }}>{a.truck || 'Truck'}</Text>
+                  <Text style={{ fontFamily: w[400], fontSize: 12, lineHeight: 17, color: p.ink2 }}>{[a.equipment, a.from_city ? 'from ' + a.from_city : ''].filter(Boolean).join(' · ') || '—'}</Text>
+                </View>
+                <View style={{ borderRadius: 99, paddingVertical: 3, paddingHorizontal: 9, backgroundColor: 'rgba(8,131,247,0.13)' }}>
+                  <Text style={{ fontFamily: w[800], fontSize: 10.56, letterSpacing: 0.5, color: blue }}>PLANNED</Text>
+                </View>
+              </View>
+              <Text style={{ fontFamily: w[800], fontSize: 15.2, lineHeight: 21, color: p.ink, marginTop: 10 }}>{a.lane}</Text>
+              {chips.length ? (
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 7 }}>
+                  {chips.map(([t, good], j) => (
+                    <View key={j} style={{ borderRadius: 99, paddingVertical: 3, paddingHorizontal: 9, backgroundColor: good ? 'rgba(52,211,153,0.16)' : dark ? 'rgba(255,255,255,0.08)' : '#F1F5F9' }}>
+                      <Text style={{ fontFamily: w[700], fontSize: 11.52, lineHeight: 16.7, color: good ? ok : p.ink2 }}>{t}</Text>
                     </View>
-                  );
-                })}
-                <Text style={{ fontFamily: w[400], fontSize: 11.84, lineHeight: 18.35, color: p.ink, opacity: 0.55, marginTop: 2 }}>Read-only plan — booking happens on the board, first acceptance wins. Re-opens fresh on every visit as the board moves.</Text>
-              </>
-            )}
-          </>
-        )}
+                  ))}
+                </View>
+              ) : null}
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: p.line }}>
+                <View>
+                  <Text style={{ fontFamily: w[800], fontSize: 17.9, lineHeight: 22.4, color: ok, fontVariant: ['tabular-nums'] }}>{usd(a.rate)}</Text>
+                  {a.miles ? <Text style={{ fontFamily: w[400], fontSize: 12, lineHeight: 17, color: p.ink2 }}>{Number(a.miles).toLocaleString('en-US') + ' mi'}</Text> : null}
+                </View>
+                <Pressable accessibilityRole="button" onPress={() => go('loads')} style={({ pressed }) => ({ borderRadius: 10, minHeight: 38, justifyContent: 'center', paddingHorizontal: 14, backgroundColor: pressed ? '#0A6FD6' : '#0883F7' })}>
+                  <Text style={{ fontFamily: w[800], fontSize: 12.8, color: '#FFFFFF' }}>Open on board →</Text>
+                </Pressable>
+              </View>
+              {a.reload && a.reload.lane ? (
+                <View style={{ flexDirection: 'row', gap: 9, marginTop: 10, borderRadius: 11, paddingVertical: 9, paddingHorizontal: 11, backgroundColor: dark ? 'rgba(8,131,247,0.12)' : 'rgba(8,131,247,0.07)', borderWidth: 1, borderColor: dark ? 'rgba(8,131,247,0.30)' : 'rgba(8,131,247,0.20)' }}>
+                  <View style={{ paddingTop: 3 }}><Icon name="refresh" size={14} color={blue} sw={2.2} /></View>
+                  <Text style={{ flex: 1, fontFamily: w[400], fontSize: 12.8, lineHeight: 19.2, color: p.ink }}>
+                    <Text style={{ fontFamily: w[700] }}>Then reload</Text>
+                    {' ' + a.reload.lane + ' · '}
+                    <Text style={{ fontFamily: w[800], color: ok }}>{usd(a.reload.rate)}</Text>
+                    {(a.reload.rpm != null ? ' · $' + a.reload.rpm + '/mi' : '') + (a.reload.deadhead_mi != null ? ' · ' + a.reload.deadhead_mi + ' mi from your delivery' : '')}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
+          );
+        })}
       </View>
+      <Text style={{ fontFamily: w[400], fontSize: 12.16, lineHeight: 18.2, color: p.ink2, marginTop: 10 }}>Read-only plan. First acceptance on the board wins, and the plan is rebuilt on every visit as the board moves.</Text>
     </CpCard>
   );
 }
 
-// ---------------------------------------------------------------- 📈 Fleet optimization (:7211)
-
-function IconHead({ icon, title, sub }: { icon: string; title: string; sub?: string }) {
-  const { p } = useCp();
-  return (
-    <View style={{ marginBottom: 12 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-        <Icon name={icon} size={15} color={p.ink} />
-        <Text style={{ fontFamily: w[700], fontSize: 16, lineHeight: 18.9, letterSpacing: -0.16, color: p.ink }}>{title}</Text>
-      </View>
-      {sub ? <Text style={{ fontFamily: w[400], fontSize: 12.8, lineHeight: 19.84, color: p.ink2, marginTop: 5 }}>{sub}</Text> : null}
-    </View>
-  );
-}
+// ---------------------------------------------------------------- Fleet optimization (:7211)
 
 function Optimization() {
-  const { p, x } = useCp();
+  const { p, x, dark } = useCp();
   const [st, setSt] = useState<{ d?: Row; gone?: boolean }>(() => {
     const v = peekRpc<Row>('carrier_fleet_optimization', { p_days: 90 });
     return v === undefined ? {} : { d: v || {} };
@@ -188,39 +269,63 @@ function Optimization() {
   if (st.gone) return null; // the web leaves an empty card; nothing to show either way
   const tr: Row[] = (st.d && st.d.trucks) || [];
   const ln: Row[] = (st.d && st.d.top_lanes) || [];
-  if (!st.d || !tr.length)
+  const days = (st.d && st.d.window_days) || 90;
+  const eyebrow = 'FLEET OPTIMIZATION · LAST ' + days + ' DAYS';
+  const ok = (dark ? '#34d399' : x('ok', '#15803d'));
+  if (!st.d) return (<CpCard><PlanHead icon="chart" eyebrow={eyebrow} title="Loading…" /></CpCard>);
+  if (!tr.length)
     return (
       <CpCard>
-        <IconHead icon="chart" title="Fleet optimization" sub="last 90 days" />
-        {!st.d ? <Muted>Loading…</Muted> : <Empty icon="chart" title="No delivered trips yet" sub="After your first deliveries this shows each truck’s utilization, $/mile and your best-paying lanes." />}
+        <PlanHead icon="chart" eyebrow={eyebrow} title="No delivered trips yet" />
+        <PlanSub>After your first deliveries this card shows, from your real trips:</PlanSub>
+        <PlanHow rows={[['truck', 'Which truck earns the most, and its $/mile'], ['clock', 'How many days each truck worked and how many it sat'], ['pin', 'The lanes that pay you best']]} />
       </CpCard>
     );
+  const total = tr.reduce((s, t) => s + (+t.revenue || 0), 0);
+  const trips = tr.reduce((s, t) => s + (+t.trips || 0), 0);
   return (
     <CpCard>
-      <IconHead icon="chart" title="Fleet optimization" sub={'last ' + (st.d.window_days || 90) + ' days — real delivered trips'} />
-      <RowS style={{ marginTop: 0, marginBottom: 6 }}>Which trucks earn and which sit — and the lanes that pay you best. Assign trucks on every trip to sharpen this.</RowS>
-      {tr.map((t, i) => (
-        <CpRow key={i}>
-          <View style={{ flex: 1, minWidth: 180 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-              <Icon name="truck" size={15} color={p.ink} />
-              <RowT>{t.truck}</RowT>
+      <PlanHead icon="chart" eyebrow={eyebrow} title={money(total) + ' from ' + plural(trips, 'delivered trip')} />
+      <PlanSub>Which trucks earn and which sit, and the lanes that pay you best. Set the truck on every trip to sharpen this.</PlanSub>
+      <View style={{ gap: 10, marginTop: 12 }}>
+        {tr.map((t, i) => {
+          const pct = Math.max(0, Math.min(100, Math.round(((+t.active_days || 0) / days) * 100)));
+          return (
+            <View key={i} style={{ borderWidth: 1, borderColor: p.line, borderRadius: 14, padding: 12, backgroundColor: dark ? 'rgba(255,255,255,0.03)' : '#FFFFFF' }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <TruckBadge />
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontFamily: w[800], fontSize: 14.72, lineHeight: 19, color: p.ink }}>{t.truck}</Text>
+                  <Text style={{ fontFamily: w[400], fontSize: 12, lineHeight: 17, color: p.ink2 }}>{plural(+t.trips || 0, 'trip') + ' · ' + Number(t.miles || 0).toLocaleString('en-US') + ' mi'}</Text>
+                </View>
+                <View style={{ alignItems: 'flex-end' }}>
+                  <Text style={{ fontFamily: w[800], fontSize: 17.9, lineHeight: 22.4, color: ok, fontVariant: ['tabular-nums'] }}>{money(t.revenue || 0)}</Text>
+                  {t.rpm != null ? <Text style={{ fontFamily: w[400], fontSize: 12, lineHeight: 17, color: p.ink2 }}>{'$' + t.rpm + '/mi'}</Text> : null}
+                </View>
+              </View>
+              <View style={{ height: 8, borderRadius: 99, backgroundColor: dark ? 'rgba(255,255,255,0.08)' : '#E8EEF6', overflow: 'hidden', marginTop: 11 }}>
+                <View style={{ width: `${pct}%`, height: 8, borderRadius: 99, backgroundColor: '#0883F7' }} />
+              </View>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8, marginTop: 5 }}>
+                <Text style={{ fontFamily: w[400], fontSize: 11.84, lineHeight: 16.6, color: p.ink2 }}>{'Worked ' + (+t.active_days || 0) + ' of ' + days + ' days'}</Text>
+                <Text style={{ fontFamily: w[400], fontSize: 11.84, lineHeight: 16.6, color: p.ink2 }}>{pct + '% in use'}</Text>
+              </View>
             </View>
-            <RowS>{(t.trips || 0) + ' trips · ' + Number(t.miles || 0).toLocaleString('en-US') + ' mi · ' + (t.active_days || 0) + ' active days'}</RowS>
-          </View>
-          <View style={{ alignItems: 'flex-end' }}>
-            <RowT style={{ color: x('ok', '#4ade80') }}>{money(t.revenue || 0)}</RowT>
-            {t.rpm != null ? <RowS>{'$' + t.rpm + '/mi'}</RowS> : null}
-          </View>
-        </CpRow>
-      ))}
+          );
+        })}
+      </View>
       {ln.length ? (
-        <View style={{ marginTop: 10 }}>
-          <RowT style={{ marginBottom: 4 }}>🗺 Your best lanes</RowT>
+        <PlanBox title="Your best lanes">
           {ln.map((l, i) => (
-            <RowS key={i} style={{ marginTop: 0, paddingVertical: 3 }}>{l.lane + ' — ' + (l.trips || 0) + ' trips · ' + money(l.revenue || 0) + (l.rpm != null ? ' · $' + l.rpm + '/mi' : '')}</RowS>
+            <View key={i} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingVertical: 7, borderTopWidth: i ? 1 : 0, borderTopColor: p.line }}>
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontFamily: w[700], fontSize: 13.6, lineHeight: 19, color: p.ink }}>{l.lane}</Text>
+                <Text style={{ fontFamily: w[400], fontSize: 12, lineHeight: 17, color: p.ink2 }}>{plural(+l.trips || 0, 'trip') + (l.rpm != null ? ' · $' + l.rpm + '/mi' : '')}</Text>
+              </View>
+              <Text style={{ fontFamily: w[800], fontSize: 14.4, color: ok, fontVariant: ['tabular-nums'] }}>{money(l.revenue || 0)}</Text>
+            </View>
           ))}
-        </View>
+        </PlanBox>
       ) : null}
     </CpCard>
   );

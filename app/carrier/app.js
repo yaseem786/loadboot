@@ -7385,17 +7385,7 @@ function tripStepper(status) {
       const host9 = h('div', { class: 'cp-card' }, [cardHead([icon('chart',15),' Fleet optimization'], 'last 90 days'), h('div', { class: 'cp-muted' }, 'Loading…')]);
       (async () => {
         let d9; try { d9 = await carrierFleetOptimization(90); } catch (_) { mount(host9, h('span')); return; }
-        const tr9 = (d9 && d9.trucks) || []; const ln9 = (d9 && d9.top_lanes) || [];
-        if (!tr9.length) { mount(host9, [cardHead([icon('chart',15),' Fleet optimization'], 'last 90 days'), flEmpty('chart', 'No delivered trips yet', 'After your first deliveries this shows each truck\u2019s utilization, $/mile and your best-paying lanes.')]); return; }
-        mount(host9, [cardHead([icon('chart',15),' Fleet optimization'], 'last ' + (d9.window_days || 90) + ' days — real delivered trips'),
-          h('div', { class: 'cp-row-s', style: 'margin-bottom:6px' }, 'Which trucks earn and which sit — and the lanes that pay you best. Assign trucks on every trip to sharpen this.'),
-          ...tr9.map((t9) => h('div', { class: 'cp-row', style: 'flex-wrap:wrap' }, [
-            h('div', { style: 'flex:1;min-width:180px' }, [h('div', { class: 'cp-row-t' }, [icon('truck',15), ' ' + t9.truck]), h('div', { class: 'cp-row-s' }, (t9.trips || 0) + ' trips · ' + Number(t9.miles || 0).toLocaleString() + ' mi · ' + (t9.active_days || 0) + ' active days')]),
-            h('div', { style: 'text-align:right' }, [h('div', { class: 'cp-row-t', style: 'color:var(--lbc-x-ok,#4ade80)' }, money(t9.revenue || 0)), t9.rpm != null ? h('div', { class: 'cp-row-s' }, '$' + t9.rpm + '/mi') : null]),
-          ])),
-          ln9.length ? h('div', { style: 'margin-top:10px' }, [h('div', { class: 'cp-row-t', style: 'margin-bottom:4px' }, '🗺 Your best lanes'),
-            ...ln9.map((l9) => h('div', { class: 'cp-row-s', style: 'padding:3px 0' }, l9.lane + ' — ' + (l9.trips || 0) + ' trips · ' + money(l9.revenue || 0) + (l9.rpm != null ? ' · $' + l9.rpm + '/mi' : '')))]) : null,
-        ].filter(Boolean));
+        try { const m9 = await import('./assign-optimizer.js'); m9.renderFleetOptimization(host9, d9 || {}); } catch (_) { mount(host9, h('span')); }
       })();
       return host9;
     })();
@@ -7403,8 +7393,8 @@ function tripStepper(status) {
     // connect steps, LIVE token test (edge fn eld-test) before save, poller errors surfaced (bl_eld_0297).
     const eldCard9 = h('div', { class: 'cp-card' }, [cardHead([icon('gps',15),' ELD & telematics'], 'device GPS feeds your trips'), h('div', { class: 'cp-muted' }, 'Loading…')]);
     (async () => { try { const m9 = await import('./eld-connect.js'); await m9.mountEldCard(eldCard9, { toast: lbToast }); } catch (_) { mount(eldCard9, h('span')); } })();
-    const assignCard9 = h('div', { class: 'cp-card' }, [cardHead('\ud83c\udfaf Fleet plan \u2014 optimized'), h('div', { class: 'cp-muted' }, 'Loading\u2026')]);
-    (async () => { try { const m9 = await import('./assign-optimizer.js'); await m9.renderAssignOptimizer(assignCard9, { goBoard: () => go('loads') }); } catch (_) { assignCard9.style.display = 'none'; } })();
+    const assignCard9 = h('div', { class: 'cp-card' }, [cardHead('Fleet plan'), h('div', { class: 'cp-muted' }, 'Loading\u2026')]);
+    (async () => { try { const m9 = await import('./assign-optimizer.js'); await m9.renderAssignOptimizer(assignCard9, { goBoard: () => go('loads'), addTruck: () => truckForm(null), postTruck: () => openPostingForm(null, 'empty') }); } catch (_) { assignCard9.style.display = 'none'; } })();
     mount(content, h('div', null, [
       alertHost,
       assignCard9,

@@ -1190,3 +1190,40 @@ div.cpx-req-actions.cpx-req-actions .cpx-req-bw > .cp-btn:first-child { padding:
 .cp-in.cp-pa-code { height: 52px; text-align: center; font-weight: 800; font-size: 22px; letter-spacing: 8px; }
 .cp-in.cp-pa-code::placeholder { font-weight: 800; letter-spacing: 8px; }
 .cp-btn.cp-pa-on { width: 100%; margin: 0; padding: 14px; border-radius: 13px; font-size: 15px; }
+
+/* premium pass 7 Dec 2026 — fleet plan + fleet optimization (assign-optimizer.js; native twin: FleetPlan / Optimization in mobile/src/screens/fleet.tsx) */
+.cp-fp-eyebrow{color:#0A6FD6}
+.cp-fp-how{margin-top:12px;border:1px solid var(--lbc-x-line,#e2e8f2);border-radius:12px;padding:10px 12px;background:#F8FAFD}
+.cp-fp-how-t{font-weight:800;font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;color:var(--lbc-x-ink2,#5b6b82);margin-bottom:4px}
+.cp-fp-how-r{display:flex;align-items:center;gap:9px;padding:5px 0;font-size:.82rem;line-height:1.45;color:var(--lbc-x-ink,#0b1220)}
+.cp-fp-how-r>span{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;flex:none;background:rgba(8,131,247,.12);color:#0A6FD6}
+.cp-btn.cp-fp-cta{display:block;width:100%;margin-top:12px;min-height:46px}
+.cp-fp-list{display:flex;flex-direction:column;gap:10px;margin-top:12px}
+.cp-fp-item{border:1px solid var(--lbc-x-line,#e2e8f2);border-radius:14px;padding:12px;background:#fff}
+.cp-fp-top{display:flex;align-items:center;gap:10px}
+.cp-fp-trk{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;flex:none;background:#EAF3FF;color:#0A6FD6}
+.cp-fp-who{flex:1;min-width:0}
+.cp-fp-who b{display:block;font-weight:800;font-size:.92rem;line-height:1.3;color:var(--lbc-x-ink,#0b1220)}
+.cp-fp-who span,.cp-fp-rev span,.cp-fp-pay span{display:block;font-size:.75rem;line-height:1.4;color:var(--lbc-x-ink2,#5b6b82)}
+.cp-fp-pill{flex:none;border-radius:99px;padding:3px 9px;font-weight:800;font-size:.66rem;letter-spacing:.05em;background:rgba(8,131,247,.13);color:#0A6FD6}
+.cp-fp-lane{margin-top:10px;font-weight:800;font-size:.95rem;line-height:1.4;color:var(--lbc-x-ink,#0b1220)}
+.cp-fp-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}
+.cp-fp-chips span{border-radius:99px;padding:3px 9px;font-weight:700;font-size:.72rem;line-height:1.45;background:#F1F5F9;color:var(--lbc-x-ink2,#5b6b82)}
+.cp-fp-chips span.ok{background:rgba(52,211,153,.16);color:var(--lbc-x-ok,#15803d)}
+.cp-fp-pay{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;padding-top:10px;border-top:1px solid var(--lbc-x-line,#e2e8f2)}
+.cp-fp-pay b,.cp-fp-rev b{font-weight:800;font-size:1.12rem;line-height:1.25;font-variant-numeric:tabular-nums;color:var(--lbc-x-ok,#15803d)}
+.cp-fp-rev{text-align:right;flex:none}
+.cp-fp-open{border:0;border-radius:10px;min-height:38px;padding:8px 14px;background:#0883F7;color:#fff;font:inherit;font-weight:800;font-size:.8rem;cursor:pointer;white-space:nowrap}
+.cp-fp-open:hover{background:#0A6FD6}
+.cp-fp-reload{display:flex;gap:9px;margin-top:10px;border-radius:11px;padding:9px 11px;background:rgba(8,131,247,.07);border:1px solid rgba(8,131,247,.20);font-size:.8rem;line-height:1.5;color:var(--lbc-x-ink,#0b1220)}
+.cp-fp-reload>span{color:#0A6FD6;flex:none;padding-top:2px}
+.cp-fp b.ok{color:var(--lbc-x-ok,#15803d)}
+.cp-fp-fine{margin-top:10px}
+.cp-fp-bar{height:8px;border-radius:99px;background:#E8EEF6;overflow:hidden;margin-top:11px}
+.cp-fp-bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#0883F7,#60a5fa)}
+.cp-fp-barl{display:flex;justify-content:space-between;gap:8px;margin-top:5px;font-size:.74rem;line-height:1.4;color:var(--lbc-x-ink2,#5b6b82)}
+.cp-fp-lane-r{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 0}
+.cp-fp-lane-r+.cp-fp-lane-r{border-top:1px solid var(--lbc-x-line,#e2e8f2)}
+.cp-fp-lane-r div b{display:block;font-weight:700;font-size:.85rem;line-height:1.4;color:var(--lbc-x-ink,#0b1220)}
+.cp-fp-lane-r div span{display:block;font-size:.75rem;color:var(--lbc-x-ink2,#5b6b82)}
+.cp-fp-lane-r>b{font-weight:800;font-size:.9rem;font-variant-numeric:tabular-nums}

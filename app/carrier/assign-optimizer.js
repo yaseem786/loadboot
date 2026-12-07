@@ -1,85 +1,109 @@
-// lb-cdn-bump 2026-08-15: force fresh Netlify blob upload (corrupt-deploy recovery) — no code changes.
-// 🎯 FLEET PLAN (V2 — enterprise) + V1 per-truck suggestions.
-// carrier_fleet_plan(): globally optimized, conflict-free assignment across the
-// whole fleet (one load → one truck), per-truck deadhead anchors, reload
-// chaining (2-leg lookahead) and fleet KPIs. Read-only; booking stays on the
-// Load Board. Additive module — safe to remove.
+// Fleet plan + Fleet optimization cards on the Fleet page (premium pass, 7 Dec 2026 — same as the native
+// FleetPlan / Optimization in mobile/src/screens/fleet.tsx).
+// carrier_fleet_plan(): globally optimized, conflict-free assignment across the whole fleet (one load → one truck),
+// per-truck deadhead anchors, reload chaining (2-leg lookahead) and fleet KPIs. Read-only; booking stays on the
+// Load Board. Each state says what it means and what to do next: no truck → add one; nothing fits → post the truck;
+// a plan → open it on the board.
 import { carrierFleetPlan } from '../shared/api.js';
 
-function el(tag, style, txt) { const e = document.createElement(tag); if (style) e.style.cssText = style; if (txt != null) e.textContent = txt; return e; }
-function money(n) { return '$' + Number(n || 0).toLocaleString(); }
+const IC = {
+  pin: 'M12 21s6.5-6 6.5-10.5a6.5 6.5 0 10-13 0C5.5 15 12 21 12 21zM12 12.6a2.4 2.4 0 100-4.8 2.4 2.4 0 000 4.8z',
+  truck: 'M3 7h13v10H3zM16 10h3l2 3v4h-5M6 20a2 2 0 100-4 2 2 0 000 4zM18 20a2 2 0 100-4 2 2 0 000 4z',
+  chart: 'M3 3v18h18M7 15l3-4 3 2 4-6',
+  refresh: 'M23 4v6h-6M1 20v-6h6M3.5 9a9 9 0 0114.9-3.4L23 10M1 14l4.6 4.4A9 9 0 0020.5 15',
+  zap: 'M13 2L3 14h9l-1 8 10-12h-9l1-8z',
+  clock: 'M12 22a10 10 0 100-20 10 10 0 000 20zM12 6v6l4 2',
+};
+const svg = (n, s, sw) => '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + (sw || 2) + '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + IC[n] + '"/></svg>';
+const esc = (v) => String(v == null ? '' : v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const money = (n) => '$' + Number(n || 0).toLocaleString('en-US');
+const pl = (n, one, many) => n + ' ' + (n === 1 ? one : (many || one + 's'));
+
+const head = (ic, eyebrow, title, pill) => '<div class="cp-fl-head"><span class="cp-fl-head-ic blue">' + svg(ic, 21, 2.1) + '</span><div><div class="cp-fl-eyebrow cp-fp-eyebrow">' + eyebrow + '</div><div class="cp-fl-title">' + esc(title) + '</div></div>' + (pill ? '<span class="cp-fl-count on">' + esc(pill) + '</span>' : '') + '</div>';
+const tile = (n, label, cls) => '<div class="cp-fl-tile' + (cls ? ' ' + cls : '') + '"><b>' + esc(n) + '</b><span>' + esc(label) + '</span></div>';
+const HOW = '<div class="cp-fp-how"><div class="cp-fp-how-t">How the plan picks a load</div>'
+  + [['truck', 'The truck’s equipment fits the load'], ['chart', 'Best $/mile after the deadhead from that truck’s last drop'], ['refresh', 'A reload is lined up after the delivery']]
+    .map((r) => '<div class="cp-fp-how-r"><span>' + svg(r[0], 14, 2) + '</span>' + r[1] + '</div>').join('') + '</div>';
 
 export async function renderAssignOptimizer(host, opts) {
   opts = opts || {};
-  const head = el('div');
-  head.innerHTML = '<div style="font-weight:800;font-size:1.02rem">🎯 Fleet plan — optimized</div>'
-    + '<div style="opacity:.75;font-size:.8rem;margin-top:2px">One pass over the live board for the WHOLE fleet: each load goes to the one truck it fits best — equipment · $/mile · deadhead from each truck&rsquo;s own last drop · lane history — plus the reload after it.</div>';
-  host.textContent = ''; host.appendChild(head);
-  const body = el('div', 'margin-top:10px'); host.appendChild(body);
-  body.appendChild(el('div', 'opacity:.7;font-size:.85rem', 'Optimizing the board across your fleet…'));
+  host.classList.add('cp-fp');
+  host.innerHTML = head('pin', 'FLEET PLAN', 'Building your plan…') + '<p class="cp-fl-sub">Checking the live board against each of your trucks.</p>';
 
   let d; try { d = await carrierFleetPlan(); }
-  catch (e) { body.textContent = ''; body.appendChild(el('div', 'opacity:.7;font-size:.85rem', (e && e.message) || 'Could not build the plan.')); return; }
+  catch (e) { host.innerHTML = head('pin', 'FLEET PLAN', 'Plan not available right now') + '<p class="cp-fl-sub">' + esc((e && e.message) || 'Could not build the plan.') + '</p>'; return; }
   const k = (d && d.kpis) || {};
   const plan = (d && d.plan) || [];
-  body.textContent = '';
+  const T = +k.trucks || 0, busy = +k.busy || 0, free = Math.max(T - busy, 0);
+  const btn = (label, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'cp-btn cp-fp-cta'; b.textContent = label; b.onclick = fn; host.appendChild(b); };
 
-  // KPI strip
-  const strip = el('div', 'display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-bottom:12px');
-  const kpi = function (label, val, sub, color) {
-    const c = el('div', 'background:var(--lbc-x-panel,rgba(255,255,255,.04));border:1px solid rgba(148,163,184,.18);border-radius:11px;padding:9px 11px;text-align:center');
-    c.innerHTML = '<div style="font-weight:900;font-size:1.05rem;color:' + (color || 'var(--lbc-x-ink,#fff)') + '">' + val + '</div>'
-      + '<div style="opacity:.65;font-size:.68rem;letter-spacing:.06em;text-transform:uppercase;margin-top:2px">' + label + '</div>'
-      + (sub ? '<div style="opacity:.55;font-size:.68rem">' + sub + '</div>' : '');
-    return c;
-  };
-  strip.appendChild(kpi('Trucks', (k.trucks || 0) + '', (k.busy || 0) + ' on loads'));
-  strip.appendChild(kpi('Planned', (k.planned || 0) + '', (k.idle_after_plan || 0) + ' still idle', 'var(--lbc-x-ok,#4ade80)'));
-  strip.appendChild(kpi('Plan revenue', money(k.planned_revenue), null, 'var(--lbc-x-ok,#4ade80)'));
-  if (k.deadhead_pct != null) strip.appendChild(kpi('Deadhead', k.deadhead_pct + '%', (k.deadhead_miles || 0) + ' of ' + ((k.loaded_miles || 0) + (k.deadhead_miles || 0)) + ' mi'));
-  body.appendChild(strip);
-
-  if (!plan.length) {
-    body.appendChild(el('div', 'opacity:.7;font-size:.85rem', 'No plannable matches on the board right now — post your trucks and matching loads alert you.'));
+  // 1) no truck yet — the plan has nothing to work with
+  if (!T && !plan.length) {
+    host.innerHTML = head('pin', 'FLEET PLAN', 'Add a truck to get a plan')
+      + '<p class="cp-fl-sub">The plan matches live loads to each of your trucks, so it needs at least one truck to work with.</p>' + HOW;
+    if (opts.addTruck) btn('+ Add truck', opts.addTruck);
     return;
   }
-
-  plan.forEach(function (a, i) {
-    const card = el('div', 'border:1px solid rgba(148,163,184,.22);border-radius:13px;padding:11px 13px;margin-bottom:10px' + (i === 0 ? ';border-left:4px solid #0883F7' : ''));
-    const top = el('div', 'display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap');
-    const nm = el('div');
-    nm.innerHTML = '<b>🚛 ' + (a.truck || 'Truck') + '</b> <span style="opacity:.7;font-size:.8rem">· ' + (a.equipment || '—') + (a.from_city ? ' · from ' + a.from_city : '') + '</span>';
-    top.appendChild(nm);
-    top.appendChild(el('span', 'font-size:.72rem;font-weight:800;padding:3px 9px;border-radius:99px;background:rgba(8,131,247,.16);color:var(--lbc-x-link,#7dd3fc)', 'PLANNED'));
-    card.appendChild(top);
-
-    const row = el('div', 'display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;padding-top:8px');
-    const left = el('div', 'flex:1;min-width:200px');
-    const why = ['✓ ' + (a.equipment || 'equipment')];
-    if (a.rpm != null) why.push('$' + a.rpm + '/mi');
-    if (a.deadhead_mi != null) why.push(a.deadhead_mi + ' mi deadhead');
-    if (a.lane_trips > 0) why.push('you ran this lane ' + a.lane_trips + '×');
-    left.innerHTML = '<div style="font-weight:700;font-size:.92rem">⭐ ' + a.lane + '</div>'
-      + '<div style="opacity:.72;font-size:.78rem;margin-top:2px">' + why.join(' · ') + (a.pickup_date ? ' · PU ' + a.pickup_date : '') + '</div>';
-    row.appendChild(left);
-    const right = el('div', 'text-align:right');
-    right.innerHTML = '<div style="font-weight:800;color:var(--lbc-x-ok,#4ade80)">' + money(a.rate) + '</div>'
-      + (a.miles ? '<div style="opacity:.65;font-size:.75rem">' + a.miles + ' mi</div>' : '');
-    row.appendChild(right);
-    const go = el('button', 'border:0;border-radius:9px;padding:7px 12px;font-weight:800;font-size:.78rem;cursor:pointer;background:#0883F7;color:#fff', 'Open on board →');
-    go.onclick = function () { if (opts.goBoard) opts.goBoard(a.load_id); else location.hash = '#loads'; };
-    row.appendChild(go);
-    card.appendChild(row);
-
-    if (a.reload && a.reload.lane) {
-      const rl = el('div', 'margin-top:8px;padding:8px 11px;border-radius:10px;background:rgba(168,85,247,.10);border:1px solid rgba(168,85,247,.28);font-size:.8rem');
-      rl.innerHTML = '🔁 <b>Then reload:</b> ' + a.reload.lane + ' — <span style="color:var(--lbc-x-ok,#4ade80);font-weight:800">' + money(a.reload.rate) + '</span>'
-        + (a.reload.rpm != null ? ' · $' + a.reload.rpm + '/mi' : '')
-        + (a.reload.deadhead_mi != null ? ' · ' + a.reload.deadhead_mi + ' mi from your delivery' : '')
-        + ' <span style="opacity:.6">— a 2-leg plan before you roll.</span>';
-      card.appendChild(rl);
-    }
-    body.appendChild(card);
+  // 2) trucks, but nothing on the board fits right now
+  if (!plan.length) {
+    host.innerHTML = head('pin', 'FLEET PLAN', free ? 'No matching loads right now' : 'Every truck is on a load')
+      + '<p class="cp-fl-sub">' + (free
+        ? pl(free, 'truck is', 'trucks are') + ' free and nothing on the board fits yet. Post where each truck will be empty and matching loads alert you.'
+        : (T === 1 ? 'Your truck is' : 'All ' + T + ' trucks are') + ' busy. The next plan shows here as soon as one comes free.') + '</p>'
+      + '<div class="cp-fl-tiles">' + tile(T, 'Trucks') + tile(busy, 'On loads') + tile(free, 'Free', free ? 'ok' : '') + '</div>' + HOW;
+    if (free && opts.postTruck) btn('Post your truck', opts.postTruck);
+    return;
+  }
+  // 3) a plan
+  const planned = +k.planned || plan.length, idle = +k.idle_after_plan || 0;
+  let html = head('pin', 'FLEET PLAN', pl(planned, 'load') + ' planned · ' + money(k.planned_revenue), T ? planned + ' of ' + T : '')
+    + '<p class="cp-fl-sub">The best fit on the live board for each free truck, with the reload after it. Booking happens on the board.</p>'
+    + '<div class="cp-fl-tiles">' + tile(planned, 'Planned', 'ok') + tile(idle, 'Still idle') + (k.deadhead_pct != null ? tile(k.deadhead_pct + '%', 'Deadhead') : tile(busy, 'On loads')) + '</div>'
+    + '<div class="cp-fp-list">';
+  plan.forEach((a, i) => {
+    const chips = [];
+    if (a.rpm != null) chips.push(['$' + a.rpm + '/mi', 'ok']);
+    if (a.deadhead_mi != null) chips.push([a.deadhead_mi + ' mi deadhead', '']);
+    if (a.lane_trips > 0) chips.push(['Ran this lane ' + a.lane_trips + '×', '']);
+    if (a.pickup_date) { const dt = new Date(String(a.pickup_date).slice(0, 10) + 'T12:00:00'); chips.push(['Pickup ' + (isNaN(dt) ? a.pickup_date : dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })), '']); }
+    html += '<div class="cp-fp-item">'
+      + '<div class="cp-fp-top"><span class="cp-fp-trk">' + svg('truck', 15, 2) + '</span><div class="cp-fp-who"><b>' + esc(a.truck || 'Truck') + '</b><span>' + esc([a.equipment, a.from_city ? 'from ' + a.from_city : ''].filter(Boolean).join(' · ') || '—') + '</span></div><span class="cp-fp-pill">PLANNED</span></div>'
+      + '<div class="cp-fp-lane">' + esc(a.lane) + '</div>'
+      + (chips.length ? '<div class="cp-fp-chips">' + chips.map((c) => '<span class="' + c[1] + '">' + esc(c[0]) + '</span>').join('') + '</div>' : '')
+      + '<div class="cp-fp-pay"><div><b>' + money(a.rate) + '</b>' + (a.miles ? '<span>' + Number(a.miles).toLocaleString('en-US') + ' mi</span>' : '') + '</div><button type="button" class="cp-fp-open" data-i="' + i + '">Open on board →</button></div>'
+      + (a.reload && a.reload.lane ? '<div class="cp-fp-reload"><span>' + svg('refresh', 14, 2.2) + '</span><div><b>Then reload</b> ' + esc(a.reload.lane) + ' · <b class="ok">' + money(a.reload.rate) + '</b>'
+        + (a.reload.rpm != null ? ' · $' + a.reload.rpm + '/mi' : '') + (a.reload.deadhead_mi != null ? ' · ' + a.reload.deadhead_mi + ' mi from your delivery' : '') + '</div></div>' : '')
+      + '</div>';
   });
-  body.appendChild(el('div', 'opacity:.55;font-size:.74rem;margin-top:2px', 'Read-only plan — booking happens on the board, first acceptance wins. Re-opens fresh on every visit as the board moves.'));
+  html += '</div><div class="cp-fl-fine cp-fp-fine">Read-only plan. First acceptance on the board wins, and the plan is rebuilt on every visit as the board moves.</div>';
+  host.innerHTML = html;
+  host.querySelectorAll('.cp-fp-open').forEach((b) => { b.onclick = () => { const a = plan[+b.getAttribute('data-i')]; if (opts.goBoard) opts.goBoard(a && a.load_id); else location.hash = '#loads'; }; });
+}
+
+// Fleet optimization — real per-truck utilization + top lanes from delivered trips (carrier_fleet_optimization).
+export function renderFleetOptimization(host, d) {
+  host.classList.add('cp-fp');
+  const tr = (d && d.trucks) || [], ln = (d && d.top_lanes) || [], days = (d && d.window_days) || 90;
+  if (!d) { host.innerHTML = head('chart', 'FLEET OPTIMIZATION · LAST ' + days + ' DAYS', 'Loading…'); return; }
+  if (!tr.length) {
+    host.innerHTML = head('chart', 'FLEET OPTIMIZATION · LAST ' + days + ' DAYS', 'No delivered trips yet')
+      + '<p class="cp-fl-sub">After your first deliveries this card shows, from your real trips:</p>'
+      + '<div class="cp-fp-how">' + [['truck', 'Which truck earns the most, and its $/mile'], ['clock', 'How many days each truck worked and how many it sat'], ['pin', 'The lanes that pay you best']]
+        .map((r) => '<div class="cp-fp-how-r"><span>' + svg(r[0], 14, 2) + '</span>' + r[1] + '</div>').join('') + '</div>';
+    return;
+  }
+  const total = tr.reduce((s, t) => s + (+t.revenue || 0), 0);
+  let html = head('chart', 'FLEET OPTIMIZATION · LAST ' + days + ' DAYS', money(total) + ' from ' + pl(tr.reduce((s, t) => s + (+t.trips || 0), 0), 'delivered trip'))
+    + '<p class="cp-fl-sub">Which trucks earn and which sit, and the lanes that pay you best. Set the truck on every trip to sharpen this.</p><div class="cp-fp-list">';
+  tr.forEach((t) => {
+    const pct = Math.max(0, Math.min(100, Math.round(((+t.active_days || 0) / days) * 100)));
+    html += '<div class="cp-fp-item"><div class="cp-fp-top"><span class="cp-fp-trk">' + svg('truck', 15, 2) + '</span><div class="cp-fp-who"><b>' + esc(t.truck) + '</b><span>' + pl(+t.trips || 0, 'trip') + ' · ' + Number(t.miles || 0).toLocaleString('en-US') + ' mi</span></div>'
+      + '<div class="cp-fp-rev"><b>' + money(t.revenue || 0) + '</b>' + (t.rpm != null ? '<span>$' + t.rpm + '/mi</span>' : '') + '</div></div>'
+      + '<div class="cp-fp-bar"><i style="width:' + pct + '%"></i></div><div class="cp-fp-barl"><span>Worked ' + (+t.active_days || 0) + ' of ' + days + ' days</span><span>' + pct + '% in use</span></div></div>';
+  });
+  html += '</div>';
+  if (ln.length) {
+    html += '<div class="cp-fp-how"><div class="cp-fp-how-t">Your best lanes</div>' + ln.map((l) => '<div class="cp-fp-lane-r"><div><b>' + esc(l.lane) + '</b><span>' + pl(+l.trips || 0, 'trip') + (l.rpm != null ? ' · $' + l.rpm + '/mi' : '') + '</span></div><b class="ok">' + money(l.revenue || 0) + '</b></div>').join('') + '</div>';
+  }
+  host.innerHTML = html;
 }

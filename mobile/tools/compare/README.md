@@ -74,6 +74,8 @@ How each native screen is checked against the web portal (used for part 1, 2 Dec
   laptop width, and `OUT=<dir>` picks the screenshot folder. Step files: `steps28.mjs` (unconfirmed sign-in with mode `unconf`; two-factor set-up
   with mode `sett` and `'#settings'`), `steps29.mjs` (Account status card, `'#dashboard'`), `steps30.mjs` (Know your number + preference questions,
   `'#dashboard'`), `steps31.mjs` (Fleet, `'#fleet'`), `steps32.mjs` (Account, `'#account'`). Each takes a `PRE=`/`PFX=` file-name prefix (see its first lines).
+- Fleet plan + Fleet optimization cards (7 Dec 2026): `STEPS=./steps33.mjs OUT=<dir> PRE=<before|after> node web.mjs <prem|premn|premb> <off|on> '#fleet'`
+  then `node nat.mjs <prem|premn|premb> <off|on>` (prem = no truck, premn = a free truck and nothing on the board fits, premb = a plan + 90 days of trips).
 - `python3 side.py ref/x.png nat/x.png out.png [scale]` — web left, native right.
 
 Run from a folder where `playwright` resolves (e.g. a scratch folder with
