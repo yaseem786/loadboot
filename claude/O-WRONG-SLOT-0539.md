@@ -105,3 +105,9 @@ end;
   already runs; push-send calls `sendFcm` without a receipt, so its payload is unchanged). Preflight with `x-lb-app`
   checked on all three. **Prod: not yet.** `admin-user-update` does not exist on prod, so nothing to fix there.
   Separate, not fixed: `ai-assist` still calls `gemini-1.5-flash`, a retired model (doc-precheck v7 moved off it).
+- **Prod done (7 Dec 2026, owner's yes):** stripe-autopay v7, push-send v26 (prod code matched repo before the deploy).
+  Preflight with `x-lb-app` checked on prod and staging, all three.
+- **ai-assist model fixed:** `gemini-1.5-flash` replaced by doc-precheck's list (`gemini-3.1-flash-lite` →
+  `3.5-flash-lite` → `flash-lite-latest` → `flash-latest`), tries the next model on failure, remembers the one that
+  answered, and returns `model` (success) or `tried` (failure). Staging v18, prod v27. Not yet tested with a real
+  staff call: CC → Support → open a ticket → AI draft button. Only caller in the app: `views/support.js:91`.

@@ -3,10 +3,37 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 // ai-assist — staff-only AI helper backed by Google Gemini (GEMINI_API_KEY secret).
 // Tasks: support_reply, price_lane, match_explain, summarize, draft (free prompt).
 // Verifies the caller is active staff before doing anything. Returns plain text.
-// Deployed to staging + production via Supabase MCP. verify_jwt = true.
+// Deployed to staging + production via Supabase MCP. verify_jwt = true. v2 (7 Dec 2026): model fallback list.
 
-const MODEL = "gemini-1.5-flash";
-const GEMINI = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`;
+// 7 Dec 2026: gemini-1.5-flash was retired by Google, so every call failed. Same model list as doc-precheck v7/v8:
+// try each in turn, remember the one that answered. Only a key problem (401/403) stops the chain.
+const MODELS = ["gemini-3.1-flash-lite", "gemini-3.5-flash-lite", "gemini-flash-lite-latest", "gemini-flash-latest"];
+const THINK_OFF = /^gemini-(2\.5-|3\.1-flash-lite)/; // these take thinkingBudget 0; the rest think by default
+let WORKING_MODEL: string | null = null;
+const scrub = (t: string) => t.replace(/key=[^&\s)"']+/g, "key=***");
+async function callGemini(key: string, prompt: string): Promise<{ ok: true; model: string; data: any } | { ok: false; status: number; detail: string; tried: string }> {
+  const order = WORKING_MODEL ? [WORKING_MODEL, ...MODELS.filter((m) => m !== WORKING_MODEL)] : MODELS;
+  const tried: string[] = []; let status = 0, detail = "";
+  for (const m of order) {
+    // thinking tokens count against maxOutputTokens, so a thinking model gets room for both
+    const gc = THINK_OFF.test(m) ? { temperature: 0.4, maxOutputTokens: 1024, thinkingConfig: { thinkingBudget: 0 } } : { temperature: 0.4, maxOutputTokens: 4096 };
+    const ctrl = new AbortController(); const tm = setTimeout(() => ctrl.abort(), 25_000);
+    try {
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${key}`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: gc }), signal: ctrl.signal,
+      });
+      tried.push(`${m}:${r.status}`);
+      if (r.ok) { WORKING_MODEL = m; return { ok: true, model: m, data: await r.json() }; }
+      status = r.status; detail = scrub(await r.text()).slice(0, 300);
+      if (WORKING_MODEL === m) WORKING_MODEL = null;
+      if (r.status === 401 || r.status === 403) break;
+    } catch (e) {
+      tried.push(`${m}:${ctrl.signal.aborted ? "abort" : "net"}`); detail = scrub(String(e)).slice(0, 200);
+    } finally { clearTimeout(tm); }
+  }
+  return { ok: false, status, detail, tried: tried.join(" ") };
+}
 const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-lb-app",
@@ -52,14 +79,10 @@ Deno.serve(async (req: Request) => {
     const prompt = buildPrompt(task, body);
     if (!prompt.trim()) return json({ error: "nothing to do" }, 400);
 
-    const r = await fetch(`${GEMINI}?key=${key}`, {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.4, maxOutputTokens: 512 } }),
-    });
-    if (!r.ok) { const t = await r.text(); return json({ error: `Gemini error (HTTP ${r.status})`, detail: t.slice(0, 300) }, 502); }
-    const d = await r.json();
-    const text = d?.candidates?.[0]?.content?.parts?.map((p: any) => p.text).join("") ?? "";
-    return json({ ok: true, task, text: text.trim() });
+    const g = await callGemini(key, prompt);
+    if (!g.ok) { console.log("ai-assist gemini failed", JSON.stringify({ task, tried: g.tried })); return json({ error: `Gemini error (HTTP ${g.status})`, detail: g.detail, tried: g.tried }, 502); }
+    const text = g.data?.candidates?.[0]?.content?.parts?.filter((p: any) => !p.thought).map((p: any) => p.text).join("") ?? "";
+    return json({ ok: true, task, text: text.trim(), model: g.model });
   } catch (e) {
     return json({ error: String((e as Error)?.message ?? e) }, 500);
   }
