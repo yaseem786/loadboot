@@ -371,8 +371,36 @@ if (mode === 'dispw') Object.assign(RPC, DISPW);
 if (mode === 'prof') Object.assign(RPC, PROF);
 if (mode === 'profn') Object.assign(RPC, PROFN);
 if (mode === 'onb') { RPC.cc_pocket_compliance = DOCS_REQS; RPC.cc_pocket_get_profile = ONB_PROFILE; RPC.cc_get_dispatch_prefs = ONB_PREFS; }
+// Premium pass (7 Dec 2026): prem = a brand-new carrier (0 trucks, 0 drivers, nothing verified), premb = an established one.
+const STRONG = [['lanes', 15], ['home_base', 15], ['equipment', 15], ['rate_floor', 10], ['home_time', 10], ['load_size', 10], ['facility', 10], ['weekends', 5], ['boards', 10]];
+if (mode === 'prem') {
+  Object.assign(RPC, ACCT);
+  const reqs = { carrier: 'NEW ROAD LLC', mandatory_ok: false, requirements: DOCS_REQS.requirements.map((r) => ({ ...r, status: 'missing' })) };
+  Object.assign(RPC, { cc_pocket_trucks: [], cc_pocket_drivers: [], cc_driver_access_list: [], cc_driver_org_settings: { require_android_app: false }, cc_my_services: { services: [] }, cc_fleet_service_list: [],
+    cc_pocket_overview: { carrier: 'NEW ROAD LLC', compliance_ok: false, org_id: 'o1', onboarding_stage: 'pending', trips_active: 0 },
+    cc_carrier_dashboard: { kpis: { active_trips: 0, open_offers: 0, delivered_this_week: 0, revenue_this_week: 0 }, account: { onboarding_complete: false, onboarding_stage: 'pending' }, setup_gaps: [], notifications: { unread: 0, recent: [] }, active_trips: [] },
+    cc_pocket_compliance: reqs, cc_pocket_get_profile: { company: 'NEW ROAD LLC' }, cc_my_payment_profile: { exists: false }, cc_pocket_trips: [], cc_pocket_invoices: [],
+    cc_my_availability_status: { has_truck: false, has_driver: false, live: 0, fresh: 0, paused: 0 }, carrier_fleet_plan: { kpis: { trucks: 0 }, plan: [] }, carrier_fleet_optimization: { trucks: [] }, carrier_eld_list: [],
+    cc_prefs_profile_strength: { score: 0, sections: STRONG.map(([key, weight]) => ({ key, weight, filled: false })) }, cc_breakeven: null,
+    cc_fleet_fmcsa_check: null, cc_fleet_maintenance: [], cc_pocket_fleet_alerts: [], pay_due_items: null, cc_pocket_available_loads: [], cc_pocket_field_suggestions: { rows: [] } });
+}
+// premr = the new carrier after submitting: profile in review, one document rejected with the reviewer's note
+if (mode === 'premr') { Object.assign(RPC, ACCT); Object.assign(RPC, { cc_pocket_overview: { carrier: 'NEW ROAD LLC', compliance_ok: false, org_id: 'o1', onboarding_stage: 'in_review', trips_active: 0 }, cc_carrier_dashboard: { kpis: {}, account: { onboarding_complete: false, onboarding_stage: 'in_review' }, setup_gaps: [{ key: 'compliance', label: 'Upload your compliance documents', tone: 'urgent', route: '/documents' }, { key: 'phone', label: 'Verify your phone number', tone: 'info', route: '/account' }], notifications: { unread: 0, recent: [] }, active_trips: [] }, cc_pocket_compliance: { ...DOCS_REQS, requirements: DOCS_REQS.requirements.map((r) => (r.doc_type === 'insurance' ? { ...r, note: 'Certificate holder must read LoadBoot LLC, 30 N Gould St, Sheridan, WY.' } : r)) }, cc_my_payment_profile: { exists: true, bank_name: 'JPMorgan Chase', account_last4: '4821', verified: false }, cc_pocket_trips: [], pay_due_items: null, cc_pocket_available_loads: [], cc_pocket_field_suggestions: { rows: [] } }); }
+if (mode === 'premb') {
+  Object.assign(RPC, ACCT);
+  Object.assign(RPC, {
+    cc_pocket_overview: { ...RPC.cc_pocket_overview, compliance_ok: true, onboarding_stage: 'approved' },
+    cc_carrier_dashboard: { ...RPC.cc_carrier_dashboard, account: { onboarding_complete: true, onboarding_stage: 'approved' }, setup_gaps: [] },
+    cc_pocket_compliance: { mandatory_ok: true, requirements: DOCS_REQS.requirements.map((r) => ({ ...r, status: r.mandatory ? 'valid' : r.status })) },
+    cc_my_payment_profile: { exists: true, bank_name: 'JPMorgan Chase', account_last4: '4821', verified: true },
+    cc_prefs_profile_strength: { score: 75, sections: STRONG.map(([key, weight], i) => ({ key, weight, filled: i < 6 })) },
+    cc_breakeven: { ready: true, breakeven_miles: 1733, weekly_cost: 3900, rpm: 2.5, fee_pct: 10, miles_per_day: 347, driving_days: 5, round_trip_pref: 'prefer',
+      scenarios: [{ miles: 1500, over_cost: -525, cost_per_mile: 2.6 }, { miles: 2000, over_cost: 600, cost_per_mile: 1.95 }, { miles: 2500, over_cost: 1725, cost_per_mile: 1.56 }, { miles: 3000, over_cost: 2850, cost_per_mile: 1.3 }] } });
+}
+// W=1280 for a laptop-width run; OUT=before|ref picks the screenshot folder a steps file may read from process.env.OUT
+const W = +(process.env.W || 360);
 const browser = await chromium.launch();
-const ctx = await browser.newContext({ viewport: { width: 360, height: 780 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
+const ctx = await browser.newContext({ viewport: { width: W, height: 780 }, deviceScaleFactor: W > 600 ? 1 : 2, isMobile: W <= 600, hasTouch: W <= 600, serviceWorkers: 'block' });
 // 0.9 driver invite (modes inv / invold / invbad / invjoin): driver-join's answers and the sign-in the fast path makes
 const INV_T = 'ab12cd34ef56ab12cd34ef56ab12cd34', INV_C = 'c0ffee00c0ffee00';
 const invPeek = () => mode === 'invbad' ? { ok: false, status: 'not_found', carrier: null, email_hint: null, newer_pending: false, newer_email_hint: null }
@@ -393,6 +421,9 @@ await page.route('**/*', async (route) => {
     const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
     if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
     if (u.pathname.endsWith('/functions/v1/driver-join')) { const b = JSON.parse(route.request().postData() || '{}'); console.log('driver-join', b.action || 'create', b.email || ''); return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify(b.action === 'peek' ? invPeek() : { ok: true }) }); }
+    if (mode === 'unconf' && u.pathname.startsWith('/auth/v1/resend')) { console.log('auth resend', route.request().postData()); return route.fulfill({ headers: cors, contentType: 'application/json', body: '{}' }); }
+    if (mode === 'unconf' && u.pathname.startsWith('/auth/v1/signup')) return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify({ id: 'u-new', aud: 'authenticated', role: 'authenticated', email: 'sam@newroad.com', identities: [{ id: 'i1' }], confirmation_sent_at: new Date().toISOString() }) });
+    if (mode === 'unconf' && u.pathname.startsWith('/auth/v1/token')) return route.fulfill({ status: 400, headers: cors, contentType: 'application/json', body: JSON.stringify({ code: 400, error_code: 'email_not_confirmed', msg: 'Email not confirmed' }) });
     if (u.pathname.startsWith('/auth/v1/token')) { console.log('auth token', u.search); return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify(session) }); }
     if (u.pathname.startsWith('/auth/v1/user')) return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify(user) });
     if (mode === 'mfa' && /\/auth\/v1\/factors\/f1\/challenge/.test(u.pathname)) return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify({ id: 'ch1', type: 'totp', expires_at: Math.floor(Date.now() / 1000) + 300 }) });
@@ -410,7 +441,7 @@ await page.route('**/*', async (route) => {
 });
 page.on('pageerror', (e) => console.log('PAGEERR', e.message.slice(0, 200)));
 await page.addInitScript(({ key, session, mode, theme }) => {
-  try { localStorage.setItem('lb_theme', theme); if (mode === 'sett') localStorage.setItem('lb_device_key', 'dev-this'); localStorage.setItem('lb_tour.carrier.v1', JSON.stringify({ status: 'done' })); if (mode !== 'auth' && !/^inv/.test(mode)) localStorage.setItem(key, JSON.stringify(session)); } catch (_) {}
+  try { localStorage.setItem('lb_theme', theme); if (mode === 'sett') localStorage.setItem('lb_device_key', 'dev-this'); localStorage.setItem('lb_tour.carrier.v1', JSON.stringify({ status: 'done' })); if (mode !== 'auth' && mode !== 'unconf' && !/^inv/.test(mode)) localStorage.setItem(key, JSON.stringify(session)); } catch (_) {}
 }, { key: 'lb-auth-preview-' + REF, session, mode, theme });
 await page.goto('http://lb.test/app/carrier/' + (process.argv[4] || ''));
 await page.waitForTimeout(3500);
