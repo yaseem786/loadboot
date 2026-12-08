@@ -45,7 +45,7 @@ const BROKER = [
     target: ['[data-tour="carriers"]'], anchor: '.cp-content',
     title: 'Find and check a carrier',
     text: 'Search carriers by lane and equipment. Every profile shows their live FMCSA authority, insurance status and their LoadBoot rating before you hand them a load.',
-    tip: 'A green <b>Compliant</b> badge means authority, insurance and W-9 are all in order today.' },
+    tip: 'Every carrier listed here is <b>Verified</b>: authority and insurance are in order today.' },
 
   { id: 'packet', screen: 'onboarding', route: '#onboarding', chapter: 'Paperwork', icon: 'doc',
     target: ['[data-tour="packet"]'], anchor: '.cp-content',
@@ -160,7 +160,7 @@ const SCREENS = {
   loads: { title: 'My Loads', tips: ['Search by city or reference; filter by status.', 'Driver taps are time and location stamped.', 'Open a load to see its documents and messages.'] },
   claims: { title: 'Claims', tips: ['Open a claim from the delivered load it belongs to.', 'Attach photos and the signed delivery paper.', 'Approved claims show up under Invoices automatically.'] },
   requests: { title: 'Requests', tips: ['Each request shows the carrier’s rating and compliance.', 'Accept covers the load; decline leaves it on the board.', 'Turn on alerts so requests do not wait.'] },
-  carriers: { title: 'Carriers', tips: ['Search by lane and equipment.', 'Authority and insurance are checked live against FMCSA.', 'A green Compliant badge means everything is in order today.'] },
+  carriers: { title: 'Carriers', tips: ['Search by lane and equipment.', 'Authority and insurance are checked live against FMCSA.', 'Every carrier listed here is Verified: authority and insurance are in order today.'] },
   rates: { title: 'Market Rates', tips: ['Check the lane before you set a rate.', 'Rates update daily.', 'Priced right, loads get covered faster.'] },
   network: { title: 'Network', tips: ['Approved partners book without re-checking.', 'Rate carriers after each delivered load.', 'Your referral link is here too.'] },
   agents: { title: 'Agents & team', tips: ['Invite a teammate by email.', 'Decide what each person can post and see.', 'Remove access any time.'] },
