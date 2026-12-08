@@ -51,19 +51,28 @@ async function sendApns(deviceToken: string, title: string, body: string, url: s
   const teamId = Deno.env.get("APNS_TEAM_ID"), keyId = Deno.env.get("APNS_KEY_ID"), p8 = Deno.env.get("APNS_P8");
   if (!teamId || !keyId || !p8) return { ok: false, dead: false, status: 0, reason: "APNs not configured" };
   const bundle = Deno.env.get("APNS_BUNDLE_ID") || "com.loadboot.app";
-  const host = (Deno.env.get("APNS_ENV") || "production") === "sandbox" ? "https://api.sandbox.push.apple.com" : "https://api.push.apple.com";
-  const jwt = await apnsJwt(teamId, keyId, p8);
+  // APNS_ENV names the server tried first. A device token only works on the server its build was signed for
+  // (development profile = sandbox; ad hoc, TestFlight and App Store = production) and Apple answers 400
+  // BadDeviceToken on the other one - so that answer gets one try on the other server before the token is
+  // called dead (same rule as push-worker).
+  const SB = "https://api.sandbox.push.apple.com", PROD = "https://api.push.apple.com";
+  const hosts = (Deno.env.get("APNS_ENV") || "production") === "sandbox" ? [SB, PROD] : [PROD, SB];
   const payload = { aps: { alert: { title, body }, sound: "default", "mutable-content": 0 }, url };
-  const r = await fetch(`${host}/3/device/${deviceToken}`, {
-    method: "POST",
-    headers: { authorization: `bearer ${jwt}`, "apns-topic": bundle, "apns-push-type": "alert", "apns-priority": "10", "apns-expiration": String(Math.floor(Date.now() / 1000) + 3600), "content-type": "application/json" },
-    body: JSON.stringify(payload),
-  });
-  if (r.ok) return { ok: true, dead: false, status: r.status };
-  let reason = ""; try { reason = ((await r.json()) as { reason?: string }).reason || ""; } catch { /* no body */ }
-  const dead = r.status === 410 || (r.status === 400 && (reason === "BadDeviceToken" || reason === "DeviceTokenNotForTopic" || reason === "Unregistered"));
-  if (r.status === 403 && reason === "ExpiredProviderToken") _apnsJwt = null;
-  return { ok: false, dead, status: r.status, reason };
+  let status = 0, reason = "";
+  for (let i = 0; i < hosts.length; i++) {
+    const jwt = await apnsJwt(teamId, keyId, p8);
+    const r = await fetch(`${hosts[i]}/3/device/${deviceToken}`, {
+      method: "POST",
+      headers: { authorization: `bearer ${jwt}`, "apns-topic": bundle, "apns-push-type": "alert", "apns-priority": "10", "apns-expiration": String(Math.floor(Date.now() / 1000) + 3600), "content-type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (r.ok) { if (i) console.log("[apns] delivered by the other server:", hosts[i] === SB ? "sandbox" : "production"); return { ok: true, dead: false, status: r.status }; }
+    status = r.status; reason = ""; try { reason = ((await r.json()) as { reason?: string }).reason || ""; } catch { /* no body */ }
+    if (status === 403 && reason === "ExpiredProviderToken") _apnsJwt = null;
+    if (!(status === 400 && reason === "BadDeviceToken")) break;
+  }
+  const dead = status === 410 || (status === 400 && (reason === "BadDeviceToken" || reason === "DeviceTokenNotForTopic" || reason === "Unregistered"));
+  return { ok: false, dead, status, reason };
 }
 
 Deno.serve(async (req: Request) => {
