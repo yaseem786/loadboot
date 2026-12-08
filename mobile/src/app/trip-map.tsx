@@ -61,6 +61,13 @@ const PURPLE = '#a855f7'; // the web map's colour for an extra stop (trip-map.js
 
 type Me = { at: LngLat; acc: number | null; speed: number | null; /** degrees from north the truck is moving; null when the phone does not know */ head: number | null };
 
+/** "11:17 AM" today, "Thu 11:17 AM" on another day — a leg can be longer than a day */
+const arriveAt = (at: number, now: number) => {
+  const d = new Date(at);
+  const time = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  return d.toDateString() === new Date(now).toDateString() ? time : `${d.toLocaleDateString([], { weekday: 'short' })} ${time}`;
+};
+
 /** degrees from north, going from a to b */
 const bearing = (a: LngLat, b: LngLat) => {
   const r = Math.PI / 180, dl = (b[0] - a[0]) * r;
@@ -431,6 +438,8 @@ export default function TripMap() {
     const n = LOOK_NEXT[mapLook];
     setLook(n);
     AsyncStorage.setItem(LOOK_KEY, n).catch(() => {});
+    // the button shows the NEXT look, so say which one the map is on now
+    flash(n === 'sat' ? '🛰️ Satellite map — tap ☀️ for the street map with place names' : n === 'dark' ? '🌙 Dark map' : '☀️ Day map');
   };
   const [voice, flipVoice] = useVoice(flash);
   const nav = useTurnNav(driving, `${phase}:x${curXs}`, dot ?? null, target, voice, flash);
@@ -513,7 +522,7 @@ export default function TripMap() {
     appt: xStop && xStop.sched === 'Appointment' ? xStop.time || 'appt' : xStop && xStop.window ? 'FCFS' : trip?.pickup_mode === 'fcfs' ? 'FCFS' : apptAt && !Number.isNaN(new Date(apptAt).getTime()) ? new Date(apptAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '—',
   };
   const goingToA = !!trip && isLive(trip) && heading === 'pickup' && phase !== 'at_pickup' && trip.status === 'planned';
-  const navLine = driving && nav.view ? `${fmtMins(nav.view.min)} · ${fmtMiles(nav.view.left)} · arrive ${new Date(now + nav.view.min * 60000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : '';
+  const navLine = driving && nav.view ? `${fmtMins(nav.view.min)} · ${fmtMiles(nav.view.left)} · arrive ${arriveAt(now + nav.view.min * 60000, now)}` : '';
   const headLine = navLine || [route ? `${fmtMiles(route.km * 1000)} · ${fmtMins(route.min)}` : '', goingToA ? puIn(trip!, now).replace(/^ · /, '') : ''].filter(Boolean).join(' · ');
 
   return (
