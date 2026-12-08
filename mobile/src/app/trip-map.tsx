@@ -4,6 +4,7 @@
 // Map engine: MapLibre with OpenStreetMap vector tiles (no API key, no billing).
 
 import { Camera, GeoJSONSource, Layer, Map, Marker, type CameraRef } from '@maplibre/maplibre-react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useKeepAwake } from 'expo-keep-awake';
 import * as Location from 'expo-location';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -43,11 +44,29 @@ const STYLE = {
   light: 'https://tiles.openfreemap.org/styles/liberty',
   dark: 'https://tiles.openfreemap.org/styles/dark',
 };
+// Satellite, as the web map's third look (trip-map.js TILES.sat): Esri World Imagery, no key.
+const SAT = {
+  version: 8 as const,
+  sources: { sat: { type: 'raster' as const, tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], tileSize: 256, maxzoom: 19, attribution: 'Esri, Maxar, Earthstar Geographics' } },
+  layers: [{ id: 'sat', type: 'raster' as const, source: 'sat' }],
+};
+// day → dark → satellite → day; the button shows what the next tap gives (trip-map.js MODE_ICON / MODE_NEXT)
+type Look = 'day' | 'dark' | 'sat';
+const LOOK_NEXT: Record<Look, Look> = { day: 'dark', dark: 'sat', sat: 'day' };
+const LOOK_ICON: Record<Look, string> = { day: '🌙', dark: '🛰️', sat: '☀️' };
+const LOOK_KEY = 'lb:mapstyle';
 const USA: [number, number, number, number] = [-124.8, 24.5, -66.9, 49.4];
 
 const PURPLE = '#a855f7'; // the web map's colour for an extra stop (trip-map.js :277)
 
-type Me = { at: LngLat; acc: number | null; speed: number | null };
+type Me = { at: LngLat; acc: number | null; speed: number | null; /** degrees from north the truck is moving; null when the phone does not know */ head: number | null };
+
+/** degrees from north, going from a to b */
+const bearing = (a: LngLat, b: LngLat) => {
+  const r = Math.PI / 180, dl = (b[0] - a[0]) * r;
+  const y = Math.sin(dl) * Math.cos(b[1] * r), x = Math.cos(a[1] * r) * Math.sin(b[1] * r) - Math.sin(a[1] * r) * Math.cos(b[1] * r) * Math.cos(dl);
+  return (Math.atan2(y, x) / r + 360) % 360;
+};
 
 // The green message the web map drops in when the trip moves on (trip-map.js doArrive / doDepart… / Mark delivered).
 const MOVED: Partial<Record<Phase, string>> = {
@@ -87,6 +106,15 @@ function Pin({ letter, color }: { letter: string; color: string }) {
   );
 }
 
+/** The truck itself (trip-map.js truckIcon): a 46px orange disc with the truck, turned to the way it is moving. */
+function Truck({ head }: { head: number | null }) {
+  return (
+    <View style={[styles.truck, head != null ? { transform: [{ rotate: `${Math.round(head)}deg` }] } : null]}>
+      <Text style={{ fontSize: 23 }}>🚛</Text>
+    </View>
+  );
+}
+
 function RoundBtn({ label, onPress, active }: { label: string; onPress: () => void; active?: boolean }) {
   const { c } = useTheme();
   return (
@@ -112,7 +140,20 @@ export default function TripMap() {
   useKeepAwake(); // the screen stays on while the trip map is open (web: wake lock)
   const [me, setMe] = useState<Me | null>(null);
   const [gps, setGps] = useState<'asking' | 'on' | 'denied'>('asking');
-  const [follow, setFollow] = useState(false);
+  // null = not chosen: the camera stays on the truck while it is on the road (web: follow starts on)
+  const [follow, setFollow] = useState<boolean | null>(null);
+  // the map's look: the app's own light/dark until the driver picks one (kept on the phone, web: lb:mapstyle)
+  const [look, setLook] = useState<Look | null>(null);
+  useEffect(() => {
+    AsyncStorage.getItem(LOOK_KEY).then((v) => (v === 'day' || v === 'dark' || v === 'sat') && setLook(v), () => {});
+  }, []);
+  // "immersive": on the road the buttons fade and the sheet folds by itself; a tap on the map brings them back (web: autoImmerse / setChrome)
+  const [chrome, setChrome] = useState(true);
+  const chromeRef = useRef(true);
+  const drivingRef = useRef(false);
+  const lastReveal = useRef(0);
+  const simWas = useRef<LngLat | null>(null);
+  const [simHead, setSimHead] = useState<number | null>(null);
   // The first open downloads the map over the phone's data, which can take a while.
   const [mapReady, setMapReady] = useState(false);
   // The trip this phone is running (lib/trip-task.ts) — maybe this one, maybe another.
@@ -129,6 +170,18 @@ export default function TripMap() {
   const [simAt, setSimAt] = useState<LngLat | null>(null);
   // "⛶ Full map" folds the sheet down to one line; "🗂 Trip details" opens it again (trip-map.js :384)
   const [collapsed, setCollapsed] = useState(false);
+  const immerse = useCallback((speed: number) => {
+    if (!drivingRef.current || speed <= 2 || !chromeRef.current) return;
+    if (!lastReveal.current) lastReveal.current = Date.now();
+    else if (Date.now() - lastReveal.current > 12000) {
+      setChrome(false);
+      setCollapsed(true); // full map while driving
+    }
+  }, []);
+  const reveal = () => {
+    lastReveal.current = Date.now();
+    setChrome(true);
+  };
   const [toast, setToast] = useState<Toast | null>(null);
   const flash = useCallback((msg: string, bad?: boolean) => setToast({ k: Date.now(), msg, bad }), []);
   // the warning card before a manual step, and what "yes" runs
@@ -149,12 +202,19 @@ export default function TripMap() {
   useEffect(() => {
     const see = (a: Active | null) => {
       setActive(a);
-      setSimAt(simPosition());
+      const at = simPosition();
+      setSimAt(at);
+      if (at && simRunning()) {
+        const was = simWas.current;
+        if (was && (was[0] !== at[0] || was[1] !== at[1])) setSimHead(bearing(was, at));
+        simWas.current = at;
+        immerse(16); // the test drive moves at the web simulation's 16 m/s
+      }
       gpsRunning().then(setRunning);
     };
     getActive().then(see);
     return subscribe(see);
-  }, []);
+  }, [immerse]);
 
   // The load's extra stops between A and B (purple pins). null = the server has not answered yet: no start
   // button until it has, or a slow network would start a trip without its stops.
@@ -282,36 +342,38 @@ export default function TripMap() {
       if (!alive) return;
       if (!p.granted) return setGps('denied');
       setGps('on');
-      sub = await Location.watchPositionAsync({ accuracy: Location.Accuracy.High, timeInterval: 5000, distanceInterval: 10 }, (l) =>
-        setMe({ at: [l.coords.longitude, l.coords.latitude], acc: l.coords.accuracy, speed: l.coords.speed != null && l.coords.speed >= 0 ? l.coords.speed : null }),
-      );
+      sub = await Location.watchPositionAsync({ accuracy: Location.Accuracy.High, timeInterval: 5000, distanceInterval: 10 }, (l) => {
+        const speed = l.coords.speed != null && l.coords.speed >= 0 ? l.coords.speed : null;
+        // a standing phone reports a heading that spins: keep the truck as it was unless it is moving
+        setMe((m) => ({ at: [l.coords.longitude, l.coords.latitude], acc: l.coords.accuracy, speed, head: l.coords.heading != null && l.coords.heading >= 0 && (speed ?? 0) > 1 ? l.coords.heading : (m?.head ?? null) }));
+        if (!simRunning()) immerse(speed ?? 0);
+      });
       if (!alive) sub.remove();
     })().catch(() => alive && setGps('denied'));
     return () => {
       alive = false;
       sub?.remove();
     };
-  }, []);
+  }, [immerse]);
 
   const pad = useMemo(() => ({ top: insets.top + 80, bottom: 330, left: 50, right: 50 }), [insets.top]);
 
-  const showAll = useCallback(() => {
-    setFollow(false);
+  const frame = useCallback(() => {
     const pts = [A, B, ...(xStops ?? []).map((x) => x.at), ...(route?.line ?? [])].filter(Boolean) as LngLat[];
     if (pts.length === 1) camera.current?.easeTo({ center: pts[0], zoom: 12 });
     else if (pts.length) camera.current?.fitBounds(boundsOf(pts), { padding: pad, duration: 600 });
   }, [A, B, xStops, route, pad]);
 
+  const showAll = () => {
+    setFollow(false);
+    frame();
+  };
   // Frame the whole trip once the stops (and then the route) are known.
   useEffect(() => {
-    const t = setTimeout(showAll, 300);
+    const t = setTimeout(frame, 300);
     return () => clearTimeout(t);
-    // showAll changes when the stops or the route arrive — exactly when to re-frame.
-  }, [showAll]);
-
-  useEffect(() => {
-    if (follow && me) camera.current?.easeTo({ center: me.at, zoom: 15, duration: 500 });
-  }, [follow, me]);
+    // frame changes when the stops or the route arrive — exactly when to re-frame.
+  }, [frame]);
 
   const circles = useMemo(
     () => ({
@@ -343,8 +405,33 @@ export default function TripMap() {
   );
 
   const toGo = dot && target ? metres(dot, target) : null;
+  const spd = sim ? 16 : (me?.speed ?? 0);
   // Turn-by-turn: only while this phone runs the trip and the truck is on the road (not standing at a stop).
   const driving = !!mine && (phase === 'to_pickup' || phase === 'to_delivery') && !atStop;
+  useEffect(() => {
+    drivingRef.current = driving;
+    chromeRef.current = chrome;
+  }, [driving, chrome]);
+  // The camera rides with the truck, closer when slow and wider when fast (trip-map.js handleFix); standing still it keeps the zoom.
+  const following = follow ?? driving;
+  const rode = useRef(false);
+  useEffect(() => {
+    if (!following || !dot) {
+      rode.current = false;
+      return;
+    }
+    const zoom = spd > 22 ? 13 : spd > 13 ? 14 : spd > 6 ? 15 : 16;
+    camera.current?.easeTo({ center: dot, duration: 500, ...(spd > 2 || !rode.current ? { zoom } : null) });
+    rode.current = true;
+    // the speed is read with the fix it came with
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [following, dot]);
+  const mapLook: Look = look ?? (scheme === 'dark' ? 'dark' : 'day');
+  const nextLook = () => {
+    const n = LOOK_NEXT[mapLook];
+    setLook(n);
+    AsyncStorage.setItem(LOOK_KEY, n).catch(() => {});
+  };
   const [voice, flipVoice] = useVoice();
   const nav = useTurnNav(driving, `${phase}:x${curXs}`, dot ?? null, target, voice, flash);
   const [navH, setNavH] = useState(0);
@@ -431,7 +518,7 @@ export default function TripMap() {
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
-      <Map style={StyleSheet.absoluteFill} mapStyle={STYLE[scheme]} logo={false} compass={false} touchPitch={false} onDidFinishLoadingMap={() => setMapReady(true)} onRegionWillChange={(e) => e.nativeEvent.userInteraction && setFollow(false)}>
+      <Map style={StyleSheet.absoluteFill} mapStyle={mapLook === 'sat' ? SAT : STYLE[mapLook === 'dark' ? 'dark' : 'light']} onPress={reveal} logo={false} compass={false} touchPitch={false} onDidFinishLoadingMap={() => setMapReady(true)} onRegionWillChange={(e) => e.nativeEvent.userInteraction && setFollow(false)}>
         <Camera ref={camera} initialViewState={{ bounds: USA }} />
 
         <GeoJSONSource id="lb-circles" data={circles}>
@@ -462,8 +549,7 @@ export default function TripMap() {
         </GeoJSONSource>
 
         <GeoJSONSource id="lb-me" data={meDot}>
-          <Layer id="lb-me-halo" type="circle" paint={{ 'circle-radius': 16, 'circle-color': brand.orange, 'circle-opacity': 0.22 }} />
-          <Layer id="lb-me-dot" type="circle" paint={{ 'circle-radius': 7, 'circle-color': brand.orange, 'circle-stroke-color': '#FFFFFF', 'circle-stroke-width': 3 }} />
+          <Layer id="lb-me-halo" type="circle" paint={{ 'circle-radius': 30, 'circle-color': brand.orange, 'circle-opacity': 0.22 }} />
         </GeoJSONSource>
 
         {A ? (
@@ -474,6 +560,11 @@ export default function TripMap() {
         {B ? (
           <Marker id="lb-b" lngLat={B}>
             <Pin letter="B" color={brand.orange} />
+          </Marker>
+        ) : null}
+        {dot ? (
+          <Marker id="lb-truck" lngLat={dot}>
+            <Truck head={sim ? simHead : (me?.head ?? null)} />
           </Marker>
         ) : null}
         {(xStops ?? []).map((x, i) => (
@@ -490,16 +581,18 @@ export default function TripMap() {
         </View>
       )}
 
+      {chrome ? (
       <View style={[styles.top, { top: insets.top + space.sm }]}>
         <RoundBtn label="‹ Back" onPress={() => router.back()} />
         <View style={{ flexDirection: 'row', gap: space.sm }}>
           {trip ? <RoundBtn label="📄" onPress={() => leave('docs')} /> : null}
           <RoundBtn label="Whole trip" onPress={showAll} />
-          {me ? <RoundBtn label="Me" active={follow} onPress={() => setFollow(true)} /> : null}
+          {me ? <RoundBtn label="Me" active={following} onPress={() => setFollow(true)} /> : null}
         </View>
       </View>
+      ) : null}
 
-      {trip ? (
+      {trip && chrome ? (
         <View style={[styles.side, { top: insets.top + space.sm + 52 + (driving && nav.view ? navH + 8 : 0) }]}>
           <Pressable accessibilityRole="button" accessibilityLabel="Report an emergency" onPress={() => leave('emergency')} style={[styles.haz, { backgroundColor: c.surface }]}>
             <Text style={{ fontSize: 20 }}>⚠️</Text>
@@ -509,7 +602,16 @@ export default function TripMap() {
               <Text style={{ fontSize: 20 }}>{voice ? '🔊' : '🔇'}</Text>
             </Pressable>
           ) : null}
+          <Pressable accessibilityRole="button" accessibilityLabel="Change the map look" onPress={nextLook} style={[styles.haz, { backgroundColor: c.surface, borderColor: c.border2 }]}>
+            <Text style={{ fontSize: 20 }}>{LOOK_ICON[mapLook]}</Text>
+          </Pressable>
         </View>
+      ) : null}
+      {/* the driver moved the map away from the truck: one tap back (web: recPill) */}
+      {driving && !following && dot ? (
+        <Pressable accessibilityRole="button" onPress={() => setFollow(true)} style={[styles.rec, { top: (chrome ? insets.top + space.sm + 52 : insets.top + 10) + (nav.view ? navH + 8 : 0) }]}>
+          <Text style={{ fontFamily: font.extrabold, fontSize: 14.4, color: '#FFFFFF' }}>▲  Re-center</Text>
+        </Pressable>
       ) : null}
 
       <View style={[styles.sheet, { backgroundColor: c.surface, borderColor: c.border, paddingBottom: insets.bottom + space.lg }]}>
@@ -523,7 +625,7 @@ export default function TripMap() {
               {xStop ? <Badge label={atStop ? `AT STOP ${xN}/${xOf}` : `TO STOP ${xN}/${xOf}`} tone="warn" /> : phase ? <Badge label={PHASE[phase].badge} tone={PHASE[phase].tone} /> : <Badge label={st.label.toUpperCase()} tone={st.tone} />}
               <View style={{ flex: 1 }} />
               {trip.rate != null ? <Text style={{ fontFamily: font.extrabold, fontSize: 16.8, color: brand.orange }}>{money(trip.rate)}</Text> : null}
-              <Pressable accessibilityRole="button" hitSlop={10} onPress={() => setCollapsed(!collapsed)} style={[styles.fold, { borderColor: c.border2 }]}>
+              <Pressable accessibilityRole="button" hitSlop={10} onPress={() => { reveal(); setCollapsed(!collapsed); }} style={[styles.fold, { borderColor: c.border2 }]}>
                 <Text style={{ fontFamily: font.bold, fontSize: 13, color: c.text }}>{collapsed ? '🗂  Trip details' : '⛶  Full map'}</Text>
               </Pressable>
             </View>
@@ -632,7 +734,7 @@ export default function TripMap() {
         )}
       </View>
 
-      {driving && nav.view ? <NavBox view={nav.view} speed={sim ? null : (me?.speed ?? null)} top={insets.top + space.sm + 52} onLayout={(e) => setNavH(e.nativeEvent.layout.height)} /> : null}
+      {driving && nav.view ? <NavBox view={nav.view} speed={sim ? null : (me?.speed ?? null)} top={chrome ? insets.top + space.sm + 52 : insets.top + 10} onLayout={(e) => setNavH(e.nativeEvent.layout.height)} /> : null}
       <Flash toast={toast} top={insets.top + 64} onDone={() => setToast(null)} />
       <WarnGate
         gate={gate?.g ?? null}
@@ -655,6 +757,8 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   side: { position: 'absolute', right: space.md, gap: space.sm },
   haz: { width: 48, height: 48, borderRadius: 24, borderWidth: 1, borderColor: 'rgba(251,191,36,0.6)', alignItems: 'center', justifyContent: 'center', elevation: 3 },
+  rec: { position: 'absolute', left: space.md, minHeight: 46, paddingHorizontal: 18, borderRadius: radius.pill, backgroundColor: brand.blue, alignItems: 'center', justifyContent: 'center', elevation: 6 },
+  truck: { width: 46, height: 46, borderRadius: 23, backgroundColor: brand.orange, alignItems: 'center', justifyContent: 'center', elevation: 6, boxShadow: '0px 6px 16px rgba(0,0,0,0.6)' },
   fold: { minHeight: 36, paddingHorizontal: space.md, borderRadius: radius.pill, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   pin: { width: 30, height: 30, borderRadius: 15, margin: 5, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#FFFFFF' },
   pinText: { color: '#FFFFFF', fontFamily: font.extrabold, fontSize: 14 },
