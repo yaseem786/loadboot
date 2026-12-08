@@ -321,18 +321,7 @@ export default function Loads() {
                 ) : null}
               </CpCard>
             ) : null}
-            {!data.prefsOk || !data.compOk || !data.fleetOk ? (
-              <CpCard style={{ marginBottom: 12, borderLeftWidth: 4, borderLeftColor: '#d97706' }}>
-                <RowT style={{ fontSize: 16.8 }}>⚠ Complete your setup to start booking loads</RowT>
-                <RowS style={{ marginVertical: 6 }}>
-                  {[!data.prefsOk ? 'Set your minimum rate, equipment, lanes and home base.' : null, !data.compOk ? 'Upload and verify your compliance documents (authority, insurance, required documents).' : null, !data.fleetOk ? '🚛 Add at least one TRUCK and one driver with a current license & medical (Fleet tab) — offers are only sent to carriers with a bookable fleet.' : null].filter(Boolean).join(' ')}
-                </RowS>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                  {!data.prefsOk ? <CpBtn size="sm" title="Complete account setup" onPress={() => go('account')} /> : null}
-                  {!data.compOk ? <CpBtn size="sm" ghost title="Finish onboarding" onPress={() => go('onboarding')} /> : null}
-                </View>
-              </CpCard>
-            ) : null}
+            {!data.prefsOk || !data.compOk || !data.fleetOk ? <SetupCard prefsOk={data.prefsOk} compOk={data.compOk} fleetOk={data.fleetOk} go={go} /> : null}
             {!data.rows.length ? (
               <CpCard tour="loads-empty" style={{ alignItems: 'center', paddingVertical: 34, paddingHorizontal: 22 }}>
                 <Text style={{ fontSize: 46, lineHeight: 52 }}>🛰</Text>
@@ -438,6 +427,60 @@ function postingLine(pg: any, x: (r: string, l: string) => string): [string, str
 }
 
 /** "Post your availability" + the carrier's truck postings (truckCard :4764) */
+// ------------------------------------------------------------------ "Finish setup to start booking loads"
+// What stands between this carrier and a booking, as a checklist: what is done, what is next, and why each
+// step matters. One button — the next step. (Truck and driver are added from the Fleet tab / the "Setup needed" card.)
+const SETUP_STEPS: { k: 'prefsOk' | 'compOk' | 'fleetOk'; icon: string; title: string; sub: string }[] = [
+  { k: 'prefsOk', icon: 'cog', title: 'Dispatch preferences', sub: 'Minimum rate, equipment, lanes and home base — so you only get loads you would take.' },
+  { k: 'compOk', icon: 'shield', title: 'Compliance documents', sub: 'Authority, insurance and required documents, verified — brokers only book verified carriers.' },
+  { k: 'fleetOk', icon: 'truck', title: 'Truck and driver', sub: 'One truck and one driver with a current license and medical, under Fleet — offers go only to a bookable fleet.' },
+];
+function SetupCard({ go, ...ok }: { prefsOk: boolean; compOk: boolean; fleetOk: boolean; go: (tab: string) => void }) {
+  const { p, dark } = useCp();
+  const green = dark ? '#34d399' : '#16a34a';
+  const amber = dark ? '#fbbf24' : '#d97706';
+  const done = SETUP_STEPS.filter((st) => ok[st.k]).length;
+  const nextK = SETUP_STEPS.find((st) => !ok[st.k])?.k;
+  const cta = !ok.prefsOk ? { title: 'Complete account setup', to: 'account' } : !ok.compOk ? { title: 'Finish onboarding', to: 'onboarding' } : null;
+  return (
+    <CpCard style={{ marginBottom: 12 }}>
+      <Text style={{ fontFamily: w[800], fontSize: 11.2, letterSpacing: 0.9, color: amber }}>{'SETUP · ' + done + ' OF ' + SETUP_STEPS.length + ' DONE'}</Text>
+      <RowT style={{ fontSize: 16.8, marginTop: 4 }}>Finish setup to start booking loads</RowT>
+      <View accessibilityRole="progressbar" accessibilityLabel={done + ' of ' + SETUP_STEPS.length + ' setup steps done'} style={{ flexDirection: 'row', gap: 5, marginTop: 10, marginBottom: 4 }}>
+        {SETUP_STEPS.map((st) => (
+          <View key={st.k} style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: ok[st.k] ? green : dark ? 'rgba(255,255,255,0.12)' : '#E3E8EF' }} />
+        ))}
+      </View>
+      {SETUP_STEPS.map((st, i) => {
+        const isOk = ok[st.k];
+        const isNext = st.k === nextK;
+        const tint = isOk ? green : amber;
+        return (
+          <View key={st.k} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 11, borderTopWidth: i ? 1 : 0, borderTopColor: p.line }}>
+            <View style={{ width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: tint + '24' }}>
+              <Icon name={isOk ? 'check' : st.icon} size={17} color={tint} sw={2} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <Text style={{ fontFamily: w[700], fontSize: 14.08, color: p.ink }}>{st.title}</Text>
+                {isOk ? (
+                  <Text style={{ fontFamily: w[800], fontSize: 10.4, letterSpacing: 0.6, color: green }}>DONE</Text>
+                ) : isNext ? (
+                  <View style={{ borderRadius: 99, paddingVertical: 2, paddingHorizontal: 8, backgroundColor: amber + '24' }}>
+                    <Text style={{ fontFamily: w[800], fontSize: 10.4, letterSpacing: 0.6, color: amber }}>NEXT</Text>
+                  </View>
+                ) : null}
+              </View>
+              {isOk ? null : <Text style={{ marginTop: 3, fontFamily: w[400], fontSize: 12.8, lineHeight: 19, color: p.ink3 }}>{st.sub}</Text>}
+            </View>
+          </View>
+        );
+      })}
+      {cta ? <CpBtn title={cta.title + '  →'} onPress={() => go(cta.to)} style={{ marginTop: 6 }} /> : null}
+    </CpCard>
+  );
+}
+
 function TruckCard({ postings, reload }: { postings: any[]; reload: () => void }) {
   const { p, x } = useCp();
   const [matches, setMatches] = useState<Record<string, any[] | 'wait'>>({});

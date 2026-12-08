@@ -5163,14 +5163,32 @@ async function appView(user) {
       let compOk = true;
       try { const ah0 = await accountHealth(); compOk = !((ah0.deductions || []).some(x => /mandatory compliance/i.test(x.label || ''))); } catch (_) {}
       if (!prefsOk || !compOk || !fleetOk) {
-        setupBanner = h('div', { class: 'cp-card', style: 'border-left:4px solid #d97706;margin-bottom:12px' }, [
-          h('div', { class: 'cp-row-t', style: 'font-size:1.05rem' }, '\u26a0 Complete your setup to start booking loads'),
-          h('div', { class: 'cp-row-s', style: 'margin:6px 0' }, [!prefsOk ? 'Set your minimum rate, equipment, lanes and home base.' : null, !compOk ? 'Upload and verify your compliance documents (authority, insurance, required documents).' : null, !fleetOk ? '\ud83d\ude9b Add at least one TRUCK and one driver with a current license & medical (Fleet tab) \u2014 offers are only sent to carriers with a bookable fleet.' : null].filter(Boolean).join(' ')),
-          h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, [
-            !prefsOk ? h('button', { class: 'cp-btn cp-btn-sm', onClick: () => go('account') }, 'Complete account setup') : null,
-            !compOk ? h('button', { class: 'cp-btn cp-btn-sm ghost', onClick: () => go('onboarding') }, 'Finish onboarding') : null,
-          ].filter(Boolean)),
-        ]);
+        // a checklist, not a warning: what is done, what is next and why each step matters; one button — the next step
+        const steps9 = [
+          { ok: prefsOk, ic: 'cog', t: 'Dispatch preferences', s: 'Minimum rate, equipment, lanes and home base — so you only get loads you would take.' },
+          { ok: compOk, ic: 'shield', t: 'Compliance documents', s: 'Authority, insurance and required documents, verified — brokers only book verified carriers.' },
+          { ok: fleetOk, ic: 'truck', t: 'Truck and driver', s: 'One truck and one driver with a current license and medical, under Fleet — offers go only to a bookable fleet.' },
+        ];
+        const done9 = steps9.filter(x9 => x9.ok).length, next9 = steps9.find(x9 => !x9.ok);
+        const G9 = 'var(--lbc-x-ok,#16a34a)', A9 = '#d97706';
+        const cta9 = !prefsOk ? ['Complete account setup', 'account'] : !compOk ? ['Finish onboarding', 'onboarding'] : null;
+        setupBanner = h('div', { class: 'cp-card', style: 'margin-bottom:12px' }, [
+          h('div', { style: 'font-weight:800;font-size:.7rem;letter-spacing:.06em;color:' + A9 }, 'SETUP · ' + done9 + ' OF ' + steps9.length + ' DONE'),
+          h('div', { class: 'cp-row-t', style: 'font-size:1.05rem;margin-top:4px' }, 'Finish setup to start booking loads'),
+          h('div', { style: 'display:flex;gap:5px;margin:10px 0 4px' }, steps9.map(x9 => h('div', { style: 'flex:1;height:4px;border-radius:2px;background:' + (x9.ok ? G9 : 'rgba(128,140,160,.25)') }))),
+          ...steps9.map((x9, i9) => h('div', { style: 'display:flex;align-items:flex-start;gap:12px;padding:11px 0;' + (i9 ? 'border-top:1px solid var(--lbc-x-line,rgba(128,140,160,.2))' : '') }, [
+            h('div', { style: 'flex:none;width:32px;height:32px;border-radius:10px;display:flex;align-items:center;justify-content:center;color:' + (x9.ok ? G9 : A9) + ';background:' + (x9.ok ? 'rgba(22,163,74,.14)' : 'rgba(217,119,6,.14)') }, [icon(x9.ok ? 'check' : x9.ic, 17)]),
+            h('div', { style: 'flex:1;min-width:0' }, [
+              h('div', { style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap' }, [
+                h('span', { style: 'font-weight:700;font-size:.88rem' }, x9.t),
+                x9.ok ? h('span', { style: 'font-weight:800;font-size:.65rem;letter-spacing:.04em;color:' + G9 }, 'DONE')
+                  : x9 === next9 ? h('span', { style: 'font-weight:800;font-size:.65rem;letter-spacing:.04em;border-radius:99px;padding:2px 8px;color:' + A9 + ';background:rgba(217,119,6,.14)' }, 'NEXT') : null,
+              ].filter(Boolean)),
+              x9.ok ? null : h('div', { class: 'cp-row-s', style: 'margin-top:3px' }, x9.s),
+            ].filter(Boolean)),
+          ])),
+          cta9 ? h('button', { class: 'cp-btn', style: 'width:100%;margin-top:6px', onClick: () => go(cta9[1]) }, cta9[0] + '  →') : null,
+        ].filter(Boolean));
       }
     } catch (_) {}
     if (!rows || !rows.length) { mount(availWrap, h('div', null, [gateHostL, availHostL, truckCard, setupBanner, bestCard, (function () {

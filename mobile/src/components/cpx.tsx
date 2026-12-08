@@ -3,7 +3,7 @@
 // text fields (.cp-in) and a picker that stands in for the web's <select class="cp-in">.
 // Sizes and colours were measured from the web portal in both themes (tools/compare/steps3.mjs).
 import { useEffect, useState, type ReactNode } from 'react';
-import { Animated, Easing, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
+import { Animated, Easing, Keyboard, Modal, Platform, Pressable, ScrollView, Text, TextInput, useWindowDimensions, View, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Grad, Icon } from '@/components/cp';
@@ -17,16 +17,30 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
   useEffect(() => {
     Animated.timing(t, { toValue: 1, duration: 260, easing: Easing.bezier(0.2, 0.8, 0.2, 1), useNativeDriver: true }).start();
   }, [t]);
+  // iPhone: the sheet lifts above the keyboard by the keyboard's own height. (KeyboardAvoidingView, which works
+  // the lift out from its measured frame inside the Modal, left the sheet invisible when a field opened the keyboard.)
+  const win = useWindowDimensions();
+  const [kb, setKb] = useState(0);
+  useEffect(() => {
+    if (Platform.OS !== 'ios') return;
+    const up = Keyboard.addListener('keyboardWillShow', (e) => setKb(e.endCoordinates?.height || 0));
+    const down = Keyboard.addListener('keyboardWillHide', () => setKb(0));
+    return () => {
+      up.remove();
+      down.remove();
+    };
+  }, []);
+  const lift = Math.max(0, Math.min(kb, win.height * 0.6));
   // The dim area and the sheet are siblings, not parent and child: a press-catcher wrapped around the sheet used to
   // take the finger, so the sheet's list scrolled only where a touch happened to land on a scrolling part.
   return (
     <Modal visible transparent statusBarTranslucent navigationBarTranslucent animationType="none" onRequestClose={onClose}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, justifyContent: 'flex-end' }}>
+      <View style={{ flex: 1, justifyContent: 'flex-end', paddingBottom: lift }}>
         <Animated.View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, opacity: t }}>
           <Pressable accessibilityLabel="Close" onPress={onClose} style={{ flex: 1, backgroundColor: dark ? 'rgba(2,6,15,0.7)' : 'rgba(15,23,42,0.55)' }} />
         </Animated.View>
         <Animated.View
-          style={{ maxHeight: '92%', borderTopLeftRadius: 18, borderTopRightRadius: 18, overflow: 'hidden', backgroundColor: dark ? '#101A2E' : '#FFFFFF', boxShadow: '0px -20px 60px -20px rgba(0,0,0,0.4)', transform: [{ translateY: t.interpolate({ inputRange: [0, 1], outputRange: [60, 0] }) }], opacity: t.interpolate({ inputRange: [0, 0.4, 1], outputRange: [0, 1, 1] }) }}>
+          style={{ maxHeight: Math.max(220, (win.height - lift) * 0.92), borderTopLeftRadius: 18, borderTopRightRadius: 18, overflow: 'hidden', backgroundColor: dark ? '#101A2E' : '#FFFFFF', boxShadow: '0px -20px 60px -20px rgba(0,0,0,0.4)', transform: [{ translateY: t.interpolate({ inputRange: [0, 1], outputRange: [60, 0] }) }], opacity: t.interpolate({ inputRange: [0, 0.4, 1], outputRange: [0, 1, 1] }) }}>
           {dark ? <Grad colors={p.card} /> : null}
           <View style={{ backgroundColor: dark ? '#111C31' : '#FFFFFF', borderBottomWidth: 1, borderBottomColor: p.line }}>
             <View style={{ alignSelf: 'center', marginTop: 8, width: 38, height: 4, borderRadius: 2, backgroundColor: dark ? 'rgba(255,255,255,0.18)' : '#D5DEE9' }} />
@@ -39,11 +53,11 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
               </Text>
             </View>
           </View>
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: 18, paddingHorizontal: 20, paddingBottom: 24 + ins.bottom, gap: 12 }}>
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: 18, paddingHorizontal: 20, paddingBottom: 24 + (lift ? 0 : ins.bottom), gap: 12 }}>
             {children}
           </ScrollView>
         </Animated.View>
-      </KeyboardAvoidingView>
+      </View>
     </Modal>
   );
 }
