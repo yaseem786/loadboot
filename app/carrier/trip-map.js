@@ -268,7 +268,9 @@ export async function openTripMap(t, opts = {}) {
       try {
         const pr = await tripStopsProgress(t.id);
         (Array.isArray(pr) ? pr : []).forEach((d0) => {
-          const k0 = parseInt(String(d0.stop || '').replace('stop_', ''), 10) || 0;
+          // 8 Dec 2026: the server names a stop by its own seq (load_stop_coords), not by its place in this list
+          const k0 = XS.findIndex((s9) => s9.seq === (parseInt(String(d0.stop || '').replace('stop_', ''), 10) || 0)) + 1;
+          if (!k0) return;
           if (d0.departed_at) xsIdx = Math.max(xsIdx, k0);
           else if (d0.arrived_at) { xsIdx = Math.max(xsIdx, k0 - 1); atStop = true; }
         });
@@ -633,7 +635,7 @@ export async function openTripMap(t, opts = {}) {
   }
   async function doArriveStop() {
     if (autoBusy || xsIdx >= XS.length) return; autoBusy = true;
-    const k9 = 'stop_' + (xsIdx + 1);
+    const k9 = 'stop_' + XS[xsIdx].seq;   // 8 Dec 2026: the stop's own seq — the list skips stops without a pin, so its index can point at the wrong stop
     try {
       try { await tripArriveGps(t.id, k9, me && me.lat, me && me.lng, sim.on ? 0 : undefined); }
       catch (e) { if (!/already recorded/i.test(e.message || '')) throw e; }
@@ -645,7 +647,7 @@ export async function openTripMap(t, opts = {}) {
   }
   async function doDepartStop() {
     if (autoBusy || !atStop) return; autoBusy = true;
-    const k9 = 'stop_' + (xsIdx + 1);
+    const k9 = 'stop_' + XS[xsIdx].seq;   // 8 Dec 2026: the stop's own seq — the list skips stops without a pin, so its index can point at the wrong stop
     try {
       try { await tripDepart(t.id, k9, me && me.lat, me && me.lng); } catch (e) { if (!/already|no open/i.test(e.message || '')) throw e; }
       atStop = false; xsIdx = Math.min(xsIdx + 1, XS.length);
