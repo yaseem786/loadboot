@@ -677,7 +677,7 @@ export async function openTripMap(t, opts = {}) {
         if (!me && DEV_HOST) { actBtn.disabled = false; actBtn.textContent = was; toggleSim(); return; }
         onway = true; localStorage.setItem(stKey(t.id, 'onway'), '1');
         say('Navigation started.');
-        try { await tripCheckin(t.id, { lat: me && me.lat, lng: me && me.lng, note: 'Driver is on the way to the pickup', source: 'onway' }); } catch (_) {}
+        try { await tripCheckin(t.id, { lat: me && me.lat, lng: me && me.lng, note: 'Driver is on the way to the pickup', source: 'manual_checkin' }); } catch (_) {}   // 8 Dec 2026: 'onway' is not a source cc_trip_checkin accepts — it was refused (22023) and swallowed here, so the broker never saw it
       } else if (step === 'to_pickup') { await doArrive('pickup'); }
       else if (step === 'at_pickup') {
         if (!(await warnGate({ title: '\u26a0 Only if you\u2019re actually rolling out', body: 'Tap this only once you\u2019re LOADED and driving out of the facility. Your detention is measured until you leave \u2014 tapping while the dock still has you can cost your detention pay. It also records automatically the moment you drive 800 m out, so you can just drive.', cta: '\ud83d\ude9b Yes, I\u2019m loaded & leaving' }))) { actBtn.textContent = was; actBtn.disabled = false; return; }
