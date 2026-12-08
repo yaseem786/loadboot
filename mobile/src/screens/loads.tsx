@@ -329,7 +329,6 @@ export default function Loads() {
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                   {!data.prefsOk ? <CpBtn size="sm" title="Complete account setup" onPress={() => go('account')} /> : null}
                   {!data.compOk ? <CpBtn size="sm" ghost title="Finish onboarding" onPress={() => go('onboarding')} /> : null}
-                  {!data.fleetOk ? <CpBtn size="sm" ghost title="🚛 Add truck & driver" onPress={() => go('fleet')} /> : null}
                 </View>
               </CpCard>
             ) : null}

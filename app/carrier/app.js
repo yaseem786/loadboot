@@ -5168,7 +5168,6 @@ async function appView(user) {
           h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, [
             !prefsOk ? h('button', { class: 'cp-btn cp-btn-sm', onClick: () => go('account') }, 'Complete account setup') : null,
             !compOk ? h('button', { class: 'cp-btn cp-btn-sm ghost', onClick: () => go('onboarding') }, 'Finish onboarding') : null,
-            !fleetOk ? h('button', { class: 'cp-btn cp-btn-sm ghost', onClick: () => go('fleet') }, '\ud83d\ude9b Add truck & driver') : null,
           ].filter(Boolean)),
         ]);
       }
