@@ -88,7 +88,7 @@ const OWNER: TourStep[] = [
     target: ['dash-setup'],
     title: 'Finish setup, get paid faster',
     text: 'Brokers only book carriers whose documents are in order. This card shows exactly what is missing, and each row takes you straight to the fix.',
-    tip: 'Once every row is green, your <b>Compliant</b> badge switches on and you appear in broker searches.' },
+    tip: 'Once every step is done, this card reads <b>Approved</b> and booking opens.' },
 
   { id: 'loads.board', emptyTarget: ['loads-empty'], emptyTitle: 'No loads match yet', emptyText: 'Loads appear here as cards, each with the rate, the lane and the pay per mile up front. Widen your filters or post your truck and matching loads will come to you.', screen: 'loads', route: '#loads', chapter: 'Finding loads', icon: 'search',
     target: ['loads-list'],
@@ -257,7 +257,7 @@ const DISPATCHER: TourStep[] = [
 
 // One entry per screen: the title the help panel shows and three quick tips in plain words.
 const SCREENS: Record<string, TourScreen> = {
-  dashboard: { title: 'Dashboard', tips: ['Tap any number to open the detail behind it.', 'Red rows in “Complete your setup” block bookings; fix those first.', 'Pull down to refresh.'] },
+  dashboard: { title: 'Dashboard', tips: ['Tap any number to open the detail behind it.', 'The “Account status” card shows what still blocks booking; fix that first.', 'Pull down to refresh.'] },
   loads: { title: 'Load Board', tips: ['Rate per mile is shown on every card, so you can compare in a glance.', 'Save your lane once; the board opens pre-filtered next time.', 'Posting your truck brings booking requests to you.'] },
   trips: { title: 'My Loads', tips: ['Tap Arrived the moment you reach the gate; it starts the detention clock.', 'Photograph the signed delivery paper here; the invoice builds itself.', 'Each status tap is time and location stamped.'] },
   documents: { title: 'Documents', tips: ['Upload each document once; we remind you before it expires.', 'A rejected document shows the reason and what to re-upload.', 'Green everywhere means brokers can book you.'] },

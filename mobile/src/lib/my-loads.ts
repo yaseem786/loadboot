@@ -102,6 +102,7 @@ export const uploadTripDocFile = (f: Picked, trip: string, kind: string) => put(
 const notDriving = new Set<string>(); // trips where the server said: the assigned driver's phone reports the truck
 let watch: Location.LocationSubscription | null = null;
 let watchTrip: string | null = null;
+const WATCH_EVERY_MS = 15_000;
 const subs = new Set<() => void>();
 const emit = () => subs.forEach((f) => f());
 export const onLive = (f: () => void) => {
@@ -144,7 +145,13 @@ export function stopLive(trip?: string | null) {
 async function startWatch(trip: string) {
   stopLive();
   watchTrip = trip;
-  watch = await Location.watchPositionAsync({ accuracy: Location.Accuracy.High, timeInterval: 15000, distanceInterval: 0 }, (p) => {
+  // `timeInterval` is Android only (expo-location types): an iPhone hands over a fix about every
+  // second, so the 15 seconds are also kept here.
+  let sentAt = Date.now(); // the caller has just posted the first position itself
+  watch = await Location.watchPositionAsync({ accuracy: Location.Accuracy.High, timeInterval: WATCH_EVERY_MS, distanceInterval: 0 }, (p) => {
+    const now = Date.now();
+    if (now - sentAt < WATCH_EVERY_MS - 1000) return;
+    sentAt = now;
     postLoc(trip, p.coords.latitude, p.coords.longitude, 'portal');
   });
   if (watchTrip !== trip) {
