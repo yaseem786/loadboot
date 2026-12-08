@@ -6,6 +6,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState } from 'react';
 import { Linking, Modal, Platform, Pressable, Text, Vibration, View } from 'react-native';
 
+import { askPush, pushState, type PushState } from '@/lib/push';
 import { brand, font, useTheme } from '@/theme/tokens';
 
 const STEPS: [string, string][] = [['🚗', 'Start'], ['📍', 'Pickup'], ['🛣️', 'Drive'], ['🏁', 'Deliver'], ['💰', 'Paid']];
@@ -155,5 +156,64 @@ export function WarnGate({ gate, onYes, onNo }: { gate: Gate | null; onYes: () =
         </View>
       </View>
     </Modal>
+  );
+}
+
+const PUSH_HIDE = 'lb:trip:pushask';
+/**
+ * Asked at the moment it matters: a trip is running and this phone would not show its check-ins.
+ * Apple and Android both say to ask in context, with the reason, from a button — not at launch.
+ * "Not now" is remembered for 14 days (as the dashboard card); a refused phone gets the way to its Settings.
+ */
+export function PushAsk() {
+  const { c } = useTheme();
+  const [st, setSt] = useState<PushState>('none');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      const hid = Date.now() - Number((await AsyncStorage.getItem(PUSH_HIDE).catch(() => null)) || 0) < 14 * 864e5;
+      const now = await pushState();
+      if (alive && !hid && (now === 'ask' || now === 'blocked')) setSt(now);
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
+  if (st !== 'ask' && st !== 'blocked') return null;
+  const blocked = st === 'blocked';
+  const btn = { borderRadius: 10, paddingVertical: 8, paddingHorizontal: 16 } as const;
+  return (
+    <View style={{ borderWidth: 1, borderColor: 'rgba(8,131,247,0.35)', backgroundColor: 'rgba(8,131,247,0.10)', borderRadius: 14, padding: 12, gap: 6 }}>
+      <Text style={{ fontFamily: font.extrabold, fontSize: 14, color: c.text }}>{blocked ? '🔔 Notifications are off for LoadBoot' : '🔔 See each check-in on this phone'}</Text>
+      <Text style={{ fontFamily: font.regular, fontSize: 12.6, lineHeight: 19, color: c.text2 }}>
+        {blocked
+          ? 'You will not see your check-ins, dispatcher messages or payments. Turn notifications on for LoadBoot in the phone Settings.'
+          : 'LoadBoot checks you in by itself. Turn on notifications to see each check-in, dispatcher message and payment the moment it happens — even with the app closed.'}
+      </Text>
+      <View style={{ flexDirection: 'row', gap: 8, marginTop: 3 }}>
+        <Pressable
+          accessibilityRole="button"
+          disabled={busy}
+          onPress={async () => {
+            if (blocked) return void Linking.openSettings().catch(() => {});
+            setBusy(true);
+            setSt(await askPush());
+            setBusy(false);
+          }}
+          style={[btn, { backgroundColor: brand.blue, opacity: busy ? 0.6 : 1 }]}>
+          <Text style={{ fontFamily: font.extrabold, fontSize: 12.5, color: '#FFFFFF' }}>{blocked ? 'Open Settings' : busy ? '…' : 'Turn on'}</Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => {
+            AsyncStorage.setItem(PUSH_HIDE, String(Date.now())).catch(() => {});
+            setSt('none');
+          }}
+          style={[btn, { borderWidth: 1, borderColor: c.border2 }]}>
+          <Text style={{ fontFamily: font.bold, fontSize: 12.5, color: c.text }}>Not now</Text>
+        </Pressable>
+      </View>
+    </View>
   );
 }

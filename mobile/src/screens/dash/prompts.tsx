@@ -9,7 +9,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Location from 'expo-location';
 import * as Notifications from 'expo-notifications';
 import { useEffect, useState, type ReactNode } from 'react';
-import { Text, View } from 'react-native';
+import { Linking, Text, View } from 'react-native';
 import { alertToast } from '@/components/toast';
 import { ensurePushChannel, registerPush } from '@/lib/push';
 import Svg, { Path } from 'react-native-svg';
@@ -106,12 +106,14 @@ export function Prompts() {
         <Card
           icon={<Icon name="bell" size={22} color={ic} />}
           title="Notifications are blocked"
-          text="Turn them on in your phone Settings → Apps → LoadBoot → Notifications to get load offers and payment alerts."
+          text="Turn them on for LoadBoot in your phone Settings to get load offers and payment alerts."
           onClose={() => {
             hide('lb_hide_push');
             setPush('none');
-          }}
-        />
+          }}>
+          {/* the phone will not ask again: take the user to the one place it can be turned on */}
+          <CpBtn size="sm" title="Open Settings" onPress={() => Linking.openSettings().catch(() => {})} />
+        </Card>
       ) : push === 'ask' ? (
         <Card
           icon={<Icon name="bell" size={22} color={ic} />}

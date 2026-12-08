@@ -35,7 +35,7 @@ import {
   type Trip,
   type XStop,
 } from '@/lib/trips';
-import { Coach, Flash, Journey, NavRow, Stats, WarnGate, money, puIn, type Gate, type Toast } from '@/screens/trips/map-parts';
+import { Coach, Flash, Journey, NavRow, PushAsk, Stats, WarnGate, money, puIn, type Gate, type Toast } from '@/screens/trips/map-parts';
 import { brand, font, radius, space, useTheme } from '@/theme/tokens';
 
 const STYLE = {
@@ -511,6 +511,7 @@ export default function TripMap() {
 
             {mine && phase ? (
               <>
+                {phase !== 'done' ? <PushAsk /> : null}
                 <T v="small">
                   {xStop
                     ? atStop

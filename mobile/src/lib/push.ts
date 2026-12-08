@@ -12,7 +12,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { requireOptionalNativeModule } from 'expo';
 import * as Notifications from 'expo-notifications';
-import { AndroidImportance } from 'expo-notifications';
+import { AndroidImportance, IosAuthorizationStatus } from 'expo-notifications';
 import { Platform } from 'react-native';
 
 import { ENV } from './env';
@@ -150,4 +150,31 @@ export function onPushTap(open: (url: string) => void): () => void {
   } catch {}
   const sub = Notifications.addNotificationResponseReceivedListener(handle);
   return () => sub.remove();
+}
+
+/** Where this phone stands on notifications: on, never asked ('ask'), or refused so the phone will not ask again ('blocked'). */
+export type PushState = 'on' | 'ask' | 'blocked' | 'none';
+export async function pushState(): Promise<PushState> {
+  if (!PUSH_OK) return 'none';
+  try {
+    const pm = await Notifications.getPermissionsAsync();
+    if (pm.granted || pm.ios?.status === IosAuthorizationStatus.PROVISIONAL) return 'on';
+    // iPhone shows its question once only: after a "Don't Allow" the only way back is the phone's Settings
+    return pm.status === 'denied' && (IOS || !pm.canAskAgain) ? 'blocked' : 'ask';
+  } catch {
+    return 'none';
+  }
+}
+
+/** The phone's own question, then this phone's token saved. Call it from a button the user pressed. */
+export async function askPush(): Promise<PushState> {
+  try {
+    await ensurePushChannel();
+    const pm = await Notifications.requestPermissionsAsync();
+    if (!pm.granted) return pushState();
+    await registerPush();
+    return 'on';
+  } catch {
+    return pushState();
+  }
 }
