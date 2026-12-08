@@ -1,9 +1,10 @@
 // The trip-map sheet pieces the web map has (app/carrier/trip-map.js): the 5-step journey tracker,
 // the one-time "this trip mostly drives itself" coach banner, and the external navigation row
-// (Google Maps / Waze / other apps). Plain views, no map engine — so the browser preview can draw them.
+// (Google Maps / Waze / other apps), the three stat boxes, the green/red flash toast and the warning
+// gate before a manual step. Plain views, no map engine — so the browser preview can draw them.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState } from 'react';
-import { Linking, Platform, Pressable, Text, View } from 'react-native';
+import { Linking, Modal, Platform, Pressable, Text, Vibration, View } from 'react-native';
 
 import { brand, font, useTheme } from '@/theme/tokens';
 
@@ -84,5 +85,75 @@ export function NavRow({ to, text }: { to: [number, number] | null; text?: strin
       </View>
       <Text style={{ marginTop: 7, textAlign: 'center', fontFamily: font.regular, fontSize: 11.5, lineHeight: 16, color: c.text3 }}>Navigate with any app — check-ins and proof stay in LoadBoot automatically.</Text>
     </View>
+  );
+}
+
+export const money = (n: number | null | undefined) => '$' + Number(n || 0).toLocaleString('en-US');
+
+/** " · PU in 2h 5m" / " · ⚠ PU late 12m" / " · FCFS" — the pickup countdown beside the stage (web: puIn). */
+export function puIn(t: { pickup_mode?: string | null; scheduled_pickup: string | null }, now: number = Date.now()) {
+  if (t.pickup_mode === 'fcfs') return ' · FCFS';
+  if (!t.scheduled_pickup) return '';
+  let d = Math.floor((new Date(t.scheduled_pickup).getTime() - now) / 60000);
+  if (Number.isNaN(d)) return '';
+  const late = d < 0;
+  if (late) d = -d;
+  const hh = Math.floor(d / 60);
+  return (late ? ' · ⚠ PU late ' : ' · PU in ') + (hh ? hh + 'h ' : '') + (d % 60) + 'm';
+}
+
+/** Speed · Dist left · Appt time (web: statsRow). */
+export function Stats({ speed, dist, appt }: { speed: string; dist: string; appt: string }) {
+  const { c } = useTheme();
+  const box = (value: string, label: string) => (
+    <View key={label} style={{ flex: 1, alignItems: 'center', borderWidth: 1, borderColor: c.border, backgroundColor: c.surface2, borderRadius: 12, paddingVertical: 8, paddingHorizontal: 10 }}>
+      <Text numberOfLines={1} style={{ fontFamily: font.extrabold, fontSize: 15.7, color: c.text }}>{value}</Text>
+      <Text numberOfLines={1} style={{ marginTop: 2, fontFamily: font.extrabold, fontSize: 10.6, letterSpacing: 0.7, color: c.text3 }}>{label.toUpperCase()}</Text>
+    </View>
+  );
+  return <View style={{ flexDirection: 'row', gap: 8 }}>{[box(speed, 'Speed'), box(dist, 'Dist left'), box(appt, 'Appt time')]}</View>;
+}
+
+export type Toast = { k: number; msg: string; bad?: boolean };
+/** Green (or red) message that drops in over the map for 3.2 s with a short buzz (web: flash). */
+export function Flash({ toast, top, onDone }: { toast: Toast | null; top: number; onDone: () => void }) {
+  const k = toast?.k;
+  useEffect(() => {
+    if (k == null) return;
+    Vibration.vibrate([0, 120, 60, 120]);
+    const t = setTimeout(onDone, 3600);
+    return () => clearTimeout(t);
+    // onDone only clears the toast; a new toast (new k) restarts the clock
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [k]);
+  if (!toast) return null;
+  return (
+    <View pointerEvents="none" style={{ position: 'absolute', top, left: 0, right: 0, alignItems: 'center', zIndex: 20 }}>
+      <View accessibilityLiveRegion="polite" style={{ maxWidth: '88%', backgroundColor: toast.bad ? '#dc2626' : '#16a34a', borderRadius: 14, paddingVertical: 11, paddingHorizontal: 18, elevation: 8, boxShadow: '0px 8px 24px rgba(0,0,0,0.5)' }}>
+        <Text style={{ fontFamily: font.extrabold, fontSize: 13.8, lineHeight: 19, color: '#FFFFFF', textAlign: 'center' }}>{toast.msg}</Text>
+      </View>
+    </View>
+  );
+}
+
+export type Gate = { title: string; body: string; cta: string };
+/** "Are you sure" card before a manual step that can cost detention pay (web: warnGate). */
+export function WarnGate({ gate, onYes, onNo }: { gate: Gate | null; onYes: () => void; onNo: () => void }) {
+  const { c } = useTheme();
+  return (
+    <Modal visible={!!gate} transparent animationType="fade" statusBarTranslucent onRequestClose={onNo}>
+      <View style={{ flex: 1, backgroundColor: 'rgba(2,8,20,0.74)', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
+        <View accessibilityRole="alert" style={{ width: '100%', maxWidth: 340, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border2, borderRadius: 18, padding: 20 }}>
+          <Text style={{ fontFamily: font.extrabold, fontSize: 16.3, color: c.danger, marginBottom: 8 }}>{gate?.title}</Text>
+          <Text style={{ fontFamily: font.regular, fontSize: 14.4, lineHeight: 22, color: c.text2, marginBottom: 16 }}>{gate?.body}</Text>
+          <Pressable accessibilityRole="button" onPress={onYes} style={({ pressed }) => ({ minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 12, paddingHorizontal: 13, backgroundColor: brand.orange, opacity: pressed ? 0.88 : 1 })}>
+            <Text style={{ fontFamily: font.extrabold, fontSize: 16, color: '#FFFFFF', textAlign: 'center' }}>{gate?.cta}</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" onPress={onNo} style={{ minHeight: 44, marginTop: 9, alignItems: 'center', justifyContent: 'center', borderRadius: 12, borderWidth: 1, borderColor: c.border2 }}>
+            <Text style={{ fontFamily: font.bold, fontSize: 14, color: c.text2 }}>Not yet — go back</Text>
+          </Pressable>
+        </View>
+      </View>
+    </Modal>
   );
 }

@@ -304,6 +304,25 @@ export async function beginTrip(t: Trip, here: Fix | null, opts: { gps: boolean 
   );
 }
 
+/**
+ * "Loaded — leaving pickup": the driver's own press at A (web: doDepartPickup). The same two
+ * server calls the GPS makes when the truck drives out of the circle; whichever comes first wins.
+ */
+export async function leavePickup(here: Fix | null) {
+  // let a GPS fix that is being handled finish first, so its result is not written over this one
+  for (let i = 0; busy && i < 50; i++) await new Promise((r) => setTimeout(r, 200));
+  busy = true;
+  try {
+    const a = await getActive();
+    if (!a || a.phase !== 'at_pickup') return;
+    await settled('cc_trip_depart', { p_trip: a.id, p_stop: 'pickup', p_lat: here?.lat ?? null, p_lng: here?.lng ?? null }, /already|no open/i);
+    await rolling(a.id);
+    await save(said({ ...a, phase: 'to_delivery' }, 'Left pickup — on the road'));
+  } finally {
+    busy = false;
+  }
+}
+
 /** The driver's own press, after the receiver has released the truck. */
 export async function markDelivered() {
   const a = await getActive();

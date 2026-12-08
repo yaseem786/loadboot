@@ -13,6 +13,10 @@ export type Trip = {
   origin: string | null;
   destination: string | null;
   status: string;
+  /** null for a driver who may not see rates */
+  rate?: number | null;
+  /** 'fcfs' = first come, first served: no appointment time */
+  pickup_mode?: string | null;
   scheduled_pickup: string | null;
   scheduled_delivery: string | null;
   pickup_lat: number | null;

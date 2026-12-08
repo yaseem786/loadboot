@@ -15,7 +15,7 @@ import { Badge, Button, T } from '@/components/ui';
 import { ENV } from '@/lib/env';
 import { supabase } from '@/lib/supabase';
 import { askTrip, type TripIntent } from '@/lib/trip-intent';
-import { beginTrip, endTrip, getActive, gpsRunning, markDelivered, simPosition, simRunning, startGps, startSim, stopSim, subscribe, syncWith, type Active, type Phase } from '@/lib/trip-task';
+import { beginTrip, endTrip, getActive, gpsRunning, leavePickup, markDelivered, simPosition, simRunning, startGps, startSim, stopSim, subscribe, syncWith, type Active, type Phase } from '@/lib/trip-task';
 import {
   boundsOf,
   cachedTrip,
@@ -33,7 +33,7 @@ import {
   type Route,
   type Trip,
 } from '@/lib/trips';
-import { Coach, Journey, NavRow } from '@/screens/trips/map-parts';
+import { Coach, Flash, Journey, NavRow, Stats, WarnGate, money, puIn, type Gate, type Toast } from '@/screens/trips/map-parts';
 import { brand, font, radius, space, useTheme } from '@/theme/tokens';
 
 const STYLE = {
@@ -42,7 +42,26 @@ const STYLE = {
 };
 const USA: [number, number, number, number] = [-124.8, 24.5, -66.9, 49.4];
 
-type Me = { at: LngLat; acc: number | null };
+type Me = { at: LngLat; acc: number | null; speed: number | null };
+
+// The green message the web map drops in when the trip moves on (trip-map.js doArrive / doDepart… / Mark delivered).
+const MOVED: Partial<Record<Phase, string>> = {
+  at_pickup: '✓ Checked in at pickup — broker notified',
+  to_delivery: '🚛 On the road — departure recorded, detention stamped',
+  at_delivery: '✓ Checked in at delivery — almost done',
+  delivered: '🏁 Delivered ✓ — tracking stays ON until you leave the receiver (800 m) so your dock time is GPS-proven for detention.',
+  done: '✓ Left the receiver — dock time recorded. Tracking ended.',
+};
+const GATE_LEAVE: Gate = {
+  title: '⚠ Only if you’re actually rolling out',
+  body: 'Tap this only once you’re LOADED and driving out of the facility. Your detention is measured until you leave — tapping while the dock still has you can cost your detention pay. It also records automatically the moment you drive 800 m out, so you can just drive.',
+  cta: '🚛 Yes, I’m loaded & leaving',
+};
+const GATE_DELIVERED: Gate = {
+  title: '⚠ Has the receiver released you?',
+  body: 'Mark delivered ONLY after the facility has finished unloading and released you. Your dock time (detention) is measured until then — marking early can lose your detention proof. Tracking keeps running until you drive out of the receiver.',
+  cta: '✓ Yes, unloaded & released',
+};
 
 // What the driver reads under the addresses, for each part of a running trip.
 const PHASE: Record<Phase, { badge: string; tone: 'info' | 'warn' | 'ok'; text: string }> = {
@@ -99,6 +118,16 @@ export default function TripMap() {
   const [simAt, setSimAt] = useState<LngLat | null>(null);
   // "⛶ Full map" folds the sheet down to one line; "🗂 Trip details" opens it again (trip-map.js :384)
   const [collapsed, setCollapsed] = useState(false);
+  const [toast, setToast] = useState<Toast | null>(null);
+  const flash = useCallback((msg: string, bad?: boolean) => setToast({ k: Date.now(), msg, bad }), []);
+  // the warning card before a manual step, and what "yes" runs
+  const [gate, setGate] = useState<{ g: Gate; run: () => Promise<void> } | null>(null);
+  // the pickup countdown is read off the clock: draw it again every half minute
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(t);
+  }, []);
   // docs / POD / emergency live on the trip's card in My Loads: close the map and open them there (app.js :5860)
   const leave = (k: TripIntent['k']) => {
     askTrip(String(id), k);
@@ -142,6 +171,20 @@ export default function TripMap() {
 
   const mine = active && active.id === id ? active : null;
   const phase = mine?.phase ?? null;
+  // The trip moved on (by GPS or by a button): say so over the map, as the web does.
+  const was = useRef<{ id: string; phase: Phase } | null>(null);
+  useEffect(() => {
+    const before = was.current;
+    was.current = phase ? { id: String(id), phase } : null;
+    if (phase && before && before.id === String(id) && before.phase !== phase && MOVED[phase]) flash(MOVED[phase]!);
+  }, [id, phase, flash]);
+  // A step the server refused (trip-task keeps the reason in its note): show it in red.
+  const refused = mine?.bad ? mine.note : null;
+  useEffect(() => {
+    if (!refused) return;
+    const t = setTimeout(() => flash(refused, true), 0);
+    return () => clearTimeout(t);
+  }, [refused, flash]);
   // A check-in changes the trip on the server: read it again so this screen and the list agree.
   useEffect(() => {
     if (!phase) return;
@@ -197,7 +240,7 @@ export default function TripMap() {
       if (!p.granted) return setGps('denied');
       setGps('on');
       sub = await Location.watchPositionAsync({ accuracy: Location.Accuracy.High, timeInterval: 5000, distanceInterval: 10 }, (l) =>
-        setMe({ at: [l.coords.longitude, l.coords.latitude], acc: l.coords.accuracy }),
+        setMe({ at: [l.coords.longitude, l.coords.latitude], acc: l.coords.accuracy, speed: l.coords.speed != null && l.coords.speed >= 0 ? l.coords.speed : null }),
       );
       if (!alive) sub.remove();
     })().catch(() => alive && setGps('denied'));
@@ -265,7 +308,9 @@ export default function TripMap() {
     try {
       await job();
     } catch (e) {
-      setErr((e as Error)?.message || 'Something went wrong. Try again.');
+      const msg = (e as Error)?.message || 'Could not update the trip.';
+      setErr(msg);
+      flash(msg, true);
     } finally {
       setRunning(await gpsRunning());
       setBusy(false);
@@ -296,11 +341,19 @@ export default function TripMap() {
     else begin(testDrive);
   };
 
-  const delivered = () =>
-    Alert.alert('Has the receiver released you?', 'Mark delivered only after the truck is unloaded and you are released. Your dock time is measured until then.', [
-      { text: 'Not yet', style: 'cancel' },
-      { text: 'Yes, delivered', onPress: () => guard(markDelivered) },
-    ]);
+  // both manual steps go through the web's warning card first (trip-map.js warnGate)
+  const leaving = () => setGate({ g: GATE_LEAVE, run: () => leavePickup(dot ? { lat: dot[1], lng: dot[0], acc: sim ? null : (me?.acc ?? null) } : null) });
+  const delivered = () => setGate({ g: GATE_DELIVERED, run: markDelivered });
+
+  // Speed · Dist left · Appt time (trip-map.js paint). Miles and mph, as the rest of this screen.
+  const apptAt = heading === 'delivery' ? trip?.scheduled_delivery : trip?.scheduled_pickup;
+  const stats = {
+    speed: !sim && me?.speed != null ? `${Math.round(me.speed * 2.23694)} mph` : '—',
+    dist: toGo != null ? fmtMiles(toGo) : '—',
+    appt: trip?.pickup_mode === 'fcfs' ? 'FCFS' : apptAt && !Number.isNaN(new Date(apptAt).getTime()) ? new Date(apptAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '—',
+  };
+  const goingToA = !!trip && isLive(trip) && heading === 'pickup' && phase !== 'at_pickup' && trip.status === 'planned';
+  const headLine = [route ? `${fmtMiles(route.km * 1000)} · ${fmtMins(route.min)}` : '', goingToA ? puIn(trip!, now).replace(/^ · /, '') : ''].filter(Boolean).join(' · ');
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
@@ -368,13 +421,10 @@ export default function TripMap() {
           <>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm }}>
               {phase ? <Badge label={PHASE[phase].badge} tone={PHASE[phase].tone} /> : <Badge label={st.label.toUpperCase()} tone={st.tone} />}
-              {route ? (
-                <T v="small" tone="muted" style={{ flex: 1 }} numberOfLines={1}>
-                  {fmtMiles(route.km * 1000)} · {fmtMins(route.min)}
-                </T>
-              ) : (
-                <View style={{ flex: 1 }} />
-              )}
+              <T v="small" tone="muted" style={{ flex: 1 }} numberOfLines={1}>
+                {headLine}
+              </T>
+              {trip.rate != null ? <Text style={{ fontFamily: font.extrabold, fontSize: 16.8, color: brand.orange }}>{money(trip.rate)}</Text> : null}
               <Pressable accessibilityRole="button" hitSlop={10} onPress={() => setCollapsed(!collapsed)} style={[styles.fold, { borderColor: c.border2 }]}>
                 <Text style={{ fontFamily: font.bold, fontSize: 13, color: c.text }}>{collapsed ? '🗂  Trip details' : '⛶  Full map'}</Text>
               </Pressable>
@@ -382,6 +432,7 @@ export default function TripMap() {
             {collapsed ? null : (
               <>
             <Journey at={delivered9 ? 4 : phase ? (phase === 'to_pickup' || phase === 'at_pickup' ? 1 : phase === 'to_delivery' ? 2 : 3) : trip.status === 'in_transit' ? 2 : trip.status === 'dispatched' ? 1 : 0} />
+            {isLive(trip) ? <Stats speed={stats.speed} dist={stats.dist} appt={stats.appt} /> : null}
             {isLive(trip) ? <Coach /> : null}
             <View style={styles.row}>
               <Pin letter="A" color={brand.blue} />
@@ -415,7 +466,8 @@ export default function TripMap() {
                     {mine.log[0] ?? mine.note}
                   </T>
                 ) : null}
-                {phase === 'at_delivery' ? <Button title="Mark delivered" kind="action" loading={busy} onPress={delivered} /> : null}
+                {phase === 'at_pickup' ? <Button title="🚛  Loaded — leaving pickup" kind="action" loading={busy} onPress={leaving} /> : null}
+                {phase === 'at_delivery' ? <Button title="✓  Mark delivered" kind="action" loading={busy} onPress={delivered} /> : null}
                 {phase !== 'done' && !mine.left && !running && !sim ? (
                   <>
                     <T v="small" tone="danger">
@@ -460,6 +512,17 @@ export default function TripMap() {
           </>
         )}
       </View>
+
+      <Flash toast={toast} top={insets.top + 64} onDone={() => setToast(null)} />
+      <WarnGate
+        gate={gate?.g ?? null}
+        onNo={() => setGate(null)}
+        onYes={() => {
+          const run = gate?.run;
+          setGate(null);
+          if (run) guard(run);
+        }}
+      />
     </View>
   );
 }

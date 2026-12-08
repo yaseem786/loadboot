@@ -694,7 +694,7 @@ if (/^confirm/.test(mode)) {
 } else if (mode === 'tripmap') {
   // The trip map's hand-offs to My Loads (docs / POD / emergency), driven through trip-map.stub.tsx
   await page.mouse.click(309, 745); await page.waitForTimeout(400);
-  if (process.env.PARTS) { await page.evaluate(() => { history.pushState({}, '', '/trip-map?id=t1'); dispatchEvent(new PopStateEvent('popstate')); }); await page.waitForTimeout(2500); await page.screenshot({ path: out('tripmap-parts') }); process.exit(0); } // PARTS=1: only the sheet pieces the stub draws
+  if (process.env.PARTS) { await page.evaluate(() => { history.pushState({}, '', '/trip-map?id=t1'); dispatchEvent(new PopStateEvent('popstate')); }); await page.waitForTimeout(2500); await page.screenshot({ path: out('tripmap-parts') }); await page.getByText('STUB-FLASH').click(); await page.waitForTimeout(400); await page.screenshot({ path: out('tripmap-flash') }); await page.getByText('STUB-GATE').click(); await page.waitForTimeout(600); await page.screenshot({ path: out('tripmap-gate') }); process.exit(0); } // PARTS=1: only the sheet pieces the stub draws
   const viaList = async (stub, n) => {
     await page.getByText('Start your trip', { exact: false }).first().click(); await page.waitForTimeout(800);
     await page.getByText('LoadBoot live map', { exact: false }).first().click(); await page.waitForTimeout(1500);
