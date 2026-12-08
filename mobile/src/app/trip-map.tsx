@@ -26,6 +26,7 @@ import {
   fmtMins,
   metres,
   pickupOf,
+  pinTrip,
   ring,
   roadRoute,
   stage,
@@ -211,6 +212,22 @@ export default function TripMap() {
       .catch(() => setMissing(true));
   }, [id, trip]);
 
+  // A trip that came without pins: find its two places once, as the web map does on open (trip-map.js :240).
+  // the id of the trip whose lookup has ended without both pins; until then a pin-less trip reads "finding…"
+  const [pinFailed, setPinFailed] = useState<string | null>(null);
+  const pinTried = useRef<string | null>(null);
+  useEffect(() => {
+    if (!trip || (pickupOf(trip) && deliveryOf(trip)) || pinTried.current === trip.id) return;
+    const tid = trip.id;
+    pinTried.current = tid;
+    pinTrip(trip)
+      .catch(() => null)
+      .then((t) => {
+        if (pinTried.current !== tid) return;
+        if (t) setTrip(t);
+        if (!t || !pickupOf(t) || !deliveryOf(t)) setPinFailed(tid);
+      });
+  }, [trip]);
   const A = useMemo(() => (trip ? pickupOf(trip) : null), [trip]);
   const B = useMemo(() => (trip ? deliveryOf(trip) : null), [trip]);
   const st = trip ? stage(trip) : null;
@@ -299,7 +316,8 @@ export default function TripMap() {
   );
 
   const toGo = dot && target ? metres(dot, target) : null;
-  const noPins = !!trip && !A && !B;
+  const noPins = !!trip && (!A || !B);
+  const finding = noPins && pinFailed !== trip?.id;
   const delivered9 = phase === 'delivered' || phase === 'done' || trip?.status === 'delivered' || trip?.status === 'invoiced';
 
   const guard = async (job: () => Promise<void>) => {
@@ -450,9 +468,11 @@ export default function TripMap() {
                 {trip.destination || 'Delivery not set'}
               </T>
             </View>
-            <T v="small" tone={gps === 'denied' || noPins ? 'danger' : 'muted'}>
-              {noPins
-                ? 'This trip has no map pins yet, so only the map is shown.'
+            <T v="small" tone={finding ? 'muted' : gps === 'denied' || noPins ? 'danger' : 'muted'}>
+              {finding
+                ? 'Finding the pickup and delivery on the map…'
+                : noPins
+                ? 'The stops of this trip could not be placed on the map, so check-in cannot run here. Ask your dispatcher to set the pickup and delivery address on the load.'
                 : gps === 'denied'
                   ? 'Location is off for LoadBoot, so your position is not shown. Allow it in the phone settings.'
                   : !me

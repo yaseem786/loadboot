@@ -125,3 +125,49 @@ export async function roadRoute(a: LngLat, b: LngLat): Promise<Route | null> {
   if (!rt?.geometry?.coordinates?.length) return null;
   return { line: rt.geometry.coordinates as LngLat[], km: rt.distance / 1000, min: Math.round(rt.duration / 60) };
 }
+
+// ---- pins for a trip that has none (trip-map.js geocode + :240-249) ----
+const US_STATE: Record<string, string> = { al: 'alabama', ak: 'alaska', az: 'arizona', ar: 'arkansas', ca: 'california', co: 'colorado', ct: 'connecticut', de: 'delaware', fl: 'florida', ga: 'georgia', hi: 'hawaii', id: 'idaho', il: 'illinois', in: 'indiana', ia: 'iowa', ks: 'kansas', ky: 'kentucky', la: 'louisiana', me: 'maine', md: 'maryland', ma: 'massachusetts', mi: 'michigan', mn: 'minnesota', ms: 'mississippi', mo: 'missouri', mt: 'montana', ne: 'nebraska', nv: 'nevada', nh: 'new hampshire', nj: 'new jersey', nm: 'new mexico', ny: 'new york', nc: 'north carolina', nd: 'north dakota', oh: 'ohio', ok: 'oklahoma', or: 'oregon', pa: 'pennsylvania', ri: 'rhode island', sc: 'south carolina', sd: 'south dakota', tn: 'tennessee', tx: 'texas', ut: 'utah', vt: 'vermont', va: 'virginia', wa: 'washington', wv: 'west virginia', wi: 'wisconsin', wy: 'wyoming' };
+type PhotonProps = { name?: string; city?: string; state?: string; state_code?: string; type?: string; osm_key?: string; osm_value?: string };
+type PhotonHit = { geometry?: { coordinates?: [number, number] }; properties?: PhotonProps };
+
+/** The web map's pick among Photon's answers: a city/town of that name in that state, never a county or other admin area. */
+export function pickPlace(q: string, hits: PhotonHit[]): LngLat | null {
+  const parts = String(q).split(',').map((s) => s.trim().toLowerCase());
+  const city = parts[0] || '';
+  const st = (parts[1] || '').replace(/[^a-z]/g, '');
+  const stName = US_STATE[st] || st;
+  const low = (v?: string) => String(v || '').toLowerCase();
+  const okState = (p: PhotonProps) => !stName || [low(p.state), low(p.state_code)].some((v) => v && (v === stName || v === st));
+  const isAdmin = (p: PhotonProps) => /county|state|administrative|region/.test(`${p.type || ''} ${p.osm_value || ''}`);
+  const isTown = (p: PhotonProps) => p.osm_key === 'place' && /city|town|village|hamlet|suburb/.test(String(p.osm_value || ''));
+  const cand = hits.filter((f) => f?.geometry?.coordinates && f.properties && !isAdmin(f.properties) && okState(f.properties));
+  const f = cand.find((x) => isTown(x.properties!) && low(x.properties!.name) === city) || cand.find((x) => low(x.properties!.city || x.properties!.name) === city) || cand[0];
+  return f ? [f.geometry!.coordinates![0], f.geometry!.coordinates![1]] : null;
+}
+
+async function geocodeStop(q: string | null): Promise<LngLat | null> {
+  if (!q) return null;
+  const url = 'https://photon.komoot.io/api/?limit=8&q=' + encodeURIComponent(q);
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token ?? ENV.supabaseKey;
+  const j = (await getJson(`${ENV.supabaseUrl}/functions/v1/geo?u=${encodeURIComponent(url)}`, { apikey: ENV.supabaseKey, Authorization: `Bearer ${token}` })) ?? (await getJson(url));
+  return pickPlace(q, (j?.features ?? []) as PhotonHit[]);
+}
+
+/**
+ * A trip that came without pins: look its two places up, and keep them only if the server takes them
+ * (cc_trip_set_stop_coords refuses a pair that disagrees with the load's own miles — a wrong pin is worse
+ * than none: the server would then demand a GPS check-in at a place the driver will never reach).
+ * Returns the trip as the server now has it, or null when it still has a pin missing.
+ */
+export async function pinTrip(t: Trip): Promise<Trip | null> {
+  const P = pickupOf(t) ?? (await geocodeStop(t.origin));
+  const D = deliveryOf(t) ?? (await geocodeStop(t.destination));
+  if (!P && !D) return null;
+  const { data, error } = await supabase.rpc('cc_trip_set_stop_coords', { p_trip: t.id, p_plat: P?.[1] ?? null, p_plng: P?.[0] ?? null, p_dlat: D?.[1] ?? null, p_dlng: D?.[0] ?? null });
+  if (error || (data as { ok?: boolean } | null)?.ok === false) return null;
+  await fetchTrips();
+  const now = cachedTrip(t.id);
+  return now && (pickupOf(now) || deliveryOf(now)) ? now : null;
+}
