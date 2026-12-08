@@ -697,6 +697,17 @@ html[data-lbtheme="dark"] .cpx-adv-grid .cell { background: #111c33; border-colo
   .acx .body.masonry .card{margin:0}
 }
 
+/* Account on a phone (9 Dec 2026, owner): every section runs edge to edge — no side margin, no rounded corners, a
+   hairline above and below — and its name is larger. Native twin: ACard `bleed` (mobile/src/screens/account/kit.tsx). */
+@media(max-width:640px){
+  .acx{margin:-14px -14px 0}   /* cancels .cp-content's 14px gutter */
+  .acx .body{padding:0 0 30px}
+  .acx .card{border-radius:0;border-left:0;border-right:0;margin:10px 0;padding:22px 18px;box-shadow:none}
+  .acx .card:hover{box-shadow:none}
+  .acx .sec-t{font-size:1.22rem;letter-spacing:-.025em}
+  .acx .sec-h{gap:12px}
+}
+
 .acx .cpa-autopill{margin-left:auto;display:inline-flex;gap:5px;align-items:center;background:#e7f9ee;color:#12a150;border:1px solid #bff0d0;border-radius:99px;padding:3px 10px;font-size:.64rem;font-weight:800}
 .acx .acx-cred[readonly]{background:#f4f7fb;color:#334155}
 

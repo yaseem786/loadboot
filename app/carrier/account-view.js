@@ -6,10 +6,10 @@ import { printExecutedW9 } from './w9-form.js';
 import { lockPage, unlockPage } from '../shared/ui/scrollLock.js';   // bl_ui_0413: page lock behind every sheet/drawer
 import { attachAddressSuggest } from '../shared/addr-suggest.js';
 import { uploadDocument } from '../shared/storage.js';
-import { accountHealth, pocketCompliance, getDispatchPrefs, setDispatchPrefs, pocketGetPreferences, pocketSavePreferences, myPaymentProfile, setMyPaymentProfile, myTrustProfile, myHazmatReadiness, carrierRequestReverify, carrierAgreementSignature, setMyAvatar, myAvatar, requestAccountAction } from '../shared/api.js';
+import { accountHealth, pocketCompliance, getDispatchPrefs, pocketGetPreferences, pocketSavePreferences, myPaymentProfile, setMyPaymentProfile, myTrustProfile, myHazmatReadiness, carrierRequestReverify, carrierAgreementSignature, setMyAvatar, myAvatar, requestAccountAction } from '../shared/api.js';
 import { payAutopayStatus, payAutopayDisable, payAutopayStart } from '../shared/api.js';
 import { pocketFieldSuggestions, pocketFieldSuggestionDecide, pocketFieldSources } from '../shared/api.js';   // bl_fill_0534 · bl_pref_0536
-import { prefsCard, prefsSourcesMap, PREF_LABELS } from '../shared/ui/prefs-card.js';   // bl_pref_0536 — the shared Dispatch preferences card
+import { prefsSourcesMap } from '../shared/ui/prefs-card.js';   // bl_pref_0536 — the shared Dispatch preferences card
 import { getClient } from '../shared/supabaseClient.js';
 import { mountMatchProfile } from './prefs-strength.js';
 import { carrierDispatcherDesk } from '../shared/api.js';
@@ -151,23 +151,6 @@ export async function renderPremiumAccount(host, ctx) {
       : '<div class="vpill" style="background:linear-gradient(90deg,rgba(217,119,6,.28),rgba(217,119,6,.12));color:var(--lbc-x-gold,#fcd34d);border-color:rgba(217,119,6,.4)"><span class="gdot" style="background:#fbbf24;box-shadow:0 0 0 4px rgba(251,191,36,.25)"></span> PENDING VERIFICATION</div>';
 
   const dp = (await getDispatchPrefs().catch(() => ({}))) || {};
-  const EQ_IC = { 'Dry Van': '🚚', 'Reefer': '❄️', 'Flatbed': '🛻', 'Power Only': '🔌', 'Step Deck': '📐', 'Box Truck': '📦', 'Hotshot': '⚡', 'Cargo Van': '🚐', 'Sprinter Van': '🚐' };   // bl_ux_0509
-  const eqSel = () => ['Dry Van', 'Reefer', 'Flatbed', 'Power Only', 'Step Deck', 'Box Truck', 'Hotshot', 'Cargo Van', 'Sprinter Van'].map((o) => {
-    const on = (dp.preferred_equipment || []).indexOf(o) >= 0;
-    const tip = o === 'Hotshot' ? 'Hotshot = a pickup truck pulling a gooseneck or flatbed trailer. A van is not a hotshot.' : o === 'Sprinter Van' ? 'High-roof cargo van (Sprinter / ProMaster / Transit)' : o === 'Cargo Van' ? 'Standard cargo van' : '';   // bl_pref_0533
-    return '<label class="acx-eqp' + (on ? ' on' : '') + '"' + (tip ? ' title="' + tip + '"' : '') + '><input type="checkbox" class="acx-eqc" value="' + o + '"' + (on ? ' checked' : '') + ' style="position:absolute;opacity:0;pointer-events:none"><span class="ic">' + (EQ_IC[o] || '🚛') + '</span>' + o + '<span class="ck">✓</span></label>';
-  }).join('');
-
-  // 6 Sep 2026 (owner request): how the carrier RUNS, asked directly instead of inferred from
-  // home time and trip miles. Bands are LoadBoot's own and are printed on the chip, so the carrier
-  // knows exactly what they are agreeing to. Empty selection = no filter (we show everything).
-  const HAULS = [['local', '🏠 Local', 'up to 250 mi'], ['regional', '🗺️ Regional', '250–800 mi'], ['otr', '🛣️ OTR', '800+ mi']];
-  const haulSel = () => HAULS.map((o) => {
-    const on = (dp.haul_types || []).indexOf(o[0]) >= 0;
-    return '<label class="acx-eqp' + (on ? ' on' : '') + '"><input type="checkbox" class="acx-hlc" value="' + o[0] + '"' + (on ? ' checked' : '')
-      + ' style="position:absolute;opacity:0;pointer-events:none"><span>' + o[1] + '</span><span style="opacity:.65;font-weight:600">' + o[2] + '</span></label>';
-  }).join('');
-
   host.innerHTML = ''
     + '<div class="acx">'
     + '<div class="hero"><div class="glow g1"></div><div class="glow g2"></div>'
@@ -203,46 +186,7 @@ export async function renderPremiumAccount(host, ctx) {
     +   '<div id="acx-bizmsg" class="cp-row-s" style="margin-top:8px"></div>'
     +   '<div style="margin-top:10px;display:flex;gap:8px">' + (!compliant && _stageRev ? '<button class="btn ghost sm" disabled style="opacity:.55;cursor:default">&#9203; In review \u2014 editing locked</button>' : '<button class="btn ghost sm" id="acx-bizchange">Change verified details</button>') + '<button class="btn sm" id="acx-bizsave">Save</button></div></div>'
     + '<div class="card" id="s-disp"><div class="sec-h"><div class="sec-ico ic-orange">' + sic('truck') + '</div><div class="sec-t">Dispatch preferences</div></div><div class="sec-s">Drives the load-matching engine — better in, better loads.</div>'
-    +   '<div id="acx-match" style="margin:8px 0 12px"></div><div id="acx-prefscard" style="margin:6px 0 12px"></div><div id="acx-prefsform" hidden>'
-    +   '<style>.acx .field label.acx-eqp,.acx-eqp{position:relative;display:inline-flex;margin:0;font-size:.82rem;color:inherit;align-items:center;gap:7px;padding:9px 15px;border-radius:999px;border:1.5px solid var(--border,#334155);cursor:pointer;font-size:.82rem;font-weight:800;transition:all .15s;user-select:none}.acx-eqp .ic{font-size:.95rem}.acx-eqp .ck{display:none;color:var(--lbc-x-link,#0883F7);font-weight:900}.acx-eqp.on{border-color:#0883F7;background:rgba(8,131,247,.16);box-shadow:0 4px 14px -6px rgba(8,131,247,.5)}.acx-eqp.on .ck{display:inline}.acx-sub{display:flex;align-items:center;gap:7px;font-size:.68rem;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--lbc-x-ink3,#7f92b3);margin:16px 0 8px}.acx-sub::after{content:"";flex:1;height:1px;background:var(--border,#33415566)}</style>'
-    +   '<div class="acx-sub">🚛 Equipment — select all you run</div>'
-    +   '<div id="acx-eq" style="display:flex;flex-wrap:wrap;gap:8px">' + eqSel() + '</div>'
-    +   '<div class="rs" style="margin-top:6px">Tick only what you physically run \u2014 brokers and your dispatcher book from this list. \u201cHotshot\u201d means a pickup pulling a gooseneck / flatbed trailer; a Sprinter is \u201cSprinter Van\u201d.</div>'
-    +   '<div class="acx-sub">📍 Lanes & distance</div>'
-    +   '<div class="field"><label>How do you run? (pick all that apply)</label>'
-    +     '<div id="acx-haul" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:4px">' + haulSel() + '</div>'
-    +     '<div class="rs" style="margin-top:6px">Tick only the ranges you actually want. Leave all three unticked and we show you everything; ticking all three means the same thing \u2014 so tick fewer, not more.</div></div>'
-    +   '<div class="grid2"><div class="field"><label>Home base</label><input id="acx-home" value="' + esc(dp.home_base || '') + '"></div><div class="field"><label>Max deadhead (mi)</label><input id="acx-dead" value="' + esc(dp.max_deadhead_miles || '') + '"></div>'
-    +   '<div class="field"><label>Shortest trip (mi)</label><input id="acx-tripmin" value="' + esc(dp.min_trip_miles || '') + '"></div><div class="field"><label>Longest trip (mi)</label><input id="acx-tripmax" value="' + esc(dp.max_trip_miles || '') + '"></div></div>'
-    +   '<div class="field"><label>Preferred lanes</label><input id="acx-lanes" placeholder="e.g. GA → FL, Southeast" value="' + esc((dp.preferred_lanes || []).join(', ')) + '"></div>'
-    +   '<div class="field"><label>Avoid states</label><input id="acx-avoid" placeholder="e.g. NY, CA" value="' + esc((dp.avoid_states || []).join(', ')) + '"></div>'
-    // bl_pref_0536 — home time + round trips: the table's own codes (cdp_home_time_chk / cdp_round_trip_pref_ck), human labels
-    +   '<div class="grid2"><div class="field"><label>Home time</label><select id="acx-hometime"><option value="">Not set</option>' + [['weekly', 'Home weekly'], ['2_weeks', 'Every 2 weeks'], ['biweekly', 'Every 2 weeks (biweekly)'], ['flexible', 'Flexible'], ['daily', 'Home daily'], ['local', 'Local \u2014 home every night'], ['regional_daily', 'Regional, home daily'], ['weekends', 'Home on weekends'], ['otr', 'OTR \u2014 out as long as it pays']].map(function (o) { return '<option value="' + o[0] + '"' + (dp.home_time === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>'
-    +   '<div class="field"><label>Round trips</label><select id="acx-roundtrip"><option value="">Not set</option>' + [['any', 'One-way is fine'], ['prefer', 'Round trips preferred'], ['only', 'Round trips only']].map(function (o) { return '<option value="' + o[0] + '"' + (dp.round_trip_pref === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div></div>'
-    +   '<div class="acx-sub">💰 Money & load limits</div>'
-    +   '<div class="field"><label>Your cost per mile ($/mi) \u2014 fuel, insurance, truck, you</label><input id="acx-cpm" type="number" step="0.01" inputmode="decimal" placeholder="e.g. 1.85" value="' + esc(dp.cost_per_mile || '') + '"><div class="rs">Only you and your dispatcher see this. A rate floor below it loses money.</div></div>'
-    +   '<div class="grid2"><div class="field"><label>Min rate ($/mi)</label><input id="acx-minrpm" value="' + esc(dp.min_rpm || '') + '"></div><div class="field"><label>Target rate ($/mi)</label><input id="acx-target" value="' + esc(dp.target_rpm || '') + '"></div>'
-    +   '<div class="field"><label>Max weight capacity (lbs)</label><input id="acx-weight" type="number" placeholder="e.g. 12000" value="' + esc(dp.max_weight_lbs || '') + '"></div><div class="field"><label>Min notice (hrs)</label><input id="acx-notice" value="' + esc(dp.min_notice_hours || '') + '"></div></div>'
-    +   '<div class="grid2"><div class="field"><label>Your min rate counts…</label><select id="acx-rpmbasis"><option value="">Not set</option><option value="loaded"' + (dp.min_rpm_basis === 'loaded' ? ' selected' : '') + '>Loaded miles only</option><option value="all"' + (dp.min_rpm_basis === 'all' ? ' selected' : '') + '>All miles (deadhead included)</option></select></div>'
-    +   '<div class="field"><label>Can your dispatcher use a DAT seat for you?</label><select id="acx-datseat"><option value="">Not set</option><option value="yes"' + (dp.dat_seat === 'yes' ? ' selected' : '') + '>Yes</option><option value="paid"' + (dp.dat_seat === 'paid' ? ' selected' : '') + '>Yes — the seat has a cost</option><option value="no"' + (dp.dat_seat === 'no' ? ' selected' : '') + '>No</option></select></div></div>'
-    +   '<div class="acx-sub">⚙ Operations</div>'
-    +   '<div class="row"><div><div class="rt">Haul hazmat</div><div class="rs">Requires endorsement on file</div></div><div class="tg' + (dp.hazmat ? ' on' : '') + '" id="acx-haz"></div></div>'
-    +   '<div class="row"><div><div class="rt">Team drivers</div><div class="rs">Two drivers, longer runs</div></div><div class="tg' + (dp.team_drivers ? ' on' : '') + '" id="acx-team"></div></div>'
-    // Three states, not two. Whether someone works Saturdays is a fact about their life,
-    // and a toggle cannot say "not answered" — it silently said yes for every carrier who
-    // had never been asked, while brokers saw no Weekends OK chip and the profile-strength
-    // meter went on asking. Three surfaces, three different beliefs. Now: unanswered stays
-    // unanswered and is shown as such (bl_pref_0242).
-    +   '<div class="row"><div style="min-width:0;flex:1"><div class="rt">Available weekends</div>'
-    +     '<div class="rs">Should we offer you Saturday and Sunday pickups?</div>'
-    +     '<div id="acx-wkwrap" style="display:flex;gap:7px;flex-wrap:wrap;margin-top:9px">'
-    +       '<button type="button" class="acx-wk" data-v="true">Yes, weekends are fine</button>'
-    +       '<button type="button" class="acx-wk" data-v="false">Keep my weekends free</button>'
-    +     '</div>'
-    +     '<div id="acx-wkhint" class="rs" style="margin-top:7px"></div>'
-    +   '</div></div>'
-    +   '<div class="hint" style="margin-top:10px;background:#f0f7ff;border:1px solid #d6e8ff;color:#2b5f93;border-radius:11px;padding:9px 12px;font-size:.75rem">More detail = sharper, better-paying matches. Blank fields never hurt your account \u2014 they just mean broader matching.</div>'
-    +   '<div style="margin-top:12px"><button class="btn sm" id="acx-savedisp">Save preferences</button></div></div></div>'
+    +   '<div id="acx-match" style="margin:8px 0 4px"></div></div>'
     + '<div class="card" id="s-sec"><div class="sec-h"><div class="sec-ico ic-violet">' + sic('lock') + '</div><div class="sec-t">Security &amp; sign-in</div></div><div class="sec-s">Protect your account and your money.</div>'
     +   '<div class="row"><div style="min-width:0;flex:1"><div class="rt">Email address</div><div class="rs" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(email) + '</div></div><button class="btn ghost sm" style="flex:none" data-toast="To change your sign-in email, contact support — it protects your payouts">Change</button></div>'
     +   '<div class="row"><div><div class="rt">Password</div><div class="rs">Keep it strong and private</div></div><button class="btn ghost sm" id="acx-pw">Reset</button></div>'
@@ -453,50 +397,6 @@ export async function renderPremiumAccount(host, ctx) {
   } } catch (_) {} })();
   // toggles that persist to preferences
   root.querySelectorAll('[data-pref]').forEach((t) => t.addEventListener('click', async () => { t.classList.toggle('on'); const state = Object.assign({}, prefs); state[t.getAttribute('data-pref')] = t.classList.contains('on'); Object.assign(prefs, state); try { await pocketSavePreferences(state); toast('Preference saved'); } catch (e) { toast((e && e.message) || 'Could not save'); } }));
-  // dispatch toggles (local) + save
-  root.querySelectorAll('.acx-eqc').forEach((c9) => c9.addEventListener('change', () => { const p9 = c9.closest('.acx-eqp'); if (p9) p9.classList.toggle('on', c9.checked); }));
-  root.querySelectorAll('.acx-hlc').forEach((c9) => c9.addEventListener('change', () => { const p9 = c9.closest('.acx-eqp'); if (p9) p9.classList.toggle('on', c9.checked); }));
-  const hazEl = root.querySelector('#acx-haz');
-  if (hazEl && hazEl.classList.contains('on')) (async () => { try { const r = await myHazmatReadiness(); if (!(r && r.ready)) {
-    hazEl.style.background = 'linear-gradient(135deg,#d97706,#f59e0b)';
-    const rowEl = hazEl.closest('.row'); const sub = rowEl && rowEl.querySelector('.rs');
-    if (sub) { sub.textContent = 'Documents in review \u2014 hazmat loads unlock after Command Center approval'; sub.style.color = '#d97706'; }
-  } } catch (_) {} })();
-  if (hazEl) hazEl.addEventListener('click', async () => {
-    if (hazEl.classList.contains('on')) { hazEl.classList.remove('on'); return; }
-    hazEl.style.opacity = '.5';
-    let ready = false, items = [];
-    try { const r = await myHazmatReadiness(); ready = !!(r && r.ready); items = (r && r.items) || []; } catch (_) {}
-    hazEl.style.opacity = '';
-    if (!ready) {
-      const missing = items.filter((i) => String(i.status || '').toLowerCase() !== 'valid').map((i) => i.name + ' (' + (String(i.status || 'missing').replace('_', ' ')) + ')');
-      toast('Hazmat locked \u2014 3 approved documents required first: ' + (missing.join(' \u00b7 ') || 'PHMSA Registration \u00b7 CDL-H Endorsement \u00b7 Hazmat COI') + '. Upload them in the Documents tab.');
-      return; // toggle stays OFF — hard requirement
-    }
-    hazEl.classList.add('on');
-  });
-  // null = never answered. We keep it null rather than guessing on the carrier's behalf.
-  let wkVal = (dp.weekend_ok === true) ? 'true' : (dp.weekend_ok === false ? 'false' : null);
-  const wkBtns = Array.from(root.querySelectorAll('.acx-wk'));
-  const wkHint = root.querySelector('#acx-wkhint');
-  const paintWk = () => {
-    wkBtns.forEach((b) => {
-      const on = wkVal !== null && b.getAttribute('data-v') === wkVal;
-      b.style.cssText = 'cursor:pointer;border-radius:999px;padding:8px 15px;font:700 .8rem inherit;'
-        + (on ? 'background:#0883F7;color:#fff;border:1px solid #0883F7'
-              : 'background:transparent;color:var(--lbc-x-ink3,#93a4bd);border:1px solid rgba(148,163,184,.4)');
-    });
-    if (wkHint) {
-      wkHint.textContent = wkVal === null
-        ? 'Not answered yet \u2014 until you pick one we will not assume either way.'
-        : (wkVal === 'true' ? 'Brokers will see you as available at weekends.'
-                            : 'We will keep Saturday and Sunday pickups away from you.');
-      wkHint.style.color = wkVal === null ? '#eab308' : '';
-    }
-  };
-  wkBtns.forEach((b) => b.addEventListener('click', () => { wkVal = b.getAttribute('data-v'); paintWk(); }));
-  paintWk();
-  const teamEl = root.querySelector('#acx-team'); if (teamEl) teamEl.addEventListener('click', () => teamEl.classList.toggle('on'));
   // Danger zone — ask once, plainly, then record it.
   const dangerMsg = root.querySelector('#acx-dangermsg');
   const askAction = (btn, action, question, ok) => {
@@ -528,36 +428,6 @@ export async function renderPremiumAccount(host, ctx) {
     'Request to close your account?\n\nBefore anything is closed we check two things with you: that any load in progress is finished or handed over, and that you have been paid everything you are owed. Nothing is deactivated until you confirm.',
     'Closure requested — we will confirm with you before anything is deactivated.');
 
-  const saveDisp = root.querySelector('#acx-savedisp');
-  if (saveDisp) saveDisp.addEventListener('click', async () => {
-    saveDisp.disabled = true; saveDisp.textContent = 'Saving…';
-    try {
-      await setDispatchPrefs({
-        min_rpm: (root.querySelector('#acx-minrpm').value || '').trim() || null,
-        preferred_equipment: (function () { const v9 = Array.from(root.querySelectorAll('.acx-eqc:checked')).map(c9 => c9.value); if (!v9.length) { alert('Equipment type is REQUIRED \u2014 brokers match and offer loads by equipment. Select ALL you run.'); throw new Error('equipment required'); } return v9; })(),
-        preferred_lanes: (root.querySelector('#acx-lanes').value || '').split(',').map((x) => x.trim()).filter(Boolean),
-        home_base: (root.querySelector('#acx-home').value || '').trim() || null,
-        max_deadhead_miles: (root.querySelector('#acx-dead').value || '').trim() || null,
-        target_rpm: (root.querySelector('#acx-target').value || '').trim() || null,
-        max_weight_lbs: (root.querySelector('#acx-weight').value || '').trim() || null,
-        min_trip_miles: (root.querySelector('#acx-tripmin').value || '').trim() || null,
-        max_trip_miles: (root.querySelector('#acx-tripmax').value || '').trim() || null,
-        min_notice_hours: (root.querySelector('#acx-notice').value || '').trim() || null,
-        home_time: (root.querySelector('#acx-hometime') && root.querySelector('#acx-hometime').value) || null,              // bl_pref_0536
-        round_trip_pref: (root.querySelector('#acx-roundtrip') && root.querySelector('#acx-roundtrip').value) || null,
-        cost_per_mile: (root.querySelector('#acx-cpm') && (root.querySelector('#acx-cpm').value || '').trim()) || null,
-        avoid_states: (root.querySelector('#acx-avoid').value || '').split(',').map((x) => x.trim()).filter(Boolean),
-        haul_types: Array.from(root.querySelectorAll('.acx-hlc:checked')).map((c9) => c9.value),
-        hazmat: hazEl ? hazEl.classList.contains('on') : false,
-        team_drivers: teamEl ? teamEl.classList.contains('on') : false,
-        weekend_ok: wkVal === null ? null : wkVal === 'true',
-      });
-      // bl_disp_0360: rate-floor basis + DAT seat ('' clears back to not set)
-      try { const b9 = root.querySelector('#acx-rpmbasis'), d9 = root.querySelector('#acx-datseat'); if (b9 && d9) { const sb = await getClient(); const r9 = await sb.rpc('cc_set_dispatch_terms', { p_min_rpm_basis: b9.value, p_dat_seat: d9.value }); if (r9.error || (r9.data && r9.data.error)) throw new Error((r9.data && r9.data.error) || r9.error.message); } } catch (e9) { toast((e9 && e9.message) || 'Could not save the rate basis / DAT seat'); }
-      try { window.dispatchEvent(new CustomEvent('lb:dispatch-prefs-saved')); } catch (_) {}   // the Online switch and cost cards re-read before they write back
-      saveDisp.textContent = 'Saved ✓'; toast('Dispatch preferences saved'); setTimeout(() => { saveDisp.disabled = false; saveDisp.textContent = 'Save preferences'; }, 1400);
-    } catch (e) { saveDisp.disabled = false; saveDisp.textContent = 'Save preferences'; toast((e && e.message) || 'Could not save'); }
-  });
   // push
   const pushBtn = root.querySelector('#acx-push');
   if (pushBtn) {
@@ -585,32 +455,23 @@ export async function renderPremiumAccount(host, ctx) {
     var fb = f.querySelector('#acx-foot-signout');
     fb.addEventListener('click', async function () { fb.disabled = true; fb.textContent = 'Signing out…'; try { if (ctx.signOut) await ctx.signOut(); location.reload(); } catch (_) { location.reload(); } });
   })();
-  // bl_pref_0536 — the shared Dispatch preferences card on top of Account → Dispatch (read view, provenance line,
-  // pending dispatcher suggestions with Accept / Keep mine); "Edit" reveals the existing form, whose save path is unchanged.
+  // Account → Dispatch (9 Dec 2026): the match profile is the whole section — the dark card, the dispatcher's
+  // suggestions (Accept / Keep mine), one row per scored section and the "More details" rows. The old "All answers"
+  // card and its long form are gone; every answer opens its own small sheet (prefs-strength.js).
   (async function () {
-    var cardHost = root.querySelector('#acx-prefscard'); var form = root.querySelector('#acx-prefsform'); if (!cardHost || !form) return;
-    var srcRows = [], sugRows = [];
+    var mHost = root.querySelector('#acx-match'); if (!mHost) return;
+    var srcRows = [], sugRows = [], hazWarn = false;
     try { var s9 = await pocketFieldSources(); srcRows = (s9 && s9.rows) || []; } catch (_) {}
     try { var g9 = await pocketFieldSuggestions(); sugRows = (g9 && g9.rows) || []; } catch (_) {}
-    var openForm = function () { form.hidden = false; try { form.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (_) {} };
-    // 8 Dec 2026 — the match profile on top (ring, next answer, what an assigned dispatcher needs, one row per section);
-    // the full answers card and the form stay below as "All answers".
+    if (dp.hazmat) { try { var h9 = await myHazmatReadiness(); hazWarn = !(h9 && h9.ready); } catch (_) {} }
+    var redraw = function () { return renderPremiumAccount(host, ctx).then(function () { var c = host.querySelector('#s-disp'); try { if (c) c.scrollIntoView({ block: 'start' }); } catch (_) {} }); };
     try {
-      var mHost = root.querySelector('#acx-match');
-      if (mHost) mountMatchProfile(mHost, { dp: dp, loadDesk: carrierDispatcherDesk,
+      await mountMatchProfile(mHost, { dp: dp, loadDesk: carrierDispatcherDesk, sources: prefsSourcesMap(srcRows), suggestions: sugRows, hazWarn: hazWarn, toast: toast,
         pending: sugRows.filter(function (x) { return x && x.status === 'pending' && (x.tbl === 'prefs' || !x.tbl); }).length,
-        onReview: function () { try { cardHost.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (_) {} },
-        // the form below was filled from the old row and saves every field: draw the page again from the fresh one
-        onSaved: function () { renderPremiumAccount(host, ctx).then(function () { var c = host.querySelector('#s-disp'); try { if (c) c.scrollIntoView({ block: 'start' }); } catch (_) {} }); } });
+        onDecide: async function (x, ok) { var r2 = await pocketFieldSuggestionDecide(x.id, ok); if (!r2 || r2.error) throw new Error((r2 && (r2.message || r2.error)) || 'failed'); toast(ok ? (x.label || x.field) + ' is now ' + x.new_text : 'Kept your value'); if (ok) setTimeout(function () { try { redraw(); } catch (_) { location.reload(); } }, 900); },
+        // the page was drawn from the old row: draw it again from the fresh one
+        onSaved: redraw });
     } catch (_) {}
-    var card = prefsCard(dp, { fold: true, title: 'All answers', viewer: 'carrier', sources: prefsSourcesMap(srcRows), suggestions: sugRows,
-      sub: (dp.updated_at ? 'Last saved ' + new Date(dp.updated_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ' \u00b7 ' : '') + 'what dispatch and brokers match on',
-      onEdit: openForm,
-      onDecide: async function (x, ok) { var r2 = await pocketFieldSuggestionDecide(x.id, ok); if (!r2 || r2.error) throw new Error((r2 && (r2.message || r2.error)) || 'failed'); toast(ok ? (x.label || x.field) + ' is now ' + x.new_text : 'Kept your value'); if (ok) setTimeout(function () { try { renderPremiumAccount(host, ctx); } catch (_) { location.reload(); } }, 900); } });
-    cardHost.innerHTML = ''; cardHost.appendChild(card);
-    // nothing set yet, or a deep link into the form (#account/<field>) → the form is what they came for
-    var answered = Object.keys(dp || {}).some(function (k) { var v = dp[k]; return ['min_rpm', 'preferred_equipment', 'home_base', 'haul_types', 'preferred_lanes', 'target_rpm'].indexOf(k) >= 0 && v != null && v !== '' && !(Array.isArray(v) && !v.length); });
-    if (!answered || /#account\/./.test(location.hash || '')) form.hidden = false;
   })();
 }
 

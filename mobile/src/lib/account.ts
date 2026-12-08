@@ -144,14 +144,6 @@ export function provenance(src?: Src | null) {
   if (src.role === 'staff' || src.role === 'system') return 'Updated by LoadBoot' + when;
   return null;
 }
-/** nothing set yet → the form is what they came for */
-export const prefsAnswered = (dp: Record<string, any>) =>
-  ['min_rpm', 'preferred_equipment', 'home_base', 'haul_types', 'preferred_lanes', 'target_rpm'].some((k) => {
-    const v = dp[k];
-    return v != null && v !== '' && !(Array.isArray(v) && !v.length);
-  });
-
-// ---------------------------------------------------------------- the Dispatch preferences form
 export const ACX_EQUIP = ['Dry Van', 'Reefer', 'Flatbed', 'Power Only', 'Step Deck', 'Box Truck', 'Hotshot', 'Cargo Van', 'Sprinter Van'];
 export const EQUIP_TIP: Record<string, string> = { Hotshot: 'Hotshot = a pickup truck pulling a gooseneck or flatbed trailer. A van is not a hotshot.', 'Sprinter Van': 'High-roof cargo van (Sprinter / ProMaster / Transit)', 'Cargo Van': 'Standard cargo van' };
 export const HAULS: [string, string, string][] = [['local', 'Local', 'up to 250 mi'], ['regional', 'Regional', '250–800 mi'], ['otr', 'OTR', '800+ mi']];
@@ -161,39 +153,6 @@ export const BASIS_OPTS: [string, string][] = [['', 'Not set'], ['loaded', 'Load
 export const DAT_OPTS: [string, string][] = [['', 'Not set'], ['yes', 'Yes'], ['paid', 'Yes — the seat has a cost'], ['no', 'No']];
 
 const s = (v: any) => (v == null ? '' : String(v));
-export type DispForm = {
-  eq: string[]; haul: string[]; home: string; dead: string; tripmin: string; tripmax: string; lanes: string; avoid: string; hometime: string; roundtrip: string;
-  cpm: string; minrpm: string; target: string; weight: string; notice: string; basis: string; dat: string; hazmat: boolean; team: boolean; weekend: boolean | null;
-};
-export function dispOf(dp: Record<string, any>): DispForm {
-  return {
-    eq: (dp.preferred_equipment || []).slice(), haul: (dp.haul_types || []).slice(), home: s(dp.home_base), dead: s(dp.max_deadhead_miles), tripmin: s(dp.min_trip_miles), tripmax: s(dp.max_trip_miles),
-    lanes: (dp.preferred_lanes || []).join(', '), avoid: (dp.avoid_states || []).join(', '), hometime: s(dp.home_time), roundtrip: s(dp.round_trip_pref), cpm: s(dp.cost_per_mile),
-    minrpm: s(dp.min_rpm), target: s(dp.target_rpm), weight: s(dp.max_weight_lbs), notice: s(dp.min_notice_hours), basis: s(dp.min_rpm_basis), dat: s(dp.dat_seat),
-    hazmat: !!dp.hazmat, team: !!dp.team_drivers, weekend: dp.weekend_ok === true ? true : dp.weekend_ok === false ? false : null,
-  };
-}
-const t = (v: string) => v.trim() || null;
-const list = (v: string) => v.split(',').map((x) => x.trim()).filter(Boolean);
-/** "Save preferences": cc_set_dispatch_prefs, then the rate-floor basis + DAT seat (cc_set_dispatch_terms; '' clears back to not set).
- *  The second save failing does not undo the first — it comes back as `termsError`, as the web toasts it. */
-export async function saveDisp(f: DispForm): Promise<{ termsError: string | null }> {
-  if (!f.eq.length) throw new Error('Equipment type is REQUIRED — brokers match and offer loads by equipment. Select ALL you run.');
-  await rpc('cc_set_dispatch_prefs', {
-    p: {
-      min_rpm: t(f.minrpm), preferred_equipment: f.eq, preferred_lanes: list(f.lanes), home_base: t(f.home), max_deadhead_miles: t(f.dead), target_rpm: t(f.target), max_weight_lbs: t(f.weight),
-      min_trip_miles: t(f.tripmin), max_trip_miles: t(f.tripmax), min_notice_hours: t(f.notice), home_time: f.hometime || null, round_trip_pref: f.roundtrip || null, cost_per_mile: t(f.cpm),
-      avoid_states: list(f.avoid), haul_types: f.haul, hazmat: f.hazmat, team_drivers: f.team, weekend_ok: f.weekend,
-    },
-  });
-  try {
-    const r: any = await rpc('cc_set_dispatch_terms', { p_min_rpm_basis: f.basis, p_dat_seat: f.dat });
-    if (r && r.error) throw new Error(r.error);
-    return { termsError: null };
-  } catch (e) {
-    return { termsError: (e as Error).message || 'Could not save the rate basis / DAT seat' };
-  }
-}
 
 /**
  * One "More details" answer (Account → Dispatch): cc_set_dispatch_prefs writes min rate, equipment, lanes, home base
