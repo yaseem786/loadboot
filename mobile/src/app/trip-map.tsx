@@ -35,6 +35,7 @@ import {
   type Trip,
   type XStop,
 } from '@/lib/trips';
+import { NavBox, useTurnNav, useVoice } from '@/screens/trips/nav';
 import { Coach, Flash, Journey, NavRow, ProofRow, PushAsk, Stats, WarnGate, money, puIn, type Gate, type Toast } from '@/screens/trips/map-parts';
 import { brand, font, radius, space, useTheme } from '@/theme/tokens';
 
@@ -342,6 +343,26 @@ export default function TripMap() {
   );
 
   const toGo = dot && target ? metres(dot, target) : null;
+  // Turn-by-turn: only while this phone runs the trip and the truck is on the road (not standing at a stop).
+  const driving = !!mine && (phase === 'to_pickup' || phase === 'to_delivery') && !atStop;
+  const [voice, flipVoice] = useVoice();
+  const nav = useTurnNav(driving, `${phase}:x${curXs}`, dot ?? null, target, voice, flash);
+  const [navH, setNavH] = useState(0);
+  const navLines = {
+    type: 'FeatureCollection' as const,
+    features: nav.route
+      ? [{ type: 'Feature' as const, properties: {}, geometry: { type: 'LineString' as const, coordinates: nav.route.line } }]
+      : driving && dot && target // no road yet: a dashed line straight to the stop (web: feeder)
+        ? [{ type: 'Feature' as const, properties: { feeder: 1 }, geometry: { type: 'LineString' as const, coordinates: [dot, target] } }]
+        : [],
+  };
+  const navAlts = useMemo(
+    () => ({
+      type: 'FeatureCollection' as const,
+      features: nav.alts.map((a) => ({ type: 'Feature' as const, properties: { i: a.i }, geometry: { type: 'LineString' as const, coordinates: a.rt.line } })),
+    }),
+    [nav.alts],
+  );
   const noPins = !!trip && (!A || !B);
   const finding = noPins && pinFailed !== trip?.id;
   const delivered9 = phase === 'delivered' || phase === 'done' || trip?.status === 'delivered' || trip?.status === 'invoiced';
@@ -405,7 +426,8 @@ export default function TripMap() {
     appt: xStop && xStop.sched === 'Appointment' ? xStop.time || 'appt' : xStop && xStop.window ? 'FCFS' : trip?.pickup_mode === 'fcfs' ? 'FCFS' : apptAt && !Number.isNaN(new Date(apptAt).getTime()) ? new Date(apptAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '—',
   };
   const goingToA = !!trip && isLive(trip) && heading === 'pickup' && phase !== 'at_pickup' && trip.status === 'planned';
-  const headLine = [route ? `${fmtMiles(route.km * 1000)} · ${fmtMins(route.min)}` : '', goingToA ? puIn(trip!, now).replace(/^ · /, '') : ''].filter(Boolean).join(' · ');
+  const navLine = driving && nav.view ? `${fmtMins(nav.view.min)} · ${fmtMiles(nav.view.left)} · arrive ${new Date(now + nav.view.min * 60000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : '';
+  const headLine = navLine || [route ? `${fmtMiles(route.km * 1000)} · ${fmtMins(route.min)}` : '', goingToA ? puIn(trip!, now).replace(/^ · /, '') : ''].filter(Boolean).join(' · ');
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
@@ -421,6 +443,22 @@ export default function TripMap() {
           {/* the web map's route (trip-map.js :353): a wide soft orange glow under an orange line */}
           <Layer id="lb-route-case" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': brand.orange, 'line-width': 11, 'line-opacity': 0.16 }} />
           <Layer id="lb-route-line" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': brand.orange, 'line-width': 4.5, 'line-opacity': 0.95 }} />
+        </GeoJSONSource>
+
+        {/* the other roads to the stop, grey dots: tap one to take it (web: altLines) */}
+        <GeoJSONSource
+          id="lb-nav-alts"
+          data={navAlts}
+          onPress={(e) => {
+            const i = e.nativeEvent.features?.[0]?.properties?.i;
+            if (typeof i === 'number') nav.pick(i);
+          }}>
+          <Layer id="lb-nav-alts-line" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': '#7d8aa0', 'line-width': 5, 'line-opacity': 0.55, 'line-dasharray': [0.2, 2] }} />
+        </GeoJSONSource>
+        {/* the road from the truck to the next stop, blue (web: nav.line); dashed and straight until it is known */}
+        <GeoJSONSource id="lb-nav" data={navLines}>
+          <Layer id="lb-nav-line" type="line" filter={['!', ['has', 'feeder']]} layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': brand.blue, 'line-width': 5.5, 'line-opacity': 0.92 }} />
+          <Layer id="lb-nav-feeder" type="line" filter={['has', 'feeder']} paint={{ 'line-color': brand.blue, 'line-width': 3, 'line-opacity': 0.85, 'line-dasharray': [2.7, 2.7] }} />
         </GeoJSONSource>
 
         <GeoJSONSource id="lb-me" data={meDot}>
@@ -462,10 +500,15 @@ export default function TripMap() {
       </View>
 
       {trip ? (
-        <View style={[styles.side, { top: insets.top + space.sm + 52 }]}>
+        <View style={[styles.side, { top: insets.top + space.sm + 52 + (driving && nav.view ? navH + 8 : 0) }]}>
           <Pressable accessibilityRole="button" accessibilityLabel="Report an emergency" onPress={() => leave('emergency')} style={[styles.haz, { backgroundColor: c.surface }]}>
             <Text style={{ fontSize: 20 }}>⚠️</Text>
           </Pressable>
+          {driving ? (
+            <Pressable accessibilityRole="button" accessibilityLabel={voice ? 'Turn voice directions off' : 'Turn voice directions on'} onPress={flipVoice} style={[styles.haz, { backgroundColor: c.surface, borderColor: c.border2 }]}>
+              <Text style={{ fontSize: 20 }}>{voice ? '🔊' : '🔇'}</Text>
+            </Pressable>
+          ) : null}
         </View>
       ) : null}
 
@@ -589,6 +632,7 @@ export default function TripMap() {
         )}
       </View>
 
+      {driving && nav.view ? <NavBox view={nav.view} speed={sim ? null : (me?.speed ?? null)} top={insets.top + space.sm + 52} onLayout={(e) => setNavH(e.nativeEvent.layout.height)} /> : null}
       <Flash toast={toast} top={insets.top + 64} onDone={() => setToast(null)} />
       <WarnGate
         gate={gate?.g ?? null}
@@ -609,7 +653,7 @@ const styles = StyleSheet.create({
   roundBtn: { minHeight: 44, paddingHorizontal: space.lg, borderRadius: radius.pill, borderWidth: 1, alignItems: 'center', justifyContent: 'center', elevation: 3 },
   sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, borderWidth: 1, padding: space.lg, gap: space.md },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-  side: { position: 'absolute', right: space.md },
+  side: { position: 'absolute', right: space.md, gap: space.sm },
   haz: { width: 48, height: 48, borderRadius: 24, borderWidth: 1, borderColor: 'rgba(251,191,36,0.6)', alignItems: 'center', justifyContent: 'center', elevation: 3 },
   fold: { minHeight: 36, paddingHorizontal: space.md, borderRadius: radius.pill, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   pin: { width: 30, height: 30, borderRadius: 15, margin: 5, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#FFFFFF' },

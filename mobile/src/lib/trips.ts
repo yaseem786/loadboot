@@ -113,15 +113,20 @@ async function getJson(url: string, headers?: Record<string, string>) {
   }
 }
 
-/** Road route between two points; null when no server answers (the map still shows the stops). */
-export async function roadRoute(a: LngLat, b: LngLat): Promise<Route | null> {
-  const url = `https://router.project-osrm.org/route/v1/driving/${a[0]},${a[1]};${b[0]},${b[1]}?overview=full&geometries=geojson`;
+/** OSRM's answer for a drive from a to b (through the `geo` edge function, the public server as fallback); null when no server answers */
+export async function osrm(a: LngLat, b: LngLat, extra = ''): Promise<any> {
+  const url = `https://router.project-osrm.org/route/v1/driving/${a[0]},${a[1]};${b[0]},${b[1]}?overview=full&geometries=geojson${extra}`;
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token ?? ENV.supabaseKey;
-  const j =
+  return (
     (await getJson(`${ENV.supabaseUrl}/functions/v1/geo?u=${encodeURIComponent(url)}`, { apikey: ENV.supabaseKey, Authorization: `Bearer ${token}` })) ??
-    (await getJson(url));
-  const rt = j?.routes?.[0];
+    (await getJson(url))
+  );
+}
+
+/** Road route between two points; null when no server answers (the map still shows the stops). */
+export async function roadRoute(a: LngLat, b: LngLat): Promise<Route | null> {
+  const rt = (await osrm(a, b))?.routes?.[0];
   if (!rt?.geometry?.coordinates?.length) return null;
   return { line: rt.geometry.coordinates as LngLat[], km: rt.distance / 1000, min: Math.round(rt.duration / 60) };
 }
