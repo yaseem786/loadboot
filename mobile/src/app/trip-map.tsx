@@ -13,15 +13,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Badge, Button, T } from '@/components/ui';
 import { ENV } from '@/lib/env';
-import { supabase } from '@/lib/supabase';
 import { askTrip, type TripIntent } from '@/lib/trip-intent';
-import { beginTrip, endTrip, getActive, gpsRunning, leavePickup, markDelivered, simPosition, simRunning, startGps, startSim, stopSim, subscribe, syncWith, type Active, type Phase } from '@/lib/trip-task';
+import { beginTrip, endTrip, getActive, gpsRunning, leavePickup, leaveStop, markDelivered, nextStop, simPosition, simRunning, startGps, startSim, stopSim, subscribe, syncWith, type Active, type Phase } from '@/lib/trip-task';
 import {
   boundsOf,
   cachedTrip,
   deliveryOf,
   fetchTrips,
   isLive,
+  loadStops,
   fmtMiles,
   fmtMins,
   metres,
@@ -33,6 +33,7 @@ import {
   type LngLat,
   type Route,
   type Trip,
+  type XStop,
 } from '@/lib/trips';
 import { Coach, Flash, Journey, NavRow, Stats, WarnGate, money, puIn, type Gate, type Toast } from '@/screens/trips/map-parts';
 import { brand, font, radius, space, useTheme } from '@/theme/tokens';
@@ -42,6 +43,8 @@ const STYLE = {
   dark: 'https://tiles.openfreemap.org/styles/dark',
 };
 const USA: [number, number, number, number] = [-124.8, 24.5, -66.9, 49.4];
+
+const PURPLE = '#a855f7'; // the web map's colour for an extra stop (trip-map.js :277)
 
 type Me = { at: LngLat; acc: number | null; speed: number | null };
 
@@ -146,23 +149,23 @@ export default function TripMap() {
     return subscribe(see);
   }, []);
 
-  // Loads with extra stops between A and B are not handled by the phone app yet.
-  // null = the server has not answered yet: no start button until it has, or a slow
-  // network would offer "Start" on a load the phone cannot run.
+  // The load's extra stops between A and B (purple pins). null = the server has not answered yet: no start
+  // button until it has, or a slow network would start a trip without its stops.
   // the answer is kept with the load it belongs to, so another load starts from "not answered" by itself
-  const [stopsAns, setStopsAns] = useState<{ load: string; extra: boolean } | null>(null);
+  const [stopsAns, setStopsAns] = useState<{ load: string; stops: XStop[] } | null>(null);
   const loadId = trip?.load_id ?? null;
-  const extraStops = stopsAns && stopsAns.load === loadId ? stopsAns.extra : null;
+  const xStops = stopsAns && stopsAns.load === loadId ? stopsAns.stops : null;
   useEffect(() => {
     if (!loadId) return;
     let alive = true;
     let timer: ReturnType<typeof setTimeout> | null = null;
     const ask = () =>
-      supabase.rpc('cc_load_stops', { p_load: loadId }).then(({ data, error }) => {
-        if (!alive) return;
-        if (error) timer = setTimeout(ask, 5000);
-        else setStopsAns({ load: loadId, extra: !!(data as { count?: number } | null)?.count });
-      });
+      loadStops(loadId).then(
+        (stops) => alive && setStopsAns({ load: loadId, stops }),
+        () => {
+          if (alive) timer = setTimeout(ask, 5000);
+        },
+      );
     ask();
     return () => {
       alive = false;
@@ -172,6 +175,22 @@ export default function TripMap() {
 
   const mine = active && active.id === id ? active : null;
   const phase = mine?.phase ?? null;
+  // the extra stop this running trip is heading to or standing at (null: none left, or not on the road yet)
+  const xStop = mine ? nextStop(mine) : null;
+  const xN = (mine?.xs ?? 0) + 1;
+  const xOf = mine?.stops?.length ?? 0;
+  const atStop = !!xStop && !!mine?.atStop;
+  // a stop was checked in or left (by GPS or by the button): the web map's two green messages
+  const wasStop = useRef<{ id: string; xs: number; at: boolean } | null>(null);
+  const curXs = mine?.xs ?? 0;
+  const curAt = !!mine?.atStop;
+  useEffect(() => {
+    const before = wasStop.current;
+    wasStop.current = mine ? { id: mine.id, xs: curXs, at: curAt } : null;
+    if (!mine || !before || before.id !== mine.id || !xOf) return;
+    if (curXs > before.xs) flash(`🚛 Stop ${curXs}/${xOf} done — dock time + stop-off fee recorded. Next: ${curXs < xOf ? `stop ${curXs + 1}` : 'final delivery'}`);
+    else if (curAt && !before.at) flash(`✓ Checked in at stop ${curXs + 1}/${xOf} — its own detention clock is running`);
+  }, [mine, curXs, curAt, xOf, flash]);
   // The trip moved on (by GPS or by a button): say so over the map, as the web does.
   const was = useRef<{ id: string; phase: Phase } | null>(null);
   useEffect(() => {
@@ -232,7 +251,7 @@ export default function TripMap() {
   const B = useMemo(() => (trip ? deliveryOf(trip) : null), [trip]);
   const st = trip ? stage(trip) : null;
   const heading: 'pickup' | 'delivery' | null = phase ? (phase === 'to_pickup' || phase === 'at_pickup' ? 'pickup' : phase === 'done' ? null : 'delivery') : (st?.target ?? null);
-  const target = heading === 'pickup' ? A : heading === 'delivery' ? B : null;
+  const target = xStop ? xStop.at : heading === 'pickup' ? A : heading === 'delivery' ? B : null;
 
   useEffect(() => {
     if (!A || !B) return;
@@ -271,10 +290,10 @@ export default function TripMap() {
 
   const showAll = useCallback(() => {
     setFollow(false);
-    const pts = [A, B, ...(route?.line ?? [])].filter(Boolean) as LngLat[];
+    const pts = [A, B, ...(xStops ?? []).map((x) => x.at), ...(route?.line ?? [])].filter(Boolean) as LngLat[];
     if (pts.length === 1) camera.current?.easeTo({ center: pts[0], zoom: 12 });
     else if (pts.length) camera.current?.fitBounds(boundsOf(pts), { padding: pad, duration: 600 });
-  }, [A, B, route, pad]);
+  }, [A, B, xStops, route, pad]);
 
   // Frame the whole trip once the stops (and then the route) are known.
   useEffect(() => {
@@ -293,9 +312,10 @@ export default function TripMap() {
       features: [
         ...(A ? [{ type: 'Feature' as const, properties: { color: brand.blue }, geometry: { type: 'Polygon' as const, coordinates: [ring(A)] } }] : []),
         ...(B ? [{ type: 'Feature' as const, properties: { color: brand.orange }, geometry: { type: 'Polygon' as const, coordinates: [ring(B)] } }] : []),
+        ...(xStops ?? []).map((x) => ({ type: 'Feature' as const, properties: { color: PURPLE }, geometry: { type: 'Polygon' as const, coordinates: [ring(x.at)] } })),
       ],
     }),
-    [A, B],
+    [A, B, xStops],
   );
   const routeLine = useMemo(
     () => ({
@@ -361,6 +381,7 @@ export default function TripMap() {
 
   // both manual steps go through the web's warning card first (trip-map.js warnGate)
   const leaving = () => setGate({ g: GATE_LEAVE, run: () => leavePickup(dot ? { lat: dot[1], lng: dot[0], acc: sim ? null : (me?.acc ?? null) } : null) });
+  const doneHere = () => guard(() => leaveStop(dot ? { lat: dot[1], lng: dot[0], acc: sim ? null : (me?.acc ?? null) } : null));
   const delivered = () => setGate({ g: GATE_DELIVERED, run: markDelivered });
 
   // Speed · Dist left · Appt time (trip-map.js paint). Miles and mph, as the rest of this screen.
@@ -368,7 +389,8 @@ export default function TripMap() {
   const stats = {
     speed: !sim && me?.speed != null ? `${Math.round(me.speed * 2.23694)} mph` : '—',
     dist: toGo != null ? fmtMiles(toGo) : '—',
-    appt: trip?.pickup_mode === 'fcfs' ? 'FCFS' : apptAt && !Number.isNaN(new Date(apptAt).getTime()) ? new Date(apptAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '—',
+    // heading to an extra stop: its own appointment time, or FCFS when it has a window (trip-map.js paint)
+    appt: xStop && xStop.sched === 'Appointment' ? xStop.time || 'appt' : xStop && xStop.window ? 'FCFS' : trip?.pickup_mode === 'fcfs' ? 'FCFS' : apptAt && !Number.isNaN(new Date(apptAt).getTime()) ? new Date(apptAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '—',
   };
   const goingToA = !!trip && isLive(trip) && heading === 'pickup' && phase !== 'at_pickup' && trip.status === 'planned';
   const headLine = [route ? `${fmtMiles(route.km * 1000)} · ${fmtMins(route.min)}` : '', goingToA ? puIn(trip!, now).replace(/^ · /, '') : ''].filter(Boolean).join(' · ');
@@ -404,6 +426,11 @@ export default function TripMap() {
             <Pin letter="B" color={brand.orange} />
           </Marker>
         ) : null}
+        {(xStops ?? []).map((x, i) => (
+          <Marker key={x.seq} id={`lb-s${x.seq}`} lngLat={x.at}>
+            <Pin letter={`S${i + 1}`} color={PURPLE} />
+          </Marker>
+        ))}
       </Map>
 
       {mapReady ? null : (
@@ -438,7 +465,7 @@ export default function TripMap() {
         ) : (
           <>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm }}>
-              {phase ? <Badge label={PHASE[phase].badge} tone={PHASE[phase].tone} /> : <Badge label={st.label.toUpperCase()} tone={st.tone} />}
+              {xStop ? <Badge label={atStop ? `AT STOP ${xN}/${xOf}` : `TO STOP ${xN}/${xOf}`} tone="warn" /> : phase ? <Badge label={PHASE[phase].badge} tone={PHASE[phase].tone} /> : <Badge label={st.label.toUpperCase()} tone={st.tone} />}
               <View style={{ flex: 1 }} />
               {trip.rate != null ? <Text style={{ fontFamily: font.extrabold, fontSize: 16.8, color: brand.orange }}>{money(trip.rate)}</Text> : null}
               <Pressable accessibilityRole="button" hitSlop={10} onPress={() => setCollapsed(!collapsed)} style={[styles.fold, { borderColor: c.border2 }]}>
@@ -478,19 +505,26 @@ export default function TripMap() {
                   : !me
                     ? 'Finding your location…'
                     : toGo != null
-                      ? `${fmtMiles(toGo)} in a straight line to ${heading === 'pickup' ? 'pickup (A)' : 'delivery (B)'}${sim ? ' · test drive' : me.acc != null ? ` · GPS ±${Math.round(me.acc)} m` : ''}`
+                      ? `${fmtMiles(toGo)} in a straight line to ${xStop ? `stop ${xN} (S${xN})` : heading === 'pickup' ? 'pickup (A)' : 'delivery (B)'}${sim ? ' · test drive' : me.acc != null ? ` · GPS ±${Math.round(me.acc)} m` : ''}`
                       : `Your location is on the map${me.acc != null ? ` · GPS ±${Math.round(me.acc)} m` : ''}`}
             </T>
 
             {mine && phase ? (
               <>
-                <T v="small">{PHASE[phase].text}</T>
+                <T v="small">
+                  {xStop
+                    ? atStop
+                      ? `${xStop.kind === 'pickup' ? '📦 Load the freight: ' : '📤 Drop the freight: '}${xStop.purpose || 'as per rate con'} — GPS-stamped, broker notified. Drive out of the zone and departure records itself.`
+                      : `${xStop.kind === 'pickup' ? '📦 EXTRA PICKUP' : '📤 EXTRA DELIVERY'} ${xN}${xStop.purpose ? ` — ${xStop.purpose}` : ''}${xStop.address ? ` · ${xStop.address}` : ''}. Entering the purple circle checks you in automatically — its own detention clock and stop-off fee are tracked.`
+                    : PHASE[phase].text}
+                </T>
                 {mine.note ? (
                   <T v="small" tone={mine.bad ? 'danger' : 'muted'}>
                     {mine.log[0] ?? mine.note}
                   </T>
                 ) : null}
                 {phase === 'at_pickup' ? <Button title="🚛  Loaded — leaving pickup" kind="action" loading={busy} onPress={leaving} /> : null}
+                {atStop ? <Button title={`🚛  Done here — leaving stop ${xN}`} kind="action" loading={busy} onPress={doneHere} /> : null}
                 {phase === 'at_delivery' ? <Button title="✓  Mark delivered" kind="action" loading={busy} onPress={delivered} /> : null}
                 {phase !== 'done' && !mine.left && !running && !sim ? (
                   <>
@@ -502,24 +536,20 @@ export default function TripMap() {
                 ) : null}
                 {sim ? <Button title="Stop test drive" kind="secondary" onPress={stopSim} /> : null}
               </>
-            ) : isLive(trip) && !noPins && extraStops == null ? (
+            ) : isLive(trip) && !noPins && xStops == null ? (
               <T v="small" tone="muted">
                 Checking this load…
-              </T>
-            ) : isLive(trip) && !noPins && extraStops ? (
-              <T v="small" tone="danger">
-                This load has extra stops between A and B. The phone app cannot check you in on those yet — run this trip from the LoadBoot website.
               </T>
             ) : isLive(trip) && !noPins ? (
               <>
                 <T v="small" tone="muted">
-                  Starting shares your location with your dispatcher and the broker until you leave the delivery, even with the app closed. Check-in at A and B then happens by itself.
+                  Starting shares your location with your dispatcher and the broker until you leave the delivery, even with the app closed. Check-in at A and B{xStops?.length ? ' and at each extra stop (purple)' : ''} then happens by itself.
                 </T>
                 <Button title={trip.status === 'planned' ? 'I am on my way' : 'Start tracking this trip'} kind="action" loading={busy} onPress={() => start(false)} />
                 {ENV.isProduction ? null : <Button title="Test drive (staging only)" kind="secondary" disabled={busy} onPress={() => start(true)} />}
               </>
             ) : null}
-            {isLive(trip) && !delivered9 && heading ? <NavRow to={target} text={heading === 'pickup' ? trip.origin : trip.destination} /> : null}
+            {isLive(trip) && !delivered9 && heading ? <NavRow to={target} text={xStop ? xStop.address : heading === 'pickup' ? trip.origin : trip.destination} /> : null}
             {delivered9 ? (
               <>
                 <T v="small">Trip complete. Tap Upload POD to send the signed BOL/POD and get paid.</T>

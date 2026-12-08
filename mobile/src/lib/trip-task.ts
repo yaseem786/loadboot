@@ -3,6 +3,8 @@
 //
 //   inside 800 m of pickup            -> cc_trip_arrive_gps('pickup')
 //   more than 950 m out of pickup     -> cc_trip_depart('pickup') + trip goes in_transit
+//   inside 800 m of an extra stop     -> cc_trip_arrive_gps('stop_N'); more than 950 m out -> cc_trip_depart('stop_N')
+//   (extra stops come in order, between pickup and delivery; the delivery waits until all are behind)
 //   inside 800 m of delivery          -> cc_trip_arrive_gps('delivery')
 //   more than 950 m out of delivery   -> cc_trip_depart('delivery'), tracking ends
 //   every 25 s                        -> cc_pocket_post_location (the broker's live tracker)
@@ -19,7 +21,7 @@ import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
 
 import { supabase } from './supabase';
-import { deliveryOf, fetchTrips, metres, pickupOf, RADIUS_M, type LngLat, type Trip } from './trips';
+import { deliveryOf, fetchTrips, loadStops, metres, pickupOf, RADIUS_M, roadRoute, stopKey, stopsProgress, type LngLat, type Trip, type XStop } from './trips';
 
 export const TRIP_TASK = 'lb-trip-gps';
 
@@ -37,6 +39,12 @@ export type Active = {
   pickup: LngLat | null;
   delivery: LngLat | null;
   phase: Phase;
+  /** Extra stops between pickup and delivery, in order (absent in a file written before they were handled = none). */
+  stops?: XStop[];
+  /** How many extra stops are behind the truck. */
+  xs?: number;
+  /** Checked in at extra stop `xs`, not yet left. */
+  atStop?: boolean;
   /** The trip was already 'dispatched' when tracking started here: an arrival may be open from another device. */
   probe: boolean;
   /** Left the receiver before pressing "Mark delivered". */
@@ -115,10 +123,13 @@ async function settled(fn: string, args: Record<string, unknown>, alreadyDone: R
   }
 }
 
-const arrive = (id: string, stop: 'pickup' | 'delivery', f: Fix) =>
+type StopName = 'pickup' | 'delivery' | `stop_${number}`;
+const arrive = (id: string, stop: StopName, f: Fix) =>
   settled('cc_trip_arrive_gps', { p_trip: id, p_stop: stop, p_lat: f.lat, p_lng: f.lng }, /already recorded/i);
-const depart = (id: string, stop: 'pickup' | 'delivery', f: Fix) =>
+const depart = (id: string, stop: StopName, f: Fix) =>
   settled('cc_trip_depart', { p_trip: id, p_stop: stop, p_lat: f.lat, p_lng: f.lng }, /already|no open/i);
+/** The extra stop the truck is heading to or standing at; null once all are behind it (or there are none). */
+export const nextStop = (a: Active): XStop | null => (a.phase === 'to_delivery' ? (a.stops?.[a.xs ?? 0] ?? null) : null);
 const rolling = (id: string) => settled('cc_pocket_advance_trip', { p_trip: id, p_status: 'in_transit' }, /only move forward/i);
 
 // ---------- the rules ----------
@@ -174,6 +185,18 @@ async function step(a0: Active, fix: Fix) {
         await depart(a.id, 'pickup', fix);
         await rolling(a.id);
         a = said({ ...a, phase: 'to_delivery' }, 'Left pickup — on the road');
+      } else if (nextStop(a)) {
+        const s = nextStop(a)!;
+        const n = (a.xs ?? 0) + 1;
+        const of = a.stops!.length;
+        const dS = metres(here, s.at);
+        if (a.atStop && dS > LEAVE_M && sharp) {
+          await depart(a.id, stopKey(s) as StopName, fix);
+          a = said({ ...a, atStop: false, xs: n }, `Stop ${n}/${of} done — next: ${n < of ? `stop ${n + 1}` : 'final delivery'}`);
+        } else if (!a.atStop && dS <= RADIUS_M) {
+          await arrive(a.id, stopKey(s) as StopName, fix);
+          a = said({ ...a, atStop: true }, `Checked in at stop ${n}/${of}`);
+        }
       } else if (a.phase === 'to_delivery' && dD != null && dD <= RADIUS_M) {
         await arrive(a.id, 'delivery', fix);
         a = said({ ...a, phase: 'at_delivery' }, 'Checked in at delivery');
@@ -283,8 +306,11 @@ export async function startGps() {
 export async function beginTrip(t: Trip, here: Fix | null, opts: { gps: boolean } = { gps: true }) {
   if (t.status !== 'planned' && t.status !== 'dispatched' && t.status !== 'in_transit') throw new Error('This trip is not active.');
   if (!pickupOf(t) || !deliveryOf(t)) throw new Error('This trip has no map pins yet, so check-in cannot run.');
-  const stops = (await call('cc_load_stops', { p_load: t.load_id })) as { count?: number } | null;
-  if (stops?.count) throw new Error('This load has extra stops. The phone app cannot run those yet — use the LoadBoot website for this trip.');
+  // extra stops and how far the trip already is through them (another phone or the website may have run some)
+  const stops = await loadStops(t.load_id).catch(() => {
+    throw new Error('Could not read this load’s stops. Check your internet and press again.');
+  });
+  const prog = stops.length ? await stopsProgress(t.id, stops).catch(() => ({ xs: 0, atStop: false })) : { xs: 0, atStop: false };
 
   await call('cc_pocket_set_consent', { p_trip: t.id, p_consent: true });
   if (t.status === 'planned') {
@@ -298,7 +324,7 @@ export async function beginTrip(t: Trip, here: Fix | null, opts: { gps: boolean 
   const phase: Phase = t.status === 'in_transit' ? 'to_delivery' : 'to_pickup';
   await save(
     said(
-      { id: t.id, pickup: pickupOf(t), delivery: deliveryOf(t), phase, probe: t.status === 'dispatched', left: false, noPost: false, note: null, bad: false, log: [] },
+      { id: t.id, pickup: pickupOf(t), delivery: deliveryOf(t), phase, stops, xs: prog.xs, atStop: prog.atStop && phase === 'to_delivery', probe: t.status === 'dispatched', left: false, noPost: false, note: null, bad: false, log: [] },
       phase === 'to_pickup' ? 'Trip started — on the way to pickup' : 'Tracking started — on the road',
     ),
   );
@@ -318,6 +344,23 @@ export async function leavePickup(here: Fix | null) {
     await settled('cc_trip_depart', { p_trip: a.id, p_stop: 'pickup', p_lat: here?.lat ?? null, p_lng: here?.lng ?? null }, /already|no open/i);
     await rolling(a.id);
     await save(said({ ...a, phase: 'to_delivery' }, 'Left pickup — on the road'));
+  } finally {
+    busy = false;
+  }
+}
+
+/** "Done here — leaving stop N": the driver's own press at an extra stop (web: doDepartStop). */
+export async function leaveStop(here: Fix | null) {
+  for (let i = 0; busy && i < 50; i++) await new Promise((r) => setTimeout(r, 200));
+  busy = true;
+  try {
+    const a = await getActive();
+    const s = a ? nextStop(a) : null;
+    if (!a || !s || !a.atStop) return;
+    const n = (a.xs ?? 0) + 1;
+    const of = a.stops!.length;
+    await settled('cc_trip_depart', { p_trip: a.id, p_stop: stopKey(s), p_lat: here?.lat ?? null, p_lng: here?.lng ?? null }, /already|no open/i);
+    await save(said({ ...a, atStop: false, xs: n }, `Stop ${n}/${of} done — next: ${n < of ? `stop ${n + 1}` : 'final delivery'}`));
   } finally {
     busy = false;
   }
@@ -370,22 +413,36 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 export async function startSim(road: LngLat[] | null) {
   const a = await getActive();
   if (!a?.pickup || !a.delivery || simOn) return;
+  simOn = true;
+  const run = ++simRun;
   const P = a.pickup;
   const D = a.delivery;
-  const line = road?.length ? road : [P, D];
-  const every = Math.max(1, Math.ceil(line.length / 40));
-  const path = [...line.filter((_, i) => i % every === 0), D];
+  // with extra stops the truck drives THROUGH each one (P → S1 → … → D), a road leg at a time
+  const thin = (line: LngLat[]) => line.filter((_, i) => i % Math.max(1, Math.ceil(line.length / 40)) === 0);
+  let path: LngLat[];
+  if (a.stops?.length) {
+    const wps = [P, ...a.stops.map((s) => s.at), D];
+    path = [];
+    for (let i = 0; i < wps.length - 1; i++) {
+      const leg = await roadRoute(wps[i], wps[i + 1]);
+      path.push(...thin(leg?.line ?? [wps[i], wps[i + 1]]), wps[i + 1]);
+    }
+  } else path = [...thin(road?.length ? road : [P, D]), D];
+  // where on the path each extra stop sits: the truck waits there until its departure is due
+  const stopAt = (a.stops ?? []).map((s) => path.findIndex((p) => p[0] === s.at[0] && p[1] === s.at[1]));
   const towards = between([P[0], P[1] + 0.02], P, 8); // from about 2 km north of A
   const away = between(D, [D[0], D[1] + 0.02], 8);
   let ti = 0, pi = 0, wi = 0, waited = 0;
-  simOn = true;
-  const run = ++simRun;
+  const stood: Record<number, number> = {};
   while (simOn && run === simRun) {
     const s = await getActive();
     if (!s || s.phase === 'done' || s.left) break;
+    const xs = s.xs ?? 0;
     let pt: LngLat;
     if (s.phase === 'to_pickup') pt = towards[Math.min(ti++, towards.length - 1)];
     else if (s.phase === 'at_pickup' && waited++ < 8) pt = P;
+    else if (s.phase === 'to_delivery' && s.atStop && (stood[xs] = (stood[xs] ?? 0) + 1) <= 6) pt = s.stops![xs].at;
+    else if (s.phase === 'to_delivery' && !s.atStop && xs < (s.stops?.length ?? 0) && stopAt[xs] >= 0 && pi >= stopAt[xs]) pt = s.stops![xs].at; // do not drive past a stop that has not answered yet
     else if (s.phase === 'at_pickup' || s.phase === 'to_delivery') pt = path[Math.min(++pi, path.length - 1)];
     else if (s.phase === 'at_delivery') pt = D;
     else pt = away[Math.min(wi++, away.length - 1)];

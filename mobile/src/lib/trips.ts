@@ -171,3 +171,32 @@ export async function pinTrip(t: Trip): Promise<Trip | null> {
   const now = cachedTrip(t.id);
   return now && (pickupOf(now) || deliveryOf(now)) ? now : null;
 }
+
+// ---- extra stops between pickup and delivery (trip-map.js "MULTI-STOP") ----
+export type XStop = { seq: number; at: LngLat; address: string; kind: string; purpose: string; sched: string; time: string; window: string };
+/** The server's name for an extra stop: its own `seq` (app_private.load_stop_coords reads it that way). */
+export const stopKey = (s: XStop) => `stop_${s.seq}`;
+
+/** The load's extra stops that have a pin, in order. Throws when the server cannot be asked; [] = none (or not ours to see in full). */
+export async function loadStops(loadId: string | null): Promise<XStop[]> {
+  if (!loadId) return [];
+  const { data, error } = await supabase.rpc('cc_load_stops', { p_load: loadId });
+  if (error) throw new Error(error.message);
+  const r = data as { count?: number; full?: boolean; stops?: Record<string, unknown>[] } | null;
+  if (!r?.count || !r.full) return [];
+  const txt = (v: unknown) => (v == null ? '' : String(v));
+  return (r.stops ?? [])
+    .filter((s) => s.lat && s.lng && /^[1-9]$/.test(txt(s.seq)))
+    .map((s) => ({ seq: parseInt(txt(s.seq), 10), at: [Number(s.lng), Number(s.lat)] as LngLat, address: txt(s.address), kind: txt(s.kind) || 'delivery', purpose: txt(s.purpose), sched: txt(s.sched), time: txt(s.time), window: txt(s.window) }))
+    .sort((a, b) => a.seq - b.seq);
+}
+
+/** How far the trip is through its extra stops: `xs` stops are behind it, and `atStop` = checked in at stop xs, not yet left. */
+export async function stopsProgress(tripId: string, stops: XStop[]): Promise<{ xs: number; atStop: boolean }> {
+  const { data, error } = await supabase.rpc('cc_trip_stops_progress', { p_trip: tripId });
+  if (error) throw new Error(error.message);
+  const rows = ((Array.isArray(data) ? data : []) as { stop?: string; arrived_at?: string | null; departed_at?: string | null }[]).map((d) => ({ i: stops.findIndex((x) => stopKey(x) === d.stop), open: !!d.arrived_at && !d.departed_at, left: !!d.departed_at }));
+  const xs = rows.reduce((m, r) => (r.left && r.i >= 0 ? Math.max(m, r.i + 1) : m), 0);
+  const atStop = rows.some((r) => r.open && r.i === xs);
+  return { xs, atStop };
+}
