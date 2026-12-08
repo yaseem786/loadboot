@@ -52,7 +52,7 @@ export function PrefsCard({ dp, sources, sugs, sub, onEdit, onDecided, compact, 
   }
   if (lone) rows.push([lone]);
   return (
-    <View style={{ marginTop: 6, marginBottom: 12, borderRadius: 18, borderWidth: 1, borderColor: 'rgba(255,255,255,0.09)', overflow: 'hidden', boxShadow: '0px 18px 40px -30px rgba(15,30,54,0.8)' }}>
+    <View style={{ marginTop: 6, marginBottom: 12, borderRadius: 18, borderWidth: 1, borderColor: 'rgba(255,255,255,0.09)', overflow: 'hidden', backgroundColor: '#0D1930' /* under the gradient: its SVG can stay at the folded height when the card opens (seen on iPhone) — white answers on a white page */, boxShadow: '0px 18px 40px -30px rgba(15,30,54,0.8)' }}>
       <Grad colors={['#10223B', '#0A1020']} angle={135} />
       <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={'Dispatch preferences, ' + answered + ' of ' + every.length + ' set' + (open ? ', collapse' : ', expand')} onPress={toggle} style={({ pressed }) => ({ padding: 14, gap: 12, opacity: pressed ? 0.92 : 1 })}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
