@@ -34,27 +34,50 @@ export function Box({ children, style }: { children: ReactNode; style?: StylePro
   return <View style={[{ gap: 8, marginTop: 10, padding: 12, borderRadius: 11, backgroundColor: dark ? 'rgba(255,255,255,0.04)' : '#f8fafc' }, style]}>{children}</View>;
 }
 
-/** one button of .cp-trip-actions: half the card wide, 44 high, the label may wrap */
+// the picture a label used to carry as an emoji → the line icon that replaces it
+const EMOJI_ICON: Record<string, string> = {
+  '🔍': 'search', '📦': 'box', '📞': 'phone', '✕': 'x', '📁': 'folder', '💰': 'wallet', '🕑': 'history', '🧭': 'nav', '🛰': 'radio', '⭐': 'star', '🚨': 'sos', '✓': 'check',
+};
+/**
+ * One action tile of the trip card: half the card wide, 52 high. Every tile is built the same way —
+ * a 30 px icon chip on the left, the label left-aligned beside it — so icons and words line up down
+ * the whole grid. Colour carries meaning only: blue = normal, green = dispatch pack, amber = money,
+ * red = emergency / cancel; the one solid tile is the stage's main step.
+ */
 export function Act({ label, icon, onPress, kind = 'ghost', color, line, fill, disabled, full }: {
   label: string; icon?: string; onPress?: () => void; kind?: 'ghost' | 'blue' | 'fill'; color?: string; line?: string; fill?: string; disabled?: boolean; full?: boolean;
 }) {
-  const { p } = useCp();
-  const ghost = kind === 'ghost';
-  const fg = color ?? (ghost ? p.ghostInk : '#FFFFFF');
+  const { p, dark } = useCp();
+  // "📦 Dispatch pack" → icon box + "Dispatch pack"; "Documents & tools ▾" → a chevron on the right
+  const lead = /^(\S+)\s+(.+)$/u.exec(label);
+  const fromEmoji = lead && EMOJI_ICON[lead[1].replace(/️/g, '')] ? EMOJI_ICON[lead[1].replace(/️/g, '')] : null;
+  let text = fromEmoji ? lead![2] : label;
+  const chev = /\s[▴▾]$/.test(text) ? (text.endsWith('▴') ? 'chevU' : 'chevD') : null;
+  if (chev) text = text.slice(0, -2);
+  const name = icon ?? fromEmoji ?? 'chevR';
+  const solid = kind === 'blue';
+  const danger = !solid && kind === 'ghost' && (!!color || !!line);
+  const tint = solid ? '#FFFFFF' : danger ? (dark ? '#f87171' : '#dc2626') : kind === 'fill' ? (fill === '#f97316' ? (dark ? '#fb923c' : '#ea580c') : dark ? '#34d399' : '#16a34a') : dark ? '#60a5fa' : '#0868C9';
+  const ink = solid ? '#FFFFFF' : danger ? tint : p.ghostInk;
   return (
     <View style={{ width: full ? '100%' : '50%', padding: 4 }}>
       <Pressable
         accessibilityRole="button"
+        accessibilityLabel={text}
         accessibilityState={{ disabled: !!disabled }}
         disabled={disabled || !onPress}
         onPress={onPress}
+        android_ripple={{ color: dark ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.06)' }}
         style={({ pressed }) => [
-          { flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: 12, paddingVertical: 8, paddingHorizontal: 13, overflow: 'hidden', opacity: disabled ? 0.6 : pressed ? 0.9 : 1 },
-          ghost ? { backgroundColor: p.ghost, borderWidth: 1, borderColor: line ?? p.ghostLine } : kind === 'fill' ? { backgroundColor: fill } : { boxShadow: '0px 8px 18px -10px rgba(8,131,247,0.55)' },
+          { flex: 1, minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 14, paddingVertical: 8, paddingLeft: 8, paddingRight: 8, overflow: 'hidden', opacity: disabled ? 0.55 : pressed ? 0.88 : 1 },
+          solid ? { boxShadow: '0px 8px 18px -10px rgba(8,131,247,0.55)' } : { backgroundColor: p.ghost, borderWidth: 1, borderColor: danger ? tint + '59' : p.ghostLine },
         ]}>
-        {kind === 'blue' ? <Grad colors={['#0883F7', '#0A6FD6']} angle={135} /> : null}
-        {icon ? <Icon name={icon} size={15} color={fg} /> : null}
-        <Text style={{ flexShrink: 1, textAlign: 'center', fontFamily: w[700], fontSize: 13.44, color: fg }}>{label}</Text>
+        {solid ? <Grad colors={['#0883F7', '#0A6FD6']} angle={135} /> : null}
+        <View style={{ width: 30, height: 30, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: solid ? 'rgba(255,255,255,0.18)' : tint + '24' }}>
+          <Icon name={name} size={16} color={tint} sw={2} />
+        </View>
+        <Text numberOfLines={2} style={{ flex: 1, fontFamily: w[700], fontSize: 13, lineHeight: 16.5, color: ink }}>{text}</Text>
+        {chev ? <Icon name={chev} size={18} color={p.ghostInk} sw={2} /> : null}
       </Pressable>
     </View>
   );

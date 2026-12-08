@@ -490,8 +490,8 @@ function TripCard({ t, slim, first, reload, open, ask, showAt }: { t: Trip; slim
           <Act icon="receipt" label="Rate con" onPress={pop('rc')} />
           {canPod ? <Act icon="loads" label="Delivery docs" onPress={pop('ddocs')} /> : null}
           <Act label="🕑 History" onPress={pop('history')} />
-          {active && t.destination ? <Act kind="blue" label="🧭 Navigate" onPress={() => openMaps(String(t.destination))} /> : null}
-          {active ? <Act kind="blue" icon={share ? undefined : 'pin'} label={share || 'Share location'} disabled={share === 'Locating…'} onPress={doShare} /> : null}
+          {active && t.destination ? <Act label="🧭 Navigate" onPress={() => openMaps(String(t.destination))} /> : null}
+          {active ? <Act icon="pin" label={share || 'Share location'} disabled={share === 'Locating…'} onPress={doShare} /> : null}
           {active ? (
             locked && tracking ? (
               <Act kind="fill" fill="#16a34a" label="🛰 Tracking LOCKED ON until delivery" onPress={() => toast('Tracking is required until delivery — it stops automatically when you deliver. For a verified on-road emergency, use the Emergency button.', 'warning', 'Tracking locked')} />
