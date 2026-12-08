@@ -702,6 +702,7 @@ if (/^confirm/.test(mode)) {
   };
   // from the Dashboard: the map closes and My Loads comes forward by itself
   await page.getByText(/Open trip map|Start your trip|Continue trip/).last().click(); await page.waitForTimeout(1500);
+  await page.screenshot({ path: out('tripmap-parts') }); // the sheet pieces the stub draws: journey tracker, coach banner, navigation row
   await page.getByText('STUB-POD', { exact: true }).click(); await page.waitForTimeout(3500);
   await page.screenshot({ path: out('tripmap-pod-from-dash') });
   await viaList('STUB-DOCS', 'tripmap-docs');

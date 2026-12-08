@@ -4,6 +4,7 @@
 // Map engine: MapLibre with OpenStreetMap vector tiles (no API key, no billing).
 
 import { Camera, GeoJSONSource, Layer, Map, Marker, type CameraRef } from '@maplibre/maplibre-react-native';
+import { useKeepAwake } from 'expo-keep-awake';
 import * as Location from 'expo-location';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -32,6 +33,7 @@ import {
   type Route,
   type Trip,
 } from '@/lib/trips';
+import { Coach, Journey, NavRow } from '@/screens/trips/map-parts';
 import { brand, font, radius, space, useTheme } from '@/theme/tokens';
 
 const STYLE = {
@@ -82,6 +84,8 @@ export default function TripMap() {
   const [trip, setTrip] = useState<Trip | null>(() => cachedTrip(id));
   const [missing, setMissing] = useState(false);
   const [route, setRoute] = useState<Route | null>(null);
+  const [noRoad, setNoRoad] = useState(false); // the road route could not be fetched: draw A→B straight, as the web map does
+  useKeepAwake(); // the screen stays on while the trip map is open (web: wake lock)
   const [me, setMe] = useState<Me | null>(null);
   const [gps, setGps] = useState<'asking' | 'on' | 'denied'>('asking');
   const [follow, setFollow] = useState(false);
@@ -174,7 +178,9 @@ export default function TripMap() {
     if (!A || !B) return;
     let alive = true;
     roadRoute(A, B).then((r) => {
-      if (alive) setRoute(r);
+      if (!alive) return;
+      setRoute(r);
+      setNoRoad(!r);
     });
     return () => {
       alive = false;
@@ -234,9 +240,9 @@ export default function TripMap() {
   const routeLine = useMemo(
     () => ({
       type: 'FeatureCollection' as const,
-      features: route ? [{ type: 'Feature' as const, properties: {}, geometry: { type: 'LineString' as const, coordinates: route.line } }] : [],
+      features: route || (noRoad && A && B) ? [{ type: 'Feature' as const, properties: {}, geometry: { type: 'LineString' as const, coordinates: route ? route.line : [A!, B!] } }] : [],
     }),
-    [route],
+    [route, noRoad, A, B],
   );
   // On a staging test drive the dot is the made-up truck, not the phone.
   const sim = simRunning();
@@ -375,6 +381,8 @@ export default function TripMap() {
             </View>
             {collapsed ? null : (
               <>
+            <Journey at={delivered9 ? 4 : phase ? (phase === 'to_pickup' || phase === 'at_pickup' ? 1 : phase === 'to_delivery' ? 2 : 3) : trip.status === 'in_transit' ? 2 : trip.status === 'dispatched' ? 1 : 0} />
+            {isLive(trip) ? <Coach /> : null}
             <View style={styles.row}>
               <Pin letter="A" color={brand.blue} />
               <T v="bodyBold" style={{ flex: 1 }} numberOfLines={2}>
@@ -435,6 +443,7 @@ export default function TripMap() {
                 {ENV.isProduction ? null : <Button title="Test drive (staging only)" kind="secondary" disabled={busy} onPress={() => start(true)} />}
               </>
             ) : null}
+            {isLive(trip) && !delivered9 && heading ? <NavRow to={target} text={heading === 'pickup' ? trip.origin : trip.destination} /> : null}
             {delivered9 ? (
               <>
                 <T v="small">Trip complete. Tap Upload POD to send the signed BOL/POD and get paid.</T>
