@@ -11,6 +11,7 @@ import { onFleetSaved, openDriverForm, openTruckForm } from '@/lib/fleet-forms';
 import { toast } from '@/components/toast';
 import { notYet } from '@/components/shell';
 import { onPosted } from '@/lib/post-truck';
+import { onboardingDone } from '@/lib/account';
 import { rpc, useCarrier } from '@/lib/carrier';
 import { DeepTarget } from '@/lib/deep';
 import { peekRpc, rpcCached } from '@/lib/rcache';
@@ -55,7 +56,7 @@ type Act = { title: string; ghost?: boolean; disabled?: boolean; onPress: () => 
 
 export function AvailabilityCard({ variant = 'dashboard', status, onPost, onReactivate, onFleet, onChanged }: AvailabilityCardProps) {
   const { p, x } = useCp();
-  const { go } = useCarrier();
+  const { go, ov } = useCarrier();
   const [own, setOwn] = useState<any>(() => peekRpc('cc_my_availability_status') ?? null);
   const [busy, setBusy] = useState(false);
 
@@ -151,6 +152,9 @@ export function AvailabilityCard({ variant = 'dashboard', status, onPost, onReac
       { title: 'Booked — need a backhaul', ghost: true, onPress: () => post('backhaul', 'Booked — need a backhaul') },
     ];
   }
+
+  // "Setup needed" (no truck / no driver yet) waits until the onboarding steps are done: one thing at a time.
+  if (gap && !onboardingDone(ov)) return null;
 
   // LB_DEEP dashboard/loads 'availability' (bl_disp_0409: the Dispatcher tab's blockers land here)
   return (

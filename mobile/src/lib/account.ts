@@ -92,6 +92,10 @@ export function vpill(ov: Record<string, any>): { tone: VTone; text: string } {
 /** 'docs_review' is the stage the Command Center sets after submit */
 export const stageInReview = (ov: Record<string, any>) => ['submitted', 'docs_review', 'in_review', 'review', 'compliance_check', 'changes_requested'].includes(String(ov.onboarding_stage || '').toLowerCase());
 
+/** The carrier has finished the onboarding steps: submitted for review, approved, or documents verified. */
+export const onboardingDone = (ov: Record<string, any>) =>
+  !!ov.compliance_ok || stageInReview(ov) || ['approved', 'active', 'completed'].includes(String(ov.onboarding_stage || '').toLowerCase());
+
 // ---------------------------------------------------------------- the shared Dispatch preferences card (prefs-card.js)
 const HOME_TIME: Record<string, string> = { daily: 'Home daily', weekly: 'Home weekly', biweekly: 'Every 2 weeks', '2_weeks': 'Every 2 weeks', flexible: 'Flexible', otr: 'OTR — out as long as it pays', local: 'Local — home every night', regional_daily: 'Regional, home daily', weekends: 'Home on weekends' };
 const ROUND: Record<string, string> = { any: 'One-way is fine', prefer: 'Round trips preferred', only: 'Round trips only' };

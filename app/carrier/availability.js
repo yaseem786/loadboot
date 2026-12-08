@@ -33,11 +33,19 @@ export function goFleet(which) {
   try { location.hash = which === 'driver' ? '#fleet/add-driver' : '#fleet/add-truck'; } catch (_) {}
 }
 
-// opts: { h, status, variant: 'dashboard'|'board', onPost(kind), onConfirm(), busy }
+// The carrier has finished the onboarding steps: submitted for review, approved, or documents verified.
+export function onboardingDone(ov) {
+  const st = String((ov && ov.onboarding_stage) || '').toLowerCase();
+  return !!(ov && ov.compliance_ok) || ['submitted', 'docs_review', 'in_review', 'review', 'compliance_check', 'changes_requested', 'approved', 'active', 'completed'].indexOf(st) >= 0;
+}
+
+// opts: { h, status, variant: 'dashboard'|'board', onPost(kind), onConfirm(), busy, onboardingDone }
 export function renderAvailabilityCard(host, opts) {
   const h = opts.h; const s = opts.status || {}; const variant = opts.variant || 'dashboard';
   host.innerHTML = '';
   const gap = fleetGap(s);
+  // "Setup needed" (no truck / no driver yet) waits until the onboarding steps are done: one thing at a time.
+  if (gap && opts.onboardingDone === false) return;
   const live = Number(s.live || 0), fresh = Number(s.fresh || 0);
   const hrs = s.hours_since_confirm;
 

@@ -284,7 +284,8 @@ export default function Loads() {
             <Gate gate={data.gate} onFleet={() => openTruckForm(null)} />
             <AvailabilityCard variant="board" onChanged={reload} onPost={(k) => openPostingForm(null, k)}
               onReactivate={() => { const pz = data.postings.find((r) => r.status === 'paused'); if (pz) openPostingForm(pz); else openPostingForm(null, 'empty'); }} />
-            <TruckCard postings={data.postings} reload={reload} />
+            {/* with nothing posted, the availability card above already asks for the post: one card, not two */}
+            {data.postings.length ? <TruckCard postings={data.postings} reload={reload} /> : null}
             {data.rows.length ? (
               <CpCard tour="loads-filters" style={{ marginBottom: 12, paddingVertical: 10, paddingHorizontal: 14 }}>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>

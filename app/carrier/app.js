@@ -117,7 +117,7 @@ import { initTelemetry } from '../shared/telemetry.js';
 import { initBackNav, pushLayer, popLayer } from '../shared/backnav.js';
 import { haptic, showSkeleton, attachPullToRefresh, setAppBadge, countUp, attachSwipeAction } from '../shared/ux.js';
 // 5 Sep 2026 — daily truck availability card (Dashboard + Load Board) and the dispatcher rule copy.
-import { renderAvailabilityCard, goFleet, expiryLine, fleetGateBody, buildPlacePicker, buildDestPicker, AVAIL_RULE } from './availability.js';
+import { renderAvailabilityCard, onboardingDone, goFleet, expiryLine, fleetGateBody, buildPlacePicker, buildDestPicker, AVAIL_RULE } from './availability.js';
 import { showWhatsNew } from '../shared/whatsnew.js';
 import { initInstallPrompt } from '../shared/installprompt.js';
 import { renderFaq, CARRIER_FAQ } from '../shared/faq.js';
@@ -4257,7 +4257,7 @@ async function appView(user) {
     (async () => {
       let st9 = null; try { st9 = await myAvailabilityStatus(); } catch (_) { st9 = null; }
       if (!st9) return;
-      renderAvailabilityCard(availHostD, { h, status: st9, variant: 'dashboard',
+      renderAvailabilityCard(availHostD, { h, status: st9, variant: 'dashboard', onboardingDone: onboardingDone(ov),
         onPost: (k9) => openPostingForm(null, k9 || 'empty'),   // bl_avail_0394 — opens here, no trip to the board
         onReactivate: () => { try { sessionStorage.setItem('lb:avail:kind', '__reactivate__'); } catch (_) {} go('loads'); },
         onConfirm: async () => {
@@ -4853,7 +4853,7 @@ async function appView(user) {
     const paintAvailL = async () => {
       let st9 = null; try { st9 = await myAvailabilityStatus(); } catch (_) { st9 = null; }
       if (!st9) { availHostL.innerHTML = ''; return; }
-      renderAvailabilityCard(availHostL, { h, status: st9, variant: 'board',
+      renderAvailabilityCard(availHostL, { h, status: st9, variant: 'board', onboardingDone: onboardingDone(ov),
         onPost: (k9) => openPostingForm(null, k9),
         onReactivate: () => { const p9 = (postings || []).find(x9 => x9.status === 'paused'); if (p9) openPostingForm(p9); else openPostingForm(null, 'empty'); },
         onConfirm: async () => {
@@ -4890,7 +4890,8 @@ async function appView(user) {
     try { const k9 = sessionStorage.getItem('lb:avail:kind'); if (k9) { sessionStorage.removeItem('lb:avail:kind');
       if (k9 === '__reactivate__') { const p9 = (postings || []).find(x9 => x9.status === 'paused'); setTimeout(() => openPostingForm(p9 || null, p9 ? undefined : 'empty'), 300); }
       else setTimeout(() => openPostingForm(null, k9), 300); } } catch (_) {}
-    const truckCard = h('div', { class: 'cp-card', style: 'margin-bottom:12px', 'data-tour': 'loads-post' }, [
+    // with nothing posted, the availability card above already asks for the post: one card, not two
+    const truckCard = !(postings && postings.length) ? null : h('div', { class: 'cp-card', style: 'margin-bottom:12px', 'data-tour': 'loads-post' }, [
       h('div', { style: 'display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap' }, [
         h('div', null, [h('div', { class: 'cp-row-t' }, [icon('truck',15),' Post your availability']), h('div', { class: 'cp-row-s' }, 'Where is the truck today — empty, or booked and needing a backhaul? Post it daily; your dispatcher only works posted trucks.')]),
         h('div', { style: 'display:flex;gap:6px;flex-wrap:wrap' }, [
