@@ -69,66 +69,11 @@ type SheetState =
   | { k: 'done' };
 
 /**
- * The card + its sheets.
- * `autoAsk` — the web's maybeShowMicroAsk(): 1.6 s after the dashboard draws, open the next missing
- * section by itself, at most once every 6 hours. Pass false while a guided tour is on screen.
- * `reloadKey` — change it (e.g. on pull-to-refresh) to read the score again.
- */
-export function StrengthCard({ autoAsk = true, reloadKey }: { autoAsk?: boolean; reloadKey?: unknown }) {
-  const { x } = useCp();
-  const { s, modal, show, openAsk } = useStrength(autoAsk, reloadKey);
-  const ink = x('ink', '#eaf1fb');
-  const ink3 = x('ink3', '#8ea2c3');
-  const link = x('link', '#7cc0ff');
-  const warn = x('warn', '#ff8a50');
-  const okc = x('ok', '#34d399');
-  // ---------- the card ----------
-  if (!s || s.error || typeof s.score !== 'number') return modal ? <>{modal}</> : null;
-  const missing: any[] = (s.sections || []).filter((v: any) => !v.filled);
-  const chipT: TextStyle = { fontFamily: w[700], fontSize: 12.8, lineHeight: 19.8 };
-  return (
-    <>
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => show({ k: 'list' })}
-        style={({ pressed }) => ({ backgroundColor: x('field', '#111c31'), borderWidth: 1, borderColor: pressed ? 'rgba(8,131,247,0.45)' : x('line', 'rgba(255,255,255,0.09)'), borderRadius: 16, paddingVertical: 16, paddingHorizontal: 18, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 16 })}>
-        <Ring score={s.score} />
-        <View style={{ flex: 1, minWidth: 220 }}>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
-            <Text style={{ fontFamily: w[800], fontSize: 16.32, lineHeight: 25.3, color: ink }}>Profile strength</Text>
-            {missing.length ? (
-              <View style={{ backgroundColor: 'rgba(252,83,5,0.15)', borderWidth: 1, borderColor: 'rgba(252,83,5,0.4)', borderRadius: 999, paddingVertical: 2, paddingHorizontal: 9 }}>
-                <Text style={{ fontFamily: w[800], fontSize: 11.52, lineHeight: 17.9, color: warn }}>{missing.length + ' missing'}</Text>
-              </View>
-            ) : null}
-          </View>
-          <Text style={{ fontFamily: w[400], fontSize: 13.76, lineHeight: 21.3, color: ink3, marginTop: 2, marginBottom: 8 }}>
-            {s.score >= 100 ? 'Fully tuned — you get our best-matched loads first.' : 'Stronger profile = better-matched loads, first. Tap to complete.'}
-          </Text>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-            {missing.slice(0, 3).map((m) => (
-              <Pressable key={m.key} accessibilityRole="button" onPress={() => openAsk(m.key, {})} style={{ backgroundColor: 'rgba(8,131,247,0.14)', borderWidth: 1, borderColor: 'rgba(8,131,247,0.35)', borderRadius: 999, paddingVertical: 5, paddingHorizontal: 12 }}>
-                <Text style={[chipT, { color: link }]}>{'+' + m.weight + '% · ' + ((SEC[m.key] && SEC[m.key].title) || m.label)}</Text>
-              </Pressable>
-            ))}
-            {missing.length > 3 ? (
-              <View style={{ borderWidth: 1, borderStyle: 'dashed', borderColor: x('line', 'rgba(255,255,255,0.25)'), borderRadius: 999, paddingVertical: 5, paddingHorizontal: 12 }}>
-                <Text style={[chipT, { color: ink3 }]}>{'+' + (missing.length - 3) + ' more ›'}</Text>
-              </View>
-            ) : null}
-            {missing.length === 0 ? <Text style={{ fontFamily: w[700], fontSize: 13.6, lineHeight: 21, color: okc }}>✓ All set — matching runs on your full profile · tap to review</Text> : null}
-          </View>
-        </View>
-        <Text style={{ fontFamily: w[800], fontSize: 20.8, color: '#3d5375' }}>›</Text>
-      </Pressable>
-      {modal}
-    </>
-  );
-}
-
-/**
- * The score, the sheets and how to open them — shared by the dashboard card above and Account → Dispatch
- * (screens/account/match.tsx). `onSaved` runs after every saved section.
+ * The score, the sheets and how to open them — shared by the dashboard card and Account → Dispatch (both in
+ * screens/account/match.tsx).
+ * `autoAsk` — the web's maybeShowMicroAsk(): 1.6 s after the dashboard draws, open the next missing section by
+ * itself, at most once every 6 hours. Pass false while a guided tour is on screen.
+ * `reloadKey` — change it (e.g. on pull-to-refresh) to read the score again. `onSaved` runs after every saved section.
  */
 export function useStrength(autoAsk: boolean, reloadKey?: unknown, onSaved?: () => void) {
   const { x } = useCp();

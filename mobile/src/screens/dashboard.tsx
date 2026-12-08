@@ -14,7 +14,7 @@ import Svg, { Circle, Defs, LinearGradient, RadialGradient, Rect, Stop } from 'r
 import { BoxSvg, CardHead, CpBtn, CpCard, Grad, Icon, money, RowS, RowT, StatusPill } from '@/components/cp';
 import { TourTarget } from '@/components/tour';
 import { rpc, useCarrier } from '@/lib/carrier';
-import { DeepScroll } from '@/lib/deep';
+import { DeepScroll, openDeepLink } from '@/lib/deep';
 import { collapseNotifs, goNotif, NotifRow } from '@/screens/alerts';
 import { hydrate, peekRpc, rpcCached, warm } from '@/lib/rcache';
 import { FadeIn, SkelCard } from '@/components/skeleton';
@@ -30,7 +30,7 @@ import { PhoneVerifyCard } from '@/screens/dash/phone-verify';
 import { onbJump, onboardingPct } from '@/lib/onboarding';
 import { AutoStartCard } from '@/screens/dash/autostart';
 import { Prompts } from '@/screens/dash/prompts';
-import { StrengthCard } from '@/screens/dash/strength';
+import { DashMatch } from '@/screens/account/match';
 import { tones, useCp, w } from '@/theme/cp';
 
 type Data = { dash: any; comp: any; anns: any[]; invs: any[]; trips: any[]; rateables: any[] };
@@ -389,7 +389,7 @@ function Body({ d: all, reload }: { d: Data; reload: () => unknown }) {
         </CpCard>
       ) : null}
 
-      <StrengthCard reloadKey={all} autoAsk={tourOver} />
+      <DashMatch reloadKey={all} autoAsk={tourOver} onAccount={() => (openDeepLink('account', 'dispatch'), go('account'))} />
       <BreakevenCard reloadKey={all} />
       <DispatcherCard reloadKey={all} />
       <Prompts />
