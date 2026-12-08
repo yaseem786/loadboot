@@ -21,7 +21,7 @@ export function Journey({ at }: { at: number }) {
           <View key={label} style={{ flex: 1, alignItems: 'center' }}>
             {i > 0 ? <View style={{ position: 'absolute', left: '-50%', top: 13, width: '100%', height: 2, backgroundColor: done || cur ? c.ok : c.border }} /> : null}
             <View style={{ width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', borderWidth: 2, backgroundColor: done ? c.ok : cur ? brand.orange : c.surface2, borderColor: done ? c.ok : cur ? brand.orange : c.border2 }}>
-              <Text style={{ fontSize: 12.8, lineHeight: 17, color: '#FFFFFF', fontFamily: font.extrabold }}>{done ? '✓' : ic}</Text>
+              <Text style={{ fontSize: done ? 15 : 12.8, lineHeight: 18, color: '#FFFFFF', fontFamily: font.extrabold }}>{done ? '✓' : ic}</Text>
             </View>
             <Text style={{ marginTop: 4, fontFamily: font.extrabold, fontSize: 9.6, letterSpacing: 0.4, color: done ? c.okText : cur ? c.text : c.text3 }}>{label.toUpperCase()}</Text>
           </View>
