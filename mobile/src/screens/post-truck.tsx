@@ -67,8 +67,8 @@ function PlacePicker({ value: pl, onChange, withZip, cityPlaceholder }: { value:
     ? [['', list.length ? 'City… (' + list.length + ' in ' + pl.state + ')' : 'City…'] as [string, string]].concat(list.map((c) => [c, c] as [string, string]), [[OTHER, 'Other city — type it']])
     : [['', 'Pick a state first']];
   return (
-    <View>
-      <Select title="State" value={pl.state} options={STATE_OPTS} onChange={(v) => onChange({ ...pl, state: v, citySel: '', cityTxt: '' })} style={{ marginBottom: 10 }} />
+    <View style={{ gap: 10 }}>
+      <Select title="State" value={pl.state} options={STATE_OPTS} onChange={(v) => onChange({ ...pl, state: v, citySel: '', cityTxt: '' })} />
       <Select title="City" value={pl.citySel} options={cityOpts} onChange={(v) => onChange({ ...pl, citySel: v, cityTxt: v === OTHER ? pl.cityTxt : '' })} />
       {pl.citySel === OTHER ? <Field autoFocus placeholder={cityPlaceholder || 'City name (e.g. Laredo)'} value={pl.cityTxt} onChangeText={(v) => onChange({ ...pl, cityTxt: v })} /> : null}
       {withZip ? <Field keyboardType="number-pad" maxLength={5} placeholder="ZIP (optional, e.g. 75201) — exact deadhead" value={pl.zip} onChangeText={(v) => onChange({ ...pl, zip: v.replace(/\D/g, '').slice(0, 5) })} /> : null}
@@ -95,7 +95,7 @@ function DestPicker({ value: d, onChange, allowAnywhere }: { value: Dest; onChan
   if (allowAnywhere) modes.push(['any', 'Anywhere — best paying load wins']);
   modes.push(['state', 'Toward a state (e.g. TX)'], ['city', 'Toward a city (e.g. Dallas, TX)']);
   return (
-    <View>
+    <View style={{ gap: 10 }}>
       <Select title="Where I want to end up" value={d.mode} options={modes} onChange={(v) => onChange({ ...d, mode: v as Dest['mode'] })} />
       {d.mode === 'state' ? <Select title="State" value={d.st} options={STATE_OPTS} onChange={(v) => onChange({ ...d, st: v })} /> : null}
       {d.mode === 'city' ? <PlacePicker value={d.place} onChange={(pl) => onChange({ ...d, place: pl })} cityPlaceholder="City you want to reload toward" /> : null}
