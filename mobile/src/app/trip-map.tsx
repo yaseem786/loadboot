@@ -421,14 +421,18 @@ export default function TripMap() {
           <>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm }}>
               {phase ? <Badge label={PHASE[phase].badge} tone={PHASE[phase].tone} /> : <Badge label={st.label.toUpperCase()} tone={st.tone} />}
-              <T v="small" tone="muted" style={{ flex: 1 }} numberOfLines={1}>
-                {headLine}
-              </T>
+              <View style={{ flex: 1 }} />
               {trip.rate != null ? <Text style={{ fontFamily: font.extrabold, fontSize: 16.8, color: brand.orange }}>{money(trip.rate)}</Text> : null}
               <Pressable accessibilityRole="button" hitSlop={10} onPress={() => setCollapsed(!collapsed)} style={[styles.fold, { borderColor: c.border2 }]}>
                 <Text style={{ fontFamily: font.bold, fontSize: 13, color: c.text }}>{collapsed ? '🗂  Trip details' : '⛶  Full map'}</Text>
               </Pressable>
             </View>
+            {/* route length, drive time and the pickup countdown on a line of their own: beside the badge and the rate they were cut off */}
+            {headLine ? (
+              <T v="small" tone="muted" numberOfLines={1}>
+                {headLine}
+              </T>
+            ) : null}
             {collapsed ? null : (
               <>
             <Journey at={delivered9 ? 4 : phase ? (phase === 'to_pickup' || phase === 'at_pickup' ? 1 : phase === 'to_delivery' ? 2 : 3) : trip.status === 'in_transit' ? 2 : trip.status === 'dispatched' ? 1 : 0} />
