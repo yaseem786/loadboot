@@ -89,7 +89,10 @@ export default function Account() {
 
 function Page({ d, ov, go, email, meta, signOut, reload, pulling, setPulling, dark }: { d: Acct; ov: Record<string, any>; go: (id: string) => void; email: string; meta: Record<string, any>; signOut: (scope?: 'global' | 'local') => Promise<void>; reload: () => void; pulling: boolean; setPulling: (v: boolean) => void; dark: boolean }) {
   const a = useAx();
-  const { prof, comp, health, trust, pay, autopay, dp } = d;
+  const { prof, comp, health, trust, pay, autopay } = d;
+  // one section saved from the match card: the answers below and the full form take the fresh row, the page stays where it is
+  const [dpNew, setDpNew] = useState<Record<string, any> | null>(null);
+  const dp = dpNew ?? d.dp;
   const reqs: any[] = (comp && comp.requirements) || [];
   const total = reqs.length;
   const okDocs = reqs.filter((r) => st(r) === 'valid').length;
@@ -607,7 +610,13 @@ function Page({ d, ov, go, email, meta, signOut, reload, pulling, setPulling, da
             <MatchProfile
               dp={dp}
               pending={d.sugs.filter((x) => x && x.status === 'pending' && (x.tbl === 'prefs' || !x.tbl)).length}
-              onSaved={() => (markPrefsDirty(), setTimeout(reload, 700))}
+              onSaved={() => {
+                markPrefsDirty();
+                rpc<Record<string, any>>('cc_get_dispatch_prefs').then(
+                  (v) => v && (setDpNew(v), setForm(dispOf(v))),
+                  () => {},
+                );
+              }}
               onReview={() => {
                 const y = ys.current['s-disp'];
                 if (y != null) scroll.current?.scrollTo({ y: Math.max(0, bodyY.current + y + answersY.current - navH - 8), animated: true });

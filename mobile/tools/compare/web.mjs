@@ -373,6 +373,13 @@ if (mode === 'profn') Object.assign(RPC, PROFN);
 if (mode === 'onb') { RPC.cc_pocket_compliance = DOCS_REQS; RPC.cc_pocket_get_profile = ONB_PROFILE; RPC.cc_get_dispatch_prefs = ONB_PREFS; }
 // Premium pass (7 Dec 2026): prem = a brand-new carrier (0 trucks, 0 drivers, nothing verified), premb = an established one.
 const STRONG = [['lanes', 15], ['home_base', 15], ['equipment', 15], ['rate_floor', 10], ['home_time', 10], ['load_size', 10], ['facility', 10], ['weekends', 5], ['boards', 10]];
+// Account → Dispatch match profile: match = self-serve carrier, matchd = a dispatcher is assigned and still needs answers
+if (mode === 'match' || mode === 'matchd') {
+  Object.assign(RPC, ACCT);
+  RPC.cc_prefs_profile_strength = { score: 55, next: { key: 'home_time' }, sections: STRONG.map(([key, weight], i) => ({ key, weight, filled: [0, 1, 2, 5].includes(i) })) };
+  if (mode === 'matchd') RPC.carrier_dispatcher_desk = { ...DISP.carrier_dispatcher_desk, readiness: [
+    { key: 'floor', label: 'Rate floor set', done: false, blocker: false }, { key: 'lanes', label: 'Lanes and home base', done: true, blocker: false }, { key: 'hometime', label: 'Home time', done: false, blocker: false } ] };
+}
 if (mode === 'prem') {
   Object.assign(RPC, ACCT);
   const reqs = { carrier: 'NEW ROAD LLC', mandatory_ok: false, requirements: DOCS_REQS.requirements.map((r) => ({ ...r, status: 'missing' })) };

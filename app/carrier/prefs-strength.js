@@ -130,7 +130,13 @@ function sheet(innerHTML) {
   wrap.querySelector('.psx-ov').addEventListener('click', (e) => { if (e.target === e.currentTarget) { wrap.remove(); psxUnwind(); } });
   return wrap;
 }
-const refreshCard = () => { if (_host) mountStrengthCard(_host); };
+// the sheet's own back-button guard, unwound from outside sheet() (psxUnwind used to be out of scope here: the × threw
+// after removing the sheet, so the card behind it was never refreshed)
+const psxUnwind = () => { const m = document.getElementById('psxModal'); if (m && m.__psxGuard) popLayer(m.__psxGuard); };
+// a host can bring its own renderer (the Account match profile); the dashboard ring is the default
+const refreshCard = () => { if (!_host) return; if (_host.__psxRender) _host.__psxRender(); else mountStrengthCard(_host); };
+// every other copy of the preferences on the page (the Online switch, cost cards) reads them again
+const tellSaved = () => { try { window.dispatchEvent(new CustomEvent('lb:dispatch-prefs-saved')); } catch (_) {} };
 
 // ---------- LinkedIn-style checklist of ALL sections ----------
 export async function openChecklist(refreshHost) {
@@ -157,7 +163,7 @@ export async function openChecklist(refreshHost) {
         + '</div>';
     }).join('')
     + '</div></div>');
-  wrap.querySelector('#psxX').onclick = () => { wrap.remove(); psxUnwind(); };
+  wrap.querySelector('#psxX').onclick = () => { psxUnwind(); wrap.remove(); };
   wrap.querySelectorAll('.psx-row').forEach((r) => r.addEventListener('click', () => openMicroAsk(r.dataset.sec, _host, { backToList: true })));
 }
 
@@ -260,7 +266,7 @@ export async function openMicroAsk(key, refreshHost, opts) {
     t9.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addLane(); ready(); } });
   }
   wrap.querySelectorAll('#mxLaneList [data-lane]').forEach((el2) => { el2.onclick = () => el2.remove(); });
-  const close = () => { wrap.remove(); psxUnwind(); refreshCard(); };
+  const close = () => { psxUnwind(); wrap.remove(); refreshCard(); };
   wrap.querySelector('#psxX').onclick = close;
   const back = wrap.querySelector('#psxBack'); if (back) back.onclick = () => { refreshCard(); openChecklist(_host); };
   wrap.querySelector('#psxSkip').onclick = async () => { close(); try { _strength = await prefsSaveSection(key, { _skip: true }); } catch (_) {} refreshCard(); };
@@ -272,6 +278,8 @@ export async function openMicroAsk(key, refreshHost, opts) {
     try {
       _strength = await prefsSaveSection(key, payload);
       _prefs = null; // re-fetch next time (data changed)
+      tellSaved();
+      if (opts.solo) { psxUnwind(); wrap.remove(); refreshCard(); if (opts.onSaved) opts.onSaved(_strength); return; }
       refreshCard();
       const ns = _strength && _strength.next;
       if (opts.backToList) { openChecklist(_host); return; }
@@ -292,4 +300,83 @@ export async function openMicroAsk(key, refreshHost, opts) {
         .querySelector('#psxDone').onclick = () => { const m2 = document.getElementById('psxModal'); if (m2) { if (m2.__psxGuard) popLayer(m2.__psxGuard); m2.remove(); } refreshCard(); };
     } catch (e) { btn.disabled = false; btn.textContent = 'Retry'; }
   };
+}
+
+
+// ---------- Account → Dispatch: the match profile (8 Dec 2026; native twin: mobile/src/screens/account/match.tsx) ----------
+// The same engine as the dashboard ring, laid out as the page's own summary: the ring and level, the next answer worth
+// giving, what an assigned dispatcher still needs (the server's own readiness list — nothing is decided here), and one
+// row per section that opens its popup alone (solo: save closes it, no chain).
+const ROW_NAME = { lanes: 'Favorite lanes', home_base: 'Home base', equipment: 'Equipment', rate_floor: 'Minimum rate', home_time: 'Home time', load_size: 'Load size', facility: 'Facility types', weekends: 'Weekends', boards: 'Load boards' };
+const NEEDS = { floor: 'rate_floor', lanes: 'home_base', hometime: 'home_time' };   // disp_carrier_ready key → section
+const escM = (v) => String(v == null ? '' : v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const listM = (v) => (Array.isArray(v) ? v : String(v || '').split(/[,;\n]/)).map((x) => String(x).trim()).filter(Boolean).slice(0, 3).join(', ');
+function answerM(k, p) {
+  p = p || {};
+  if (k === 'lanes') return listM(p.preferred_lanes);
+  if (k === 'home_base') return [p.home_base, p.operating_radius_miles ? p.operating_radius_miles + ' mi' : ''].filter(Boolean).join(' · ');
+  if (k === 'equipment') return listM(p.preferred_equipment);
+  if (k === 'rate_floor') return p.min_rpm ? '$' + Number(p.min_rpm).toFixed(2) + ' / mile' : '';
+  if (k === 'home_time') return p.home_time ? String(p.home_time).replace(/_/g, ' ') : '';
+  if (k === 'load_size') return p.load_size ? String(p.load_size).replace(/_/g, ' ') : '';
+  if (k === 'facility') return listM(p.facility_likes);
+  if (k === 'weekends') return p.weekend_ok === true ? 'Yes, offer weekends' : p.weekend_ok === false ? 'No weekends' : '';
+  return '';
+}
+export async function mountMatchProfile(host, opts) {
+  opts = opts || {};
+  let desk = opts.desk || null, prefs = opts.dp || null;
+  const render = async (fresh) => {
+    const s = (!fresh && _strength) || await fetchStrength();
+    if (!s || s.error || typeof s.score !== 'number') { host.innerHTML = ''; return; }
+    if (fresh || !prefs) prefs = await fetchPrefs();
+    const by = {}; (s.sections || []).forEach((x) => { by[x.key] = x; });
+    const missing = ORDER.filter((k) => by[k] && !by[k].filled);
+    const needed = (desk && desk.assignment && Array.isArray(desk.readiness) ? desk.readiness : []).filter((r) => r && !r.done && NEEDS[r.key] && by[NEEDS[r.key]] && !by[NEEDS[r.key]].filled).map((r) => NEEDS[r.key]);
+    const hot = needed.length > 0;
+    const dn = (desk && desk.assignment && desk.assignment.dispatcher) || {};
+    const first = dn.first_name || String(dn.name || 'Your dispatcher').split(' ')[0];
+    const ini = String(dn.name || 'D').split(/\s+/).map((x) => x[0]).slice(0, 2).join('').toUpperCase();
+    const next = hot ? needed[0] : ((s.next && s.next.key && SEC[s.next.key] && s.next.key) || missing[0]);
+    const lv = s.score >= 100 ? 3 : s.score >= 70 ? 2 : s.score >= 40 ? 1 : 0;
+    const head = hot ? first + ' needs ' + needed.length + ' answer' + (needed.length === 1 ? '' : 's') : ['Getting started', 'Good start', 'Strong profile', 'Fully tuned'][lv];
+    const acc = hot ? '#FC5305' : '#0883F7';
+    const R = 34, C = 2 * Math.PI * R;
+    const ring = '<div style="position:relative;width:86px;height:86px;flex:none"><svg viewBox="0 0 86 86" width="86" height="86" role="img" aria-label="Match profile ' + s.score + '%">'
+      + '<circle cx="43" cy="43" r="' + R + '" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="8"/>'
+      + '<circle cx="43" cy="43" r="' + R + '" fill="none" stroke="#3EA6FF" stroke-width="8" stroke-linecap="round" stroke-dasharray="' + C.toFixed(1) + '" stroke-dashoffset="' + (C * (1 - Math.max(0, Math.min(100, s.score)) / 100)).toFixed(1) + '" transform="rotate(-90 43 43)" style="transition:stroke-dashoffset .8s ease"/>'
+      + '<text x="43" y="50" text-anchor="middle" font-size="20" font-weight="800" fill="#fff">' + s.score + '%</text></svg></div>';
+    const face = '<div style="position:relative;width:86px;height:86px;flex:none;border-radius:26px;background:linear-gradient(135deg,#FF7A2F,#FC5305);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:1.7rem;box-shadow:0 14px 26px -14px rgba(252,83,5,.9)">' + escM(ini)
+      + '<span style="position:absolute;right:-8px;bottom:-8px;background:#fff;color:#C2410C;border-radius:999px;padding:2px 9px;font-size:.72rem;font-weight:800">' + needed.length + ' left</span></div>';
+    const steps = ['Basic', 'Good', 'Strong', 'Complete'];
+    host.innerHTML = '<div class="pmx">'
+      + '<style>.pmx-hero{border-radius:20px;padding:18px;color:#fff;background:' + (hot ? 'linear-gradient(150deg,#3A1A0B,#16203A 62%,#0D1930)' : 'linear-gradient(150deg,#0F2A52,#0D1930 62%,#0B1528)') + ';border:1px solid rgba(255,255,255,.08);box-shadow:0 22px 40px -28px rgba(8,20,45,.9)}'
+      + '.pmx-next{display:block;width:100%;text-align:left;margin-top:14px;border-radius:16px;padding:13px 14px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.07);color:#fff;cursor:pointer;font:inherit}.pmx-next:hover{background:rgba(255,255,255,.11)}'
+      + '.pmx-rows{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;margin-top:12px}'
+      + '.pmx-row{display:flex;align-items:center;gap:12px;text-align:left;padding:11px 12px;border-radius:16px;cursor:pointer;font:inherit;background:var(--lbc-x-field,#111c31);border:1px solid var(--lbc-x-line,rgba(255,255,255,.09));color:var(--lbc-x-ink,#eaf1fb);transition:border-color .15s,transform .15s}'
+      + '.pmx-row:hover{border-color:rgba(8,131,247,.5);transform:translateY(-1px)}.pmx-row:focus-visible,.pmx-next:focus-visible{outline:2px solid #3EA6FF;outline-offset:2px}'
+      + '.pmx-t{font-weight:800;font-size:.92rem;line-height:1.3}.pmx-a{font-size:.8rem;color:var(--lbc-x-ink3,#8ea2c3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+      + '.pmx-b{flex:none;border-radius:999px;padding:3px 9px;font-size:.72rem;font-weight:800}</style>'
+      + '<div class="pmx-hero"><div style="display:flex;gap:16px;align-items:center">' + (hot ? face : ring)
+      + '<div style="min-width:0"><div style="font-size:.68rem;font-weight:800;letter-spacing:.09em;color:' + (hot ? '#FFB48A' : '#7CC0FF') + '">' + (hot ? 'YOUR DISPATCHER IS READY' : 'MATCH PROFILE') + '</div>'
+      + '<div style="font-size:1.35rem;font-weight:800;letter-spacing:-.02em;line-height:1.2;margin-top:2px">' + escM(head) + '</div>'
+      + '<div style="font-size:.86rem;color:rgba(255,255,255,.72);margin-top:3px">' + (hot ? 'Loads get booked for you once these are in.' : s.score >= 100 ? 'Matching runs on your full profile.' : 'The more you answer, the closer the loads fit you.') + '</div></div></div>'
+      + '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:16px">' + steps.map((t, i) => '<div><div style="height:5px;border-radius:99px;background:' + (i <= lv ? acc : 'rgba(255,255,255,.14)') + '"></div><div style="font-size:.7rem;margin-top:5px;font-weight:' + (i === lv ? '800;color:#fff' : '600;color:rgba(255,255,255,.55)') + ';text-align:' + (i === 0 ? 'left' : i === 3 ? 'right' : 'center') + '">' + t + '</div></div>').join('') + '</div>'
+      + (next ? '<button type="button" class="pmx-next" data-sec="' + next + '"><span style="display:flex;justify-content:space-between;font-size:.66rem;font-weight:800;letter-spacing:.09em;color:rgba(255,255,255,.6)"><span>' + (hot ? 'NEEDED FIRST' : 'NEXT ANSWER') + '</span><span>' + (hot ? needed.length : missing.length) + ' LEFT</span></span>'
+        + '<span style="display:block;font-weight:800;font-size:1rem;margin-top:6px">' + SEC[next].title + '</span><span style="display:block;font-size:.82rem;color:rgba(255,255,255,.68);margin-top:2px">' + SEC[next].sub + '</span>'
+        + '<span style="display:inline-block;margin-top:10px;border-radius:12px;padding:9px 14px;background:' + acc + ';font-weight:800;font-size:.86rem">Answer now &nbsp;·&nbsp; +' + ((by[next] && by[next].weight) || SEC[next].pct) + '%</span></button>' : '')
+      + (opts.pending ? '<button type="button" class="pmx-next pmx-rev" style="margin-top:10px;display:flex;justify-content:space-between;align-items:center;border-color:rgba(252,83,5,.45);background:rgba(252,83,5,.12)"><span style="font-weight:700;font-size:.86rem;color:#FFB48A">' + opts.pending + ' suggestion' + (opts.pending === 1 ? '' : 's') + ' from your dispatcher</span><span style="font-weight:800;font-size:.84rem;white-space:nowrap;flex:none;margin-left:10px">Review ›</span></button>' : '')
+      + '</div><div class="pmx-rows">' + ORDER.filter((k) => by[k]).map((k) => {
+        const f = !!by[k].filled, need = needed.indexOf(k) >= 0, a = answerM(k, prefs);
+        return '<button type="button" class="pmx-row" data-sec="' + k + '" aria-label="' + ROW_NAME[k] + (f ? ', answered' : ', not answered') + '">' + secIcon(SEC[k].icon, 40)
+          + '<span style="flex:1;min-width:0"><span class="pmx-t" style="display:block">' + ROW_NAME[k] + '</span><span class="pmx-a" style="display:block">' + escM(a || (f ? 'Answered' : 'Not set yet')) + '</span></span>'
+          + (f ? '<span class="pmx-b" style="background:rgba(52,211,153,.14);color:var(--lbc-x-ok,#34d399)">✓</span>' : need ? '<span class="pmx-b" style="background:rgba(252,83,5,.15);color:var(--lbc-x-warn,#ff8a50)">Needed</span>' : '<span class="pmx-b" style="background:rgba(8,131,247,.14);color:var(--lbc-x-link,#7cc0ff)">+' + (by[k].weight || SEC[k].pct) + '%</span>')
+          + '<span aria-hidden="true" style="color:var(--lbc-x-ink3,#8ea2c3);font-weight:800">›</span></button>';
+      }).join('') + '</div></div>';
+    host.querySelectorAll('[data-sec]').forEach((b) => b.addEventListener('click', () => openMicroAsk(b.dataset.sec, host, { solo: true, onSaved: opts.onSaved })));
+    const rv = host.querySelector('.pmx-rev'); if (rv) rv.addEventListener('click', () => opts.onReview && opts.onReview());
+  };
+  host.__psxRender = () => render(true);
+  await render(false);
+  if (!opts.desk && opts.loadDesk) { try { desk = await opts.loadDesk(); } catch (_) { desk = null; } if (desk && desk.assignment) render(false); }
 }

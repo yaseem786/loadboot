@@ -11,6 +11,8 @@ import { payAutopayStatus, payAutopayDisable, payAutopayStart } from '../shared/
 import { pocketFieldSuggestions, pocketFieldSuggestionDecide, pocketFieldSources } from '../shared/api.js';   // bl_fill_0534 · bl_pref_0536
 import { prefsCard, prefsSourcesMap, PREF_LABELS } from '../shared/ui/prefs-card.js';   // bl_pref_0536 — the shared Dispatch preferences card
 import { getClient } from '../shared/supabaseClient.js';
+import { mountMatchProfile } from './prefs-strength.js';
+import { carrierDispatcherDesk } from '../shared/api.js';
 
 function sic(n) {
   var P = {
@@ -201,7 +203,7 @@ export async function renderPremiumAccount(host, ctx) {
     +   '<div id="acx-bizmsg" class="cp-row-s" style="margin-top:8px"></div>'
     +   '<div style="margin-top:10px;display:flex;gap:8px">' + (!compliant && _stageRev ? '<button class="btn ghost sm" disabled style="opacity:.55;cursor:default">&#9203; In review \u2014 editing locked</button>' : '<button class="btn ghost sm" id="acx-bizchange">Change verified details</button>') + '<button class="btn sm" id="acx-bizsave">Save</button></div></div>'
     + '<div class="card" id="s-disp"><div class="sec-h"><div class="sec-ico ic-orange">' + sic('truck') + '</div><div class="sec-t">Dispatch preferences</div></div><div class="sec-s">Drives the load-matching engine — better in, better loads.</div>'
-    +   '<div id="acx-prefscard" style="margin:6px 0 12px"></div><div id="acx-prefsform" hidden>'
+    +   '<div id="acx-match" style="margin:8px 0 12px"></div><div id="acx-prefscard" style="margin:6px 0 12px"></div><div id="acx-prefsform" hidden>'
     +   '<style>.acx .field label.acx-eqp,.acx-eqp{position:relative;display:inline-flex;margin:0;font-size:.82rem;color:inherit;align-items:center;gap:7px;padding:9px 15px;border-radius:999px;border:1.5px solid var(--border,#334155);cursor:pointer;font-size:.82rem;font-weight:800;transition:all .15s;user-select:none}.acx-eqp .ic{font-size:.95rem}.acx-eqp .ck{display:none;color:var(--lbc-x-link,#0883F7);font-weight:900}.acx-eqp.on{border-color:#0883F7;background:rgba(8,131,247,.16);box-shadow:0 4px 14px -6px rgba(8,131,247,.5)}.acx-eqp.on .ck{display:inline}.acx-sub{display:flex;align-items:center;gap:7px;font-size:.68rem;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--lbc-x-ink3,#7f92b3);margin:16px 0 8px}.acx-sub::after{content:"";flex:1;height:1px;background:var(--border,#33415566)}</style>'
     +   '<div class="acx-sub">🚛 Equipment — select all you run</div>'
     +   '<div id="acx-eq" style="display:flex;flex-wrap:wrap;gap:8px">' + eqSel() + '</div>'
@@ -552,6 +554,7 @@ export async function renderPremiumAccount(host, ctx) {
       });
       // bl_disp_0360: rate-floor basis + DAT seat ('' clears back to not set)
       try { const b9 = root.querySelector('#acx-rpmbasis'), d9 = root.querySelector('#acx-datseat'); if (b9 && d9) { const sb = await getClient(); const r9 = await sb.rpc('cc_set_dispatch_terms', { p_min_rpm_basis: b9.value, p_dat_seat: d9.value }); if (r9.error || (r9.data && r9.data.error)) throw new Error((r9.data && r9.data.error) || r9.error.message); } } catch (e9) { toast((e9 && e9.message) || 'Could not save the rate basis / DAT seat'); }
+      try { window.dispatchEvent(new CustomEvent('lb:dispatch-prefs-saved')); } catch (_) {}   // the Online switch and cost cards re-read before they write back
       saveDisp.textContent = 'Saved ✓'; toast('Dispatch preferences saved'); setTimeout(() => { saveDisp.disabled = false; saveDisp.textContent = 'Save preferences'; }, 1400);
     } catch (e) { saveDisp.disabled = false; saveDisp.textContent = 'Save preferences'; toast((e && e.message) || 'Could not save'); }
   });
@@ -590,7 +593,17 @@ export async function renderPremiumAccount(host, ctx) {
     try { var s9 = await pocketFieldSources(); srcRows = (s9 && s9.rows) || []; } catch (_) {}
     try { var g9 = await pocketFieldSuggestions(); sugRows = (g9 && g9.rows) || []; } catch (_) {}
     var openForm = function () { form.hidden = false; try { form.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (_) {} };
-    var card = prefsCard(dp, { fold: true, title: 'Your answers', viewer: 'carrier', sources: prefsSourcesMap(srcRows), suggestions: sugRows,
+    // 8 Dec 2026 — the match profile on top (ring, next answer, what an assigned dispatcher needs, one row per section);
+    // the full answers card and the form stay below as "All answers".
+    try {
+      var mHost = root.querySelector('#acx-match');
+      if (mHost) mountMatchProfile(mHost, { dp: dp, loadDesk: carrierDispatcherDesk,
+        pending: sugRows.filter(function (x) { return x && x.status === 'pending' && (x.tbl === 'prefs' || !x.tbl); }).length,
+        onReview: function () { try { cardHost.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (_) {} },
+        // the form below was filled from the old row and saves every field: draw the page again from the fresh one
+        onSaved: function () { renderPremiumAccount(host, ctx).then(function () { var c = host.querySelector('#s-disp'); try { if (c) c.scrollIntoView({ block: 'start' }); } catch (_) {} }); } });
+    } catch (_) {}
+    var card = prefsCard(dp, { fold: true, title: 'All answers', viewer: 'carrier', sources: prefsSourcesMap(srcRows), suggestions: sugRows,
       sub: (dp.updated_at ? 'Last saved ' + new Date(dp.updated_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ' \u00b7 ' : '') + 'what dispatch and brokers match on',
       onEdit: openForm,
       onDecide: async function (x, ok) { var r2 = await pocketFieldSuggestionDecide(x.id, ok); if (!r2 || r2.error) throw new Error((r2 && (r2.message || r2.error)) || 'failed'); toast(ok ? (x.label || x.field) + ' is now ' + x.new_text : 'Kept your value'); if (ok) setTimeout(function () { try { renderPremiumAccount(host, ctx); } catch (_) { location.reload(); } }, 900); } });
