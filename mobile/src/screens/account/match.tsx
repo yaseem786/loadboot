@@ -101,7 +101,7 @@ export function Hero({ m, pending, onReview, onAsk, extra, top = 8 }: { m: Match
           <View style={{ flex: 1 }}>
             <Text style={{ fontFamily: w[800], fontSize: 10.5, letterSpacing: 1.1, color: k1 }}>{hot ? 'YOUR DISPATCHER IS READY' : 'MATCH PROFILE'}</Text>
             <Text style={{ fontFamily: w[800], fontSize: 20, lineHeight: 25, letterSpacing: -0.4, color: '#FFFFFF', marginTop: 2 }}>
-              {hot ? `${first} needs ${needed.length} answer${needed.length > 1 ? 's' : ''}` : s.score >= 100 ? 'Fully tuned' : lv === 0 ? 'Just getting started' : lv === 1 ? 'Good start' : 'Almost there'}
+              {hot ? `${first} needs ${needed.length} answer${needed.length > 1 ? 's' : ''}` : s.score >= 100 ? 'Fully tuned' : lv === 0 ? 'Getting started' : lv === 1 ? 'Good start' : 'Strong profile'}
             </Text>
             <Text style={{ fontFamily: w[600], fontSize: 12.4, lineHeight: 17.5, color: sub, marginTop: 3 }}>
               {hot ? 'Loads get booked for you once these are in.' : s.score >= 100 ? 'Matching runs on your full profile — best-fit loads reach you first.' : 'The more you answer, the closer the loads fit you.'}

@@ -5,7 +5,7 @@
 // Data truth: answers save into carrier_dispatch_prefs (same row Account → Dispatch reads);
 // removing data later deducts the score again (prefs_strength v2, bl_pref_0193).
 // Backend: cc_prefs_profile_strength() + cc_prefs_save_section() + cc_get_dispatch_prefs().
-import { prefsProfileStrength, prefsSaveSection, getDispatchPrefs } from '../shared/api.js';
+import { prefsProfileStrength, prefsSaveSection, getDispatchPrefs, carrierDispatcherDesk } from '../shared/api.js';
 import { pushLayer, popLayer } from '../shared/backnav.js';
 import { lockPage, unlockPage } from '../shared/ui/scrollLock.js';   // bl_ui_0413: page lock behind every sheet/drawer
 
@@ -47,6 +47,7 @@ const FAC_DISLIKES = ['Long detention', 'No parking', 'Strict appointments', 'He
 let _strength = null;
 let _prefs = null;
 let _host = null;
+let _desk = null;
 
 export async function fetchStrength() {
   try { _strength = await prefsProfileStrength(); } catch (_) { _strength = null; }
@@ -68,31 +69,11 @@ function ringSVG(score, size) {
     + '<text x="42" y="47" text-anchor="middle" font-size="20" font-weight="800" fill="#eaf1fb" style="fill:var(--lbc-x-ink,#eaf1fb)">' + score + '%</text></svg>';
 }
 
+// The dashboard card (8 Dec 2026): the same match card as Account → Dispatch, showing only what is still open —
+// an answered section leaves the dashboard. At 100% it gives way to one slim line, which goes too after a week.
 export async function mountStrengthCard(host) {
   _host = host;
-  const s = _strength || await fetchStrength();
-  if (!s || s.error || typeof s.score !== 'number') { host.innerHTML = ''; return; }
-  const missing = (s.sections || []).filter((x) => !x.filled);
-  host.innerHTML = '<div class="psx-card" style="background:var(--lbc-x-field,#111c31);border:1px solid var(--lbc-x-line,rgba(255,255,255,.09));border-radius:16px;padding:16px 18px;display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-bottom:14px;cursor:pointer;transition:border-color .15s" '
-    + 'onmouseover="this.style.borderColor=\'rgba(8,131,247,.45)\'" onmouseout="this.style.borderColor=\'rgba(255,255,255,.09)\'">'
-    + '<div>' + ringSVG(s.score) + '</div>'
-    + '<div style="flex:1;min-width:220px">'
-    + '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span style="font-weight:800;color:var(--lbc-x-ink,#eaf1fb);font-size:1.02rem">Profile strength</span>'
-    + (missing.length ? '<span style="background:rgba(252,83,5,.15);border:1px solid rgba(252,83,5,.4);color:var(--lbc-x-warn,#ff8a50);border-radius:999px;padding:2px 9px;font-size:.72rem;font-weight:800">' + missing.length + ' missing</span>' : '')
-    + '</div>'
-    + '<div style="color:var(--lbc-x-ink3,#8ea2c3);font-size:.86rem;margin:2px 0 8px">' + (s.score >= 100 ? 'Fully tuned — you get our best-matched loads first.' : 'Stronger profile = better-matched loads, first. Tap to complete.') + '</div>'
-    + '<div style="display:flex;gap:6px;flex-wrap:wrap">'
-    + missing.slice(0, 3).map((m) => '<button type="button" class="psx-chip" data-sec="' + m.key + '" style="background:rgba(8,131,247,.14);border:1px solid rgba(8,131,247,.35);color:var(--lbc-x-link,#7cc0ff);border-radius:999px;padding:5px 12px;font-size:.8rem;font-weight:700;cursor:pointer">+' + m.weight + '% · ' + ((SEC[m.key] && SEC[m.key].title) || m.label) + '</button>').join('')
-    + (missing.length > 3 ? '<button type="button" class="psx-more" style="background:none;border:1px dashed var(--lbc-x-line,rgba(255,255,255,.25));color:var(--lbc-x-ink3,#8ea2c3);border-radius:999px;padding:5px 12px;font-size:.8rem;font-weight:700;cursor:pointer">+' + (missing.length - 3) + ' more ›</button>' : '')
-    + (missing.length === 0 ? '<span style="color:var(--lbc-x-ok,#34d399);font-size:.85rem;font-weight:700">✓ All set — matching runs on your full profile · tap to review</span>' : '')
-    + '</div></div>'
-    + '<div style="color:#3d5375;font-size:1.3rem;font-weight:800">›</div></div>';
-  const card = host.querySelector('.psx-card');
-  card.addEventListener('click', (e) => {
-    const chipBtn = e.target.closest('.psx-chip');
-    if (chipBtn) { e.stopPropagation(); openMicroAsk(chipBtn.dataset.sec, host, { chain: true }); return; }
-    openChecklist(host);
-  });
+  return mountMatchProfile(host, { compact: true, loadDesk: carrierDispatcherDesk, onAccount: () => { location.hash = '#account/dispatch'; } });
 }
 
 export async function maybeShowMicroAsk() {
@@ -308,6 +289,7 @@ export async function openMicroAsk(key, refreshHost, opts) {
 // giving, what an assigned dispatcher still needs (the server's own readiness list — nothing is decided here), and one
 // row per section that opens its popup alone (solo: save closes it, no chain).
 const ROW_NAME = { lanes: 'Favorite lanes', home_base: 'Home base', equipment: 'Equipment', rate_floor: 'Minimum rate', home_time: 'Home time', load_size: 'Load size', facility: 'Facility types', weekends: 'Weekends', boards: 'Load boards' };
+const DONE_KEY = 'lb:match:done', DONE_DAYS = 7;   // how long the "complete" line stays on the dashboard
 const NEEDS = { floor: 'rate_floor', lanes: 'home_base', hometime: 'home_time' };   // disp_carrier_ready key → section
 const escM = (v) => String(v == null ? '' : v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const listM = (v) => (Array.isArray(v) ? v : String(v || '').split(/[,;\n]/)).map((x) => String(x).trim()).filter(Boolean).slice(0, 3).join(', ');
@@ -325,15 +307,27 @@ function answerM(k, p) {
 }
 export async function mountMatchProfile(host, opts) {
   opts = opts || {};
-  let desk = opts.desk || null, prefs = opts.dp || null;
+  let desk = opts.desk || _desk || null, prefs = opts.dp || null;   // _desk: the last read, so a redraw after a save does not blink blue → orange
   const render = async (fresh) => {
     const s = (!fresh && _strength) || await fetchStrength();
     if (!s || s.error || typeof s.score !== 'number') { host.innerHTML = ''; return; }
-    if (fresh || !prefs) prefs = await fetchPrefs();
+    if (!opts.compact && (fresh || !prefs)) prefs = await fetchPrefs();
     const by = {}; (s.sections || []).forEach((x) => { by[x.key] = x; });
     const missing = ORDER.filter((k) => by[k] && !by[k].filled);
     const needed = (desk && desk.assignment && Array.isArray(desk.readiness) ? desk.readiness : []).filter((r) => r && !r.done && NEEDS[r.key] && by[NEEDS[r.key]] && !by[NEEDS[r.key]].filled).map((r) => NEEDS[r.key]);
     const hot = needed.length > 0;
+    if (opts.compact && !ORDER.some((k) => by[k] && !by[k].filled)) {
+      // complete: one slim line for a week, then nothing (the answers live in Account → Dispatch)
+      let at = 0; try { at = +(localStorage.getItem(DONE_KEY) || 0); if (!at) { at = Date.now(); localStorage.setItem(DONE_KEY, String(at)); } } catch (_) {}
+      if (at && Date.now() - at >= DONE_DAYS * 86400e3) { host.innerHTML = ''; return; }
+      host.innerHTML = '<button type="button" class="pmx-done" style="display:flex;width:100%;align-items:center;gap:11px;text-align:left;font:inherit;cursor:pointer;margin-bottom:14px;border-radius:16px;padding:11px 12px;background:var(--lbc-x-field,#111c31);border:1px solid rgba(52,211,153,.3)">'
+        + '<span style="width:34px;height:34px;border-radius:11px;flex:none;display:inline-flex;align-items:center;justify-content:center;background:rgba(52,211,153,.16);color:var(--lbc-x-ok,#34d399);font-weight:800">\u2713</span>'
+        + '<span style="flex:1;min-width:0"><span style="display:block;font-weight:800;font-size:.9rem;color:var(--lbc-x-ink,#eaf1fb)">Match profile complete</span><span style="display:block;font-size:.78rem;color:var(--lbc-x-ink3,#8ea2c3)">Loads are matched on your full profile</span></span>'
+        + '<span style="font-weight:800;font-size:.8rem;color:var(--lbc-x-link,#7cc0ff);white-space:nowrap">Edit \u203a</span></button>';
+      host.querySelector('.pmx-done').addEventListener('click', () => opts.onAccount && opts.onAccount());
+      return;
+    }
+    if (opts.compact) { try { localStorage.removeItem(DONE_KEY); } catch (_) {} }   // an answer was taken away: the week starts afresh
     const dn = (desk && desk.assignment && desk.assignment.dispatcher) || {};
     const first = dn.first_name || String(dn.name || 'Your dispatcher').split(' ')[0];
     const ini = String(dn.name || 'D').split(/\s+/).map((x) => x[0]).slice(0, 2).join('').toUpperCase();
@@ -349,13 +343,15 @@ export async function mountMatchProfile(host, opts) {
     const face = '<div style="position:relative;width:86px;height:86px;flex:none;border-radius:26px;background:linear-gradient(135deg,#FF7A2F,#FC5305);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:1.7rem;box-shadow:0 14px 26px -14px rgba(252,83,5,.9)">' + escM(ini)
       + '<span style="position:absolute;right:-8px;bottom:-8px;background:#fff;color:#C2410C;border-radius:999px;padding:2px 9px;font-size:.72rem;font-weight:800">' + needed.length + ' left</span></div>';
     const steps = ['Basic', 'Good', 'Strong', 'Complete'];
-    host.innerHTML = '<div class="pmx">'
+    host.innerHTML = '<div class="pmx"' + (opts.compact ? ' style="margin-bottom:14px"' : '') + '>'
       + '<style>.pmx-hero{border-radius:20px;padding:18px;color:#fff;background:' + (hot ? 'linear-gradient(150deg,#3A1A0B,#16203A 62%,#0D1930)' : 'linear-gradient(150deg,#0F2A52,#0D1930 62%,#0B1528)') + ';border:1px solid rgba(255,255,255,.08);box-shadow:0 22px 40px -28px rgba(8,20,45,.9)}'
       + '.pmx-next{display:block;width:100%;text-align:left;margin-top:14px;border-radius:16px;padding:13px 14px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.07);color:#fff;cursor:pointer;font:inherit}.pmx-next:hover{background:rgba(255,255,255,.11)}'
       + '.pmx-rows{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;margin-top:12px}'
       + '.pmx-row{display:flex;align-items:center;gap:12px;text-align:left;padding:11px 12px;border-radius:16px;cursor:pointer;font:inherit;background:var(--lbc-x-field,#111c31);border:1px solid var(--lbc-x-line,rgba(255,255,255,.09));color:var(--lbc-x-ink,#eaf1fb);transition:border-color .15s,transform .15s}'
       + '.pmx-row:hover{border-color:rgba(8,131,247,.5);transform:translateY(-1px)}.pmx-row:focus-visible,.pmx-next:focus-visible{outline:2px solid #3EA6FF;outline-offset:2px}'
       + '.pmx-t{font-weight:800;font-size:.92rem;line-height:1.3}.pmx-a{font-size:.8rem;color:var(--lbc-x-ink3,#8ea2c3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+      + '.pmx-chip{display:inline-flex;align-items:center;gap:7px;border-radius:999px;padding:5px 11px 5px 6px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.08);color:#fff;font:inherit;font-size:.78rem;font-weight:700;cursor:pointer}.pmx-chip:hover{background:rgba(255,255,255,.14)}'
+      + '.pmx-foot{display:flex;width:100%;justify-content:space-between;align-items:center;margin-top:12px;padding:11px 0 0;border:0;border-top:1px solid rgba(255,255,255,.1);background:none;color:#7CC0FF;font:inherit;font-size:.8rem;font-weight:800;cursor:pointer;text-align:left}'
       + '.pmx-b{flex:none;border-radius:999px;padding:3px 9px;font-size:.72rem;font-weight:800}</style>'
       + '<div class="pmx-hero"><div style="display:flex;gap:16px;align-items:center">' + (hot ? face : ring)
       + '<div style="min-width:0"><div style="font-size:.68rem;font-weight:800;letter-spacing:.09em;color:' + (hot ? '#FFB48A' : '#7CC0FF') + '">' + (hot ? 'YOUR DISPATCHER IS READY' : 'MATCH PROFILE') + '</div>'
@@ -366,17 +362,26 @@ export async function mountMatchProfile(host, opts) {
         + '<span style="display:block;font-weight:800;font-size:1rem;margin-top:6px">' + SEC[next].title + '</span><span style="display:block;font-size:.82rem;color:rgba(255,255,255,.68);margin-top:2px">' + SEC[next].sub + '</span>'
         + '<span style="display:inline-block;margin-top:10px;border-radius:12px;padding:9px 14px;background:' + acc + ';font-weight:800;font-size:.86rem">Answer now &nbsp;·&nbsp; +' + ((by[next] && by[next].weight) || SEC[next].pct) + '%</span></button>' : '')
       + (opts.pending ? '<button type="button" class="pmx-next pmx-rev" style="margin-top:10px;display:flex;justify-content:space-between;align-items:center;border-color:rgba(252,83,5,.45);background:rgba(252,83,5,.12)"><span style="font-weight:700;font-size:.86rem;color:#FFB48A">' + opts.pending + ' suggestion' + (opts.pending === 1 ? '' : 's') + ' from your dispatcher</span><span style="font-weight:800;font-size:.84rem;white-space:nowrap;flex:none;margin-left:10px">Review ›</span></button>' : '')
-      + '</div><div class="pmx-rows">' + ORDER.filter((k) => by[k]).map((k) => {
+      + (opts.compact ? (() => {
+        // the open sections other than the one the card already asks, needed ones first; an answered one is not here
+        const rest = needed.concat(missing.filter((k) => needed.indexOf(k) < 0)).filter((k, i, all) => k !== next && all.indexOf(k) === i);
+        const done = ORDER.filter((k) => by[k] && by[k].filled).length;
+        return (rest.length ? '<div style="display:flex;flex-wrap:wrap;gap:7px;margin-top:12px">' + rest.slice(0, 3).map((k) => '<button type="button" class="pmx-chip" data-sec="' + k + '">' + secIcon(SEC[k].icon, 22) + '<span>' + ROW_NAME[k] + '</span><b style="color:' + (hot ? '#FFB48A' : '#7CC0FF') + '">' + (needed.indexOf(k) >= 0 ? 'Needed' : '+' + (by[k].weight || SEC[k].pct) + '%') + '</b></button>').join('')
+          + (rest.length > 3 ? '<button type="button" class="pmx-chip pmx-acct" style="padding:8px 12px">+' + (rest.length - 3) + ' more</button>' : '') + '</div>' : '')
+          + '<button type="button" class="pmx-acct pmx-foot"><span>' + (done ? done + ' answered \u00b7 see or edit in Account' : 'See all answers in Account') + '</span><span aria-hidden="true">\u203a</span></button></div></div>';
+      })() : '</div><div class="pmx-rows">' + ORDER.filter((k) => by[k]).map((k) => {
         const f = !!by[k].filled, need = needed.indexOf(k) >= 0, a = answerM(k, prefs);
         return '<button type="button" class="pmx-row" data-sec="' + k + '" aria-label="' + ROW_NAME[k] + (f ? ', answered' : ', not answered') + '">' + secIcon(SEC[k].icon, 40)
           + '<span style="flex:1;min-width:0"><span class="pmx-t" style="display:block">' + ROW_NAME[k] + '</span><span class="pmx-a" style="display:block">' + escM(a || (f ? 'Answered' : 'Not set yet')) + '</span></span>'
           + (f ? '<span class="pmx-b" style="background:rgba(52,211,153,.14);color:var(--lbc-x-ok,#34d399)">✓</span>' : need ? '<span class="pmx-b" style="background:rgba(252,83,5,.15);color:var(--lbc-x-warn,#ff8a50)">Needed</span>' : '<span class="pmx-b" style="background:rgba(8,131,247,.14);color:var(--lbc-x-link,#7cc0ff)">+' + (by[k].weight || SEC[k].pct) + '%</span>')
           + '<span aria-hidden="true" style="color:var(--lbc-x-ink3,#8ea2c3);font-weight:800">›</span></button>';
-      }).join('') + '</div></div>';
-    host.querySelectorAll('[data-sec]').forEach((b) => b.addEventListener('click', () => openMicroAsk(b.dataset.sec, host, { solo: true, onSaved: opts.onSaved })));
+      }).join('') + '</div></div>');
+    // dashboard: save moves on to the next open section (as before); Account: the popup closes on save
+    host.querySelectorAll('[data-sec]').forEach((b) => b.addEventListener('click', () => openMicroAsk(b.dataset.sec, host, opts.compact ? { chain: true } : { solo: true, onSaved: opts.onSaved })));
+    host.querySelectorAll('.pmx-acct').forEach((b) => b.addEventListener('click', () => opts.onAccount && opts.onAccount()));
     const rv = host.querySelector('.pmx-rev'); if (rv) rv.addEventListener('click', () => opts.onReview && opts.onReview());
   };
   host.__psxRender = () => render(true);
   await render(false);
-  if (!opts.desk && opts.loadDesk) { try { desk = await opts.loadDesk(); } catch (_) { desk = null; } if (desk && desk.assignment) render(false); }
+  if (!opts.desk && opts.loadDesk) { try { desk = _desk = await opts.loadDesk(); } catch (_) { desk = null; } if (desk && desk.assignment) render(false); }
 }
