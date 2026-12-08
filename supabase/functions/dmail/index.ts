@@ -1,4 +1,4 @@
-// dmail v1 (bl_dmail_0356) + alias mode (bl_dmail_0489) + all folders (bl_mail_0576) — Dispatcher Mailbox engine. One function, two callers:
+// dmail v2 (bl_mail_0636: claimed, parallel, time-budgeted sync) · v1 (bl_dmail_0356) + alias mode (bl_dmail_0489) + all folders (bl_mail_0576) — Dispatcher Mailbox engine. One function, two callers:
 //   • pg_cron every minute  → header x-dmail-secret (checked by dmail_cron_check) → sync every due mailbox
 //   • the portal (user JWT) → {action, account, ...}; access is decided by the dmail_access RPC run WITH the
 //     caller's JWT (assigned dispatcher or staff). The mailbox password lives in Vault, is read here with the
@@ -78,8 +78,25 @@ async function parseMsg(m: Any) {
     date: d && !isNaN(+d) ? d.toISOString() : base.date };
 }
 
-async function syncAccount(svc: SupabaseClient, acc: Any) {
-  const client = imapFor(acc); const folders: Any = { ...(acc.folders || {}) }; let added = 0;
+// bl_mail_0636: every sync runs under a time budget. A mail server that goes silent used to hold the whole call until the
+// 150 s gateway limit (504) and delay every other mailbox behind it; now the socket is cut, the miss is recorded on the
+// mailbox (visible in CC) and the next minute retries. Ingest is idempotent, so a cut-off run loses nothing.
+const SYNC_BUDGET_MS = 75000;
+function syncAccount(svc: SupabaseClient, acc: Any, budgetMs = SYNC_BUDGET_MS): Promise<Any> {
+  const run = { settled: false }; const client = imapFor(acc);
+  let timer: Any;
+  const guard = new Promise<Any>((res) => { timer = setTimeout(async () => {
+    if (run.settled) return; run.settled = true;
+    try { client.close(); } catch (_) { /* ignore */ }
+    const msg = `Sync timed out after ${Math.round(budgetMs / 1000)}s (mail server slow) — retrying automatically`;
+    console.warn("dmail sync timeout:", acc.address);
+    try { await svc.rpc("dmail_sync_done", { p_account: acc.id, p_folders: null, p_error: msg }); } catch (_) { /* ignore */ }
+    res({ ok: false, error: msg, timed_out: true });
+  }, budgetMs); });
+  return Promise.race([syncRun(svc, acc, client, run).finally(() => clearTimeout(timer)), guard]);
+}
+async function syncRun(svc: SupabaseClient, acc: Any, client: Any, run: { settled: boolean }) {
+  const folders: Any = { ...(acc.folders || {}) }; let added = 0;
   try {
     await client.connect();
     const paths = await rolePaths(client, folders);
@@ -125,10 +142,12 @@ async function syncAccount(svc: SupabaseClient, acc: Any) {
       } finally { lock.release(); }
     }
     await bye(client);
+    if (run.settled) return { ok: false, error: "timed out" }; run.settled = true;
     await svc.rpc("dmail_sync_done", { p_account: acc.id, p_folders: folders, p_error: null });
     return { ok: true, added };
   } catch (e) {
     try { client.close(); } catch (_) { /* ignore */ }
+    if (run.settled) return { ok: false, error: "timed out" }; run.settled = true;
     const er = e as Any; const msg = er?.authenticationFailed ? "Login failed — check the mailbox password" : String(er?.responseText || er?.message || e).slice(0, 300);
     await svc.rpc("dmail_sync_done", { p_account: acc.id, p_folders: null, p_error: msg });
     return { ok: false, error: msg };
@@ -240,8 +259,10 @@ Deno.serve(async (req) => {
     const secret = req.headers.get("x-dmail-secret");
     if (secret) {
       const { data: ok } = await svc.rpc("dmail_cron_check", { p_secret: secret }); if (!ok) return json({ error: "forbidden" }, 403);
-      const { data: accs } = await svc.rpc("dmail_sync_targets", { p_account: null });
-      const out = []; for (const a of (accs || [])) out.push({ id: a.id, ...(await syncAccount(svc, a)) });
+      // bl_mail_0636: claim is atomic (no two runs on one mailbox) and the mailboxes sync side by side, so one slow
+      // mailbox no longer delays the others.
+      const { data: accs } = await svc.rpc("dmail_sync_claim");
+      const out = await Promise.all(((accs || []) as Any[]).map(async (a) => ({ id: a.id, ...(await syncAccount(svc, a)) })));
       return json({ ok: true, synced: out });
     }
     const authz = req.headers.get("Authorization") || ""; if (!authz || !b.account) return json({ error: "not signed in" }, 401);
