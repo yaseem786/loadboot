@@ -38,26 +38,29 @@ export function useAx() {
 export type Ax = ReturnType<typeof useAx>;
 
 /** .card + .sec-h (the one navy icon tile, title, optional pill) + .sec-s */
-export function ACard({ icon, title, sub, badge, danger, accent, line, children, onLayout, lit }: { icon?: string; title?: string; sub?: string; badge?: ReactNode; danger?: boolean; /** a 4 px colour bar along the top (the web's border-top) */ accent?: string; /** a coloured edge instead of the plain hairline */ line?: string; children?: ReactNode; onLayout?: (y: number) => void; /** a deep link landed here: the web's 2 px blue outline (drawn inside — the card clips) */ lit?: boolean }) {
+export function ACard({ icon, title, sub, badge, danger, accent, line, children, onLayout, lit, bleed }: { /** the Account page: the card runs edge to edge — no side margin, no rounded corners, a hairline above and below */ bleed?: boolean; icon?: string; title?: string; sub?: string; badge?: ReactNode; danger?: boolean; /** a 4 px colour bar along the top (the web's border-top) */ accent?: string; /** a coloured edge instead of the plain hairline */ line?: string; children?: ReactNode; onLayout?: (y: number) => void; /** a deep link landed here: the web's 2 px blue outline (drawn inside — the card clips) */ lit?: boolean }) {
   const a = useAx();
   return (
     <View
       onLayout={onLayout ? (e) => onLayout(e.nativeEvent.layout.y) : undefined}
-      style={{ marginTop: 13, padding: 17, borderRadius: 20, borderWidth: 1, borderColor: line || (danger ? (a.dark ? 'rgba(224,48,74,0.3)' : '#FBD5DB') : a.line), overflow: 'hidden', boxShadow: a.shadow }}>
+      style={[
+        { marginTop: 13, padding: 17, borderRadius: 20, borderWidth: 1, borderColor: line || (danger ? (a.dark ? 'rgba(224,48,74,0.3)' : '#FBD5DB') : a.line), overflow: 'hidden', boxShadow: a.shadow },
+        bleed && { marginTop: 10, paddingVertical: 22, paddingHorizontal: 18, borderRadius: 0, borderLeftWidth: 0, borderRightWidth: 0, boxShadow: undefined },
+      ]}>
       <Grad colors={danger && !a.dark ? ['#FFFFFF', '#FFF8F8'] : a.card} />
       {accent ? <View style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 4, backgroundColor: accent }} /> : null}
       {title ? (
         <>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 11, marginBottom: 3 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: bleed ? 12 : 11, marginBottom: 3 }}>
             {icon ? <GlyphTile name={icon} dark={a.dark} danger={danger} /> : null}
-            <Text style={{ flex: 1, fontFamily: w[800], fontSize: 16.96, lineHeight: 22, letterSpacing: -0.17, color: a.ink }}>{title}</Text>
+            <Text style={[{ flex: 1, fontFamily: w[800], fontSize: 16.96, lineHeight: 22, letterSpacing: -0.17, color: a.ink }, bleed && { fontSize: 19.5, lineHeight: 25, letterSpacing: -0.4 }]}>{title}</Text>
             {badge}
           </View>
           {sub ? <Text style={{ marginTop: 3, marginBottom: 13, fontFamily: w[400], fontSize: 12.48, lineHeight: 19.34, color: a.sub }}>{sub}</Text> : <View style={{ height: 6 }} />}
         </>
       ) : null}
       {children}
-      {lit ? <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: 20, borderWidth: 2, borderColor: '#0883F7' }} /> : null}
+      {lit ? <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: bleed ? 0 : 20, borderWidth: 2, borderColor: '#0883F7' }} /> : null}
     </View>
   );
 }

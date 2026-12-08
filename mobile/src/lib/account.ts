@@ -195,6 +195,23 @@ export async function saveDisp(f: DispForm): Promise<{ termsError: string | null
   }
 }
 
+/**
+ * One "More details" answer (Account → Dispatch): cc_set_dispatch_prefs writes min rate, equipment, lanes, home base
+ * and max deadhead on every call, so the saved ones go back unchanged with the fields that did change. `terms` is the
+ * rate-floor basis / DAT seat (cc_set_dispatch_terms takes both; '' clears one back to not set).
+ */
+export async function saveDetail(change: Record<string, unknown>, terms?: { basis?: string; dat?: string }) {
+  const dp = (await rpc<Record<string, any>>('cc_get_dispatch_prefs')) || {};
+  if (Object.keys(change).length)
+    await rpc('cc_set_dispatch_prefs', {
+      p: { min_rpm: dp.min_rpm ?? null, preferred_equipment: dp.preferred_equipment || [], preferred_lanes: dp.preferred_lanes || [], home_base: dp.home_base || null, max_deadhead_miles: dp.max_deadhead_miles ?? null, ...change },
+    });
+  if (terms) {
+    const r: any = await rpc('cc_set_dispatch_terms', { p_min_rpm_basis: terms.basis ?? s(dp.min_rpm_basis), p_dat_seat: terms.dat ?? s(dp.dat_seat) });
+    if (r && r.error) throw new Error(r.error);
+  }
+}
+
 /** the free ABA checksum the payout form runs as you type */
 export function abaValid(r: string) {
   r = (r || '').replace(/\D/g, '');

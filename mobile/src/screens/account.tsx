@@ -14,7 +14,7 @@ import { Glyph } from '@/components/glyph';
 import { FadeIn, Skel, SkelCard } from '@/components/skeleton';
 import { hydrate } from '@/lib/rcache';
 import { toast } from '@/components/toast';
-import { autopayStart, dispOf, ENTITY_TYPES, IN_REVIEW, keptAccount, loadAccount, saveBusiness, saveProfileKeeping, prefsAnswered, roleLabel, saveDisp, shortDay, st, stageInReview, vpill, type Acct, type DispForm } from '@/lib/account';
+import { autopayStart, ENTITY_TYPES, IN_REVIEW, keptAccount, loadAccount, saveBusiness, saveProfileKeeping, roleLabel, st, stageInReview, vpill, type Acct } from '@/lib/account';
 import { useAuth } from '@/lib/auth';
 import { DeepScroll, useDeepLink } from '@/lib/deep';
 import { markPrefsDirty, rpc, useCarrier } from '@/lib/carrier';
@@ -24,7 +24,7 @@ import { addressSuggest, type AddrHit } from '@/lib/us-geo';
 import { ACard, ABtn, AField, AInput, ALabel, APill, ARow, ARs, AutoPill, Confirm, Grid2, Hint, Toggle, useAx } from '@/screens/account/kit';
 import { PayoutSheet } from '@/screens/account/payout';
 import { MatchProfile } from '@/screens/account/match';
-import { DispatchForm, PrefsCard } from '@/screens/account/prefs';
+import { MoreDetails, Suggestions } from '@/screens/account/details';
 import { AgreementSheet, printExecutedAgreement } from '@/screens/documents/agreement';
 import { printExecutedW9 } from '@/screens/documents/w9';
 import { Select } from '@/components/cpx';
@@ -190,22 +190,9 @@ function Page({ d, ov, go, email, meta, signOut, reload, pulling, setPulling, da
   const [bizBusy, setBizBusy] = useState(false);
   const [bizSent, setBizSent] = useState(false);
   // dispatch
-  const [form, setForm] = useState<DispForm>(() => dispOf(dp));
-  const [formOpen, setFormOpen] = useState(() => !prefsAnswered(dp));
-  // "Edit preferences" opens the form BELOW the answers card — off the screen on a phone, so the button looked dead.
-  // Open it and bring it into view (also when it is already open).
-  const formY = useRef(0);
+  // where the dispatcher's suggestions sit inside the card (the dark card's "Review" line scrolls there)
   const answersY = useRef(0);
-  const editPrefs = () => {
-    setFormOpen(true);
-    setTimeout(() => {
-      const y = ys.current['s-disp'];
-      if (y != null) scroll.current?.scrollTo({ y: Math.max(0, bodyY.current + y + formY.current - navH - 8), animated: true });
-    }, 120);
-  };
   const [hazWarn, setHazWarn] = useState(false);
-  const [dispBusy, setDispBusy] = useState(false);
-  const [dispSaved, setDispSaved] = useState(false);
   // notifications
   const [prefs, setPrefs] = useState<Record<string, any>>(d.prefs || {});
   const [push, setPush] = useState<'off' | 'on' | 'busy' | 'na'>(PUSH_OK ? 'off' : 'na');
@@ -304,35 +291,10 @@ function Page({ d, ov, go, email, meta, signOut, reload, pulling, setPulling, da
     }
     setBizBusy(false);
   };
-  const flipHazmat = async () => {
-    if (form.hazmat) return setForm((f) => ({ ...f, hazmat: false }));
-    let ready = false;
-    let items: any[] = [];
-    try {
-      const r: any = await rpc('cc_my_hazmat_readiness');
-      ready = !!(r && r.ready);
-      items = (r && r.items) || [];
-    } catch {}
-    if (!ready) {
-      const missing = items.filter((i) => String(i.status || '').toLowerCase() !== 'valid').map((i) => i.name + ' (' + String(i.status || 'missing').replace('_', ' ') + ')');
-      return toast('Hazmat locked — 3 approved documents required first: ' + (missing.join(' · ') || 'PHMSA Registration · CDL-H Endorsement · Hazmat COI') + '. Upload them in the Documents tab.', 'warning');
-    }
-    setForm((f) => ({ ...f, hazmat: true }));
-  };
-  const saveDispatch = async () => {
-    setDispBusy(true);
-    try {
-      const r = await saveDisp(form);
-      markPrefsDirty();
-      if (r.termsError) toast(r.termsError, 'urgent');
-      setDispBusy(false);
-      setDispSaved(true);
-      toast('Dispatch preferences saved', 'success');
-      setTimeout(() => setDispSaved(false), 1400);
-    } catch (e) {
-      setDispBusy(false);
-      toast((e as Error).message || 'Could not save', 'urgent');
-    }
+  // an answer was saved from one of the Dispatch rows: the Online switch keeps its own copy, and the rows show the fresh one
+  const prefsSaved = () => {
+    markPrefsDirty();
+    rpc<Record<string, any>>('cc_get_dispatch_prefs').then((v) => v && setDpNew(v), () => {});
   };
   const flipPref = async (k: string) => {
     const state = { ...prefs, [k]: !(k === 'sms' || k === 'unsubscribed_all' ? !!prefs[k] : prefs[k] !== false) };
@@ -446,8 +408,8 @@ function Page({ d, ov, go, email, meta, signOut, reload, pulling, setPulling, da
         keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={pulling} onRefresh={() => (setPulling(true), reload())} />}
         contentContainerStyle={{ paddingTop: 16, paddingBottom: 110 }}>
-        {/* hero + metric strip */}
-        <View style={{ paddingHorizontal: 14 }}>
+        {/* hero + metric strip — edge to edge, like every section under it (owner, 9 Dec 2026) */}
+        <View>
           <View style={{ overflow: 'hidden', paddingTop: 6, paddingBottom: 62, paddingHorizontal: 20 }}>
             <Grad colors={dark ? ['#0C1730', '#10254D', '#0B2F5E'] : ['#0A1A33', '#0D2444', '#0E3B48']} stops={dark ? [0, 0.48, 1] : [0, 0.46, 1]} angle={160} />
             <Glow size={230} left={172} top={-90} color="#0883F7" alpha={dark ? 0.55 : 0.5} stop={0.62} />
@@ -485,7 +447,7 @@ function Page({ d, ov, go, email, meta, signOut, reload, pulling, setPulling, da
         </View>
 
         {/* sticky section chips */}
-        <View onLayout={(e) => setNavH(e.nativeEvent.layout.height)} style={{ marginHorizontal: 14, backgroundColor: dark ? 'rgba(7,11,20,0.94)' : 'rgba(238,243,249,0.96)', borderBottomWidth: 1, borderBottomColor: a.line }}>
+        <View onLayout={(e) => setNavH(e.nativeEvent.layout.height)} style={{ backgroundColor: dark ? 'rgba(7,11,20,0.94)' : 'rgba(238,243,249,0.96)', borderBottomWidth: 1, borderBottomColor: a.line }}>
           <ScrollView
             ref={chipRow}
             horizontal
@@ -511,8 +473,8 @@ function Page({ d, ov, go, email, meta, signOut, reload, pulling, setPulling, da
         </View>
 
         {/* the section cards */}
-        <View onLayout={(e) => (bodyY.current = e.nativeEvent.layout.y)} style={{ paddingTop: 6, paddingHorizontal: 28 }}>
-          <ACard lit={lit === 's-profile'} onLayout={(y) => setY('s-profile', y)} icon="user" title="Profile" sub="Auto-filled from your sign-up — change anytime." badge={contactName ? <AutoPill icon="check" label="from sign-up" /> : null}>
+        <View onLayout={(e) => (bodyY.current = e.nativeEvent.layout.y)} style={{ paddingTop: 0 }}>
+          <ACard bleed lit={lit === 's-profile'} onLayout={(y) => setY('s-profile', y)} icon="user" title="Profile" sub="Auto-filled from your sign-up — change anytime." badge={contactName ? <AutoPill icon="check" label="from sign-up" /> : null}>
             <AField label="Display name" value={dname} onChangeText={setDname} />
             <Grid2>
               <AField style={{ flex: 1 }} label="Contact name" value={cname} onChangeText={setCname} />
@@ -524,7 +486,7 @@ function Page({ d, ov, go, email, meta, signOut, reload, pulling, setPulling, da
             </View>
           </ACard>
 
-          <ACard lit={lit === 's-verify'} onLayout={(y) => setY('s-verify', y)} icon="shield" title="Verification & documents" sub="Same live status as the Documents tab — one source of truth.">
+          <ACard bleed lit={lit === 's-verify'} onLayout={(y) => setY('s-verify', y)} icon="shield" title="Verification & documents" sub="Same live status as the Documents tab — one source of truth.">
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 15, marginBottom: 6, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: dark ? 'rgba(8,131,247,0.2)' : '#E9F3FF', overflow: 'hidden', backgroundColor: dark ? 'rgba(8,131,247,0.08)' : undefined }}>
               {dark ? null : <Grad colors={['#F7FBFF', '#EEF5FF']} angle={135} />}
               <Ring off={ringOff} label={okDocs + '/' + total} dark={dark} />
@@ -555,7 +517,7 @@ function Page({ d, ov, go, email, meta, signOut, reload, pulling, setPulling, da
             </Hint>
           </ACard>
 
-          <ACard lit={lit === 's-biz'} onLayout={(y) => setY('s-biz', y)} icon="building" title="Business profile" sub="Legal identity from your approved authority & W-9. Changing a verified detail re-opens review." badge={compliant ? <AutoPill icon="check" label="verified" /> : inRev ? <AutoPill blue icon="clock" label="In review" /> : null}>
+          <ACard bleed lit={lit === 's-biz'} onLayout={(y) => setY('s-biz', y)} icon="building" title="Business profile" sub="Legal identity from your approved authority & W-9. Changing a verified detail re-opens review." badge={compliant ? <AutoPill icon="check" label="verified" /> : inRev ? <AutoPill blue icon="clock" label="In review" /> : null}>
             <Grid2>
               <AField style={{ flex: 1 }} label="Legal entity" cred={!credOpen} editable={credOpen} value={cred.entity} onChangeText={(v) => setCred((c) => ({ ...c, entity: v }))} />
               <View style={{ flex: 1 }}>
@@ -606,38 +568,34 @@ function Page({ d, ov, go, email, meta, signOut, reload, pulling, setPulling, da
             </View>
           </ACard>
 
-          <ACard lit={lit === 's-disp'} onLayout={(y) => setY('s-disp', y)} icon="truck" title="Dispatch preferences" sub="Drives the load-matching engine — better in, better loads.">
+          <ACard bleed lit={lit === 's-disp'} onLayout={(y) => setY('s-disp', y)} icon="truck" title="Dispatch preferences" sub="Drives the load-matching engine — better in, better loads.">
             <MatchProfile
               dp={dp}
+              sources={d.sources}
               pending={d.sugs.filter((x) => x && x.status === 'pending' && (x.tbl === 'prefs' || !x.tbl)).length}
-              onSaved={() => {
-                markPrefsDirty();
-                rpc<Record<string, any>>('cc_get_dispatch_prefs').then(
-                  (v) => v && (setDpNew(v), setForm(dispOf(v))),
-                  () => {},
-                );
-              }}
+              onSaved={prefsSaved}
               onReview={() => {
                 const y = ys.current['s-disp'];
                 if (y != null) scroll.current?.scrollTo({ y: Math.max(0, bodyY.current + y + answersY.current - navH - 8), animated: true });
-              }}
-            />
-            <View onLayout={(e) => (answersY.current = e.nativeEvent.layout.y)} />
-            <PrefsCard title="All answers" dp={dp} sources={d.sources} sugs={d.sugs} sub={(dp.updated_at ? 'Last saved ' + shortDay(dp.updated_at) + ' · ' : '') + 'what dispatch and brokers match on'} onEdit={editPrefs} onDecided={(ok) => ok && setTimeout(reload, 900)} />
-            <View onLayout={(e) => (formY.current = e.nativeEvent.layout.y)}>{formOpen ? <DispatchForm f={form} set={(x) => setForm((f) => ({ ...f, ...x }))} hazWarn={hazWarn && form.hazmat} onHazmat={flipHazmat} busy={dispBusy} saved={dispSaved} onSave={saveDispatch} /> : null}</View>
+              }}>
+              <View onLayout={(e) => (answersY.current = e.nativeEvent.layout.y)}>
+                <Suggestions sugs={d.sugs} onDecided={(ok) => ok && setTimeout(reload, 900)} />
+              </View>
+            </MatchProfile>
+            <MoreDetails dp={dp} sources={d.sources} hazWarn={hazWarn} onSaved={prefsSaved} />
           </ACard>
 
-          <ACard lit={lit === 's-sec'} onLayout={(y) => setY('s-sec', y)} icon="lock" title="Security & sign-in" sub="Protect your account and your money.">
+          <ACard bleed lit={lit === 's-sec'} onLayout={(y) => setY('s-sec', y)} icon="lock" title="Security & sign-in" sub="Protect your account and your money.">
             <ARow first title="Email address" sub={email} right={<ABtn kind="ghost" title="Change" onPress={() => toast('To change your sign-in email, contact support — it protects your payouts', 'info')} />} />
             <ARow title="Password" sub="Keep it strong and private" right={<ABtn kind="ghost" title="Reset" onPress={() => toast('Use “Forgot password” on the sign-in screen to reset securely', 'info')} />} />
             <ARow title="Active sessions" sub="Sign out everywhere" right={<ABtn kind="ghost" title={outBusy === 'all' ? 'Signing out…' : 'Sign out'} disabled={!!outBusy} onPress={() => out('all')} />} />
           </ACard>
 
-          <ACard lit={lit === 's-notif'} onLayout={(y) => setY('s-notif', y)} icon="bell" title="Notifications" sub="Operational alerts always reach you; the rest are optional.">
+          <ACard bleed lit={lit === 's-notif'} onLayout={(y) => setY('s-notif', y)} icon="bell" title="Notifications" sub="Operational alerts always reach you; the rest are optional.">
             {NOTIF.map(([k, t, s, def], i) => notifRow(k, t, s, def, i))}
           </ACard>
 
-          <ACard lit={lit === 's-pay'} onLayout={(y) => setY('s-pay', y)} icon="card" title="Payments & payouts" sub="How settlements reach you. A person verifies bank details before payout.">
+          <ACard bleed lit={lit === 's-pay'} onLayout={(y) => setY('s-pay', y)} icon="card" title="Payments & payouts" sub="How settlements reach you. A person verifies bank details before payout.">
             {pay && pay.exists ? (
               <ARow first title="Payout method" sub={[pay.bank_name, (pay.account_type || '') + ' ···' + (pay.account_last4 || '')].filter(Boolean).join(' · ')} right={<APill tone={pay.verified ? 'green' : 'blue'} label={pay.verified ? 'Verified' : 'Pending'} />} />
             ) : (
@@ -657,7 +615,7 @@ function Page({ d, ov, go, email, meta, signOut, reload, pulling, setPulling, da
             </View>
           </ACard>
 
-          <ACard lit={lit === 's-support'} onLayout={(y) => setY('s-support', y)} icon="support" title="Support" sub="Real people, fast replies.">
+          <ACard bleed lit={lit === 's-support'} onLayout={(y) => setY('s-support', y)} icon="support" title="Support" sub="Real people, fast replies.">
             <ABtn big block icon="chat" title="WhatsApp us" onPress={() => Linking.openURL('https://wa.me/18153651168').catch(() => {})} style={{ marginBottom: 9 }} />
             <View style={{ flexDirection: 'row', gap: 9 }}>
               {([['Email support', 'hello@loadboot.com'], ['Dispatch desk', 'dispatch@loadboot.com']] as [string, string][]).map(([t, mail]) => (
@@ -670,7 +628,7 @@ function Page({ d, ov, go, email, meta, signOut, reload, pulling, setPulling, da
             </View>
           </ACard>
 
-          <ACard icon="scale" title="Legal & policies">
+          <ACard bleed icon="scale" title="Legal & policies">
             <Pol first title="Privacy Policy" onPress={() => Linking.openURL('https://loadboot.com/privacy.html').catch(() => {})} />
             <Pol title="Terms of Service" onPress={() => Linking.openURL('https://loadboot.com/terms.html').catch(() => {})} />
             <Pol title="W-9 Tax Form">
@@ -695,7 +653,7 @@ function Page({ d, ov, go, email, meta, signOut, reload, pulling, setPulling, da
             </Pol>
           </ACard>
 
-          <ACard danger icon="alert" title="Danger zone" sub="Pause new load offers or close your account. A person handles every request — nothing happens automatically.">
+          <ACard bleed danger icon="alert" title="Danger zone" sub="Pause new load offers or close your account. A person handles every request — nothing happens automatically.">
             <ARow
               first
               title="Pause activation"

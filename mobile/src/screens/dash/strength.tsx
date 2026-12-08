@@ -250,7 +250,7 @@ export function useStrength(autoAsk: boolean, reloadKey?: unknown, onSaved?: () 
 }
 
 /** .mx-in — the text box inside a section sheet */
-function MxIn({ style, ref, ...rest }: TextInputProps & { ref?: Ref<ComponentRef<typeof TextInput>> }) {
+export function MxIn({ style, ref, ...rest }: TextInputProps & { ref?: Ref<ComponentRef<typeof TextInput>> }) {
   const { x } = useCp();
   return (
     <TextInput

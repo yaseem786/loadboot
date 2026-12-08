@@ -11,9 +11,10 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { Grad } from '@/components/cp';
 import { Glyph } from '@/components/glyph';
-import { PREF_FIELDS } from '@/lib/account';
+import { PREF_FIELDS, type Src } from '@/lib/account';
 import { peekRpc, rpcCached } from '@/lib/rcache';
 import { ORDER, SEC, SecIcon, useStrength } from '@/screens/dash/strength';
+import { DoneTick, GroupHead, PrefRow, whoChanged } from '@/screens/account/details';
 import { useAx } from '@/screens/account/kit';
 import { useCp, w } from '@/theme/cp';
 
@@ -145,7 +146,7 @@ export function Hero({ m, pending, onReview, onAsk, extra, top = 8 }: { m: Match
   );
 }
 
-export function MatchProfile({ dp, pending, onSaved, onReview }: { dp: Record<string, any>; /** dispatcher suggestions waiting for a yes/no */ pending: number; onSaved: () => void; onReview: () => void }) {
+export function MatchProfile({ dp, sources, pending, onSaved, onReview, children }: { dp: Record<string, any>; /** who last changed each answer */ sources: Record<string, Src>; /** dispatcher suggestions waiting for a yes/no */ pending: number; onSaved: () => void; onReview: () => void; /** sits between the card and the rows (the dispatcher's suggestions) */ children?: ReactNode }) {
   const a = useAx();
   const { s, modal, openAsk } = useStrength(false, dp.updated_at, onSaved);
   // who the dispatcher is, if one is assigned (the Dispatcher screen's own read, kept by the cache)
@@ -166,37 +167,33 @@ export function MatchProfile({ dp, pending, onSaved, onReview }: { dp: Record<st
     <>
       <Hero m={m} pending={pending} onReview={onReview} onAsk={(k) => openAsk(k, {})} />
 
-      <View style={{ marginTop: 4 }}>
-        {ORDER.filter((k) => by[k]).map((k) => {
-          const filled = !!by[k].filled;
-          const ans = filled ? answerOf(k, dp) : '';
-          const need = hot && needed.includes(k);
-          return (
-            <Pressable
-              key={k}
-              accessibilityRole="button"
-              accessibilityLabel={ROW[k].name + (filled ? ', answered' : ', not answered')}
-              onPress={() => openAsk(k, { solo: true })}
-              style={({ pressed }) => ({ marginTop: 8, flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 16, borderWidth: 1, borderColor: pressed ? 'rgba(8,131,247,0.45)' : a.line, backgroundColor: a.inBg, paddingVertical: 11, paddingHorizontal: 12 })}>
-              <SecIcon name={SEC[k].icon} size={40} />
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Text numberOfLines={2} style={{ fontFamily: w[800], fontSize: 14.5, lineHeight: 20, color: a.ink }}>{ROW[k].name}</Text>
-                <Text numberOfLines={1} style={{ fontFamily: w[600], fontSize: 12.3, lineHeight: 17.5, color: a.rs }}>{ans || (filled ? 'Answered' : 'Not set yet')}</Text>
-              </View>
-              {filled ? (
-                <View style={{ width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: a.dark ? 'rgba(52,211,153,0.16)' : '#E4F7EC' }}>
-                  <Glyph name="check" size={14} color={a.dark ? '#34D399' : '#15803D'} sw={2.6} />
-                </View>
+      {children}
+      <GroupHead right={ORDER.filter((k) => by[k] && by[k].filled).length + ' of ' + ORDER.filter((k) => by[k]).length + ' answered'}>What we match on</GroupHead>
+      {ORDER.filter((k) => by[k]).map((k) => {
+        const filled = !!by[k].filled;
+        const ans = filled ? answerOf(k, dp) : '';
+        const need = hot && needed.includes(k);
+        return (
+          <PrefRow
+            key={k}
+            icon={SEC[k].icon}
+            name={ROW[k].name}
+            answer={ans || (filled ? 'Answered' : 'Not set yet')}
+            note={filled ? whoChanged(ROW[k].fields, sources) : null}
+            label={ROW[k].name + (filled ? ', answered' : ', not answered')}
+            onPress={() => openAsk(k, { solo: true })}
+            right={
+              filled ? (
+                <DoneTick />
               ) : (
                 <View style={{ borderRadius: 99, paddingVertical: 4, paddingHorizontal: 9, backgroundColor: need ? (a.dark ? 'rgba(252,83,5,0.18)' : '#FFF0E3') : a.dark ? 'rgba(8,131,247,0.16)' : '#EEF5FF' }}>
                   <Text style={{ fontFamily: w[800], fontSize: 11.5, color: need ? (a.dark ? '#FF9A5C' : '#C2410C') : a.dark ? '#7CC0FF' : '#0A6FD6' }}>{need ? 'Needed' : '+' + (by[k].weight || SEC[k].pct) + '%'}</Text>
                 </View>
-              )}
-              <Glyph name="chevron" size={14} color={a.rs} sw={2.2} />
-            </Pressable>
-          );
-        })}
-      </View>
+              )
+            }
+          />
+        );
+      })}
       {modal}
     </>
   );

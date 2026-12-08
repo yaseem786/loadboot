@@ -27,7 +27,7 @@ if (mode === 'dmatch') {
   if (M === 'disp') RPC.carrier_dispatcher_desk = { ...DISP.carrier_dispatcher_desk, readiness: [{ key: 'floor', done: false }, { key: 'lanes', done: true }, { key: 'hometime', done: false }] };
 }
 // Account → Dispatch match profile: match = self-serve carrier, matchd = a dispatcher is assigned and still needs answers
-if (mode === 'match' || mode === 'matchd') {
+if (mode === 'match' || mode === 'matchd' || mode === 'det') {
   Object.assign(RPC, ACCT);
   RPC.cc_prefs_profile_strength = { score: 55, next: { key: 'home_time' }, sections: STRONG.map(([key, weight], i) => ({ key, weight, filled: [0, 1, 2, 5].includes(i) })) };
   if (mode === 'matchd') RPC.carrier_dispatcher_desk = { ...DISP.carrier_dispatcher_desk, readiness: [
@@ -596,6 +596,27 @@ if (/^confirm/.test(mode)) {
   await page.setViewportSize({ width: 360, height: 1500 }); await page.waitForTimeout(1200); await page.screenshot({ path: out(mode + '-tall') }); await page.setViewportSize({ width: 360, height: 780 }); await page.waitForTimeout(500);
   await page.getByText('Home time', { exact: true }).first().click(); await page.waitForTimeout(1200);
   await page.screenshot({ path: out(mode + '-ask') });
+} else if (mode === 'det') {
+  // Account, edge-to-edge sections + Dispatch "More details" rows and the dispatcher's suggestions (9 Dec 2026)
+  const tall = async (n, h) => { await page.setViewportSize({ width: 360, height: h }); await page.waitForTimeout(1200); await page.screenshot({ path: out(n) }); await page.setViewportSize({ width: 360, height: 780 }); await page.waitForTimeout(500); };
+  await page.getByLabel('Menu').click(); await page.waitForTimeout(900);
+  await page.getByLabel('Open your account').click(); await page.waitForTimeout(3500);
+  // the help bubble sits over the page in a screenshot: wait for it, close it
+  await page.waitForTimeout(2500); { const c = page.getByText('Stuck on something?').locator('xpath=ancestor::*[.//*[@aria-label="Close"]][1]').getByLabel('Close'); if (await c.count()) { await c.first().click(); await page.waitForTimeout(500); } }
+  await page.screenshot({ path: out('det-top') });
+  await tall('det-page', 6400);
+  await page.getByText('Dispatch', { exact: true }).first().click(); await page.waitForTimeout(1500);
+  await page.screenshot({ path: out('det-disp') });
+  await page.getByText('Trip distance', { exact: true }).first().scrollIntoViewIfNeeded(); await page.waitForTimeout(600);
+  await page.screenshot({ path: out('det-rows') });
+  await page.getByText('Trip distance', { exact: true }).first().click(); await page.waitForTimeout(1200);
+  await page.screenshot({ path: out('det-sheet') });
+  await page.getByText('Cancel', { exact: true }).click(); await page.waitForTimeout(600);
+  await page.getByText('Rates & costs', { exact: true }).first().click(); await page.waitForTimeout(1200);
+  await page.screenshot({ path: out('det-rates') });
+  await page.getByText('Cancel', { exact: true }).click(); await page.waitForTimeout(600);
+  await page.getByText('Hazmat & team', { exact: true }).first().click(); await page.waitForTimeout(1200);
+  await page.screenshot({ path: out('det-ops') });
 } else if (mode === 'acct') {
   // Account (web twin: steps11.mjs): the page, the dispatch form open, the payout sheet, the auto-pay confirm
   const tall = async (n, h) => { await page.setViewportSize({ width: 360, height: h }); await page.waitForTimeout(1200); await page.screenshot({ path: out(n) }); await page.setViewportSize({ width: 360, height: 780 }); await page.waitForTimeout(500); };
