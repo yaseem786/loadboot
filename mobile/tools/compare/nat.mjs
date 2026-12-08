@@ -259,13 +259,13 @@ if (/^confirm/.test(mode)) {
   const post = async () => { await page.mouse.click(180, 745); await page.waitForTimeout(2500); };
   await page.mouse.click(309, 745); await page.waitForTimeout(400); // the dev-only error strip of the browser preview covers the bottom bar
   await post();
-  await page.getByText('+ Add driver', { exact: true }).click(); await page.waitForTimeout(1000);
-  await tall('fleet-driver', 900);
-  await page.getByText('Save', { exact: true }).click(); await page.waitForTimeout(800);
+  await page.getByText('+ Add driver', { exact: true }).last().click(); await page.waitForTimeout(1000);
+  await tall('fleet-driver', 1500);
+  await page.getByText('Save driver', { exact: true }).click(); await page.waitForTimeout(800);
   await page.screenshot({ path: out('fleet-driver-refused') });
   await page.getByLabel('Close').last().click(); await page.waitForTimeout(500);
   await post();
-  await page.getByText('+ Add truck', { exact: true }).click(); await page.waitForTimeout(1000);
+  await page.getByText('+ Add truck', { exact: true }).last().click(); await page.waitForTimeout(1000);
   await tall('fleet-truck');
   await page.getByText('Equipment…').click(); await page.waitForTimeout(500);
   await page.getByText('Hotshot', { exact: true }).click(); await page.waitForTimeout(500);

@@ -10,7 +10,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } fro
 import { Pressable, Text, View } from 'react-native';
 
 import { CpBtn, Icon, RowS } from '@/components/cp';
-import { Field, Select, Sheet } from '@/components/cpx';
+import { Field, FormSec as Sec, Select, Sheet } from '@/components/cpx';
 import { alertToast, toast } from '@/components/toast';
 import { rpc, useCarrier } from '@/lib/carrier';
 import { fpDone, useFpWatch } from '@/lib/form-progress';
@@ -153,19 +153,23 @@ function DriverForm({ d, close }: { d: any | null; close: () => void }) {
     <Sheet title={d ? 'Edit driver' : 'Add driver'} onClose={close}>
       <RowS style={{ marginBottom: 8, fontSize: 12.8, lineHeight: 19.84, color: x('ink3', '#94a3b8') }}>Fields marked * are required.</RowS>
       {draft.restored ? <DraftBanner minutes={draft.restored} onFresh={() => { draft.clear(); openDriverForm(d); }} /> : null}
-      <Field placeholder="Driver name *" value={v.name} onChangeText={(t) => set({ name: t })} style={{ height: 44 }} />
-      <Field placeholder="Phone" keyboardType="phone-pad" value={v.phone} onChangeText={(t) => set({ phone: t })} style={{ height: 44 }} />
-      <Field placeholder="Email" keyboardType="email-address" autoCapitalize="none" value={v.email} onChangeText={(t) => set({ email: t })} style={{ height: 44 }} />
-      {/* .cp-formrow2 — one column on a phone (carrier.css :707) */}
-      <View style={{ gap: 10 }}>
-        <Field placeholder="License #" autoCapitalize="characters" value={v.lic} onChangeText={(t) => set({ lic: t })} style={{ height: 44 }} />
-        <Field placeholder="State" maxLength={2} autoCapitalize="characters" value={v.st} onChangeText={(t) => set({ st: t })} style={{ height: 44 }} />
-      </View>
-      <RowS>License expiry</RowS>
-      <DateField label="License expiry" value={v.lexp} onChange={(t) => set({ lexp: t })} />
-      <RowS>Medical expiry</RowS>
-      <DateField label="Medical expiry" value={v.mexp} onChange={(t) => set({ mexp: t })} />
-      <CpBtn size="sm" title={busy ? 'Saving…' : 'Save'} disabled={busy} onPress={save} />
+      <Sec icon="user" title="The driver" sub={'The name is what the broker packet and the hours clock are matched on.'}>
+        <Field placeholder="Driver name *" value={v.name} onChangeText={(t) => set({ name: t })} style={{ height: 48 }} />
+        <Field placeholder="Phone" keyboardType="phone-pad" value={v.phone} onChangeText={(t) => set({ phone: t })} style={{ height: 48 }} />
+        <Field placeholder="Email" keyboardType="email-address" autoCapitalize="none" value={v.email} onChangeText={(t) => set({ email: t })} style={{ height: 48 }} />
+      </Sec>
+      <Sec icon="idcard" title="License" sub={'CDLs are state-issued, so the state goes with the number. Copy both exactly from the card.'}>
+        <Field placeholder="License #" autoCapitalize="characters" value={v.lic} onChangeText={(t) => set({ lic: t })} style={{ height: 48 }} />
+        <Field placeholder="State" maxLength={2} autoCapitalize="characters" value={v.st} onChangeText={(t) => set({ st: t })} style={{ height: 48 }} />
+        <RowS>License expiry</RowS>
+        <DateField label="License expiry" value={v.lexp} onChange={(t) => set({ lexp: t })} />
+      </Sec>
+      <Sec icon="shield" title="DOT medical card" sub={'A medical certificate is valid for 24 months at most (FMCSA rule).'}>
+        <RowS>Medical expiry</RowS>
+        <DateField label="Medical expiry" value={v.mexp} onChange={(t) => set({ mexp: t })} />
+      </Sec>
+      <Text style={{ fontFamily: w[400], fontSize: 12.48, lineHeight: 19.34, marginTop: 14, marginBottom: 8, color: x('ink3', '#94a3b8') }}>A valid license and medical card unlock booking for this driver.</Text>
+      <CpBtn size="lg" title={busy ? 'Saving…' : 'Save driver'} disabled={busy} onPress={save} style={{ alignSelf: 'stretch' }} />
     </Sheet>
   );
 }
@@ -603,24 +607,5 @@ function TruckForm({ t, close }: { t: any | null; close: () => void }) {
         <CpBtn size="lg" title={busy || 'Save truck'} disabled={!!busy} onPress={save} style={{ alignSelf: 'stretch' }} />
       </View>
     </Sheet>
-  );
-}
-
-/** One section of a long form as its own card: icon badge, title, one line of why, then the fields with even gaps. */
-function Sec({ icon, title, sub, children }: { icon: string; title: string; sub?: string; children: ReactNode }) {
-  const { p, x, dark } = useCp();
-  return (
-    <View style={{ marginTop: 12, borderWidth: 1, borderColor: p.line, borderRadius: 16, padding: 14, gap: 9, backgroundColor: dark ? 'rgba(255,255,255,0.035)' : '#F8FAFC' }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 11, marginBottom: 2 }}>
-        <View style={{ width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: dark ? 'rgba(59,157,255,0.16)' : 'rgba(8,131,247,0.10)' }}>
-          <Icon name={icon} size={18} color={dark ? '#5fb0ff' : '#0883F7'} sw={2} />
-        </View>
-        <View style={{ flex: 1 }}>
-          <Text style={{ fontFamily: w[800], fontSize: 14.72, lineHeight: 20, color: p.ink }}>{title}</Text>
-          {sub ? <Text style={{ fontFamily: w[400], fontSize: 12.16, lineHeight: 17, color: x('ink3', '#94a3b8') }}>{sub}</Text> : null}
-        </View>
-      </View>
-      {children}
-    </View>
   );
 }

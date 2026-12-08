@@ -6,7 +6,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Animated, Easing, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Grad } from '@/components/cp';
+import { Grad, Icon } from '@/components/cp';
 import { useCp, w } from '@/theme/cp';
 
 /** openModal(title, children) — a sheet that rises from the bottom; ×, the dim area and Android back close it */
@@ -156,5 +156,24 @@ export function Select({ value, options, onChange, title, style, ink, bold }: { 
         </Sheet>
       ) : null}
     </>
+  );
+}
+
+/** One section of a long form as its own card: icon badge, title, one line of why, then the fields with even gaps. */
+export function FormSec({ icon, title, sub, children }: { icon: string; title: string; sub?: string; children: ReactNode }) {
+  const { p, x, dark } = useCp();
+  return (
+    <View style={{ marginTop: 12, borderWidth: 1, borderColor: p.line, borderRadius: 16, padding: 14, gap: 9, backgroundColor: dark ? 'rgba(255,255,255,0.035)' : '#F8FAFC' }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 11, marginBottom: 2 }}>
+        <View style={{ width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: dark ? 'rgba(59,157,255,0.16)' : 'rgba(8,131,247,0.10)' }}>
+          <Icon name={icon} size={18} color={dark ? '#5fb0ff' : '#0883F7'} sw={2} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={{ fontFamily: w[800], fontSize: 14.72, lineHeight: 20, color: p.ink }}>{title}</Text>
+          {sub ? <Text style={{ fontFamily: w[400], fontSize: 12.16, lineHeight: 17, color: x('ink3', '#94a3b8') }}>{sub}</Text> : null}
+        </View>
+      </View>
+      {children}
+    </View>
   );
 }

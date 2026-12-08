@@ -10,7 +10,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } fro
 import { Platform, Pressable, Text, View } from 'react-native';
 
 import { CpBtn, RowS, RowT } from '@/components/cp';
-import { Field, Select, Sheet } from '@/components/cpx';
+import { Field, FormSec as Sec, Select, Sheet } from '@/components/cpx';
 import { toast } from '@/components/toast';
 import { US_CITIES, US_STATES } from '@/data/us-places';
 import { rpc, useCarrier } from '@/lib/carrier';
@@ -519,6 +519,7 @@ function Full({ d, existing, kindPreset, preset, close, goFleet }: { d: FleetDat
           <RowS style={{ marginTop: 0, fontSize: 13.44, lineHeight: 20.16 }}>🔔 Filled in from your board filters. Pick the truck and the dates, then post. Every new load that fits this post reaches you in the app and by email.</RowS>
         </View>
       ) : null}
+      <Sec icon="truck" title="The truck" sub={'Empty now, or booked and needing a load back — then which unit.'}>
       {lbl('Situation')}
       <Select title="Situation" value={kind} onChange={pickKind} options={[['empty', 'Truck is EMPTY — post where it sits now'], ['backhaul', 'Truck is BOOKED — post where it delivers, I need a backhaul']]} />
       {lbl('Which truck *')}
@@ -545,24 +546,32 @@ function Full({ d, existing, kindPreset, preset, close, goFleet }: { d: FleetDat
           ) : null}
         </View>
       ) : null}
+      </Sec>
+      <Sec icon="pin" title="Where" sub={bh ? 'Where it delivers, and where you want the backhaul to take you.' : 'Where it sits now, how far you will drive to pick up, and where you want to end up.'}>
       {lbl(bh ? 'Where the truck DELIVERS * (state → city, ZIP if you know it)' : 'Where the truck is / frees up * (state → city, ZIP if you know it)')}
       <PlacePicker value={place} onChange={setPlace} withZip />
       {lbl('How far I will drive to pick up (miles)')}
       <Field keyboardType="number-pad" placeholder="Miles I will drive to pick up" value={rad} onChangeText={setRad} />
       {lbl(bh ? 'Backhaul toward * — home base or a market' : 'Where I want to end up (optional)')}
       <DestPicker value={dest} onChange={setDest} allowAnywhere={!bh} />
+      </Sec>
+      <Sec icon="clock" title="When" sub={'Every post expires 24 hours after you last confirm it.'}>
       {lbl(bh ? 'Delivery date → how long you can wait for the reload *' : 'Available from → until * · every post expires 24h after you last confirm it')}
       <View style={{ gap: 10 }}>
         <DateField label="From" value={from} onChange={setFrom} />
         <DateField label="Until" value={to} onChange={setTo} />
       </View>
       {existing ? <RowS style={{ marginTop: -6, color: x('gold', '#fbbf24'), fontSize: 12.8, lineHeight: 19.2 }}>Dates start blank on purpose — tell us today’s window, not the one you saved last time.</RowS> : null}
+      </Sec>
+      <Sec icon="chart" title="Equipment, rate and hours" sub={'Your floor rate and drive hours are the first things a dispatcher checks.'}>
       {lbl('Equipment and floor rate')}
       <Field placeholder="Equipment (e.g. Van, Reefer)" value={eq} onChangeText={setEq} />
       <Field keyboardType="decimal-pad" placeholder="Min $/mi (optional)" value={rpm} onChangeText={setRpm} />
       {lbl('Drive hours left')}
       <Field keyboardType="decimal-pad" placeholder="Drive hours left today (0–11)" value={hos} onChangeText={setHos} />
       <RowS style={{ marginTop: -8, fontSize: 12.8, lineHeight: 19.2 }}>{existing && existing.hos_source === 'eld' ? 'Filled from your connected ELD — edit it if the clock has moved since.' : 'Optional, but it is the first thing a dispatcher checks before offering you a long run.'}</RowS>
+      </Sec>
+      <Sec icon="pen" title="Notes and auto-request">
       {lbl('Notes')}
       <Field multiline numberOfLines={2} placeholder="Anything else a dispatcher should know (optional)" value={notes} onChangeText={setNotes} style={{ height: 66, paddingVertical: 11, textAlignVertical: 'top' }} />
       <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: auto }} onPress={() => setAuto(!auto)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10, minHeight: 44 }}>
@@ -571,10 +580,11 @@ function Full({ d, existing, kindPreset, preset, close, goFleet }: { d: FleetDat
         </View>
         <Text style={{ flex: 1, fontFamily: w[400], fontSize: 14.08, color: p.ink }}>Auto-request matching loads (broker still approves every booking)</Text>
       </Pressable>
-      <View style={{ marginTop: 10, paddingVertical: 8, paddingHorizontal: 10, borderRadius: 10, backgroundColor: 'rgba(252,83,5,0.08)', borderWidth: 1, borderColor: 'rgba(252,83,5,0.25)' }}>
+      </Sec>
+      <View style={{ marginTop: 12, paddingVertical: 8, paddingHorizontal: 10, borderRadius: 10, backgroundColor: 'rgba(252,83,5,0.08)', borderWidth: 1, borderColor: 'rgba(252,83,5,0.25)' }}>
         <RowS style={{ marginTop: 0, fontSize: 12.8, lineHeight: 19.2, color: x('ink2', '#cbd5e1') }}>{AVAIL_RULE}</RowS>
       </View>
-      <CpBtn title={busy ? (existing ? 'Saving…' : 'Posting…') : saveTitle} disabled={busy} onPress={save} style={{ alignSelf: 'stretch', marginTop: 8 }} />
+      <CpBtn size="lg" title={busy ? (existing ? 'Saving…' : 'Posting…') : saveTitle} disabled={busy} onPress={save} style={{ alignSelf: 'stretch', marginTop: 8 }} />
     </Sheet>
   );
 }
