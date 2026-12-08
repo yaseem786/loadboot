@@ -63,14 +63,17 @@ const STATE_OPTS: [string, string][] = [['', 'State…'] as [string, string]].co
 
 function PlacePicker({ value: pl, onChange, withZip, cityPlaceholder }: { value: Place; onChange: (p: Place) => void; withZip?: boolean; cityPlaceholder?: string }) {
   const list = citiesIn(pl.state);
+  // The keyboard opens by itself only when the driver has just chosen "Other city". A form that opens with a typed
+  // city already in it must not raise the keyboard: on the iPhone that covered the whole sheet as it appeared.
+  const [picked, setPicked] = useState(false);
   const cityOpts: [string, string][] = pl.state
     ? [['', list.length ? 'City… (' + list.length + ' in ' + pl.state + ')' : 'City…'] as [string, string]].concat(list.map((c) => [c, c] as [string, string]), [[OTHER, 'Other city — type it']])
     : [['', 'Pick a state first']];
   return (
     <View style={{ gap: 10 }}>
       <Select title="State" value={pl.state} options={STATE_OPTS} onChange={(v) => onChange({ ...pl, state: v, citySel: '', cityTxt: '' })} />
-      <Select title="City" value={pl.citySel} options={cityOpts} onChange={(v) => onChange({ ...pl, citySel: v, cityTxt: v === OTHER ? pl.cityTxt : '' })} />
-      {pl.citySel === OTHER ? <Field autoFocus placeholder={cityPlaceholder || 'City name (e.g. Laredo)'} value={pl.cityTxt} onChangeText={(v) => onChange({ ...pl, cityTxt: v })} /> : null}
+      <Select title="City" value={pl.citySel} options={cityOpts} onChange={(v) => { setPicked(v === OTHER); onChange({ ...pl, citySel: v, cityTxt: v === OTHER ? pl.cityTxt : '' }); }} />
+      {pl.citySel === OTHER ? <Field autoFocus={picked} placeholder={cityPlaceholder || 'City name (e.g. Laredo)'} value={pl.cityTxt} onChangeText={(v) => onChange({ ...pl, cityTxt: v })} /> : null}
       {withZip ? <Field keyboardType="number-pad" maxLength={5} placeholder="ZIP (optional, e.g. 75201) — exact deadhead" value={pl.zip} onChangeText={(v) => onChange({ ...pl, zip: v.replace(/\D/g, '').slice(0, 5) })} /> : null}
     </View>
   );
