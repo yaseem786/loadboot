@@ -188,6 +188,16 @@ function Page({ d, ov, go, email, meta, signOut, reload, pulling, setPulling, da
   // dispatch
   const [form, setForm] = useState<DispForm>(() => dispOf(dp));
   const [formOpen, setFormOpen] = useState(() => !prefsAnswered(dp));
+  // "Edit preferences" opens the form BELOW the answers card — off the screen on a phone, so the button looked dead.
+  // Open it and bring it into view (also when it is already open).
+  const formY = useRef(0);
+  const editPrefs = () => {
+    setFormOpen(true);
+    setTimeout(() => {
+      const y = ys.current['s-disp'];
+      if (y != null) scroll.current?.scrollTo({ y: Math.max(0, bodyY.current + y + formY.current - navH - 8), animated: true });
+    }, 120);
+  };
   const [hazWarn, setHazWarn] = useState(false);
   const [dispBusy, setDispBusy] = useState(false);
   const [dispSaved, setDispSaved] = useState(false);
@@ -591,8 +601,8 @@ function Page({ d, ov, go, email, meta, signOut, reload, pulling, setPulling, da
           </ACard>
 
           <ACard lit={lit === 's-disp'} onLayout={(y) => setY('s-disp', y)} icon="truck" title="Dispatch preferences" sub="Drives the load-matching engine — better in, better loads.">
-            <PrefsCard title="Your answers" dp={dp} sources={d.sources} sugs={d.sugs} sub={(dp.updated_at ? 'Last saved ' + shortDay(dp.updated_at) + ' · ' : '') + 'what dispatch and brokers match on'} onEdit={() => setFormOpen(true)} onDecided={(ok) => ok && setTimeout(reload, 900)} />
-            {formOpen ? <DispatchForm f={form} set={(x) => setForm((f) => ({ ...f, ...x }))} hazWarn={hazWarn && form.hazmat} onHazmat={flipHazmat} busy={dispBusy} saved={dispSaved} onSave={saveDispatch} /> : null}
+            <PrefsCard title="Your answers" dp={dp} sources={d.sources} sugs={d.sugs} sub={(dp.updated_at ? 'Last saved ' + shortDay(dp.updated_at) + ' · ' : '') + 'what dispatch and brokers match on'} onEdit={editPrefs} onDecided={(ok) => ok && setTimeout(reload, 900)} />
+            <View onLayout={(e) => (formY.current = e.nativeEvent.layout.y)}>{formOpen ? <DispatchForm f={form} set={(x) => setForm((f) => ({ ...f, ...x }))} hazWarn={hazWarn && form.hazmat} onHazmat={flipHazmat} busy={dispBusy} saved={dispSaved} onSave={saveDispatch} /> : null}</View>
           </ACard>
 
           <ACard lit={lit === 's-sec'} onLayout={(y) => setY('s-sec', y)} icon="lock" title="Security & sign-in" sub="Protect your account and your money.">
