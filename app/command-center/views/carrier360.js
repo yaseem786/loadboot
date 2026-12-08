@@ -7,6 +7,7 @@
 import { el, mount } from '../../shared/ui/dom.js';
 import { ccDispatcherDelaySet, ccCarrierLoginStatus, ccCarrierPhoneStatus } from '../../shared/api.js';   // bl_disp_0410 · bl_ux_0486
 import { introLastText } from '../../shared/dispatcher-rules.js';   // bl_disp_0591
+import { eldPanel } from './eldConnections.js';   // bl_eld_0638 — this carrier's ELD connections
 import { fieldSourcesPanel } from './fieldSources.js';   // bl_disp_0459 — who set each carrier field
 import { prefsCard as sharedPrefsCard, prefsSourcesMap } from '../../shared/ui/prefs-card.js';   // bl_pref_0536 — aliased: `prefsCard` below is the local card() element
 import { ccCarrierFieldSources, ccFieldSuggestions, ccFieldSuggestionDecide } from '../../shared/api.js';
@@ -636,6 +637,7 @@ export function renderCarrier360(host, orgId) {
         availBlock,
         fieldSourcesPanel(orgId),   // bl_disp_0459
         dispatchHoldPanel(orgId),   // bl_disp_0501
+        eldPanel(orgId),   // bl_eld_0638
         trailers.length ? el('div', { style: 'margin-top:12px' }, [
           el('div', { style: 'font-size:.66rem;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:#94a3b8;margin-bottom:4px' }, 'Trailers'),
           el('div', { class: 'cc-sub' }, trailers.map((x) => [x.unit_no, x.type, x.status].filter(Boolean).join(' · ')).join('  |  ')),

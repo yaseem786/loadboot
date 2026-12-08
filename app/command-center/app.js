@@ -54,6 +54,7 @@ import { renderCampaignManager } from './views/campaignManager.js';
 import { renderCarrierReminders } from './views/carrierReminders.js';
 import { renderDeliveryHealth } from './views/deliveryHealth.js';
 import { renderPushHealth } from './views/pushHealth.js';
+import { renderEldConnections } from './views/eldConnections.js';   // bl_eld_0638
 import { renderEmailCatalog } from './views/emailCatalog.js';
 import { renderUnsubscribes } from './views/unsubscribes.js';   // bl_comm_0446
 import { renderNewsletter } from './views/newsletter.js';       // bl_comm_0447
@@ -273,6 +274,8 @@ async function boot() {
       { id: 'fleet', label: 'Fleet & drivers', path: '/fleet', allowed: () => fleetEnabled && can('fleet.view'), render: (h) => renderFleet(h) },
       { id: 'scorecards', label: 'Scorecards', path: '/carrier-scorecards', allowed: () => can('carriers.view') || can('dispatch.view'), render: (h) => renderCarrierScorecards(h) },
       { id: 'contacts', label: 'Contacts', path: '/contacts', allowed: () => can('carriers.view') || can('partners.view'), render: (h) => renderContactsDirectory(h) },
+      { id: 'eld', label: 'ELD connections', path: '/eld-connections', allowed: () => can('carriers.view'), render: (h) => renderEldConnections(h),   // bl_eld_0638
+        keywords: 'eld telematics samsara motive webhook gps hours of service hos connection token failing' },
     ] },
     compliance: { nav: '/compliance', tabs: [
       { id: 'onboarding', label: 'Onboarding & compliance', path: '/compliance', allowed: () => complianceEnabled && can('compliance.view'), render: (h) => renderCompliance(h) },
@@ -408,6 +411,7 @@ async function boot() {
     '/contacts': tabbed('carriers', 'contacts'),
     '/dispatch': tabbed('loads', 'dispatch'),
     '/carriers': tabbed('carriers', 'directory'),
+    '/eld-connections': tabbed('carriers', 'eld'),   // bl_eld_0638
     '/loads': tabbed('loads', 'board'),
     '/deletions': () => { setActive('/deletions'); guard(['carriers.approve', 'finance.approve'], () => renderDeletionRequests(content))(); },   // bl_priv_0437
     '/documents': () => { setActive('/documents'); guard(['documents.view', 'documents.review'], () => renderDocuments(content))(); },

@@ -592,6 +592,7 @@ export const dispatcherSetAvailability = (truck, p) => rpc('dispatcher_set_avail
 export const dispatcherCarrierGaps = (assignment) => rpc('dispatcher_carrier_gaps', { p_assignment: assignment });
 export const dispatcherCarrierFill = (assignment, tbl, field, value, truck) => rpc('dispatcher_carrier_fill', { p_assignment: assignment, p_tbl: tbl, p_field: field, p_value: value, p_truck: truck || null });
 export const ccCarrierFieldSources = (orgId) => rpc('cc_carrier_field_sources', { p_org: orgId });
+export const ccEldConnections = (orgId = null) => rpc('cc_eld_connections', { p_org: orgId });   // bl_eld_0638 — staff, read-only, never a token
 // bl_disp_0501 — hold a carrier from the dispatcher "Choose your carrier" list (visible, locked). on: true/false, null = read
 export const ccCarrierDispatchHold = (orgId, on, reason) => rpc('cc_carrier_dispatch_hold', { p_org: orgId, p_on: on === undefined ? null : on, p_reason: reason || null });
 export const ccCarrierDispatchVisibility = (orgId, mode, reason) => rpc('cc_carrier_dispatch_visibility', { p_org: orgId, p_mode: mode || null, p_reason: reason || null });   // bl_disp_0525 open|hold|hidden
