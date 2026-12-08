@@ -7082,7 +7082,8 @@ function tripStepper(status) {
         [eq, 'Equipment type', 'equipment'], [trType, 'Trailer type', 'trailer_type']];
       const VANBOX9 = ['Dry Van', 'Reefer', 'Box Truck', 'Cargo Van', 'Sprinter Van'];
       const reqEls9 = () => {
-        const r = [unit, eq, vin, payload];
+        // radius: a load-board search is origin + radius + equipment + length + weight; without the radius the dispatcher has no search to run
+        const r = [unit, eq, vin, payload, radius];
         if (OPEN_DECK.indexOf(eq.value) >= 0) r.push(trType, trLen);
         else if (VANBOX9.indexOf(eq.value) >= 0) r.push(cLen, cWid, cHgt);
         if (tempCtl.value !== 'none') r.push(tMin, tMax);
@@ -7107,6 +7108,7 @@ function tripStepper(status) {
         const miss = reqEls9().filter((el) => !String(el.value || '').trim());
         const out = miss.map((el) => [el, label9(el)]);
         if (!homeOk9()) out.push([dCity.value.trim() ? dState : dCity, 'Home base (city + state, or ZIP)']);
+        if (eq.value === 'Reefer' && tempCtl.value === 'none') out.push([tempCtl, 'Temperature (a reefer needs the range it holds)']);
         F9.forEach(([el, lab]) => { if (el.tagName === 'INPUT' && el.type === 'number' && String(el.value).trim() !== '' && Number(el.value) < 0) out.push([el, lab + ' (cannot be negative)']); });
         return out;
       };

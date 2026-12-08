@@ -279,7 +279,8 @@ function TruckForm({ t, close }: { t: any | null; close: () => void }) {
   }, [t]);
 
   // bl_fleet_0610 — REQUIRED vs OPTIONAL, by equipment (reqEls9 :6909)
-  const req: (TextKey | 'eq' | 'trType')[] = ['unit', 'eq', 'vin', 'payload'];
+  // radius: a load-board search is origin + radius + equipment + length + weight; without the radius the dispatcher has no search to run
+  const req: (TextKey | 'eq' | 'trType')[] = ['unit', 'eq', 'vin', 'payload', 'radius'];
   if (openDeck) req.push('trType', 'trLen');
   else if (VANBOX.includes(v.eq)) req.push('cLen', 'cWid', 'cHgt');
   if (hasTemp) req.push('tMin', 'tMax');
@@ -343,6 +344,7 @@ function TruckForm({ t, close }: { t: any | null; close: () => void }) {
         // reqMissing9 :6925
         const miss: [string, string][] = req.filter((k) => !String(v[k] || '').trim()).map((k) => [k, F[k][0]]);
         if (!homeOk) miss.push([v.dCity.trim() ? 'dState' : 'dCity', 'Home base (city + state, or ZIP)']);
+        if (v.eq === 'Reefer' && v.tempCtl === 'none') miss.push(['tempCtl', 'Temperature (a reefer needs the range it holds)']);
         NUMS.forEach((k) => { if (String(v[k]).trim() !== '' && Number(v[k]) < 0) miss.push([k, F[k][0] + ' (cannot be negative)']); });
         if (miss.length) {
           setFlag(miss.map((mm) => mm[0]));
@@ -566,7 +568,7 @@ function TruckForm({ t, close }: { t: any | null; close: () => void }) {
         ) : null}
 
         <Sec icon="zap" title="Temperature">
-        <Select title="Temperature" value={v.tempCtl} onChange={(s) => set({ tempCtl: s })} options={[['none', 'No temperature control'], ['chilled', 'Chilled / fresh'], ['frozen', 'Frozen'], ['multi', 'Multi-temp']]} style={{ height: 48 }} />
+        <Select title="Temperature" value={v.tempCtl} onChange={(s) => set({ tempCtl: s })} options={[['none', 'No temperature control'], ['chilled', 'Chilled / fresh'], ['frozen', 'Frozen'], ['multi', 'Multi-temp']]} style={[{ height: 48 }, ring('tempCtl')]} />
         {hasTemp ? row(inp('tMin'), inp('tMax')) : null}
 
         </Sec>
