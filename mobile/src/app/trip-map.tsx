@@ -53,8 +53,9 @@ const PHASE: Record<Phase, { badge: string; tone: 'info' | 'warn' | 'ok'; text: 
 };
 
 function Pin({ letter, color }: { letter: string; color: string }) {
+  // web: a 30px circle with a 4px halo of its own colour and a drop shadow (trip-map.js :233)
   return (
-    <View style={[styles.pin, { backgroundColor: color }]}>
+    <View style={[styles.pin, { backgroundColor: color, boxShadow: `0px 0px 0px 4px ${color}47, 0px 4px 10px rgba(0,0,0,0.35)` }]}>
       <Text style={styles.pinText}>{letter}</Text>
     </View>
   );
@@ -306,8 +307,9 @@ export default function TripMap() {
         </GeoJSONSource>
 
         <GeoJSONSource id="lb-route" data={routeLine}>
-          <Layer id="lb-route-case" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': '#FFFFFF', 'line-width': 8, 'line-opacity': 0.9 }} />
-          <Layer id="lb-route-line" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': brand.blue, 'line-width': 5 }} />
+          {/* the web map's route (trip-map.js :353): a wide soft orange glow under an orange line */}
+          <Layer id="lb-route-case" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': brand.orange, 'line-width': 11, 'line-opacity': 0.16 }} />
+          <Layer id="lb-route-line" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': brand.orange, 'line-width': 4.5, 'line-opacity': 0.95 }} />
         </GeoJSONSource>
 
         <GeoJSONSource id="lb-me" data={meDot}>
@@ -462,6 +464,6 @@ const styles = StyleSheet.create({
   side: { position: 'absolute', right: space.md },
   haz: { width: 48, height: 48, borderRadius: 24, borderWidth: 1, borderColor: 'rgba(251,191,36,0.6)', alignItems: 'center', justifyContent: 'center', elevation: 3 },
   fold: { minHeight: 36, paddingHorizontal: space.md, borderRadius: radius.pill, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  pin: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#FFFFFF' },
+  pin: { width: 30, height: 30, borderRadius: 15, margin: 5, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#FFFFFF' },
   pinText: { color: '#FFFFFF', fontFamily: font.extrabold, fontSize: 14 },
 });
