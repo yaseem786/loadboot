@@ -432,7 +432,7 @@ export default function TripMap() {
     setLook(n);
     AsyncStorage.setItem(LOOK_KEY, n).catch(() => {});
   };
-  const [voice, flipVoice] = useVoice();
+  const [voice, flipVoice] = useVoice(flash);
   const nav = useTurnNav(driving, `${phase}:x${curXs}`, dot ?? null, target, voice, flash);
   const [navH, setNavH] = useState(0);
   const navLines = {

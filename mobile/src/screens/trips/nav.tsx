@@ -13,7 +13,7 @@ import { font } from '@/theme/tokens';
 // expo-speech is a native module: an app built before it was added does not have it. Then the map stays silent
 // instead of crashing (the module throws when it is loaded, not when it is called).
 let speech: typeof import('expo-speech') | null | undefined;
-function say(txt: string) {
+function say(txt: string): boolean {
   if (speech === undefined) {
     try {
       // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -22,27 +22,34 @@ function say(txt: string) {
       speech = null;
     }
   }
-  if (!speech) return;
+  if (!speech) return false;
   try {
-    speech.stop().catch(() => {});
-    speech.speak(txt, { language: 'en-US', rate: 1.02 });
-  } catch {}
+    // iPhone: the app's own audio session is hushed by the ring/silent switch; with `false` the phone gives speech
+    // a session of its own that lowers music while it talks (expo-speech SpeechOptions; Android ignores it).
+    // No stop() first: it is asynchronous and can cut the sentence that follows it; turns are far enough apart.
+    speech.speak(txt, { language: 'en-US', rate: 1.02, useApplicationAudioSession: false });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 const VOICE = 'lb:voice';
 /** 🔊 / 🔇 — kept on the phone (web: localStorage lb:voice), on until switched off */
-export function useVoice(): [boolean, () => void] {
+export function useVoice(flash: (msg: string, bad?: boolean) => void): [boolean, () => void] {
   const [on, setOn] = useState(true);
   useEffect(() => {
     AsyncStorage.getItem(VOICE).then((v) => v === '0' && setOn(false), () => {});
   }, []);
-  const flip = useCallback(() => {
-    setOn((v) => {
-      AsyncStorage.setItem(VOICE, v ? '0' : '1').catch(() => {});
-      if (v) speech?.stop().catch(() => {});
-      return !v;
-    });
-  }, []);
+  // switching it on says so out loud — the driver hears at once whether this phone speaks
+  const flip = () => {
+    const next = !on;
+    setOn(next);
+    AsyncStorage.setItem(VOICE, next ? '1' : '0').catch(() => {});
+    if (!next) speech?.stop().catch(() => {});
+    else if (say('Voice directions on')) flash('🔊 Voice directions on — turn the phone volume up');
+    else flash('This copy of the app has no voice yet. Install the newest LoadBoot build.', true);
+  };
   return [on, flip];
 }
 
