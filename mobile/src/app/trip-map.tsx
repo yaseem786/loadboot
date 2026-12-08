@@ -35,7 +35,7 @@ import {
   type Trip,
   type XStop,
 } from '@/lib/trips';
-import { Coach, Flash, Journey, NavRow, PushAsk, Stats, WarnGate, money, puIn, type Gate, type Toast } from '@/screens/trips/map-parts';
+import { Coach, Flash, Journey, NavRow, ProofRow, PushAsk, Stats, WarnGate, money, puIn, type Gate, type Toast } from '@/screens/trips/map-parts';
 import { brand, font, radius, space, useTheme } from '@/theme/tokens';
 
 const STYLE = {
@@ -571,6 +571,7 @@ export default function TripMap() {
               </>
             ) : null}
             {isLive(trip) && !delivered9 && heading ? <NavRow to={target} text={xStop ? xStop.address : heading === 'pickup' ? trip.origin : trip.destination} /> : null}
+            {mine && (phase === 'at_pickup' || phase === 'at_delivery' || atStop) ? <ProofRow trip={trip.id} pod={phase === 'at_delivery' || phase === 'to_delivery'} flash={flash} /> : null}
             {delivered9 ? (
               <>
                 <T v="small">Trip complete. Tap Upload POD to send the signed BOL/POD and get paid.</T>

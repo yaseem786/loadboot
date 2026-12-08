@@ -1,11 +1,13 @@
 // The trip-map sheet pieces the web map has (app/carrier/trip-map.js): the 5-step journey tracker,
 // the one-time "this trip mostly drives itself" coach banner, and the external navigation row
 // (Google Maps / Waze / other apps), the three stat boxes, the green/red flash toast and the warning
-// gate before a manual step. Plain views, no map engine — so the browser preview can draw them.
+// gate before a manual step, and the dock-proof row. Plain views, no map engine — so the browser preview can draw them.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState } from 'react';
-import { Linking, Modal, Platform, Pressable, Text, Vibration, View } from 'react-native';
+import { Alert, Linking, Modal, Platform, Pressable, Text, Vibration, View } from 'react-native';
 
+import { rpc } from '@/lib/carrier';
+import { errMsg, fileProblem, pickFile, takePhoto, uploadTripDocFile, type Picked } from '@/lib/my-loads';
 import { askPush, pushState, type PushState } from '@/lib/push';
 import { brand, font, useTheme } from '@/theme/tokens';
 
@@ -85,6 +87,54 @@ export function NavRow({ to, text }: { to: [number, number] | null; text?: strin
         {btn('📱 Other apps', () => (Platform.OS === 'ios' ? open('https://maps.apple.com/?daddr=' + q + '&dirflg=d') : open('geo:0,0?q=' + q, google)))}
       </View>
       <Text style={{ marginTop: 7, textAlign: 'center', fontFamily: font.regular, fontSize: 11.5, lineHeight: 16, color: c.text3 }}>Navigate with any app — check-ins and proof stay in LoadBoot automatically.</Text>
+    </View>
+  );
+}
+
+const PROOFS: [string, string][] = [['📷 Dock photo', 'stop_photo'], ['📝 Signed BOL/POD', 'bol_signed'], ['🧾 Lumper receipt', 'lumper_receipt']];
+/**
+ * Dock proof, shown only while the truck is on site (trip-map.js :462): a photo or a file goes onto the trip
+ * (cc_pocket_upload_trip_doc) and into any claim's evidence. `pod` = the delivery side: a signed BOL is filed as the signed POD.
+ */
+export function ProofRow({ trip, pod, flash }: { trip: string; pod: boolean; flash: (msg: string, bad?: boolean) => void }) {
+  const { c } = useTheme();
+  const [busy, setBusy] = useState(false);
+  const send = async (kind: string, get: () => Promise<Picked | null>) => {
+    if (busy) return;
+    try {
+      const f = await get();
+      if (!f) return;
+      const bad = fileProblem(f);
+      if (bad) return flash(bad, true);
+      setBusy(true);
+      flash('⏳ Uploading proof…');
+      const k = kind === 'bol_signed' && pod ? 'pod_signed' : kind;
+      const m = await uploadTripDocFile(f, trip, k);
+      await rpc('cc_pocket_upload_trip_doc', { p_trip: trip, p_kind: k, p_path: m.path, p_file_name: m.fileName ?? 'proof', p_content_type: m.contentType ?? null, p_size: m.size ?? null });
+      flash('✓ Proof attached — it goes into any claim automatically');
+    } catch (e) {
+      flash(errMsg(e, 'Upload failed'), true);
+    } finally {
+      setBusy(false);
+    }
+  };
+  // the web's file input offers the camera or a file; here the driver picks one of the two
+  const ask = (label: string, kind: string) =>
+    Alert.alert(label.replace(/^[^A-Za-z]+/, ''), 'Take a photo now, or choose a photo / PDF from the phone.', [
+      { text: 'Take photo', onPress: () => send(kind, takePhoto) },
+      { text: 'Choose file', onPress: () => send(kind, pickFile) },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
+  return (
+    <View>
+      <View style={{ flexDirection: 'row', gap: 8, opacity: busy ? 0.5 : 1 }}>
+        {PROOFS.map(([label, kind]) => (
+          <Pressable key={kind} accessibilityRole="button" disabled={busy} onPress={() => ask(label, kind)} style={({ pressed }) => ({ flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 12, paddingHorizontal: 6, borderWidth: 1, borderColor: c.border, backgroundColor: pressed ? c.border : c.surface2 })}>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ fontFamily: font.extrabold, fontSize: 12.5, color: c.text }}>{label}</Text>
+          </Pressable>
+        ))}
+      </View>
+      <Text style={{ marginTop: 6, textAlign: 'center', fontFamily: font.regular, fontSize: 11.5, lineHeight: 16, color: c.text3 }}>📎 While you wait: photo the dock, the facility-signed BOL/POD (with IN/OUT times) and any lumper receipt — they attach to this trip and land in any claim automatically.</Text>
     </View>
   );
 }
