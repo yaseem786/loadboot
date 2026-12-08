@@ -21,14 +21,14 @@ const NEEDS: Record<string, string> = { floor: 'rate_floor', lanes: 'home_base',
 /** the row's short name, and which saved answers it shows */
 const ROW: Record<string, { name: string; fields: string[] }> = {
   lanes: { name: 'Favorite lanes', fields: ['preferred_lanes'] },
-  home_base: { name: 'Home base & radius', fields: ['home_base', 'operating_radius_miles'] },
+  home_base: { name: 'Home base', fields: ['home_base', 'operating_radius_miles'] },
   equipment: { name: 'Equipment', fields: ['preferred_equipment'] },
   rate_floor: { name: 'Minimum rate', fields: ['min_rpm'] },
   home_time: { name: 'Home time', fields: ['home_time'] },
   load_size: { name: 'Load size', fields: ['load_size'] },
-  facility: { name: 'Facility likes & dislikes', fields: ['facility_likes', 'facility_dislikes'] },
-  weekends: { name: 'Weekend driving', fields: ['weekend_ok'] },
-  boards: { name: 'Load board access', fields: [] },
+  facility: { name: 'Facility types', fields: ['facility_likes', 'facility_dislikes'] },
+  weekends: { name: 'Weekends', fields: ['weekend_ok'] },
+  boards: { name: 'Load boards', fields: [] },
 };
 const answerOf = (key: string, dp: Record<string, any>) =>
   ROW[key].fields
@@ -161,8 +161,8 @@ export function MatchProfile({ dp, pending, onSaved, onReview }: { dp: Record<st
               style={({ pressed }) => ({ marginTop: 8, flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 16, borderWidth: 1, borderColor: pressed ? 'rgba(8,131,247,0.45)' : a.line, backgroundColor: a.inBg, paddingVertical: 11, paddingHorizontal: 12 })}>
               <SecIcon name={SEC[k].icon} size={40} />
               <View style={{ flex: 1, minWidth: 0 }}>
-                <Text numberOfLines={1} style={{ fontFamily: w[800], fontSize: 14.5, lineHeight: 20, color: a.ink }}>{ROW[k].name}</Text>
-                <Text numberOfLines={1} style={{ fontFamily: w[600], fontSize: 12.3, lineHeight: 17.5, color: a.rs }}>{ans || (filled ? 'Answered' : 'Not answered yet')}</Text>
+                <Text numberOfLines={2} style={{ fontFamily: w[800], fontSize: 14.5, lineHeight: 20, color: a.ink }}>{ROW[k].name}</Text>
+                <Text numberOfLines={1} style={{ fontFamily: w[600], fontSize: 12.3, lineHeight: 17.5, color: a.rs }}>{ans || (filled ? 'Answered' : 'Not set yet')}</Text>
               </View>
               {filled ? (
                 <View style={{ width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: a.dark ? 'rgba(52,211,153,0.16)' : '#E4F7EC' }}>

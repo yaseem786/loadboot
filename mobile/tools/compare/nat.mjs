@@ -8,6 +8,25 @@ const block = src.slice(src.indexOf('const b64'), src.indexOf('const mode'));
 const { RPC, user, session, DOCS_REQS, DOCS_ROWS, ONB_PROFILE, ONB_PREFS, ONB_FMCSA, ACCT, SETT, RATE, REIN, DISP, DISPW, PROF, PROFN, FMCSA_ROWS, MKT, SUP, SAFE, ALERTS, DRV } = await (new Function(block.replace(/const (RPC|user|session|b64|now|jwt|soon|day|DOCS_REQS|DOCS_ROWS|ONB_PROFILE|ONB_PREFS|ONB_FMCSA|ACCT|SETT|RATE|REIN|DISP_READY|DISP_PROGRAM|DISPW|DISP|PROFN|PROF|FMCSA_ROWS|MKT|SUP|SAFE|ALERTS|DRV)\b/g, 'var $1') + '; return { RPC, user, session, DOCS_REQS, DOCS_ROWS, ONB_PROFILE, ONB_PREFS, ONB_FMCSA, ACCT, SETT, RATE, REIN, DISP, DISPW, PROF, PROFN, FMCSA_ROWS, MKT, SUP, SAFE, ALERTS, DRV };'))();
 const mode = process.argv[2] || 'auth'; const theme = process.argv[3] || 'off';
 if (mode === 'acct') Object.assign(RPC, ACCT);
+// SMS opt-in sheet (sms-optin.js): smserr = the server refuses the yes (number replied STOP)
+if (mode === 'sms' || mode === 'smserr') { RPC.sms_consent_self_state = { has_number: true, number: '+18155550142', answered: false, consented: false }; RPC.sms_consent_set_self = mode === 'smserr' ? { ok: false, error: 'This number replied STOP to an earlier message. Text START to +1 469-253-7575 to turn messages back on.' } : { ok: true, consent: true }; }
+if (mode === 'mfa') user.factors = [{ id: 'f1', friendly_name: 'Phone', factor_type: 'totp', status: 'verified', created_at: '2026-11-01T00:00:00Z', updated_at: '2026-11-01T00:00:00Z' }];
+if (mode === 'disp') Object.assign(RPC, DISP);
+if (mode === 'dispw') Object.assign(RPC, DISPW);
+if (mode === 'prof') Object.assign(RPC, PROF);
+if (mode === 'profn') Object.assign(RPC, PROFN);
+if (mode === 'fleet') { RPC.cc_pocket_trucks = []; RPC.cc_pocket_drivers = []; }
+if (mode === 'docs' || mode === 'scan') { RPC.cc_pocket_compliance = DOCS_REQS; RPC.cc_pocket_get_profile = { company: 'TRUCKING ENTERPRISE INC', legal_owner_name: 'Sam Carter' }; RPC.cc_carrier_agreement_signature = null; } // no fleet yet: the Post button shows the "add your truck and driver first" gate
+if (mode === 'onb') { RPC.cc_pocket_overview = { ...RPC.cc_pocket_overview, onboarding_stage: 'pending' }; RPC.cc_carrier_dashboard = { ...RPC.cc_carrier_dashboard, account: { onboarding_complete: false, onboarding_stage: 'pending' } }; RPC.cc_pocket_compliance = DOCS_REQS; RPC.cc_pocket_get_profile = ONB_PROFILE; RPC.cc_get_dispatch_prefs = ONB_PREFS; }
+// Premium pass (7 Dec 2026): prem = a brand-new carrier (0 trucks, 0 drivers, nothing verified), premb = an established one.
+const STRONG = [['lanes', 15], ['home_base', 15], ['equipment', 15], ['rate_floor', 10], ['home_time', 10], ['load_size', 10], ['facility', 10], ['weekends', 5], ['boards', 10]];
+// Account → Dispatch match profile: match = self-serve carrier, matchd = a dispatcher is assigned and still needs answers
+if (mode === 'match' || mode === 'matchd') {
+  Object.assign(RPC, ACCT);
+  RPC.cc_prefs_profile_strength = { score: 55, next: { key: 'home_time' }, sections: STRONG.map(([key, weight], i) => ({ key, weight, filled: [0, 1, 2, 5].includes(i) })) };
+  if (mode === 'matchd') RPC.carrier_dispatcher_desk = { ...DISP.carrier_dispatcher_desk, readiness: [
+    { key: 'floor', label: 'Rate floor set', done: false, blocker: false }, { key: 'lanes', label: 'Lanes and home base', done: true, blocker: false }, { key: 'hometime', label: 'Home time', done: false, blocker: false } ] };
+}
 if (mode === 'drv' || mode === 'bootdrv' || mode === 'bootsusp') Object.assign(RPC, DRV);
 if (mode === 'sett') Object.assign(RPC, SETT);
 if (mode === 'rate' || mode === 'poa') Object.assign(RPC, RATE);
@@ -26,18 +45,6 @@ if (mode === 'deep' || mode === 'pushtap') {
     ...ALERTS.cc_pocket_notifications,
   ];
 }
-// SMS opt-in sheet (sms-optin.js): smserr = the server refuses the yes (number replied STOP)
-if (mode === 'sms' || mode === 'smserr') { RPC.sms_consent_self_state = { has_number: true, number: '+18155550142', answered: false, consented: false }; RPC.sms_consent_set_self = mode === 'smserr' ? { ok: false, error: 'This number replied STOP to an earlier message. Text START to +1 469-253-7575 to turn messages back on.' } : { ok: true, consent: true }; }
-if (mode === 'mfa') user.factors = [{ id: 'f1', friendly_name: 'Phone', factor_type: 'totp', status: 'verified', created_at: '2026-11-01T00:00:00Z', updated_at: '2026-11-01T00:00:00Z' }];
-if (mode === 'disp') Object.assign(RPC, DISP);
-if (mode === 'dispw') Object.assign(RPC, DISPW);
-if (mode === 'prof') Object.assign(RPC, PROF);
-if (mode === 'profn') Object.assign(RPC, PROFN);
-if (mode === 'fleet') { RPC.cc_pocket_trucks = []; RPC.cc_pocket_drivers = []; }
-if (mode === 'docs' || mode === 'scan') { RPC.cc_pocket_compliance = DOCS_REQS; RPC.cc_pocket_get_profile = { company: 'TRUCKING ENTERPRISE INC', legal_owner_name: 'Sam Carter' }; RPC.cc_carrier_agreement_signature = null; } // no fleet yet: the Post button shows the "add your truck and driver first" gate
-if (mode === 'onb') { RPC.cc_pocket_overview = { ...RPC.cc_pocket_overview, onboarding_stage: 'pending' }; RPC.cc_carrier_dashboard = { ...RPC.cc_carrier_dashboard, account: { onboarding_complete: false, onboarding_stage: 'pending' } }; RPC.cc_pocket_compliance = DOCS_REQS; RPC.cc_pocket_get_profile = ONB_PROFILE; RPC.cc_get_dispatch_prefs = ONB_PREFS; }
-// Premium pass (7 Dec 2026): prem = a brand-new carrier (0 trucks, 0 drivers, nothing verified), premb = an established one.
-const STRONG = [['lanes', 15], ['home_base', 15], ['equipment', 15], ['rate_floor', 10], ['home_time', 10], ['load_size', 10], ['facility', 10], ['weekends', 5], ['boards', 10]];
 if (mode === 'prem') {
   Object.assign(RPC, ACCT);
   const reqs = { carrier: 'NEW ROAD LLC', mandatory_ok: false, requirements: DOCS_REQS.requirements.map((r) => ({ ...r, status: 'missing' })) };
@@ -566,6 +573,14 @@ if (/^confirm/.test(mode)) {
   await page.screenshot({ path: out('sett-pick') });
   await page.getByText('Delete my account', { exact: true }).click(); await page.waitForTimeout(800);
   await page.screenshot({ path: out('sett-del') });
+} else if (mode === 'match' || mode === 'matchd') {
+  await page.getByLabel('Menu').click(); await page.waitForTimeout(900);
+  await page.getByLabel('Open your account').click(); await page.waitForTimeout(3500);
+  await page.getByText('Dispatch', { exact: true }).first().click(); await page.waitForTimeout(1500);
+  await page.screenshot({ path: out(mode + '-0') });
+  await page.setViewportSize({ width: 360, height: 1500 }); await page.waitForTimeout(1200); await page.screenshot({ path: out(mode + '-tall') }); await page.setViewportSize({ width: 360, height: 780 }); await page.waitForTimeout(500);
+  await page.getByText('Home time', { exact: true }).first().click(); await page.waitForTimeout(1200);
+  await page.screenshot({ path: out(mode + '-ask') });
 } else if (mode === 'acct') {
   // Account (web twin: steps11.mjs): the page, the dispatch form open, the payout sheet, the auto-pay confirm
   const tall = async (n, h) => { await page.setViewportSize({ width: 360, height: h }); await page.waitForTimeout(1200); await page.screenshot({ path: out(n) }); await page.setViewportSize({ width: 360, height: 780 }); await page.waitForTimeout(500); };
