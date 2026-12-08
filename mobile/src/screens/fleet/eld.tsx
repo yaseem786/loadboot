@@ -8,7 +8,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Linking, Pressable, Text, View } from 'react-native';
 
 import { CpBtn, CpCard, Grad, Icon, RowS } from '@/components/cp';
-import { Field, Select } from '@/components/cpx';
+import { Field } from '@/components/cpx';
 import { toast } from '@/components/toast';
 import { rpc } from '@/lib/carrier';
 import { ENV } from '@/lib/env';
@@ -96,6 +96,23 @@ const WA_NUMBER = '18153651168';
 const wa = (msg: string) => Linking.openURL('https://wa.me/' + WA_NUMBER + '?text=' + encodeURIComponent(msg)).catch(() => {});
 
 type Tone = 'red' | 'green' | 'amber';
+type State = 'off' | 'live' | 'wait' | 'fail';
+/** the small status capsule: a dot and one word */
+function Pill({ state }: { state: State }) {
+  const { x } = useCp();
+  const [c, bg, t] = {
+    live: [x('ok', '#22c55e'), 'rgba(34,197,94,0.14)', 'Live'],
+    wait: [x('gold', '#f59e0b'), 'rgba(245,158,11,0.14)', 'Waiting'],
+    fail: [x('danger', '#ef4444'), 'rgba(239,68,68,0.14)', 'Failing'],
+    off: [x('ink3', '#94a3b8'), 'rgba(148,163,184,0.16)', 'Off'],
+  }[state];
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 999, paddingVertical: 5, paddingHorizontal: 10, backgroundColor: bg }}>
+      <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: c }} />
+      <Text style={{ fontFamily: w[800], fontSize: 11.5, color: c }}>{t}</Text>
+    </View>
+  );
+}
 /** the coloured status boxes (statusLine / the test result) */
 function Note({ tone, children }: { tone: Tone; children: ReactNode }) {
   const { x } = useCp();
@@ -114,7 +131,7 @@ const WaBtn = ({ title, msg, wide }: { title: string; msg: string; wide?: boolea
 );
 
 export function EldCard() {
-  const { p, x } = useCp();
+  const { p, x, dark } = useCp();
   const [rows, setRows] = useState<Row[] | null>(null);
   const [prov, setProv] = useState('samsara');
   const [tok, setTok] = useState('');
@@ -135,13 +152,20 @@ export function EldCard() {
     queueMicrotask(paint);
   }, [paint]);
 
+  // one word for the whole card: is anything feeding us right now?
+  const act0 = (rows || []).filter((r) => r.status === 'active' && (r.has_api_token || r.provider === 'generic'));
+  const stateOf = (r: Row): State => (r.last_error ? 'fail' : r.last_ok_at || r.last_ping_at ? 'live' : 'wait');
+  const overall: State = !act0.length ? 'off' : act0.some((r) => stateOf(r) === 'fail') ? 'fail' : act0.some((r) => stateOf(r) === 'live') ? 'live' : 'wait';
   const head = (
-    <View style={{ marginBottom: 12 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-        <Icon name="gps" size={15} color={p.ink} />
-        <Text style={{ fontFamily: w[700], fontSize: 16, lineHeight: 18.9, letterSpacing: -0.16, color: p.ink }}>ELD &amp; telematics</Text>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 12 }}>
+      <View style={{ width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: dark ? 'rgba(59,157,255,0.16)' : 'rgba(8,131,247,0.10)' }}>
+        <Icon name="gps" size={21} color={dark ? '#5fb0ff' : '#0883F7'} sw={2.1} />
       </View>
-      <Text style={{ fontFamily: w[400], fontSize: 12.8, lineHeight: 19.84, color: p.ink2, marginTop: 5 }}>{rows ? 'optional · not required to work with a dispatcher · device GPS + drive-time feed' : 'device GPS feeds your trips'}</Text>
+      <View style={{ flex: 1 }}>
+        <Text style={{ fontFamily: w[800], fontSize: 10.5, letterSpacing: 1.1, color: dark ? '#5fb0ff' : '#0883F7' }}>ELD &amp; TELEMATICS</Text>
+        <Text style={{ fontFamily: w[800], fontSize: 16.5, lineHeight: 23, color: p.ink }}>{overall === 'off' ? 'Connect your ELD' : overall === 'live' ? 'Your ELD is feeding LoadBoot' : overall === 'fail' ? 'Your ELD needs attention' : 'Waiting for the first data'}</Text>
+      </View>
+      {rows ? <Pill state={overall} /> : null}
     </View>
   );
   if (!rows)
@@ -265,44 +289,98 @@ export function EldCard() {
   return (
     <CpCard>
       {head}
-      {/* what connecting buys you — and what it does NOT */}
-      <View style={{ borderWidth: 1, borderColor: 'rgba(74,222,128,0.25)', backgroundColor: 'rgba(74,222,128,0.05)', borderRadius: 12, paddingVertical: 11, paddingHorizontal: 13, marginBottom: 10 }}>
-        <Text style={{ fontFamily: w[800], fontSize: 13.44, lineHeight: 22.2, color: x('ok', '#4ade80'), marginBottom: 5 }}>What you get once it is connected</Text>
-        <Text style={{ fontFamily: w[400], fontSize: 13.44, lineHeight: 22.2, color: ink2 }}>
-          <B>Your trips track themselves</B> — positions flow in every 5 minutes with the app closed, so nobody has to text &quot;where are you?&quot; and your proof-of-delivery record builds itself.
-        </Text>
-        <Text style={{ fontFamily: w[400], fontSize: 13.44, lineHeight: 22.2, color: ink2, marginTop: 5 }}>
-          <B>Your dispatcher plans from real hours</B> — remaining drive time comes straight from your ELD, so you stop being offered a 600-mile run on 3 hours of clock.
-        </Text>
-        <Text style={{ fontFamily: w[400], fontSize: 12.8, lineHeight: 20.5, color: x('ink3', '#94a3b8'), marginTop: 8, paddingTop: 7, borderTopWidth: 1, borderTopColor: 'rgba(148,163,184,0.18)' }}>
-          <Text style={{ fontFamily: w[700], color: x('gold', '#fbbf24') }}>It does not replace posting your availability.</Text> Your ELD knows where the truck is. It cannot know where you want to go next, when you want to be home, or that you are done for the week — so the daily post still decides whether your dispatcher sources for you.
-        </Text>
-      </View>
-
-      {active.length ? (
-        <View style={{ gap: 6, marginBottom: 10 }}>
-          {active.map((r) => (
-            <View key={r.provider}>
-              <Text style={{ fontFamily: w[700], fontSize: 12.8, lineHeight: 19.84, color: p.ink, marginBottom: 3 }}>{STEPS[r.provider] ? STEPS[r.provider].label : r.provider}</Text>
-              {statusLine(r)}
-              {r.provider !== 'generic' ? (
-                <Text accessibilityRole="button" onPress={() => ask('Disconnect ' + STEPS[r.provider].label + '? LoadBoot stops polling and forgets the token.', 'Disconnect', async () => { await rpc('carrier_eld_disconnect', { p_provider: r.provider }).catch(() => {}); toast('Disconnected.', 'action', STEPS[r.provider].label); paint(); })}
-                  style={{ alignSelf: 'flex-start', fontFamily: w[700], fontSize: 13.12, color: '#0883F7', paddingVertical: 6, paddingHorizontal: 6, marginTop: 4 }}>
-                  Disconnect
-                </Text>
-              ) : null}
+      {/* what connecting buys you — and what it does NOT (shown until something is connected) */}
+      {active.length ? null : (
+        <View style={{ gap: 10, marginBottom: 12 }}>
+          {(
+            [
+              ['gps', 'Your trips track themselves', 'Positions flow in every 5 minutes with the app closed, so nobody has to text "where are you?" and your proof-of-delivery record builds itself.'],
+              ['clock', 'Your dispatcher plans from real hours', 'Remaining drive time comes straight from your ELD, so you stop being offered a 600-mile run on 3 hours of clock.'],
+            ] as [string, string, string][]
+          ).map(([ic, t, d]) => (
+            <View key={t} style={{ flexDirection: 'row', gap: 11, borderWidth: 1, borderColor: x('line', 'rgba(148,163,184,0.2)'), borderRadius: 14, padding: 12, backgroundColor: dark ? 'rgba(255,255,255,0.03)' : '#F8FAFC' }}>
+              <View style={{ width: 34, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(34,197,94,0.14)' }}>
+                <Icon name={ic} size={17} color={x('ok', '#16a34a')} sw={2.1} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontFamily: w[800], fontSize: 13.76, lineHeight: 20, color: p.ink }}>{t}</Text>
+                <Text style={{ fontFamily: w[400], fontSize: 12.8, lineHeight: 19.5, color: ink2 }}>{d}</Text>
+              </View>
             </View>
           ))}
+          <Text style={{ fontFamily: w[400], fontSize: 12.48, lineHeight: 19, color: x('ink3', '#94a3b8') }}>
+            <Text style={{ fontFamily: w[700], color: x('gold', '#d97706') }}>It does not replace posting your availability.</Text> Your ELD knows where the truck is. It cannot know where you want to go next, when you want to be home, or that you are done for the week — so the daily post still decides whether your dispatcher sources for you.
+          </Text>
+        </View>
+      )}
+
+      {active.length ? (
+        <View style={{ gap: 10, marginBottom: 12 }}>
+          {active.map((r) => {
+            const st = stateOf(r);
+            const name = STEPS[r.provider] ? STEPS[r.provider].label.replace(/ \(.*\)$/, '') : r.provider;
+            const last = r.last_ok_at || r.last_ping_at;
+            return (
+              <View key={r.provider} style={{ borderWidth: 1, borderColor: st === 'fail' ? 'rgba(239,68,68,0.45)' : x('line', 'rgba(148,163,184,0.2)'), borderRadius: 16, padding: 13, gap: 11, backgroundColor: dark ? 'rgba(255,255,255,0.03)' : '#F8FAFC' }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 11 }}>
+                  <View style={{ width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: '#0B1F3A' }}>
+                    <Text style={{ fontFamily: w[800], fontSize: 17, color: '#FFFFFF' }}>{name.slice(0, 1)}</Text>
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontFamily: w[800], fontSize: 14.72, lineHeight: 20, color: p.ink }}>{name}</Text>
+                    <Text numberOfLines={1} style={{ fontFamily: w[400], fontSize: 12.16, lineHeight: 17, color: x('ink3', '#94a3b8') }}>{r.org_name || (r.provider === 'generic' ? 'Your own webhook' : 'Read-only connection')}</Text>
+                  </View>
+                  <Pill state={st} />
+                </View>
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  {(
+                    [
+                      ['Last data', last ? ago(last) : '—'],
+                      ['Checks every', r.provider === 'generic' ? 'On push' : '5 min'],
+                      ['Feeds', r.provider === 'generic' ? 'GPS' : 'GPS + hrs'],
+                    ] as [string, string][]
+                  ).map(([l, v]) => (
+                    <View key={l} style={{ flex: 1, borderWidth: 1, borderColor: x('line', 'rgba(148,163,184,0.2)'), borderRadius: 12, paddingVertical: 8, paddingHorizontal: 8, backgroundColor: dark ? 'rgba(255,255,255,0.03)' : '#FFFFFF' }}>
+                      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ fontFamily: w[800], fontSize: 12.8, lineHeight: 19, color: p.ink }}>{v}</Text>
+                      <Text style={{ fontFamily: w[400], fontSize: 11.2, lineHeight: 15, color: x('ink3', '#94a3b8') }}>{l}</Text>
+                    </View>
+                  ))}
+                </View>
+                {st === 'live' ? null : statusLine(r)}
+                {r.provider !== 'generic' ? (
+                  <CpBtn size="sm" ghost title="Disconnect" style={{ alignSelf: 'flex-start' }}
+                    onPress={() => ask('Disconnect ' + STEPS[r.provider].label + '? LoadBoot stops polling and forgets the token.', 'Disconnect', async () => { await rpc('carrier_eld_disconnect', { p_provider: r.provider }).catch(() => {}); toast('Disconnected.', 'action', STEPS[r.provider].label); paint(); })} />
+                ) : null}
+              </View>
+            );
+          })}
         </View>
       ) : null}
 
       <View style={{ borderTopWidth: 1, borderTopColor: x('line', 'rgba(255,255,255,0.08)'), paddingTop: 10 }}>
-        <View style={{ gap: 8, marginBottom: 8 }}>
-          <Text style={{ fontFamily: w[700], fontSize: 13.6, lineHeight: 21, color: p.ink }}>Provider</Text>
-          <Select title="Provider" value={prov} onChange={(v) => { setProv(v); setResult(null); setTok(''); }} options={Object.keys(STEPS).map((k): [string, string] => [k, STEPS[k].label])} style={{ maxWidth: 260 }} />
+        <Text style={{ fontFamily: w[800], fontSize: 13.6, lineHeight: 21, color: p.ink, marginBottom: 8 }}>{active.length ? 'Add or replace a connection' : 'Which ELD do you use?'}</Text>
+        <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
+          {(
+            [
+              ['samsara', 'Samsara'],
+              ['motive', 'Motive'],
+              ['generic', 'Other'],
+            ] as [string, string][]
+          ).map(([k, label]) => {
+            const on = prov === k;
+            return (
+              <Pressable key={k} accessibilityRole="button" accessibilityLabel={STEPS[k].label} accessibilityState={{ selected: on }} onPress={() => { setProv(k); setResult(null); setTok(''); }}
+                style={({ pressed }) => ({ flex: 1, alignItems: 'center', gap: 6, borderRadius: 14, paddingVertical: 11, paddingHorizontal: 6, borderWidth: 1.5, borderColor: on ? '#0883F7' : x('line', 'rgba(148,163,184,0.25)'), backgroundColor: on ? 'rgba(8,131,247,0.10)' : pressed ? 'rgba(8,131,247,0.06)' : dark ? 'rgba(255,255,255,0.03)' : '#FFFFFF' })}>
+                <View style={{ width: 34, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? '#0883F7' : '#0B1F3A' }}>
+                  {on ? <Icon name="check" size={16} color="#FFFFFF" sw={3} /> : <Text style={{ fontFamily: w[800], fontSize: 15, color: '#FFFFFF' }}>{label.slice(0, 1)}</Text>}
+                </View>
+                <Text numberOfLines={1} style={{ fontFamily: on ? w[800] : w[700], fontSize: 12.8, color: on ? '#0883F7' : p.ink }}>{label}</Text>
+              </Pressable>
+            );
+          })}
         </View>
         <View style={{ marginBottom: 10 }}>
-          <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen(!open)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32 }}>
+          <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen(!open)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, borderRadius: 12, paddingHorizontal: 12, borderWidth: 1, borderColor: x('line', 'rgba(148,163,184,0.25)') }}>
             <Text style={{ fontFamily: w[700], fontSize: 13.6, color: x('ink2', '#c9d4e5') }}>{open ? '▾' : '▸'}</Text>
             <Text style={{ flex: 1, fontFamily: w[700], fontSize: 13.6, lineHeight: 21, color: x('ink2', '#c9d4e5') }}>
               {prov === 'generic' ? 'How to set up the webhook (' + S.steps.length + ' steps)' : 'How to get your ' + S.label.replace(/ \(.*\)$/, '') + ' token (' + S.steps.length + ' steps)'}
@@ -317,9 +395,11 @@ export function EldCard() {
                 <RowS style={{ flex: 1, marginTop: 0 }}>{S.who}</RowS>
               </View>
               {S.steps.map((st, i) => (
-                <View key={i} style={{ flexDirection: 'row', gap: 6 }}>
-                  <Text style={{ width: 16, textAlign: 'right', fontFamily: w[400], fontSize: 13.76, lineHeight: 23.4, color: x('ink2', '#c9d4e5') }}>{i + 1 + '.'}</Text>
-                  <Text style={{ flex: 1, fontFamily: w[400], fontSize: 13.76, lineHeight: 23.4, color: x('ink2', '#c9d4e5') }}>{st}</Text>
+                <View key={i} style={{ flexDirection: 'row', gap: 10, marginTop: 8 }}>
+                  <View style={{ width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(8,131,247,0.14)' }}>
+                    <Text style={{ fontFamily: w[800], fontSize: 11.5, color: dark ? '#5fb0ff' : '#0883F7' }}>{i + 1}</Text>
+                  </View>
+                  <Text style={{ flex: 1, fontFamily: w[400], fontSize: 13.44, lineHeight: 21, color: x('ink2', '#c9d4e5') }}>{st}</Text>
                 </View>
               ))}
             </View>
@@ -329,11 +409,12 @@ export function EldCard() {
           webhook()
         ) : (
           <View>
-            <Field value={tok} onChangeText={setTok} secureTextEntry={!show} autoCapitalize="none" autoCorrect={false} spellCheck={false} placeholder={S.placeholder} />
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 }}>
+            <Text style={{ fontFamily: w[700], fontSize: 11.2, lineHeight: 15, color: x('ink3', '#94a3b8'), marginBottom: 4 }}>{'Your ' + S.label.replace(/ \(.*\)$/, '') + (prov === 'motive' ? ' API key' : ' API token')}</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Field value={tok} onChangeText={setTok} secureTextEntry={!show} autoCapitalize="none" autoCorrect={false} spellCheck={false} placeholder={S.placeholder} style={{ flex: 1, height: 48 }} />
               <CpBtn size="sm" ghost title={show ? 'Hide' : 'Show'} onPress={() => setShow(!show)} />
-              <CpBtn size="sm" title="Test & connect" disabled={busy} onPress={connect} />
             </View>
+            <CpBtn title={busy ? 'Asking ' + S.label.replace(/ \(.*\)$/, '') + '…' : 'Test & connect'} disabled={busy} onPress={connect} style={{ alignSelf: 'stretch', marginTop: 10 }} />
             {mine && mine.status === 'active' && mine.has_api_token ? <Text style={[fine, { marginTop: 8 }]}>Pasting a new token replaces the saved one after it passes the test.</Text> : null}
             {result ? <View style={{ marginTop: 8 }}>{result}</View> : null}
             <Text style={[fine, { marginTop: 12 }]}>Read-only. LoadBoot never changes anything in your ELD, never shares the token, and you can disconnect any time. Renting a truck? The ELD inside a rental belongs to the rental company — use your own account, or skip this and keep your dispatcher updated in the group.</Text>
