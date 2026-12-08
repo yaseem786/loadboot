@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from '
 import { Pressable, Text, TextInput, View, type TextStyle, type ViewStyle } from 'react-native';
 
 import { Grad, Icon } from '@/components/cp';
-import { rpc } from '@/lib/carrier';
+import { markPrefsDirty, rpc } from '@/lib/carrier';
 import { peekRpc, rpcCached } from '@/lib/rcache';
 import { useCp, w } from '@/theme/cp';
 
@@ -28,6 +28,7 @@ export function BreakevenCard({ reloadKey }: { reloadKey?: unknown }) {
   const [data, setData] = useState<any>(() => peekRpc('cc_breakeven', { p_weekly_cost: null, p_rpm: null }));
   const [editing, setEditing] = useState(false);
   const [cost, setCost] = useState('');
+  const [rate, setRate] = useState('');
   const [pay, setPay] = useState(true);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -71,10 +72,99 @@ export function BreakevenCard({ reloadKey }: { reloadKey?: unknown }) {
   const tint = <Grad colors={['rgba(252,83,5,0.09)', 'rgba(0,0,0,0)']} angle={135} />;
   const SUB: TextStyle = { fontFamily: w[400], fontSize: 13.76, lineHeight: 22, color: ink3 };
 
+  // ---- the second question: the cost is saved, but there is no rate floor to divide it by ----
+  // (cc_breakeven answers ready:false, need:'min_rpm'. Without this the card went back to the first question
+  // after "Show me", as if nothing had been saved.)
+  if (!editing && data && !data.ready && data.need === 'min_rpm') {
+    const saveRate = async () => {
+      const v = Number(rate.replace(',', '.').replace(/[^0-9.]/g, ''));
+      if (!v || v <= 0 || v > 25) {
+        setErr('Enter the lowest rate per mile you take, for example 2.25.');
+        inp.current?.focus();
+        return;
+      }
+      setBusy(true);
+      setErr('');
+      try {
+        // cc_set_dispatch_prefs overwrites these six fields, so the saved ones go back with the new floor
+        const dp = (await rpc<any>('cc_get_dispatch_prefs')) || {};
+        await rpc('cc_set_dispatch_prefs', {
+          p: {
+            min_rpm: v, preferred_equipment: dp.preferred_equipment || [], preferred_lanes: dp.preferred_lanes || [],
+            home_base: dp.home_base || null, max_deadhead_miles: dp.max_deadhead_miles || null, notes: dp.notes || null,
+          },
+        });
+        markPrefsDirty();
+        setData((await rpc<any>('cc_breakeven', { p_weekly_cost: null, p_rpm: null })) ?? null);
+        setRate('');
+      } catch (e) {
+        setErr((e as Error)?.message || 'Could not save that.');
+      }
+      setBusy(false);
+    };
+    return (
+      <View style={card}>
+        {tint}
+        {head('KNOW YOUR NUMBER', 'One more number: your rate floor')}
+        <Text style={[SUB, { marginTop: 10, marginBottom: 14 }]}>
+          {'Saved: ' + money(data.weekly_cost) + ' a week. Now the lowest rate per mile you take a load for — your break-even is that cost divided by this rate.'}
+        </Text>
+        <Text style={{ fontFamily: w[700], fontSize: 12.8, lineHeight: 19, color: x('ink2', '#c9d8ee'), marginBottom: 6 }}>Lowest rate per mile</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'stretch', gap: 8 }}>
+          <View style={{ flex: 1, justifyContent: 'center' }}>
+            <TextInput
+              ref={inp}
+              value={rate}
+              onChangeText={setRate}
+              keyboardType="decimal-pad"
+              inputMode="decimal"
+              returnKeyType="done"
+              onSubmitEditing={saveRate}
+              placeholder="2.25"
+              placeholderTextColor={ink3}
+              accessibilityLabel="The lowest rate per mile you take, in dollars"
+              style={{ height: 48, backgroundColor: dark ? '#0b1424' : '#FFFFFF', borderWidth: 1, borderColor: x('line', 'rgba(255,255,255,0.14)'), borderRadius: 12, paddingVertical: 0, paddingLeft: 28, paddingRight: 12, color: ink, fontFamily: w[700], fontSize: 17 }}
+            />
+            <Text pointerEvents="none" style={{ position: 'absolute', left: 13, fontFamily: w[700], fontSize: 17, color: ink3 }}>
+              $
+            </Text>
+            <Text pointerEvents="none" style={{ position: 'absolute', right: 12, fontFamily: w[400], fontSize: 12.5, color: ink3 }}>
+              / mile
+            </Text>
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ disabled: busy }}
+            disabled={busy}
+            onPress={saveRate}
+            style={({ pressed }) => ({ height: 48, minWidth: 112, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FC5305', borderRadius: 12, paddingHorizontal: 18, opacity: pressed ? 0.9 : 1, boxShadow: '0px 8px 18px -10px rgba(252,83,5,0.8)' })}>
+            <Text style={{ fontFamily: w[800], fontSize: 14.72, color: '#fff' }}>{busy ? 'Working…' : 'Show me'}</Text>
+          </Pressable>
+        </View>
+        {err ? <Text style={{ fontFamily: w[600], fontSize: 13.12, lineHeight: 20.3, color: x('danger', '#f87171'), marginTop: 8 }}>{err}</Text> : null}
+        <Pressable
+          accessibilityRole="button"
+          hitSlop={8}
+          onPress={() => {
+            setCost('');
+            setErr('');
+            setEditing(true);
+          }}
+          style={{ alignSelf: 'flex-start', marginTop: 12 }}>
+          <Text style={{ fontFamily: w[700], fontSize: 12.8, color: x('link', '#7cc0ff') }}>Change the weekly cost</Text>
+        </Pressable>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, marginTop: 12, paddingTop: 11, borderTopWidth: 1, borderTopColor: line }}>
+          <Icon name="lock" size={13} color={ink3} sw={2} />
+          <Text style={{ flex: 1, fontFamily: w[400], fontSize: 12.16, lineHeight: 17.5, color: ink3 }}>This is also the floor we use when we match loads to you. Change it any time in Account.</Text>
+        </View>
+      </View>
+    );
+  }
+
   // ---- invite(): the question ----
   if (editing || !(data && data.ready)) {
     const save = async () => {
-      const v = Number(cost);
+      const v = Number(cost.replace(/[^0-9.]/g, '')); // "3,900" is how the placeholder shows it
       if (!v || v <= 0) {
         setErr('Enter what one week costs you to run.');
         inp.current?.focus();

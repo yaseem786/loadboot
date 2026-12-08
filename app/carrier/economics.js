@@ -8,7 +8,7 @@
 // The weekly figure is volunteered, never required. It is his business, not ours —
 // so the copy says so, and the number never leaves his account.
 // Backend: cc_breakeven() / cc_set_cost_and_lanes() — bl_pref_0229/0230/0231.
-import { breakeven, setCostAndLanes } from '../shared/api.js';
+import { breakeven, setCostAndLanes, getDispatchPrefs, setDispatchPrefs } from '../shared/api.js';
 
 const money = (n) => '$' + Math.round(Math.abs(Number(n) || 0)).toLocaleString();
 // Per-mile rates keep their cents: money() rounds to whole dollars, which showed a $1.50 floor as $2.00.
@@ -110,7 +110,7 @@ function invite(host) {
   const inp = host.querySelector('.lbe-cost');
   const err = host.querySelector('.lbe-err');
   const save = async () => {
-    const v = Number(inp.value);
+    const v = Number(String(inp.value).replace(/[^0-9.]/g, ''));
     if (!v || v <= 0) { err.textContent = 'Enter what one week costs you to run.'; err.style.display = ''; inp.focus(); return; }
     go.disabled = true; go.textContent = 'Working…'; err.style.display = 'none';
     try {
@@ -185,8 +185,57 @@ function answer(host, d) {
   }));
 }
 
+// The second question: the cost is saved, but there is no rate floor to divide it by (cc_breakeven answers
+// ready:false, need:'min_rpm'). Without this the card went back to the first question after "Show me", as if
+// nothing had been saved.
+function askRate(host, d) {
+  host.innerHTML = CSS + '<div class="lbe-card" data-lbe="card">'
+    + head('Know your number', 'One more number: your rate floor')
+    + '<div class="lbe-sub" style="margin:10px 0 14px">Saved: ' + money(d.weekly_cost) + ' a week. Now the lowest rate per mile you take a load for — your break-even is that cost divided by this rate.</div>'
+    + '<div class="lbe-lbl">Lowest rate per mile</div>'
+    + '<div class="lbe-row">'
+    + '<div class="lbe-inwrap">'
+    + '<input class="lbe-cost" type="number" min="0.1" step="0.05" inputmode="decimal" placeholder="2.25" aria-label="The lowest rate per mile you take, in dollars">'
+    + '<span style="left:13px;font-weight:700;font-size:17px">$</span>'
+    + '<span style="right:12px;font-size:12.5px">/ mile</span>'
+    + '</div>'
+    + '<button type="button" class="lbe-go">Show me</button>'
+    + '</div>'
+    + '<div class="lbe-err" style="color:var(--lbc-x-danger,#f87171);font-size:13.12px;line-height:20.3px;font-weight:600;margin-top:8px;display:none"></div>'
+    + '<button type="button" class="lbe-back" style="background:none;border:0;padding:0;margin-top:12px;color:var(--lbc-x-link,#7cc0ff);font:inherit;font-weight:700;font-size:12.8px;cursor:pointer">Change the weekly cost</button>'
+    + '<div class="lbe-foot">' + ic('lock', 13, 2) + '<span style="flex:1">This is also the floor we use when we match loads to you. Change it any time in Account.</span></div>'
+    + '</div>';
+
+  const go = host.querySelector('.lbe-go');
+  const inp = host.querySelector('.lbe-cost');
+  const err = host.querySelector('.lbe-err');
+  const save = async () => {
+    const v = Number(String(inp.value).replace(',', '.'));
+    if (!v || v <= 0 || v > 25) { err.textContent = 'Enter the lowest rate per mile you take, for example 2.25.'; err.style.display = ''; inp.focus(); return; }
+    go.disabled = true; go.textContent = 'Working…'; err.style.display = 'none';
+    try {
+      // cc_set_dispatch_prefs overwrites these six fields, so the saved ones go back with the new floor
+      const dp = (await getDispatchPrefs()) || {};
+      await setDispatchPrefs({ min_rpm: v, preferred_equipment: dp.preferred_equipment || [], preferred_lanes: dp.preferred_lanes || [],
+        home_base: dp.home_base || null, max_deadhead_miles: dp.max_deadhead_miles || null, notes: dp.notes || null });
+      // the portal keeps its own copy of the preferences (availability switch): tell it to read them again
+      try { window.dispatchEvent(new CustomEvent('lb:dispatch-prefs-saved')); } catch (_) {}
+      _data = await breakeven();
+      render(host);
+    } catch (e) {
+      go.disabled = false; go.textContent = 'Show me';
+      err.textContent = (e && e.message) || 'Could not save that.'; err.style.display = '';
+    }
+  };
+  go.addEventListener('click', save);
+  inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') save(); });
+  host.querySelector('.lbe-back').addEventListener('click', () => invite(host));
+}
+
 function render(host) {
-  if (_data && _data.ready) answer(host, _data); else invite(host);
+  if (_data && _data.ready) answer(host, _data);
+  else if (_data && _data.need === 'min_rpm') askRate(host, _data);
+  else invite(host);
 }
 
 export async function mountBreakevenCard(host) {

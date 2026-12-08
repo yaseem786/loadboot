@@ -2739,6 +2739,8 @@ async function appView(user) {
   function setAvailUI(on) { availPill.textContent = on ? 'Online' : 'Offline'; availPill.classList.toggle('on', !!on); availPill.classList.toggle('off', !on); }
   // NOTE: even if prefs fail to load, the toggle must stay ALIVE — previous version left _dp null
   // on error which made the Online button permanently dead. Default to { available: true }.
+  // the break-even card saved a rate floor: this copy is written back whole by the availability switch, so read it again
+  window.addEventListener('lb:dispatch-prefs-saved', async () => { if (DRV) return; try { _dp = (await getDispatchPrefs()) || _dp; } catch (_) {} });
   (async () => { if (DRV) { _dp = { available: true }; return; } try { _dp = (await getDispatchPrefs()) || {}; } catch (_) { _dp = { available: true }; } setAvailUI(_dp.available !== false); })();
   async function toggleAvail() {
     if (!_dp) _dp = { available: true };

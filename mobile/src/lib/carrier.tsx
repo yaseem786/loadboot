@@ -16,6 +16,12 @@ import { hydrate, peekRpc, rpcCached } from './rcache';
 import { supabase } from './supabase';
 import { onTripIntent, tripIntent } from './trip-intent';
 
+/** Another screen saved the dispatch preferences: the copy kept for the availability switch must be read again before it is written back. */
+let prefsDirty = false;
+export const markPrefsDirty = () => {
+  prefsDirty = true;
+};
+
 export async function rpc<T = any>(name: string, args?: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase.rpc(name, args ?? {});
   // the server's own refusal codes (LB001…) travel with the error, like the web's rpc()
@@ -338,9 +344,10 @@ export function CarrierProvider({ children }: { children: ReactNode }) {
   const toggleOnline = useCallback(async () => {
     // the portal can be on screen (drawn from the phone's copy) before the saved preferences arrive: read them first,
     // so the save below never writes empty lanes / equipment over what the carrier set
-    if (!prefs.current) {
+    if (!prefs.current || prefsDirty) {
       try {
-        prefs.current = (await rpcCached('cc_get_dispatch_prefs')) || {};
+        prefs.current = (prefsDirty ? await rpc('cc_get_dispatch_prefs') : await rpcCached('cc_get_dispatch_prefs')) || {};
+        prefsDirty = false;
       } catch {
         return alertToast('Could not update availability.');
       }

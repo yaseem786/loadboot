@@ -92,13 +92,28 @@ export function KV({ k, v, vStyle }: { k: string; v?: unknown; vStyle?: StylePro
 }
 
 /** .cp-in */
-export function Field({ style, ...rest }: TextInputProps) {
-  const { p } = useCp();
+export function Field({ style, onFocus, onBlur, ...rest }: TextInputProps) {
+  const { p, dark } = useCp();
+  const [on, setOn] = useState(false);
+  // the field being typed in lights up: blue edge + soft ring. A caller's own style (an error ring) still wins.
   return (
     <TextInput
       placeholderTextColor={p.placeholder}
+      selectionColor="#0883F7"
       {...rest}
-      style={[{ height: 46, borderWidth: 1, borderColor: p.fieldLine, borderRadius: 11, paddingHorizontal: 12, paddingVertical: 0, backgroundColor: p.field, color: p.fieldInk, fontFamily: w[400], fontSize: 14.72 }, style]}
+      onFocus={(e) => {
+        setOn(true);
+        onFocus?.(e);
+      }}
+      onBlur={(e) => {
+        setOn(false);
+        onBlur?.(e);
+      }}
+      style={[
+        { height: 46, borderWidth: 1, borderColor: p.fieldLine, borderRadius: 12, paddingHorizontal: 13, paddingVertical: 0, backgroundColor: p.field, color: p.fieldInk, fontFamily: w[400], fontSize: 14.72, boxShadow: dark ? '0px 1px 2px rgba(0,0,0,0.35)' : '0px 1px 2px rgba(15,23,42,0.06)' },
+        on ? { borderColor: '#0883F7', boxShadow: '0px 0px 0px 3px rgba(8,131,247,0.18)' } : null,
+        style,
+      ]}
     />
   );
 }
@@ -114,7 +129,7 @@ export function Select({ value, options, onChange, title, style, ink, bold }: { 
         accessibilityRole="button"
         accessibilityLabel={title}
         onPress={() => setOpen(true)}
-        style={[{ height: 46, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, borderWidth: 1, borderColor: p.fieldLine, borderRadius: 11, paddingHorizontal: 12, backgroundColor: p.field }, style]}>
+        style={({ pressed }) => [{ height: 46, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, borderWidth: 1, borderColor: pressed ? '#0883F7' : p.fieldLine, borderRadius: 12, paddingHorizontal: 13, backgroundColor: p.field, boxShadow: pressed ? '0px 0px 0px 3px rgba(8,131,247,0.18)' : '0px 1px 2px rgba(15,23,42,0.06)' }, style]}>
         <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: bold ? w[700] : w[400], fontSize: bold ? 13.6 : 14.72, color: ink || p.fieldInk }}>
           {cur[1]}
         </Text>

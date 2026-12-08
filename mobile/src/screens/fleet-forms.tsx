@@ -9,7 +9,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
-import { CpBtn, RowS } from '@/components/cp';
+import { CpBtn, Icon, RowS } from '@/components/cp';
 import { Field, Select, Sheet } from '@/components/cpx';
 import { alertToast, toast } from '@/components/toast';
 import { rpc, useCarrier } from '@/lib/carrier';
@@ -456,37 +456,44 @@ function TruckForm({ t, close }: { t: any | null; close: () => void }) {
 
   // ---- drawing helpers
   const ring = (k: string) => (flag.includes(k) ? { borderColor: x('danger', '#f87171'), boxShadow: '0px 0px 0px 2px rgba(248,113,113,0.25)' } : null);
-  const inp = (k: TextKey, extra?: object) => (
-    <Field
-      key={k}
-      placeholder={ph(k)}
-      value={v[k]}
-      onChangeText={(s) => set({ [k]: s } as Partial<TruckV>)}
-      keyboardType={k === 'tMin' || k === 'tMax' ? 'numbers-and-punctuation' : k === 'minRpm' ? 'decimal-pad' : NUMS.includes(k) || k === 'dZip' ? 'number-pad' : 'default'}
-      autoCapitalize={k === 'vin' || k === 'trVin' || k === 'dState' || k === 'plate' ? 'characters' : 'sentences'}
-      maxLength={k === 'dState' ? 2 : undefined}
-      style={[{ height: 44, flex: 1, minWidth: 0 }, ring(k), extra]}
-    />
-  );
-  const row = (...kids: ReactNode[]) => <View style={{ flexDirection: 'row', gap: 8 }}>{kids}</View>;
-  const sec = (title: string, sub?: string) => (
-    <View>
-      <View style={{ marginTop: 16, marginBottom: 7, paddingTop: 12, borderTopWidth: 1, borderTopColor: 'rgba(148,163,184,0.16)' }}>
-        <Text style={{ fontFamily: w[800], fontSize: 11.52, lineHeight: 17.86, letterSpacing: 1.04, textTransform: 'uppercase', color: x('ink3', '#94a3b8') }}>{title}</Text>
+  // The name sits above the box and stays there while typing; in a three-across row a placeholder was cut to "Cargo ler".
+  const cap2 = (k: TextKey) => {
+    const star = ph(k).endsWith(' *');
+    const tail = F[k][2].includes(' — ') ? F[k][2].split(' — ')[1] : k === 'dZip' ? 'or city + ST' : star ? '' : 'optional';
+    return { name: F[k][0], star, tail };
+  };
+  const inp = (k: TextKey, extra?: object) => {
+    const c = cap2(k);
+    return (
+      <View key={k} style={[{ flex: 1, minWidth: 0, gap: 4 }, extra]}>
+        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.82} style={{ fontFamily: w[700], fontSize: 11.2, lineHeight: 15, color: x('ink3', '#94a3b8') }}>
+          {c.name}
+          {c.star ? <Text style={{ color: '#FC5305' }}> *</Text> : null}
+        </Text>
+        <Field
+          accessibilityLabel={c.name + (c.star ? ', required' : ', optional')}
+          placeholder={c.tail}
+          value={v[k]}
+          onChangeText={(s) => set({ [k]: s } as Partial<TruckV>)}
+          keyboardType={k === 'tMin' || k === 'tMax' ? 'numbers-and-punctuation' : k === 'minRpm' ? 'decimal-pad' : NUMS.includes(k) || k === 'dZip' ? 'number-pad' : 'default'}
+          autoCapitalize={k === 'vin' || k === 'trVin' || k === 'dState' || k === 'plate' ? 'characters' : 'sentences'}
+          maxLength={k === 'dState' ? 2 : undefined}
+          style={[{ height: 48 }, ring(k)]}
+        />
       </View>
-      {sub ? <RowS style={{ marginTop: -3, marginBottom: 7 }}>{sub}</RowS> : null}
-    </View>
-  );
+    );
+  };
+  const row = (...kids: ReactNode[]) => <View style={{ flexDirection: 'row', gap: 9, alignItems: 'flex-end' }}>{kids}</View>;
   const check = (k: BoolKey, label: string, half?: boolean) => (
-    <Pressable key={k} accessibilityRole="checkbox" accessibilityState={{ checked: v[k] }} onPress={() => set({ [k]: !v[k] } as Partial<TruckV>)} style={[{ flexDirection: 'row', alignItems: 'center', gap: 7, paddingVertical: 5 }, half ? { width: '50%', paddingRight: 12 } : null]}>
-      <View style={{ width: 15, height: 15, borderRadius: 3, borderWidth: 1.5, borderColor: v[k] ? '#0883F7' : p.placeholder, backgroundColor: v[k] ? '#0883F7' : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
-        {v[k] ? <Text style={{ fontFamily: w[800], fontSize: 10, lineHeight: 12, color: '#fff' }}>✓</Text> : null}
+    <Pressable key={k} accessibilityRole="checkbox" accessibilityState={{ checked: v[k] }} onPress={() => set({ [k]: !v[k] } as Partial<TruckV>)} style={[{ flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: 6 }, half ? { width: '50%', paddingRight: 12 } : null]}>
+      <View style={{ width: 19, height: 19, borderRadius: 6, borderWidth: 1.5, borderColor: v[k] ? '#0883F7' : p.placeholder, backgroundColor: v[k] ? '#0883F7' : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+        {v[k] ? <Icon name="check" size={12} color="#FFFFFF" sw={3.2} /> : null}
       </View>
       <Text style={{ flexShrink: 1, fontFamily: w[400], fontSize: 13.76, lineHeight: 21.33, color: p.ink }}>{label}</Text>
     </Pressable>
   );
   const grid = (...kids: ReactNode[]) => <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>{kids}</View>;
-  const hint = (h: Hint, margin: object) => <Text style={[{ fontFamily: w[400], fontSize: 12.48, lineHeight: 19.34, minHeight: 13.7, color: h ? hintC(h.c) : p.ink2 }, margin]}>{h ? h.t : ''}</Text>;
+  const hint = (h: Hint) => (h ? <Text style={{ fontFamily: w[400], fontSize: 12.48, lineHeight: 18, marginTop: -4, color: hintC(h.c) }}>{h.t}</Text> : null);
   const box = (color: string, bg: string, title: string, body?: string, kid?: ReactNode) => (
     <View style={{ borderWidth: 1, borderColor: color + '55', backgroundColor: bg, borderRadius: 10, paddingVertical: 9, paddingHorizontal: 12 }}>
       <Text style={{ fontFamily: w[800], fontSize: 13.28, lineHeight: 20.58, color, marginBottom: 2 }}>{title}</Text>
@@ -504,14 +511,15 @@ function TruckForm({ t, close }: { t: any | null; close: () => void }) {
         </RowS>
         {draft.restored ? <DraftBanner minutes={draft.restored} onFresh={() => { draft.clear(); openTruckForm(t); }} /> : null}
 
-        {sec('The truck', 'Unit number is how we call it out on a dispatch sheet.')}
+        <Sec icon="truck" title="The truck" sub={'Unit number is how we call it out on a dispatch sheet.'}>
         {row(inp('unit'), inp('plate'))}
-        <Select title="Equipment" value={v.eq} onChange={(s) => set({ eq: s })} options={EQUIP.map((o) => [o, o || 'Equipment…'] as [string, string])} style={ring('eq') || undefined} />
+        <Select title="Equipment" value={v.eq} onChange={(s) => set({ eq: s })} options={EQUIP.map((o) => [o, o || 'Equipment…'] as [string, string])} style={[{ height: 48 }, ring('eq')]} />
 
-        {sec('VIN and insurance', 'We check the VIN against U.S. DOT and against your certificate of insurance as you type.')}
-        <Field placeholder={ph('vin')} value={v.vin} autoCapitalize="characters" autoCorrect={false} onChangeText={(s) => set({ vin: s })} onBlur={() => checkCoi(v.vin.trim().toUpperCase())} style={[{ height: 44 }, ring('vin')]} />
-        {hint(vinInfo, { marginTop: -4, marginBottom: 4 })}
-        <View style={{ minHeight: 14.6, marginTop: 2, marginBottom: 4 }}>
+        </Sec>
+        <Sec icon="shield" title="VIN and insurance" sub={'We check the VIN against U.S. DOT and against your certificate of insurance as you type.'}>
+        <Field placeholder={ph('vin')} value={v.vin} autoCapitalize="characters" autoCorrect={false} onChangeText={(s) => set({ vin: s })} onBlur={() => checkCoi(v.vin.trim().toUpperCase())} style={[{ height: 48 }, ring('vin')]} />
+        {hint(vinInfo)}
+        <View style={coi ? null : { display: 'none' }}>
           {coi && coi.state === 'covered' ? box(x('ok', '#4ade80'), 'rgba(74,222,128,0.07)', '✓ This VIN is on your certificate of insurance', coi.mode === 'any_auto' ? 'Your policy covers any auto, so every truck you add is dispatchable.' : 'Cleared for dispatch.') : null}
           {coi && coi.state === 'not_covered'
             ? box(x('danger', '#f87171'), 'rgba(248,113,113,0.07)', '✕ Not on your certificate of insurance',
@@ -527,62 +535,90 @@ function TruckForm({ t, close }: { t: any | null; close: () => void }) {
           {coi && coi.expired ? <Text style={{ fontFamily: w[700], fontSize: 13.28, lineHeight: 20.58, color: x('danger', '#f87171'), marginTop: 5 }}>{'⚠ The certificate we hold expired on ' + coi.expiry_date + ' — send the renewal so nothing stops mid-load.'}</Text> : null}
         </View>
 
-        {sec('Capacity', 'This is what decides which loads we can offer you — and whether two loads fit on one run.')}
+        </Sec>
+        <Sec icon="chart" title="Capacity" sub={'This is what decides which loads we can offer you — and whether two loads fit on one run.'}>
         <View style={{ flexDirection: 'row' }}>{inp('payload')}</View>
-        {hint(cap, { marginTop: -4, marginBottom: 4 })}
+        {hint(cap)}
         {row(inp('cLen'), inp('cWid'), inp('cHgt'))}
         {row(inp('wWell'), inp('pallets'))}
 
-        {sec('Doors and deck', 'Shippers filter on this. A truck without it gets skipped.')}
-        <Select title="Door type" value={v.doorType} onChange={(s) => set({ doorType: s })} options={[['', 'Door type…'], ['roll_up', 'Roll-up'], ['swing', 'Swing / barn'], ['side', 'Side door'], ['curtain', 'Curtain side'], ['none', 'Open deck — no doors']]} />
+        </Sec>
+        <Sec icon="building" title="Doors and deck" sub={'Shippers filter on this. A truck without it gets skipped.'}>
+        <Select title="Door type" value={v.doorType} onChange={(s) => set({ doorType: s })} options={[['', 'Door type…'], ['roll_up', 'Roll-up'], ['swing', 'Swing / barn'], ['side', 'Side door'], ['curtain', 'Curtain side'], ['none', 'Open deck — no doors']]} style={{ height: 48 }} />
         {sideDoorShown ? check('sideDoor', 'Side door too — sliding / side-loading door') : null}
         {row(inp('doorW'), inp('doorH'), inp('deckH'))}
         {!van ? check('dockHigh', 'Dock high — backs straight up to a standard dock') : null}
 
-        {sec('On-board loading equipment', 'Every box ticked here is a load someone else cannot take.')}
+        </Sec>
+        <Sec icon="tools" title="On-board loading equipment" sub={'Every box ticked here is a load someone else cannot take.'}>
         {grid(check('liftgate', 'Liftgate', true), check('palletJack', 'Pallet jack on board', true), check('ramp', 'Ramp', true), check('etrack', 'E-track', true), check('loadBars', 'Load bars', true), check('straps', 'Straps', true), check('blankets', 'Moving blankets', true))}
         <View style={{ flexDirection: 'row' }}>{inp('lgCap')}</View>
 
+        </Sec>
         {openDeck ? (
-          <View>
-            {sec('The trailer', 'For open-deck work the trailer IS the capacity — every load board asks for this before your truck can be posted.')}
-            <Select title="Trailer type" value={v.trType} onChange={(s) => set({ trType: s })} options={[['', 'Trailer type…'], ['gooseneck', 'Gooseneck'], ['bumper_pull', 'Bumper pull'], ['deckover', 'Deckover'], ['lowboy', 'Lowboy'], ['none', 'No trailer — deck on chassis']]} style={ring('trType') || undefined} />
+          <>
+            <Sec icon="ship" title="The trailer" sub={'For open-deck work the trailer IS the capacity — every load board asks for this before your truck can be posted.'}>
+            <Select title="Trailer type" value={v.trType} onChange={(s) => set({ trType: s })} options={[['', 'Trailer type…'], ['gooseneck', 'Gooseneck'], ['bumper_pull', 'Bumper pull'], ['deckover', 'Deckover'], ['lowboy', 'Lowboy'], ['none', 'No trailer — deck on chassis']]} style={[{ height: 48 }, ring('trType')]} />
             {row(inp('trLen'), inp('trVin'))}
             {grid(check('tarps', 'Tarps on board', true), check('chains', 'Chains & binders', true))}
-          </View>
+            </Sec>
+          </>
         ) : null}
 
-        {sec('Temperature')}
-        <Select title="Temperature" value={v.tempCtl} onChange={(s) => set({ tempCtl: s })} options={[['none', 'No temperature control'], ['chilled', 'Chilled / fresh'], ['frozen', 'Frozen'], ['multi', 'Multi-temp']]} />
+        <Sec icon="zap" title="Temperature">
+        <Select title="Temperature" value={v.tempCtl} onChange={(s) => set({ tempCtl: s })} options={[['none', 'No temperature control'], ['chilled', 'Chilled / fresh'], ['frozen', 'Frozen'], ['multi', 'Multi-temp']]} style={{ height: 48 }} />
         {hasTemp ? row(inp('tMin'), inp('tMax')) : null}
 
-        {sec('Certifications and crew')}
+        </Sec>
+        <Sec icon="idcard" title="Certifications and crew">
         {grid(check('hazmat', 'Hazmat placarded', true), check('twic', 'TWIC card (ports)', true), check('tsa', 'TSA / STA approved (air freight)', true), check('bonded', 'Customs bonded', true), check('team', 'Team driven', true))}
 
-        {sec('Where this truck runs', 'The truck’s own home base — often not the company address on your MCS-150.')}
+        </Sec>
+        <Sec icon="pin" title="Where this truck runs" sub={'The truck’s own home base — often not the company address on your MCS-150.'}>
         {row(inp('dCity', { flex: 2 }), inp('dState', { flex: 0.7 }), inp('dZip', { flex: 1 }))}
-        <View style={{ flexDirection: 'row', gap: 8 }}>
+        <View style={{ flexDirection: 'row', gap: 9, alignItems: 'flex-end' }}>
           {inp('radius')}
           {inp('minRpm')}
-          <Select title="Home time" value={v.homeTime} onChange={(s) => set({ homeTime: s })} style={{ flex: 1, minWidth: 0 }}
+          <Select title="Home time" value={v.homeTime} onChange={(s) => set({ homeTime: s })} style={{ flex: 1, minWidth: 0, height: 48 }}
             options={[['', 'Home time…'], ['otr', 'OTR — out as long as it pays'], ['2_weeks', 'Home every 2 weeks'], ['weekly', 'Home weekly'], ['weekends', 'Home on weekends'], ['regional_daily', 'Regional — home most nights'], ['local', 'Local only — home daily']]} />
         </View>
 
-        {sec('Notes')}
-        <Field placeholder="Anything a broker should know about this truck" multiline value={v.specNote} onChangeText={(s) => set({ specNote: s })} style={{ height: 66, paddingVertical: 11, textAlignVertical: 'top' }} />
+        </Sec>
+        <Sec icon="pen" title="Notes">
+        <Field placeholder="Anything a broker should know about this truck" multiline value={v.specNote} onChangeText={(s) => set({ specNote: s })} style={{ height: 76, paddingVertical: 12, textAlignVertical: 'top' }} />
 
-        {sec('Maintenance')}
+        </Sec>
+        <Sec icon="clock" title="Maintenance">
         <RowS>Next service due</RowS>
         <DateField label="Next service due" value={v.svc} onChange={(s) => set({ svc: s })} />
         <RowS>Annual inspection expires</RowS>
         <DateField label="Annual inspection expires" value={v.insp} onChange={(s) => set({ insp: s })} />
 
-        <View style={{ height: 10 }} />
-        <Text style={{ fontFamily: w[400], fontSize: 12.48, lineHeight: 19.34, marginTop: 2, marginBottom: 4, color: notReady.length ? x('gold', '#fbbf24') : x('ok', '#4ade80') }}>
+        </Sec>
+        <Text style={{ fontFamily: w[400], fontSize: 12.48, lineHeight: 19.34, marginTop: 14, marginBottom: 8, color: notReady.length ? x('gold', '#fbbf24') : x('ok', '#4ade80') }}>
           {notReady.length ? '⚠ Not posting-ready — load boards will ask for: ' + notReady.join(', ') : '✓ Posting-ready — this unit can go on a load board as-is.'}
         </Text>
-        <CpBtn size="sm" title={busy || 'Save truck'} disabled={!!busy} onPress={save} style={{ alignSelf: 'flex-start' }} />
+        <CpBtn size="lg" title={busy || 'Save truck'} disabled={!!busy} onPress={save} style={{ alignSelf: 'stretch' }} />
       </View>
     </Sheet>
+  );
+}
+
+/** One section of a long form as its own card: icon badge, title, one line of why, then the fields with even gaps. */
+function Sec({ icon, title, sub, children }: { icon: string; title: string; sub?: string; children: ReactNode }) {
+  const { p, x, dark } = useCp();
+  return (
+    <View style={{ marginTop: 12, borderWidth: 1, borderColor: p.line, borderRadius: 16, padding: 14, gap: 9, backgroundColor: dark ? 'rgba(255,255,255,0.035)' : '#F8FAFC' }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 11, marginBottom: 2 }}>
+        <View style={{ width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: dark ? 'rgba(59,157,255,0.16)' : 'rgba(8,131,247,0.10)' }}>
+          <Icon name={icon} size={18} color={dark ? '#5fb0ff' : '#0883F7'} sw={2} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={{ fontFamily: w[800], fontSize: 14.72, lineHeight: 20, color: p.ink }}>{title}</Text>
+          {sub ? <Text style={{ fontFamily: w[400], fontSize: 12.16, lineHeight: 17, color: x('ink3', '#94a3b8') }}>{sub}</Text> : null}
+        </View>
+      </View>
+      {children}
+    </View>
   );
 }
