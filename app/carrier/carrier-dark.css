@@ -335,7 +335,7 @@ html[data-lbtheme="dark"] input[type="file"]:not([hidden])::file-selector-button
 .cp-fl-self-why{background:rgba(255,255,255,.05)}
 .cp-fl-opt{background:rgba(255,255,255,.04)}
 /* the dark sheet leaves the --lbc-x-* roles unset (their light-on-dark fallbacks apply); these blocks name light fallbacks, so set the roles here */
-.cp-fl-ready,.cp-fl-svc-card,.cp-fl-kpis,.cp-fl-drv,.cp-fl-empty,.cp-fl-wa,.cp-fl-fine{--lbc-x-ink:#eaf1fb;--lbc-x-ink2:#a9b8cf;--lbc-x-ink3:#93a4bd;--lbc-x-line:rgba(255,255,255,.10);--lbc-x-ok:#34d399;--lbc-x-gold:#fbbf24;--lbc-x-danger:#f87171;--lbc-x-link:#7cc0ff}
+.cp-eld,.cp-fl-ready,.cp-fl-svc-card,.cp-fl-kpis,.cp-fl-drv,.cp-fl-empty,.cp-fl-wa,.cp-fl-fine{--lbc-x-ink:#eaf1fb;--lbc-x-ink2:#a9b8cf;--lbc-x-ink3:#93a4bd;--lbc-x-line:rgba(255,255,255,.10);--lbc-x-ok:#34d399;--lbc-x-gold:#fbbf24;--lbc-x-danger:#f87171;--lbc-x-link:#7cc0ff}
 /* premium pass 7 Dec 2026 — auth + 2FA */
 .cp-pa-conf { background: rgba(8,131,247,.10); border-color: rgba(59,157,255,.38); }
 .cp-pa-conf-ic { background: rgba(8,131,247,.22); color: #7CC0FF; }
@@ -361,3 +361,7 @@ html[data-lbtheme="dark"] input[type="file"]:not([hidden])::file-selector-button
 .cp-fp-chips span,.cp-fp-bar{background:rgba(255,255,255,.08)}
 .cp-fp-chips span.ok{background:rgba(52,211,153,.16)}
 .cp-fp-reload{background:rgba(8,131,247,.12);border-color:rgba(8,131,247,.30)}
+/* ELD & telematics card (8 Dec 2026) */
+.cp-eld-head .cp-fl-eyebrow,.cp-eld-steps li>i{color:#5fb0ff}
+.cp-eld-why,.cp-eld-conn,.cp-eld-facts>div,.cp-eld-prov{background:rgba(255,255,255,.03)}
+.cp-eld-prov.on{background:rgba(8,131,247,.14);color:#5fb0ff}

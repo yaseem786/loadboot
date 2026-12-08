@@ -76,7 +76,17 @@ async function liveTest(provider, token) {
 
 export async function mountEldCard(host, opts = {}) {
   const toast = opts.toast || (() => {});
-  const head = () => h('div', { class: 'cp-cardhead' }, [h('div', null, [h('h3', null, [icon('gps', 15), ' ELD & telematics']), h('span', { class: 'cp-cardhead-sub' }, 'optional · not required to work with a dispatcher · device GPS + drive-time feed')])]);
+  // premium pass (8 Dec 2026): the same card as the native app (mobile/src/screens/fleet/eld.tsx) — status header with one
+  // word for the whole card, a panel per connection, provider tiles instead of a dropdown, numbered steps.
+  const stateOf = (r) => (r.last_error ? 'fail' : r.last_ok_at || r.last_ping_at ? 'live' : 'wait');
+  const pill = (st) => h('span', { class: 'cp-eld-pill ' + st }, [h('i'), { live: 'Live', wait: 'Waiting', fail: 'Failing', off: 'Off' }[st]]);
+  const short = (k) => (STEPS[k] ? STEPS[k].label.replace(/ \(.*\)$/, '') : k);
+  const head = (overall) => h('div', { class: 'cp-fl-head cp-eld-head' }, [
+    h('span', { class: 'cp-fl-head-ic blue' }, [icon('gps', 21)]),
+    h('div', null, [h('div', { class: 'cp-fl-eyebrow' }, 'ELD & TELEMATICS'),
+      h('div', { class: 'cp-fl-title' }, overall === 'off' ? 'Connect your ELD' : overall === 'live' ? 'Your ELD is feeding LoadBoot' : overall === 'fail' ? 'Your ELD needs attention' : 'Waiting for the first data')]),
+    pill(overall),
+  ]);
   let rows = []; let prov = 'samsara';
 
   const statusLine = (r) => {
@@ -104,15 +114,17 @@ export async function mountEldCard(host, opts = {}) {
     try { rows = await carrierEldStatus(); if (!Array.isArray(rows)) rows = []; } catch (_) { rows = []; }
     const active = rows.filter((r) => r.status === 'active' && (r.has_api_token || r.provider === 'generic'));
     const S = STEPS[prov];
-    const tokIn = h('input', { class: 'cp-in', type: 'password', autocomplete: 'off', spellcheck: 'false', placeholder: S.placeholder, style: 'flex:1;min-width:240px' });
-    const eye = h('button', { class: 'cp-btn ghost cp-btn-sm', type: 'button', onClick: () => { tokIn.type = tokIn.type === 'password' ? 'text' : 'password'; } }, 'Show');
+    const tokIn = h('input', { class: 'cp-in', type: 'password', autocomplete: 'off', spellcheck: 'false', placeholder: S.placeholder, style: 'flex:1;min-width:0' });
+    const eye = h('button', { class: 'cp-btn ghost cp-btn-sm', type: 'button', onClick: () => { const hid = tokIn.type === 'password'; tokIn.type = hid ? 'text' : 'password'; eye.textContent = hid ? 'Hide' : 'Show'; } }, 'Show');
     const result = h('div', { style: 'margin-top:8px;line-height:1.55' });
-    const provSel = h('select', { class: 'cp-in', style: 'max-width:260px' }, Object.keys(STEPS).map((k) => h('option', { value: k, selected: k === prov ? 'selected' : null }, STEPS[k].label)));
-    provSel.onchange = () => { prov = provSel.value; paint(); };
+    const overall = !active.length ? 'off' : active.some((r) => stateOf(r) === 'fail') ? 'fail' : active.some((r) => stateOf(r) === 'live') ? 'live' : 'wait';
+    const provTiles = h('div', { class: 'cp-eld-provs', role: 'group', 'aria-label': 'ELD provider' }, [['samsara', 'Samsara'], ['motive', 'Motive'], ['generic', 'Other']].map(([k, label]) =>
+      h('button', { type: 'button', class: 'cp-eld-prov' + (k === prov ? ' on' : ''), 'aria-pressed': k === prov ? 'true' : 'false', 'aria-label': STEPS[k].label, onClick: () => { if (k !== prov) { prov = k; paint(); } } },
+        [h('span', { class: 'cp-eld-prov-ic' }, k === prov ? [icon('check', 16)] : label.slice(0, 1)), h('span', null, label)])));
     const mine = rows.find((r) => r.provider === prov);
     const PHONE9 = window.innerWidth <= 560;
 
-    const connectBtn = h('button', { class: 'cp-btn cp-btn-sm', onClick: async (ev) => {
+    const connectBtn = h('button', { class: 'cp-btn cp-eld-go', onClick: async (ev) => {
       const b = ev.currentTarget; const tok = tokIn.value.trim();
       if (!tok) { toast('Paste the token from your ' + S.label + ' dashboard first.', 'urgent', 'Token'); return; }
       const fmt = S.format(tok);
@@ -150,18 +162,24 @@ export async function mountEldCard(host, opts = {}) {
     const WA_NUMBER = '18153651168';
     const waHref = (msg) => 'https://wa.me/' + WA_NUMBER + '?text=' + encodeURIComponent(msg);
 
-    const benefitBox = () => h('div', { style: 'border:1px solid rgba(74,222,128,.25);background:rgba(74,222,128,.05);border-radius:12px;padding:11px 13px;margin-bottom:10px;font-size:.84rem;line-height:1.65' }, [
-      h('div', { style: 'font-weight:800;color:var(--lbc-x-ok,#4ade80);margin-bottom:5px' }, 'What you get once it is connected'),
-      h('div', { style: 'color:var(--lbc-x-ink2,#cbd5e1)' }, [
-        h('b', null, 'Your trips track themselves'), ' — positions flow in every 5 minutes with the app closed, so nobody has to text "where are you?" and your proof-of-delivery record builds itself.',
-      ]),
-      h('div', { style: 'color:var(--lbc-x-ink2,#cbd5e1);margin-top:5px' }, [
-        h('b', null, 'Your dispatcher plans from real hours'), ' — remaining drive time comes straight from your ELD, so you stop being offered a 600-mile run on 3 hours of clock.',
-      ]),
-      h('div', { style: 'margin-top:8px;padding-top:7px;border-top:1px solid rgba(148,163,184,.18);color:var(--lbc-x-ink3,#94a3b8);font-size:.8rem;line-height:1.6' }, [
-        h('b', { style: 'color:var(--lbc-x-gold,#fbbf24)' }, 'It does not replace posting your availability.' ), ' Your ELD knows where the truck is. It cannot know where you want to go next, when you want to be home, or that you are done for the week — so the daily post still decides whether your dispatcher sources for you.',
-      ]),
+    // shown until something is connected
+    const benefitBox = () => h('div', { class: 'cp-eld-whys' }, [
+      ...[['gps', 'Your trips track themselves', 'Positions flow in every 5 minutes with the app closed, so nobody has to text "where are you?" and your proof-of-delivery record builds itself.'],
+        ['clock', 'Your dispatcher plans from real hours', 'Remaining drive time comes straight from your ELD, so you stop being offered a 600-mile run on 3 hours of clock.']].map(([ic, t, d]) =>
+        h('div', { class: 'cp-eld-why' }, [h('span', { class: 'cp-eld-why-ic' }, [icon(ic, 17)]), h('div', null, [h('b', null, t), h('span', null, d)])])),
+      h('div', { class: 'cp-eld-not' }, [h('b', null, 'It does not replace posting your availability.'), ' Your ELD knows where the truck is. It cannot know where you want to go next, when you want to be home, or that you are done for the week — so the daily post still decides whether your dispatcher sources for you.']),
     ]);
+
+    const connPanel = (r) => {
+      const st = stateOf(r); const name = short(r.provider); const last = r.last_ok_at || r.last_ping_at; const gen = r.provider === 'generic';
+      return h('div', { class: 'cp-eld-conn' + (st === 'fail' ? ' fail' : '') }, [
+        h('div', { class: 'cp-eld-conn-h' }, [h('span', { class: 'cp-eld-logo' }, name.slice(0, 1)),
+          h('div', null, [h('b', null, name), h('span', null, r.org_name || (gen ? 'Your own webhook' : 'Read-only connection'))]), pill(st)]),
+        h('div', { class: 'cp-eld-facts' }, [['Last data', last ? ago(last) : '—'], ['Checks every', gen ? 'On push' : '5 min'], ['Feeds', gen ? 'GPS' : 'GPS + hrs']].map(([l, v]) => h('div', null, [h('b', null, v), h('span', null, l)]))),
+        st === 'live' ? null : statusLine(r),
+        gen ? null : h('button', { class: 'cp-btn ghost cp-btn-sm', type: 'button', style: 'align-self:flex-start', onClick: async () => { if (!confirm('Disconnect ' + STEPS[r.provider].label + '? LoadBoot stops polling and forgets the token.')) return; await carrierEldDisconnect(r.provider); toast('Disconnected.', 'action', STEPS[r.provider].label); paint(); } }, 'Disconnect'),
+      ]);
+    };
 
     // premium pass (7 Dec 2026, same as the native ELD card): the help offer as its own card — who, how long, one button
     const helpBox = () => h('div', { class: 'cp-fl-wa' }, [
@@ -193,26 +211,29 @@ export async function mountEldCard(host, opts = {}) {
       ]);
     };
 
-    mount(host, [head(), benefitBox(),
-      active.length ? h('div', { style: 'display:flex;flex-direction:column;gap:6px;margin-bottom:10px' }, active.map((r) => h('div', null, [h('div', { class: 'cp-row-t', style: 'font-size:.8rem;margin-bottom:3px' }, STEPS[r.provider] ? STEPS[r.provider].label : r.provider), statusLine(r),
-        r.provider !== 'generic' ? h('button', { class: 'cp-link', style: 'margin-top:4px', onClick: async () => { if (!confirm('Disconnect ' + STEPS[r.provider].label + '? LoadBoot stops polling and forgets the token.')) return; await carrierEldDisconnect(r.provider); toast('Disconnected.', 'action', STEPS[r.provider].label); paint(); } }, 'Disconnect') : null]))) : PHONE9 ? null : h('div', { class: 'cp-row-s', style: 'margin-bottom:10px;line-height:1.6' }, 'Connect your ELD once and LoadBoot reads truck positions and each driver’s remaining drive time every 5 minutes — your trips track themselves with the app closed, and your dispatcher plans from real hours instead of asking.'),
-      h('div', { style: 'border-top:1px solid var(--lbc-x-line,rgba(255,255,255,.08));padding-top:10px' }, [
-        h('div', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px' }, [h('span', { class: 'cp-row-t', style: 'font-size:.85rem' }, 'Provider'), provSel]),
+    host.classList.add('cp-eld');
+    mount(host, [head(overall),
+      active.length ? h('div', { class: 'cp-eld-conns' }, active.map(connPanel)) : benefitBox(),
+      h('div', { class: 'cp-eld-add' }, [
+        h('div', { class: 'cp-eld-q' }, active.length ? 'Add or replace a connection' : 'Which ELD do you use?'),
+        provTiles,
         // ux-audit OC1 (24 Sep 2026): on a phone the six vendor steps + the admin-login note sat open for a
         // provider nobody had picked yet (Fleet tab 5,489px). Folded behind a summary on ≤560px, open on desktop;
         // the steps themselves are unchanged (vendor-published, see STEPS).
-        h('details', { open: !PHONE9, style: 'margin-bottom:10px' }, [
-          h('summary', { style: 'cursor:pointer;font-weight:700;font-size:.85rem;color:var(--lbc-x-ink2,#c9d4e5);list-style:none;display:flex;align-items:center;gap:6px' }, [
-            h('span', { style: 'display:inline-block;transition:transform .15s', class: 'eld-caret' }, '▸'),
-            prov === 'generic' ? 'How to set up the webhook (' + S.steps.length + ' steps)' : 'How to get your ' + S.label.replace(/ \(.*\)$/, '') + ' token (' + S.steps.length + ' steps)']),
+        h('details', { class: 'cp-eld-how', open: !PHONE9 }, [
+          h('summary', null, [
+            h('span', { class: 'eld-caret' }, '▸'),
+            h('span', null, prov === 'generic' ? 'How to set up the webhook (' + S.steps.length + ' steps)' : 'How to get your ' + short(prov) + ' token (' + S.steps.length + ' steps)')]),
           h('div', { class: 'cp-row-s', style: 'margin:8px 0 6px' }, [icon('shield', 13), ' ', S.who]),
-          h('ol', { style: 'margin:0;padding-left:20px;line-height:1.7;font-size:.86rem;color:var(--lbc-x-ink2,#c9d4e5)' }, S.steps.map((s) => h('li', null, s))),
+          h('ol', { class: 'cp-eld-steps' }, S.steps.map((s, i) => h('li', null, [h('i', null, String(i + 1)), h('span', null, s)]))),
         ]),
         prov === 'generic' ? webhookBox() : h('div', null, [
-          h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;align-items:center' }, [tokIn, h('div', { style: 'display:flex;gap:8px;align-items:center' }, [eye, connectBtn])]),
-          mine && mine.status === 'active' && mine.has_api_token ? h('div', { class: 'cp-fl-fine', style: 'margin-top:4px' }, 'Pasting a new token replaces the saved one after it passes the test.') : null,
+          h('label', { class: 'cp-eld-lab' }, 'Your ' + short(prov) + (prov === 'motive' ? ' API key' : ' API token')),
+          h('div', { class: 'cp-eld-tok' }, [tokIn, eye]),
+          connectBtn,
+          mine && mine.status === 'active' && mine.has_api_token ? h('div', { class: 'cp-fl-fine', style: 'margin-top:8px' }, 'Pasting a new token replaces the saved one after it passes the test.') : null,
           result,
-          h('div', { class: 'cp-fl-fine', style: 'margin-top:8px' }, 'Read-only. LoadBoot never changes anything in your ELD, never shares the token, and you can disconnect any time. Renting a truck? The ELD inside a rental belongs to the rental company — use your own account, or skip this and keep your dispatcher updated in the group.'),
+          h('div', { class: 'cp-fl-fine', style: 'margin-top:12px' }, 'Read-only. LoadBoot never changes anything in your ELD, never shares the token, and you can disconnect any time. Renting a truck? The ELD inside a rental belongs to the rental company — use your own account, or skip this and keep your dispatcher updated in the group.'),
         ]),
         helpBox(),
       ]),

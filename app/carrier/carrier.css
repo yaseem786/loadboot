@@ -1156,6 +1156,54 @@ div.cpx-req-actions.cpx-req-actions .cpx-req-bw > .cp-btn:first-child { padding:
 .cp-fl-wa-facts span:last-child{font-weight:700;font-size:.72rem;line-height:1.39;color:var(--lbc-x-ink,#0b1220);white-space:nowrap}
 .cp-fl-wa-btn{display:flex;align-items:center;justify-content:center;min-height:46px;box-sizing:border-box;border-radius:12px;padding:8px 13px;background:#25D366;color:#0b1526;font-weight:800;font-size:.84rem;text-decoration:none}
 .cp-fl-wa-btn:hover{filter:brightness(.96)}
+/* ELD & telematics card — premium pass 8 Dec 2026, the web twin of mobile/src/screens/fleet/eld.tsx */
+.cp-eld-head{margin-bottom:12px}
+.cp-eld-head .cp-fl-eyebrow{color:#0883F7;letter-spacing:.1em}
+.cp-eld-pill{display:inline-flex;align-items:center;gap:6px;flex:none;border-radius:999px;padding:5px 10px;font-weight:800;font-size:.72rem;line-height:1.3;white-space:nowrap;color:var(--lbc-x-ink3,#64748b);background:rgba(148,163,184,.16)}
+.cp-eld-pill i{width:7px;height:7px;border-radius:50%;background:currentColor}
+.cp-eld-pill.live{color:var(--lbc-x-ok,#15803d);background:rgba(34,197,94,.14)}
+.cp-eld-pill.wait{color:var(--lbc-x-gold,#b45309);background:rgba(245,158,11,.14)}
+.cp-eld-pill.fail{color:var(--lbc-x-danger,#dc2626);background:rgba(239,68,68,.14)}
+.cp-eld-whys,.cp-eld-conns{display:flex;flex-direction:column;gap:10px;margin-bottom:12px}
+.cp-eld-why{display:flex;gap:11px;border:1px solid var(--lbc-x-line,#e2e8f2);border-radius:14px;padding:12px;background:#F8FAFC}
+.cp-eld-why-ic{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;flex:none;background:rgba(34,197,94,.14);color:var(--lbc-x-ok,#16a34a)}
+.cp-eld-why b{display:block;font-weight:800;font-size:.86rem;line-height:1.45;color:var(--lbc-x-ink,#0b1220)}
+.cp-eld-why div>span{display:block;font-size:.8rem;line-height:1.52;color:var(--lbc-x-ink2,#5b6b82)}
+.cp-eld-not{font-size:.78rem;line-height:1.52;color:var(--lbc-x-ink3,#64748b)}
+.cp-eld-not b{font-weight:700;color:var(--lbc-x-gold,#b45309)}
+.cp-eld-conn{display:flex;flex-direction:column;gap:11px;border:1px solid var(--lbc-x-line,#e2e8f2);border-radius:16px;padding:13px;background:#F8FAFC}
+.cp-eld-conn.fail{border-color:rgba(239,68,68,.45)}
+.cp-eld-conn-h{display:flex;align-items:center;gap:11px}
+.cp-eld-conn-h>div{flex:1;min-width:0}
+.cp-eld-conn-h b{display:block;font-weight:800;font-size:.92rem;line-height:1.36;color:var(--lbc-x-ink,#0b1220)}
+.cp-eld-conn-h div>span{display:block;font-size:.76rem;line-height:1.4;color:var(--lbc-x-ink3,#64748b);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cp-eld-logo{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;flex:none;background:#0B1F3A;color:#fff;font-weight:800;font-size:1.06rem}
+.cp-eld-facts{display:flex;gap:8px}
+.cp-eld-facts>div{flex:1;min-width:0;border:1px solid var(--lbc-x-line,#e2e8f2);border-radius:12px;padding:8px;background:#fff}
+.cp-eld-facts b{display:block;font-weight:800;font-size:.8rem;line-height:1.48;color:var(--lbc-x-ink,#0b1220);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cp-eld-facts span{display:block;font-size:.7rem;line-height:1.34;color:var(--lbc-x-ink3,#64748b)}
+.cp-eld-add{border-top:1px solid var(--lbc-x-line,#e2e8f2);padding-top:10px}
+.cp-eld-q{font-weight:800;font-size:.85rem;line-height:1.54;color:var(--lbc-x-ink,#0b1220);margin-bottom:8px}
+.cp-eld-provs{display:flex;gap:8px;margin-bottom:10px}
+.cp-eld-prov{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:6px;border:1.5px solid var(--lbc-x-line,#dbe3ee);border-radius:14px;padding:11px 6px;background:#fff;color:var(--lbc-x-ink,#0b1220);font:inherit;font-weight:700;font-size:.8rem;cursor:pointer;transition:border-color .15s,background .15s}
+.cp-eld-prov:hover{background:rgba(8,131,247,.06)}
+.cp-eld-prov.on{border-color:#0883F7;background:rgba(8,131,247,.10);color:#0883F7;font-weight:800}
+.cp-eld-prov-ic{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;background:#0B1F3A;color:#fff;font-weight:800;font-size:.94rem}
+.cp-eld-prov.on .cp-eld-prov-ic{background:#0883F7}
+.cp-eld-how{margin-bottom:10px}
+.cp-eld-how>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:6px;min-height:44px;box-sizing:border-box;border:1px solid var(--lbc-x-line,#dbe3ee);border-radius:12px;padding:0 12px;font-weight:700;font-size:.85rem;line-height:1.54;color:var(--lbc-x-ink2,#5b6b82)}
+.cp-eld-how>summary::-webkit-details-marker{display:none}
+.cp-eld-how .eld-caret{display:inline-block;transition:transform .15s}
+.cp-eld-how[open]>summary .eld-caret{transform:rotate(90deg)}
+.cp-eld-steps{list-style:none;margin:0;padding:0}
+.cp-eld-steps li{display:flex;gap:10px;margin-top:8px;font-size:.84rem;line-height:1.56;color:var(--lbc-x-ink2,#5b6b82)}
+.cp-eld-steps li>i{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;flex:none;font-style:normal;font-weight:800;font-size:.72rem;background:rgba(8,131,247,.14);color:#0883F7}
+.cp-eld-steps li>span{flex:1;min-width:0}
+.cp-eld-lab{display:block;font-weight:700;font-size:.7rem;line-height:1.34;color:var(--lbc-x-ink3,#64748b);margin-bottom:4px}
+.cp-eld-tok{display:flex;gap:8px;align-items:center}
+.cp-eld-tok .cp-in{height:48px;box-sizing:border-box}
+.cp-btn.cp-eld-go{display:block;width:100%;margin-top:10px}
+@media(min-width:900px){.cp-eld-whys{display:grid;grid-template-columns:1fr 1fr}.cp-eld-not{grid-column:1/-1}.cp-eld-provs{max-width:520px}.cp-eld-tok{max-width:520px}.cp-btn.cp-eld-go{width:auto;min-width:220px}}
 /* premium pass 7 Dec 2026 — auth + 2FA */
 /* sign-in: the "confirm your email" card (an unconfirmed address, and right after sign-up) */
 .cp-pa-conf { border: 1px solid #BFDDFD; background: #F2F8FF; border-radius: 16px; padding: 16px; margin-top: 14px; text-align: left; }
