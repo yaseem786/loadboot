@@ -17,12 +17,13 @@ import { toast } from '@/components/toast';
 import { autopayStart, dispOf, ENTITY_TYPES, IN_REVIEW, keptAccount, loadAccount, saveBusiness, saveProfileKeeping, prefsAnswered, roleLabel, saveDisp, shortDay, st, stageInReview, vpill, type Acct, type DispForm } from '@/lib/account';
 import { useAuth } from '@/lib/auth';
 import { DeepScroll, useDeepLink } from '@/lib/deep';
-import { rpc, useCarrier } from '@/lib/carrier';
+import { markPrefsDirty, rpc, useCarrier } from '@/lib/carrier';
 import { confirmAsk, uploadDocument } from '@/lib/documents';
 import { registerPush, ensurePushChannel, PUSH_OK } from '@/lib/push';
 import { addressSuggest, type AddrHit } from '@/lib/us-geo';
 import { ACard, ABtn, AField, AInput, ALabel, APill, ARow, ARs, AutoPill, Confirm, Grid2, Hint, Toggle, useAx } from '@/screens/account/kit';
 import { PayoutSheet } from '@/screens/account/payout';
+import { MatchProfile } from '@/screens/account/match';
 import { DispatchForm, PrefsCard } from '@/screens/account/prefs';
 import { AgreementSheet, printExecutedAgreement } from '@/screens/documents/agreement';
 import { printExecutedW9 } from '@/screens/documents/w9';
@@ -191,6 +192,7 @@ function Page({ d, ov, go, email, meta, signOut, reload, pulling, setPulling, da
   // "Edit preferences" opens the form BELOW the answers card — off the screen on a phone, so the button looked dead.
   // Open it and bring it into view (also when it is already open).
   const formY = useRef(0);
+  const answersY = useRef(0);
   const editPrefs = () => {
     setFormOpen(true);
     setTimeout(() => {
@@ -318,6 +320,7 @@ function Page({ d, ov, go, email, meta, signOut, reload, pulling, setPulling, da
     setDispBusy(true);
     try {
       const r = await saveDisp(form);
+      markPrefsDirty();
       if (r.termsError) toast(r.termsError, 'urgent');
       setDispBusy(false);
       setDispSaved(true);
@@ -601,7 +604,17 @@ function Page({ d, ov, go, email, meta, signOut, reload, pulling, setPulling, da
           </ACard>
 
           <ACard lit={lit === 's-disp'} onLayout={(y) => setY('s-disp', y)} icon="truck" title="Dispatch preferences" sub="Drives the load-matching engine — better in, better loads.">
-            <PrefsCard title="Your answers" dp={dp} sources={d.sources} sugs={d.sugs} sub={(dp.updated_at ? 'Last saved ' + shortDay(dp.updated_at) + ' · ' : '') + 'what dispatch and brokers match on'} onEdit={editPrefs} onDecided={(ok) => ok && setTimeout(reload, 900)} />
+            <MatchProfile
+              dp={dp}
+              pending={d.sugs.filter((x) => x && x.status === 'pending' && (x.tbl === 'prefs' || !x.tbl)).length}
+              onSaved={() => (markPrefsDirty(), setTimeout(reload, 700))}
+              onReview={() => {
+                const y = ys.current['s-disp'];
+                if (y != null) scroll.current?.scrollTo({ y: Math.max(0, bodyY.current + y + answersY.current - navH - 8), animated: true });
+              }}
+            />
+            <View onLayout={(e) => (answersY.current = e.nativeEvent.layout.y)} />
+            <PrefsCard title="All answers" dp={dp} sources={d.sources} sugs={d.sugs} sub={(dp.updated_at ? 'Last saved ' + shortDay(dp.updated_at) + ' · ' : '') + 'what dispatch and brokers match on'} onEdit={editPrefs} onDecided={(ok) => ok && setTimeout(reload, 900)} />
             <View onLayout={(e) => (formY.current = e.nativeEvent.layout.y)}>{formOpen ? <DispatchForm f={form} set={(x) => setForm((f) => ({ ...f, ...x }))} hazWarn={hazWarn && form.hazmat} onHazmat={flipHazmat} busy={dispBusy} saved={dispSaved} onSave={saveDispatch} /> : null}</View>
           </ACard>
 

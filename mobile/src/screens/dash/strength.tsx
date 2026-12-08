@@ -14,7 +14,7 @@ import { rpc, useCarrier } from '@/lib/carrier';
 import { peekRpc, rpcCached } from '@/lib/rcache';
 import { useCp, w } from '@/theme/cp';
 
-const SEC: Record<string, { icon: string; title: string; sub: string; pct: number }> = {
+export const SEC: Record<string, { icon: string; title: string; sub: string; pct: number }> = {
   lanes: { icon: 'trips', title: 'Your favorite lanes', sub: 'We push loads on these lanes to the top of your board.', pct: 15 },
   home_base: { icon: 'pin', title: 'Home base & radius', sub: 'How far from home do you want to run?', pct: 15 },
   equipment: { icon: 'truck', title: 'Your equipment', sub: 'Only see loads your trailer can actually haul.', pct: 15 },
@@ -25,7 +25,7 @@ const SEC: Record<string, { icon: string; title: string; sub: string; pct: numbe
   weekends: { icon: 'clock', title: 'Weekend driving', sub: 'Should we offer Saturday/Sunday pickups?', pct: 5 },
   boards: { icon: 'clipboard', title: 'Load board access', sub: 'Optional — if you run DAT or Truckstop, your dedicated dispatcher can work those boards for you too.', pct: 10 },
 };
-const ORDER = ['lanes', 'home_base', 'equipment', 'rate_floor', 'home_time', 'load_size', 'facility', 'weekends', 'boards'];
+export const ORDER = ['lanes', 'home_base', 'equipment', 'rate_floor', 'home_time', 'load_size', 'facility', 'weekends', 'boards'];
 const EQUIP = ['Dry Van', 'Reefer', 'Flatbed', 'Step Deck', 'Power Only', 'Hotshot', 'Box Truck', 'Cargo Van', 'Sprinter Van'];
 const FAC_LIKES = ['Drop & hook', 'Fast loading', 'Overnight parking', 'Flexible appointment', 'Driver restrooms'];
 const FAC_DISLIKES = ['Long detention', 'No parking', 'Strict appointments', 'Heavy lumper use', 'No overnight'];
@@ -37,7 +37,7 @@ const LAST_KEY = 'lb:psx:last'; // same key as the web's localStorage
 let cache: { org?: string; s: any } | null = null;
 
 /** a section's icon: a white line icon on the brand-blue tile (was an emoji) */
-function SecIcon({ name, size }: { name: string; size: number }) {
+export function SecIcon({ name, size }: { name: string; size: number }) {
   return (
     <View style={{ width: size, height: size, borderRadius: size * 0.32, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', boxShadow: '0px 8px 16px -9px rgba(8,131,247,0.75)' }}>
       <Grad colors={['#0883F7', '#0A6FD6']} angle={135} />
@@ -65,7 +65,7 @@ function Ring({ score, size = 84 }: { score: number; size?: number }) {
 type SheetState =
   | null
   | { k: 'list' }
-  | { k: 'ask'; n: number; sec: string; back: boolean; prefs: any; prev: number; gain?: string }
+  | { k: 'ask'; n: number; sec: string; back: boolean; /** opened on its own (Account's rows): Save just closes it */ solo?: boolean; prefs: any; prev: number; gain?: string }
   | { k: 'done' };
 
 /**
@@ -75,6 +75,62 @@ type SheetState =
  * `reloadKey` — change it (e.g. on pull-to-refresh) to read the score again.
  */
 export function StrengthCard({ autoAsk = true, reloadKey }: { autoAsk?: boolean; reloadKey?: unknown }) {
+  const { x } = useCp();
+  const { s, modal, show, openAsk } = useStrength(autoAsk, reloadKey);
+  const ink = x('ink', '#eaf1fb');
+  const ink3 = x('ink3', '#8ea2c3');
+  const link = x('link', '#7cc0ff');
+  const warn = x('warn', '#ff8a50');
+  const okc = x('ok', '#34d399');
+  // ---------- the card ----------
+  if (!s || s.error || typeof s.score !== 'number') return modal ? <>{modal}</> : null;
+  const missing: any[] = (s.sections || []).filter((v: any) => !v.filled);
+  const chipT: TextStyle = { fontFamily: w[700], fontSize: 12.8, lineHeight: 19.8 };
+  return (
+    <>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => show({ k: 'list' })}
+        style={({ pressed }) => ({ backgroundColor: x('field', '#111c31'), borderWidth: 1, borderColor: pressed ? 'rgba(8,131,247,0.45)' : x('line', 'rgba(255,255,255,0.09)'), borderRadius: 16, paddingVertical: 16, paddingHorizontal: 18, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 16 })}>
+        <Ring score={s.score} />
+        <View style={{ flex: 1, minWidth: 220 }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+            <Text style={{ fontFamily: w[800], fontSize: 16.32, lineHeight: 25.3, color: ink }}>Profile strength</Text>
+            {missing.length ? (
+              <View style={{ backgroundColor: 'rgba(252,83,5,0.15)', borderWidth: 1, borderColor: 'rgba(252,83,5,0.4)', borderRadius: 999, paddingVertical: 2, paddingHorizontal: 9 }}>
+                <Text style={{ fontFamily: w[800], fontSize: 11.52, lineHeight: 17.9, color: warn }}>{missing.length + ' missing'}</Text>
+              </View>
+            ) : null}
+          </View>
+          <Text style={{ fontFamily: w[400], fontSize: 13.76, lineHeight: 21.3, color: ink3, marginTop: 2, marginBottom: 8 }}>
+            {s.score >= 100 ? 'Fully tuned — you get our best-matched loads first.' : 'Stronger profile = better-matched loads, first. Tap to complete.'}
+          </Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+            {missing.slice(0, 3).map((m) => (
+              <Pressable key={m.key} accessibilityRole="button" onPress={() => openAsk(m.key, {})} style={{ backgroundColor: 'rgba(8,131,247,0.14)', borderWidth: 1, borderColor: 'rgba(8,131,247,0.35)', borderRadius: 999, paddingVertical: 5, paddingHorizontal: 12 }}>
+                <Text style={[chipT, { color: link }]}>{'+' + m.weight + '% · ' + ((SEC[m.key] && SEC[m.key].title) || m.label)}</Text>
+              </Pressable>
+            ))}
+            {missing.length > 3 ? (
+              <View style={{ borderWidth: 1, borderStyle: 'dashed', borderColor: x('line', 'rgba(255,255,255,0.25)'), borderRadius: 999, paddingVertical: 5, paddingHorizontal: 12 }}>
+                <Text style={[chipT, { color: ink3 }]}>{'+' + (missing.length - 3) + ' more ›'}</Text>
+              </View>
+            ) : null}
+            {missing.length === 0 ? <Text style={{ fontFamily: w[700], fontSize: 13.6, lineHeight: 21, color: okc }}>✓ All set — matching runs on your full profile · tap to review</Text> : null}
+          </View>
+        </View>
+        <Text style={{ fontFamily: w[800], fontSize: 20.8, color: '#3d5375' }}>›</Text>
+      </Pressable>
+      {modal}
+    </>
+  );
+}
+
+/**
+ * The score, the sheets and how to open them — shared by the dashboard card above and Account → Dispatch
+ * (screens/account/match.tsx). `onSaved` runs after every saved section.
+ */
+export function useStrength(autoAsk: boolean, reloadKey?: unknown, onSaved?: () => void) {
   const { x } = useCp();
   const { ov } = useCarrier();
   const org = ov.org_id;
@@ -107,17 +163,18 @@ export function StrengthCard({ autoAsk = true, reloadKey }: { autoAsk?: boolean;
     return prefsRef.current || {};
   };
 
-  const openAsk = useCallback(async (sec: string, opts: { back?: boolean }) => {
+  const openAsk = useCallback(async (sec: string, opts: { back?: boolean; solo?: boolean }) => {
     if (!SEC[sec]) return;
     const prev = (sRef.current && sRef.current.score) || 0;
     const p = await fetchPrefs();
-    show({ k: 'ask', n: ++nRef.current, sec, back: !!opts.back, prefs: p, prev });
+    show({ k: 'ask', n: ++nRef.current, sec, back: !!opts.back, solo: !!opts.solo, prefs: p, prev });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
     let alive = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    prefsRef.current = null; // the answers may have changed elsewhere: the next popup reads them afresh
     const got: Promise<any> = rpcCached('cc_prefs_profile_strength').then(
       (v) => v,
       () => null,
@@ -144,7 +201,6 @@ export function StrengthCard({ autoAsk = true, reloadKey }: { autoAsk?: boolean;
 
   const ink = x('ink', '#eaf1fb');
   const ink3 = x('ink3', '#8ea2c3');
-  const link = x('link', '#7cc0ff');
   const warn = x('warn', '#ff8a50');
   const okc = x('ok', '#34d399');
 
@@ -213,7 +269,9 @@ export function StrengthCard({ autoAsk = true, reloadKey }: { autoAsk?: boolean;
           const was = cur.prev;
           setS(r);
           prefsRef.current = null; // re-fetch next time (data changed)
+          onSaved?.();
           const ns = r && r.next;
+          if (cur.solo) return show(null);
           if (cur.back) return show({ k: 'list' });
           if (ns && ns.key && SEC[ns.key]) {
             // LinkedIn-style chain: straight to the next missing section, with a gain banner.
@@ -243,48 +301,7 @@ export function StrengthCard({ autoAsk = true, reloadKey }: { autoAsk?: boolean;
     );
   }
 
-  // ---------- the card ----------
-  if (!s || s.error || typeof s.score !== 'number') return modal ? <>{modal}</> : null;
-  const missing: any[] = (s.sections || []).filter((v: any) => !v.filled);
-  const chipT: TextStyle = { fontFamily: w[700], fontSize: 12.8, lineHeight: 19.8 };
-  return (
-    <>
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => show({ k: 'list' })}
-        style={({ pressed }) => ({ backgroundColor: x('field', '#111c31'), borderWidth: 1, borderColor: pressed ? 'rgba(8,131,247,0.45)' : x('line', 'rgba(255,255,255,0.09)'), borderRadius: 16, paddingVertical: 16, paddingHorizontal: 18, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 16 })}>
-        <Ring score={s.score} />
-        <View style={{ flex: 1, minWidth: 220 }}>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
-            <Text style={{ fontFamily: w[800], fontSize: 16.32, lineHeight: 25.3, color: ink }}>Profile strength</Text>
-            {missing.length ? (
-              <View style={{ backgroundColor: 'rgba(252,83,5,0.15)', borderWidth: 1, borderColor: 'rgba(252,83,5,0.4)', borderRadius: 999, paddingVertical: 2, paddingHorizontal: 9 }}>
-                <Text style={{ fontFamily: w[800], fontSize: 11.52, lineHeight: 17.9, color: warn }}>{missing.length + ' missing'}</Text>
-              </View>
-            ) : null}
-          </View>
-          <Text style={{ fontFamily: w[400], fontSize: 13.76, lineHeight: 21.3, color: ink3, marginTop: 2, marginBottom: 8 }}>
-            {s.score >= 100 ? 'Fully tuned — you get our best-matched loads first.' : 'Stronger profile = better-matched loads, first. Tap to complete.'}
-          </Text>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-            {missing.slice(0, 3).map((m) => (
-              <Pressable key={m.key} accessibilityRole="button" onPress={() => openAsk(m.key, {})} style={{ backgroundColor: 'rgba(8,131,247,0.14)', borderWidth: 1, borderColor: 'rgba(8,131,247,0.35)', borderRadius: 999, paddingVertical: 5, paddingHorizontal: 12 }}>
-                <Text style={[chipT, { color: link }]}>{'+' + m.weight + '% · ' + ((SEC[m.key] && SEC[m.key].title) || m.label)}</Text>
-              </Pressable>
-            ))}
-            {missing.length > 3 ? (
-              <View style={{ borderWidth: 1, borderStyle: 'dashed', borderColor: x('line', 'rgba(255,255,255,0.25)'), borderRadius: 999, paddingVertical: 5, paddingHorizontal: 12 }}>
-                <Text style={[chipT, { color: ink3 }]}>{'+' + (missing.length - 3) + ' more ›'}</Text>
-              </View>
-            ) : null}
-            {missing.length === 0 ? <Text style={{ fontFamily: w[700], fontSize: 13.6, lineHeight: 21, color: okc }}>✓ All set — matching runs on your full profile · tap to review</Text> : null}
-          </View>
-        </View>
-        <Text style={{ fontFamily: w[800], fontSize: 20.8, color: '#3d5375' }}>›</Text>
-      </Pressable>
-      {modal}
-    </>
-  );
+  return { s, modal, show, openAsk };
 }
 
 /** .mx-in — the text box inside a section sheet */
