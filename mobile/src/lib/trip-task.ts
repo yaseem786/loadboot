@@ -19,11 +19,19 @@
 import { File, Paths } from 'expo-file-system';
 import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
+import { Platform } from 'react-native';
 
 import { supabase } from './supabase';
 import { deliveryOf, fetchTrips, loadStops, metres, pickupOf, RADIUS_M, roadRoute, stopKey, stopsProgress, type LngLat, type Trip, type XStop } from './trips';
 
 export const TRIP_TASK = 'lb-trip-gps';
+/**
+ * iPhone only. A driver who swipes the app away ends the GPS task with it (seen 8 Dec 2026: no fix for 12 minutes).
+ * Apple relaunches a terminated app for two things only: the significant-change service (expo-location already
+ * starts it beside the GPS task) and region monitoring — and both need "Always" location. So each stop is also a
+ * monitored 800 m region: crossing one wakes the app, which takes a fix and carries on.
+ */
+export const TRIP_FENCE = 'lb-trip-fence';
 
 /** Leaving is only believed this far out, so GPS wobble at the edge of the circle cannot record a departure (web: RADIUS_M + 150). */
 const LEAVE_M = RADIUS_M + 150;
@@ -270,7 +278,31 @@ export async function syncWith(t: Trip) {
 
 // ---------- start / stop ----------
 
+async function fenceOff() {
+  if (Platform.OS !== 'ios') return;
+  try {
+    if (await Location.hasStartedGeofencingAsync(TRIP_FENCE)) await Location.stopGeofencingAsync(TRIP_FENCE);
+  } catch {
+    // Already stopped.
+  }
+}
+
+/** Monitors the trip's stops as regions (iPhone). Quiet no-op without "Always" location: the trip still runs while the app is alive. */
+async function fenceOn(a: Active) {
+  if (Platform.OS !== 'ios') return;
+  try {
+    const bg = await Location.getBackgroundPermissionsAsync();
+    if (!bg.granted) return;
+    const at: [string, LngLat | null][] = [['pickup', a.pickup], ['delivery', a.delivery], ...(a.stops ?? []).map((x): [string, LngLat] => [stopKey(x), x.at])];
+    const regions = at.filter((r): r is [string, LngLat] => !!r[1]).map(([identifier, p]) => ({ identifier, latitude: p[1], longitude: p[0], radius: RADIUS_M, notifyOnEnter: true, notifyOnExit: true }));
+    if (regions.length) await Location.startGeofencingAsync(TRIP_FENCE, regions);
+  } catch {
+    // Region monitoring is a second way to wake the app, never a reason to fail the trip.
+  }
+}
+
 async function stopGps() {
+  await fenceOff();
   try {
     if (await Location.hasStartedLocationUpdatesAsync(TRIP_TASK)) await Location.stopLocationUpdatesAsync(TRIP_TASK);
   } catch {
@@ -318,6 +350,7 @@ export async function beginTrip(t: Trip, here: Fix | null, opts: { gps: boolean 
     await call('cc_trip_checkin', { p_trip: t.id, p_lat: here?.lat ?? null, p_lng: here?.lng ?? null, p_note: 'Driver is on the way to the pickup', p_source: 'manual_checkin' }).catch(() => {});
   }
   if (opts.gps) await startGps();
+  const withFence = opts.gps;
   retryAt = 0;
   lastPost = 0;
   lastSync = Date.now();
@@ -328,6 +361,7 @@ export async function beginTrip(t: Trip, here: Fix | null, opts: { gps: boolean 
       phase === 'to_pickup' ? 'Trip started — on the way to pickup' : 'Tracking started — on the road',
     ),
   );
+  if (withFence) await fenceOn((await getActive())!);
 }
 
 /**
@@ -389,6 +423,17 @@ TaskManager.defineTask<{ locations: Location.LocationObject[] }>(TRIP_TASK, asyn
   // Android starts this task again by itself after a phone restart; with no trip to run, switch it off.
   if (!(await getActive())) return stopGps();
   await onFix({ lat: l.coords.latitude, lng: l.coords.longitude, acc: l.coords.accuracy });
+});
+
+// iPhone woke the app because the truck crossed a stop's circle (also after the app was swiped away).
+TaskManager.defineTask(TRIP_FENCE, async ({ error }) => {
+  if (error) return;
+  const a = await getActive();
+  if (!a || a.phase === 'done') return fenceOff();
+  // the GPS task may have died with the app: start it again, then handle one fix now
+  if (!(await gpsRunning())) await startGps().catch(() => {});
+  const l = (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }).catch(() => null)) ?? (await Location.getLastKnownPositionAsync().catch(() => null));
+  if (l) await onFix({ lat: l.coords.latitude, lng: l.coords.longitude, acc: l.coords.accuracy });
 });
 
 // ---------- staging test drive ----------

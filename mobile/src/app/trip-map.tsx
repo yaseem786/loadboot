@@ -8,7 +8,7 @@ import { useKeepAwake } from 'expo-keep-awake';
 import * as Location from 'expo-location';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Badge, Button, T } from '@/components/ui';
@@ -118,6 +118,12 @@ export default function TripMap() {
   const [active, setActive] = useState<Active | null>(null);
   const [running, setRunning] = useState(true);
   const [busy, setBusy] = useState(false);
+  // iPhone only: false = location is "While Using", so swiping the app away ends tracking (null = not checked / not an iPhone)
+  const [always, setAlways] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (Platform.OS !== 'ios') return;
+    Location.getBackgroundPermissionsAsync().then((p) => setAlways(p.granted), () => {});
+  }, []);
   const [err, setErr] = useState<string | null>(null);
   const [simAt, setSimAt] = useState<LngLat | null>(null);
   // "⛶ Full map" folds the sheet down to one line; "🗂 Trip details" opens it again (trip-map.js :384)
@@ -364,6 +370,12 @@ export default function TripMap() {
         // "Approximate" (Android) / Precise off (iPhone) gives fixes kilometres wide: the 800 m check-in would never fire.
         if (p.ios?.accuracy === 'reduced' || p.android?.accuracy === 'coarse')
           throw new Error('LoadBoot needs your precise location to check you in. Turn on "Precise location" for LoadBoot in the phone settings, then press again.');
+        // iPhone: with "While Using" a swiped-away app stops tracking for good. "Always" lets the phone wake LoadBoot
+        // again when the truck moves or reaches a stop. Refusing it does not block the trip.
+        if (Platform.OS === 'ios') {
+          const bg = await Location.requestBackgroundPermissionsAsync().catch(() => null);
+          setAlways(!!bg?.granted);
+        }
       }
       if (active && active.id !== trip.id) await endTrip();
       await beginTrip(trip, me ? { lat: me.at[1], lng: me.at[0], acc: me.acc } : null, { gps: !testDrive });
@@ -512,6 +524,14 @@ export default function TripMap() {
             {mine && phase ? (
               <>
                 {phase !== 'done' ? <PushAsk /> : null}
+                {phase !== 'done' && always === false ? (
+                  <>
+                    <T v="small" tone="danger">
+                      Location is set to “While Using”. If you swipe LoadBoot away, check-in stops. Set Location to “Always” for LoadBoot so the phone can wake it again.
+                    </T>
+                    <Button title="Open Settings" kind="secondary" onPress={() => Linking.openSettings().catch(() => {})} />
+                  </>
+                ) : null}
                 <T v="small">
                   {xStop
                     ? atStop
