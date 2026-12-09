@@ -175,6 +175,9 @@ async function step(a0: Active, fix: Fix) {
       if (a.phase === 'to_pickup' && dP != null && dP <= RADIUS_M) {
         await arrive(a.id, 'pickup', fix);
         a = said({ ...a, phase: 'at_pickup', probe: false }, 'Checked in at pickup');
+      } else if (a.phase === 'to_pickup' && a.probe && dP != null && dP <= LEAVE_M) {
+        // Already 'dispatched' and standing in the ring between the check-in circle and the leave line: the truck is at the pickup (web: getStep).
+        a = { ...a, phase: 'at_pickup', probe: false };
       } else if (a.phase === 'to_pickup' && a.probe && dP != null && dP > LEAVE_M && sharp) {
         // Started outside the circle on a trip that was already under way: close an arrival
         // another device may have left open. "No open arrival" simply means there was none.
@@ -354,14 +357,44 @@ export async function beginTrip(t: Trip, here: Fix | null, opts: { gps: boolean 
   retryAt = 0;
   lastPost = 0;
   lastSync = Date.now();
-  const phase: Phase = t.status === 'in_transit' ? 'to_delivery' : 'to_pickup';
+  // A 'dispatched' trip has checked in at the pickup (web: getStep → at_pickup). Standing there, it opens at that step;
+  // anywhere else the first sharp fix settles it (see `probe` in step()).
+  const atA = t.status === 'dispatched' && !!here && metres([here.lng, here.lat], pickupOf(t)!) <= LEAVE_M;
+  const phase: Phase = t.status === 'in_transit' ? 'to_delivery' : atA ? 'at_pickup' : 'to_pickup';
   await save(
     said(
-      { id: t.id, pickup: pickupOf(t), delivery: deliveryOf(t), phase, stops, xs: prog.xs, atStop: prog.atStop && phase === 'to_delivery', probe: t.status === 'dispatched', left: false, noPost: false, note: null, bad: false, log: [] },
-      phase === 'to_pickup' ? 'Trip started — on the way to pickup' : 'Tracking started — on the road',
+      { id: t.id, pickup: pickupOf(t), delivery: deliveryOf(t), phase, stops, xs: prog.xs, atStop: prog.atStop && phase === 'to_delivery', probe: t.status === 'dispatched' && !atA, left: false, noPost: false, note: null, bad: false, log: [] },
+      phase === 'to_pickup' ? 'Trip started — on the way to pickup' : phase === 'at_pickup' ? 'Tracking started — at the pickup' : 'Tracking started — on the road',
     ),
   );
   if (withFence) await fenceOn((await getActive())!);
+}
+
+/**
+ * "Checking you in at the pickup…": the driver's own press inside a stop's circle (web: doArrive / doArriveStop).
+ * The same server call the GPS makes there; whichever comes first wins.
+ */
+export async function arriveNow(here: Fix | null) {
+  if (!here) throw new Error('Waiting for GPS — check-in needs your location.');
+  for (let i = 0; busy && i < 50; i++) await new Promise((r) => setTimeout(r, 200));
+  busy = true;
+  try {
+    const a = await getActive();
+    if (!a) return;
+    const s = nextStop(a);
+    if (a.phase === 'to_pickup') {
+      await arrive(a.id, 'pickup', here);
+      await save(said({ ...a, phase: 'at_pickup', probe: false }, 'Checked in at pickup'));
+    } else if (s && !a.atStop) {
+      await arrive(a.id, stopKey(s) as StopName, here);
+      await save(said({ ...a, atStop: true }, `Checked in at stop ${(a.xs ?? 0) + 1}/${a.stops!.length}`));
+    } else if (a.phase === 'to_delivery' && !s) {
+      await arrive(a.id, 'delivery', here);
+      await save(said({ ...a, phase: 'at_delivery' }, 'Checked in at delivery'));
+    }
+  } finally {
+    busy = false;
+  }
 }
 
 /**

@@ -15,7 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Badge, Button, T } from '@/components/ui';
 import { ENV } from '@/lib/env';
 import { askTrip, type TripIntent } from '@/lib/trip-intent';
-import { beginTrip, endTrip, getActive, gpsRunning, leavePickup, leaveStop, markDelivered, nextStop, simPosition, simRunning, startGps, startSim, stopSim, subscribe, syncWith, type Active, type Phase } from '@/lib/trip-task';
+import { arriveNow, beginTrip, endTrip, getActive, gpsRunning, leavePickup, leaveStop, markDelivered, nextStop, simPosition, simRunning, startGps, startSim, stopSim, subscribe, syncWith, type Active, type Phase } from '@/lib/trip-task';
 import {
   boundsOf,
   cachedTrip,
@@ -28,6 +28,7 @@ import {
   metres,
   pickupOf,
   pinTrip,
+  RADIUS_M,
   ring,
   roadRoute,
   stage,
@@ -94,14 +95,14 @@ const GATE_DELIVERED: Gate = {
   cta: '✓ Yes, unloaded & released',
 };
 
-// What the driver reads under the addresses, for each part of a running trip.
-const PHASE: Record<Phase, { badge: string; tone: 'info' | 'warn' | 'ok'; text: string }> = {
-  to_pickup: { badge: 'GOING TO PICKUP', tone: 'info', text: 'Just drive. Inside the blue circle at A, LoadBoot checks you in by itself.' },
-  at_pickup: { badge: 'AT PICKUP', tone: 'warn', text: 'Checked in at A. Load up — when you drive out of the circle, your departure is recorded by itself.' },
-  to_delivery: { badge: 'ON THE ROAD', tone: 'warn', text: 'Drive to B. Inside the orange circle, LoadBoot checks you in by itself.' },
-  at_delivery: { badge: 'AT DELIVERY', tone: 'warn', text: 'Checked in at B. Press "Mark delivered" only after you are unloaded and released.' },
-  delivered: { badge: 'DELIVERED', tone: 'ok', text: 'Delivered. Tracking stays on until you leave the receiver, so your dock time is proven.' },
-  done: { badge: 'TRIP COMPLETE', tone: 'ok', text: 'Trip complete. Tracking is off.' },
+// The badge beside the rate, for each part of a running trip.
+const PHASE: Record<Phase, { badge: string; tone: 'info' | 'warn' | 'ok' }> = {
+  to_pickup: { badge: 'GOING TO PICKUP', tone: 'info' },
+  at_pickup: { badge: 'AT PICKUP', tone: 'warn' },
+  to_delivery: { badge: 'ON THE ROAD', tone: 'warn' },
+  at_delivery: { badge: 'AT DELIVERY', tone: 'warn' },
+  delivered: { badge: 'DELIVERED', tone: 'ok' },
+  done: { badge: 'TRIP COMPLETE', tone: 'ok' },
 };
 
 function Pin({ letter, color }: { letter: string; color: string }) {
@@ -165,6 +166,7 @@ export default function TripMap() {
   const [mapReady, setMapReady] = useState(false);
   // The trip this phone is running (lib/trip-task.ts) — maybe this one, maybe another.
   const [active, setActive] = useState<Active | null>(null);
+  const [activeRead, setActiveRead] = useState(false); // the phone's running trip has been read (it starts as "none" before that)
   const [running, setRunning] = useState(true);
   const [busy, setBusy] = useState(false);
   // iPhone only: false = location is "While Using", so swiping the app away ends tracking (null = not checked / not an iPhone)
@@ -209,6 +211,7 @@ export default function TripMap() {
   useEffect(() => {
     const see = (a: Active | null) => {
       setActive(a);
+      setActiveRead(true);
       const at = simPosition();
       setSimAt(at);
       if (at && simRunning()) {
@@ -508,6 +511,27 @@ export default function TripMap() {
     else begin(testDrive);
   };
 
+  // A trip that is already under way opens at its step and tracks from there, with no button to press
+  // (web: getStep — the map watches the GPS from the moment it opens). Once per trip; if it cannot start
+  // (location refused, another trip running on this phone) the "Start tracking this trip" button stays.
+  const autoTried = useRef<string | null>(null);
+  const under = trip?.status === 'dispatched' || trip?.status === 'in_transit';
+  const canAuto = !!trip && under && activeRead && !busy && (!active || active.phase === 'done') && !!A && !!B && xStops != null && gps === 'on';
+  useEffect(() => {
+    if (!canAuto || !trip || autoTried.current === trip.id) return;
+    const tid = trip.id;
+    const t = setTimeout(() => {
+      autoTried.current = tid;
+      begin(false);
+    }, 0);
+    return () => clearTimeout(t);
+    // begin is a new function on every draw; the conditions above are what matter
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canAuto, trip?.id]);
+
+  // inside the 800 m circle the check-in also has a button (web: doArrive / doArriveStop)
+  const near = toGo != null && toGo <= RADIUS_M;
+  const checkIn = () => guard(() => arriveNow(dot ? { lat: dot[1], lng: dot[0], acc: sim ? null : (me?.acc ?? null) } : null));
   // both manual steps go through the web's warning card first (trip-map.js warnGate)
   const leaving = () => setGate({ g: GATE_LEAVE, run: () => leavePickup(dot ? { lat: dot[1], lng: dot[0], acc: sim ? null : (me?.acc ?? null) } : null) });
   const doneHere = () => guard(() => leaveStop(dot ? { lat: dot[1], lng: dot[0], acc: sim ? null : (me?.acc ?? null) } : null));
@@ -521,9 +545,48 @@ export default function TripMap() {
     // heading to an extra stop: its own appointment time, or FCFS when it has a window (trip-map.js paint)
     appt: xStop && xStop.sched === 'Appointment' ? xStop.time || 'appt' : xStop && xStop.window ? 'FCFS' : trip?.pickup_mode === 'fcfs' ? 'FCFS' : apptAt && !Number.isNaN(new Date(apptAt).getTime()) ? new Date(apptAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '—',
   };
-  const goingToA = !!trip && isLive(trip) && heading === 'pickup' && phase !== 'at_pickup' && trip.status === 'planned';
-  const navLine = driving && nav.view ? `${fmtMins(nav.view.min)} · ${fmtMiles(nav.view.left)} · arrive ${arriveAt(now + nav.view.min * 60000, now)}` : '';
-  const headLine = navLine || [route ? `${fmtMiles(route.km * 1000)} · ${fmtMins(route.min)}` : '', goingToA ? puIn(trip!, now).replace(/^ · /, '') : ''].filter(Boolean).join(' · ');
+  // The line under the badge and the one button with its line beneath: the web map's words (trip-map.js paint), in miles.
+  const eta = driving && nav.view ? `${fmtMins(nav.view.min)} · ${fmtMiles(nav.view.left)} · ${arriveAt(now + nav.view.min * 60000, now)}` : '';
+  const left = toGo != null ? fmtMiles(toGo) : '';
+  const headLine = !trip
+    ? ''
+    : delivered9
+      ? '✅ Delivered'
+      : !isLive(trip)
+        ? route ? `${fmtMiles(route.km * 1000)} · ${fmtMins(route.min)}` : ''
+        : atStop
+          ? `📦 At stop ${xN}/${xOf} · detention clock running`
+          : xStop
+            ? eta ? `🚛 ${eta} · stop ${xN}/${xOf}` : `🚛 To stop ${xN}/${xOf}${left ? ` · ${left}` : ''}`
+            : phase === 'at_pickup' || (!phase && trip.status === 'dispatched')
+              ? '📦 At pickup · detention clock running'
+              : phase === 'at_delivery'
+                ? '🏁 At delivery'
+                : heading === 'delivery'
+                  ? eta ? `🚛 ${eta}` : `🚛 On the road${left ? ` · ${left} to B` : ''}${trip.rate != null ? ` · ${money(trip.rate)}` : ''}`
+                  : eta ? `🚛 ${eta}` : `🚛 To pickup${left ? ` · ${left}` : ''}${puIn(trip, now)}`;
+  const auto = `📍  Auto check-in at 800 m`;
+  const act: { title: string; stat: string; off?: boolean; run?: () => void } | null = !mine || !phase
+    ? null
+    : atStop && xStop
+      ? { title: `🚛  Done here — leaving stop ${xN}`, run: doneHere, stat: `${xStop.kind === 'pickup' ? '📦 Load the freight: ' : '📤 Drop the freight: '}${xStop.purpose || 'as per rate con'} — GPS-stamped, broker notified. Drive out of the zone and departure records itself.` }
+      : xStop
+        ? near
+          ? { title: `📍  Checking you in at stop ${xN}…`, run: checkIn, stat: 'Inside the stop zone — auto check-in is running.' }
+          : { title: `${auto} — stop ${xN}${left ? ` · ${left}` : ''}`, off: true, stat: `${xStop.kind === 'pickup' ? '📦 EXTRA PICKUP' : '📤 EXTRA DELIVERY'} ${xN}${xStop.purpose ? ` — ${xStop.purpose}` : ''}${xStop.address ? ` · ${xStop.address}` : ''}. Entering the purple circle checks you in automatically — its own detention clock and stop-off fee are tracked.` }
+        : phase === 'to_pickup'
+          ? near
+            ? { title: '📍  Checking you in at the pickup…', run: checkIn, stat: 'You are inside the pickup zone — auto check-in is running.' }
+            : { title: `${auto}${left ? ` — ${left} to go` : ''}`, off: true, stat: 'Just drive. The moment you enter the blue circle at A, LoadBoot checks you in and updates the broker — no tap needed.' }
+          : phase === 'at_pickup'
+            ? { title: '🚛  Loaded — leaving pickup', run: leaving, stat: 'Checked in at A ✓ (broker notified). When you drive out of the zone we record departure automatically — or tap when loaded.' }
+            : phase === 'to_delivery'
+              ? near
+                ? { title: '📍  Checking you in at the delivery…', run: checkIn, stat: 'Inside the delivery zone — auto check-in is running.' }
+                : { title: `${auto}${left ? ` — ${left} to go` : ''}`, off: true, stat: 'Drive to B. Entering the orange circle checks you in automatically.' }
+              : phase === 'at_delivery'
+                ? { title: '✓  Mark delivered', run: delivered, stat: 'Checked in at B ✓ Unload, mark delivered, then upload the POD to get paid faster.' }
+                : null;
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
@@ -686,21 +749,13 @@ export default function TripMap() {
                     <Button title="Open Settings" kind="secondary" onPress={() => Linking.openSettings().catch(() => {})} />
                   </>
                 ) : null}
-                <T v="small">
-                  {xStop
-                    ? atStop
-                      ? `${xStop.kind === 'pickup' ? '📦 Load the freight: ' : '📤 Drop the freight: '}${xStop.purpose || 'as per rate con'} — GPS-stamped, broker notified. Drive out of the zone and departure records itself.`
-                      : `${xStop.kind === 'pickup' ? '📦 EXTRA PICKUP' : '📤 EXTRA DELIVERY'} ${xN}${xStop.purpose ? ` — ${xStop.purpose}` : ''}${xStop.address ? ` · ${xStop.address}` : ''}. Entering the purple circle checks you in automatically — its own detention clock and stop-off fee are tracked.`
-                    : PHASE[phase].text}
-                </T>
+                {act ? <Button title={act.title} kind="action" loading={busy} disabled={act.off} onPress={act.run ?? (() => {})} /> : null}
+                {act ? <T v="small">{act.stat}</T> : null}
                 {mine.note ? (
                   <T v="small" tone={mine.bad ? 'danger' : 'muted'}>
                     {mine.log[0] ?? mine.note}
                   </T>
                 ) : null}
-                {phase === 'at_pickup' ? <Button title="🚛  Loaded — leaving pickup" kind="action" loading={busy} onPress={leaving} /> : null}
-                {atStop ? <Button title={`🚛  Done here — leaving stop ${xN}`} kind="action" loading={busy} onPress={doneHere} /> : null}
-                {phase === 'at_delivery' ? <Button title="✓  Mark delivered" kind="action" loading={busy} onPress={delivered} /> : null}
                 {phase !== 'done' && !mine.left && !running && !sim ? (
                   <>
                     <T v="small" tone="danger">
@@ -720,7 +775,14 @@ export default function TripMap() {
                 <T v="small" tone="muted">
                   Starting shares your location with your dispatcher and the broker until you leave the delivery, even with the app closed. Check-in at A and B{xStops?.length ? ' and at each extra stop (purple)' : ''} then happens by itself.
                 </T>
-                <Button title={trip.status === 'planned' ? 'I am on my way' : 'Start tracking this trip'} kind="action" loading={busy} onPress={() => start(false)} />
+                {trip.status !== 'planned' ? (
+                  <Button title="Start tracking this trip" kind="action" loading={busy} onPress={() => start(false)} />
+                ) : (
+                  <>
+                    <Button title={me ? '🚛  I am on my way' : '📡  Waiting for GPS…'} kind="action" loading={busy} disabled={!me} onPress={() => start(false)} />
+                    <T v="small">{me ? 'Tap to let dispatch and the broker know you are rolling toward A.' : 'The trip cannot start without location — enable GPS to begin.'}</T>
+                  </>
+                )}
                 {ENV.isProduction ? null : <Button title="Test drive (staging only)" kind="secondary" disabled={busy} onPress={() => start(true)} />}
               </>
             ) : null}
@@ -728,8 +790,8 @@ export default function TripMap() {
             {mine && (phase === 'at_pickup' || phase === 'at_delivery' || atStop) ? <ProofRow trip={trip.id} pod={phase === 'at_delivery' || phase === 'to_delivery'} flash={flash} /> : null}
             {delivered9 ? (
               <>
-                <T v="small">Trip complete. Tap Upload POD to send the signed BOL/POD and get paid.</T>
                 <Button title="📄  Upload POD" kind="action" onPress={() => leave('pod')} />
+                <T v="small">Trip complete. Tap Upload POD to send the signed BOL/POD and get paid.</T>
               </>
             ) : null}
             {err ? (
