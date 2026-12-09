@@ -428,13 +428,20 @@ def _page_dedicated():
 # ---- 3. ai-dispatch-for-owner-operators.html ----------------------------------------------------
 def _page_ai():
     fname = 'ai-dispatch-for-owner-operators.html'
-    title = 'AI Truck Dispatch for Owner-Operators — What AI Does Here, and What a Human Dispatcher Still Does | LoadBoot'
-    desc = 'AI dispatch for trucking, honestly scoped: at LoadBoot AI reads your documents, parses rate confirmations, answers the phone 24/7 and onboards you in chat; a vetted human dispatcher still finds and negotiates your loads. How the two fit together.'
+    title = "AI Truck Dispatcher for Owner-Operators: What It Can and Can't Do | LoadBoot"   # 9 Dec page session (was 107 chars, no 'AI dispatcher' phrase)
+    desc = 'What an AI dispatcher does, what it costs and what to check before trusting one, plus what AI does on LoadBoot and what a human dispatcher still does.'
     h1 = 'AI truck dispatch, honestly: what the AI does here, and what a human still does'
     body = DOS_CSS + _hero('AI dispatch for trucking', h1,
         '&ldquo;AI dispatcher&rdquo; is the new banner on half the load-board apps. Some of it is real, some of it is a chatbot with a truck emoji. LoadBoot runs AI on the parts of dispatch that are pattern work, and keeps a tested human on the parts that are judgement and relationship. Here is the exact split.',
         chips=(('24/7', 'Riley answers the phone'), ('Seconds', 'to pre-check a COI or W-9'), ('Every rate con', 'parsed, then human-approved'), ('1 human', 'dedicated dispatcher on your truck')))
-    body += ('<section><div class="wrap dos-wrap">' + _head('What AI actually does on LoadBoot', 'Five jobs the software does better than a person at 2 a.m.', '') +
+    body += _prose('What an AI dispatcher is, and what it costs',
+        'An <b>AI dispatcher</b> is software that does the searching part of a dispatcher&rsquo;s job. It watches the load boards for your lanes and equipment, ranks loads against your rate floor, and in some products calls or emails brokers to ask for more. How far it goes on its own depends on the product: some only suggest loads, some negotiate inside a floor you set, and a few book when your permissions allow it.',
+        'The owner-operator AI dispatch apps we checked publish flat plans: a free tier with usage limits, and about <b>$49 a month</b> for unlimited use. Services that sell AI-assisted dispatch as a share of revenue charge roughly 5 to 10% of gross, the same range as a human dispatcher. A flat fee is due whether you run or not; a percentage is paid only on loads that move.',
+        '<b>Before you trust one, ask:</b> does it book without your OK? Does it tell the broker it is software? Who picks up when a load goes wrong at 2 a.m.? Who can see your rate floor and your lanes?',
+        '<b>LoadBoot is not an AI dispatcher.</b> The platform is free for carriers. AI does the reading and scoring below, and a vetted human dispatcher finds and books your loads, for a flat 5% of line-haul charged only on loads a LoadBoot dispatcher books and you deliver.',
+        '<span style="color:#64748b;font-size:.85rem">AI dispatch prices are the published plans of owner-operator AI dispatch apps and the revenue-share range AI dispatch services publish, checked December 2026. No vendor is named.</span>',
+        id='what-is-an-ai-dispatcher')
+    body += ('<section><div class="wrap dos-wrap">' + _head('What AI actually does on LoadBoot', 'Six jobs the software does better than a person at 2 a.m.', '') +
              '<div class="grid g3 reveal" style="margin-top:26px">'
              '<div class="card"><div class="icon">&#128196;</div><h3>Reads your documents on upload</h3><p>COI, W-9, authority letters: an AI pre-check flags what is missing or expiring in seconds, before a human reviews it and before it costs you a load. <a href="compliance.html">Compliance hub</a>.</p></div>'
              '<div class="card"><div class="icon">&#129518;</div><h3>Parses every rate confirmation</h3><p>The rate con your dispatcher attaches is read by AI &mdash; lane, dates, rate, accessorial terms &mdash; so the desk approves against your SOP fast, and the trip is created with the right pins for the geofence.</p></div>'
@@ -453,6 +460,8 @@ def _page_ai():
              '</div></div></section>')
     body += dos_steps('short', eyebrow='Where AI sits in the loop', h2='The eight steps, with the AI marked in', lead='Steps 1, 5 and 6 are where AI does the heavy reading; every other step has a person accountable for it.')
     faq = [
+     ('What is an AI dispatcher in trucking?', 'Software that searches load boards for your lanes, ranks loads against your rate floor and, in some products, calls or emails brokers for you. Some only suggest loads, some negotiate inside limits you set, and a few book on their own when you allow it. You still own the rate con, the reload and the broker relationship.'),
+     ('How much does an AI dispatcher cost?', 'Owner-operator AI dispatch apps publish flat plans: a free tier with limits, and about $49 a month for unlimited use (checked December 2026). Services that charge a share of revenue run roughly 5 to 10% of gross, like a human dispatcher. LoadBoot charges no software fee; its flat 5% of line-haul applies only to loads a LoadBoot dispatcher books and you deliver.'),
      ('Is LoadBoot an AI dispatcher?', 'No. LoadBoot is a platform with AI in it and a human dispatcher on your truck. AI reads documents, parses rate cons, answers the phone and scores loads. A vetted human dispatcher finds and negotiates your freight, and two humans approve every booking.'),
      ('Can AI book loads for me automatically?', 'Not on LoadBoot, on purpose. Nothing books without your approval, and every rate confirmation is approved by our desk before the truck moves. Auto-booking sounds efficient until the first load that is $400 below your floor.'),
      ('Is Riley a real person?', 'Riley is our AI front desk on the phone. It says so. It answers 24/7, takes messages for the dispatch desk, and steps in when a dispatcher cannot pick up. The dispatch desk itself is people, on US business hours and on call while your load is moving.'),
@@ -460,7 +469,7 @@ def _page_ai():
     ]
     fh, fs = _faq_html(faq)
     body += fh + _cta('AI where it helps. A person where it counts.', 'Apply in five minutes; your documents are checked before you finish typing. A dedicated human dispatcher follows within 3 business days.')
-    schema = _article_schema(fname, h1, desc) + fs
+    schema = _article_schema(fname, h1, desc, mod='2026-12-09') + fs   # 9 Dec AI dispatcher page session
     return fname, title, desc, body, schema
 
 # ---- 4. truck-dispatcher-vs-dispatch-software.html ----------------------------------------------

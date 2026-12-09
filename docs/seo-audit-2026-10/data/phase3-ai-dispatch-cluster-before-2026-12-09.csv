@@ -1,0 +1,147 @@
+kind,window,query,page,clicks,impressions,ctr,position
+page,28d 2026-11-10..2026-12-07,,broker-agents,1,49,0.0204,12.8
+page,28d 2026-11-10..2026-12-07,,dedicated-truck-dispatcher,1,78,0.0128,12.7
+page,28d 2026-11-10..2026-12-07,,ai-dispatch-for-owner-operators,0,440,0,28.1
+page,28d 2026-11-10..2026-12-07,,how-loadboot-dispatch-works,0,32,0,16.6
+page,28d 2026-11-10..2026-12-07,,truck-dispatcher-vs-dispatch-software,0,470,0,65.7
+page,90d 2026-09-09..2026-12-07,,dedicated-truck-dispatcher,2,200,0.01,13.5
+page,90d 2026-09-09..2026-12-07,,ai-dispatch-for-owner-operators,1,821,0.0012,30.7
+page,90d 2026-09-09..2026-12-07,,broker-agents,1,138,0.0072,20.0
+page,90d 2026-09-09..2026-12-07,,how-loadboot-dispatch-works,1,106,0.0094,13.0
+page,90d 2026-09-09..2026-12-07,,truck-dispatcher-vs-dispatch-software,0,732,0,53.1
+query_page,28d 2026-11-10..2026-12-07,ai dispatcher,ai-dispatch-for-owner-operators,0,110,0,38.3
+query_page,28d 2026-11-10..2026-12-07,ai for owner operators,ai-dispatch-for-owner-operators,0,63,0,26.4
+query_page,28d 2026-11-10..2026-12-07,ai truck dispatcher,ai-dispatch-for-owner-operators,0,35,0,27.9
+query_page,28d 2026-11-10..2026-12-07,ai dispatching,ai-dispatch-for-owner-operators,0,29,0,59.3
+query_page,28d 2026-11-10..2026-12-07,ai dispatch,ai-dispatch-for-owner-operators,0,22,0,40.5
+query_page,28d 2026-11-10..2026-12-07,loadhunt.ai ai dispatcher,ai-dispatch-for-owner-operators,0,15,0,15.7
+query_page,28d 2026-11-10..2026-12-07,ai dispatcher trucking,ai-dispatch-for-owner-operators,0,10,0,22.5
+query_page,28d 2026-11-10..2026-12-07,trucking ai dispatcher,ai-dispatch-for-owner-operators,0,9,0,31.7
+query_page,28d 2026-11-10..2026-12-07,ai trucking dispatch,ai-dispatch-for-owner-operators,0,6,0,23.3
+query_page,28d 2026-11-10..2026-12-07,how do i get started with ai-powered load booking as an owner-operator who has only ever used a traditional dispatcher?,ai-dispatch-for-owner-operators,0,6,0,7.3
+query_page,28d 2026-11-10..2026-12-07,loadboot dispatch,ai-dispatch-for-owner-operators,0,6,0,9.5
+query_page,28d 2026-11-10..2026-12-07,ai dispatcher for trucking,ai-dispatch-for-owner-operators,0,5,0,30.2
+query_page,28d 2026-11-10..2026-12-07,chat ai dispatcher,ai-dispatch-for-owner-operators,0,4,0,23.8
+query_page,28d 2026-11-10..2026-12-07,ai dispatch for trucking,ai-dispatch-for-owner-operators,0,3,0,29
+query_page,28d 2026-11-10..2026-12-07,what is ai dispatch,ai-dispatch-for-owner-operators,0,3,0,28
+query_page,28d 2026-11-10..2026-12-07,"""claude.ai/referral/"" -site:reddit.com -site:x.com -site:claudecoworkcourse.com",flatbed-freight-rates,0,2,0,2
+query_page,28d 2026-11-10..2026-12-07,ai dispatch for carriers,ai-dispatch-for-owner-operators,0,2,0,21
+query_page,28d 2026-11-10..2026-12-07,ai load board,ai-dispatch-for-owner-operators,0,2,0,26
+query_page,28d 2026-11-10..2026-12-07,advantages of ai dispatching vs human dispatchers,ai-dispatch-for-owner-operators,0,1,0,84
+query_page,28d 2026-11-10..2026-12-07,ai dispatch assistant trucking,ai-dispatch-for-owner-operators,0,1,0,43
+query_page,28d 2026-11-10..2026-12-07,ai dispatch for owner operators,ai-dispatch-for-owner-operators,0,1,0,6
+query_page,28d 2026-11-10..2026-12-07,ai dispatch vs manual dispatch,ai-dispatch-for-owner-operators,0,1,0,97
+query_page,28d 2026-11-10..2026-12-07,ai for truck dispatching,ai-dispatch-for-owner-operators,0,1,0,80
+query_page,28d 2026-11-10..2026-12-07,ai for trucking dispatch,ai-dispatch-for-owner-operators,0,1,0,28
+query_page,28d 2026-11-10..2026-12-07,can artificial intelligence replace a freight dispatcher for an independent truck driver and how does it work in practice?,ai-dispatch-for-owner-operators,0,1,0,3
+query_page,28d 2026-11-10..2026-12-07,does your dispatcher lose control with ai dispatch software,ai-dispatch-for-owner-operators,0,1,0,18
+query_page,28d 2026-11-10..2026-12-07,what are the advantages of an ai dispatch tool over paying a third-party dispatcher 5–10% of every load?,truck-dispatcher-vs-dispatch-software,0,1,0,10
+query_page,90d 2026-09-09..2026-12-07,ai dispatcher,ai-dispatch-for-owner-operators,0,176,0,50.8
+query_page,90d 2026-09-09..2026-12-07,ai for owner operators,ai-dispatch-for-owner-operators,0,102,0,23.9
+query_page,90d 2026-09-09..2026-12-07,ai truck dispatcher,ai-dispatch-for-owner-operators,0,83,0,31.8
+query_page,90d 2026-09-09..2026-12-07,ai dispatching,ai-dispatch-for-owner-operators,0,42,0,68.6
+query_page,90d 2026-09-09..2026-12-07,ai dispatch,ai-dispatch-for-owner-operators,0,23,0,40.3
+query_page,90d 2026-09-09..2026-12-07,trucking ai dispatcher,ai-dispatch-for-owner-operators,0,23,0,40.8
+query_page,90d 2026-09-09..2026-12-07,ai dispatch software,ai-dispatch-for-owner-operators,0,20,0,28.4
+query_page,90d 2026-09-09..2026-12-07,ai dispatcher trucking,ai-dispatch-for-owner-operators,0,16,0,26.9
+query_page,90d 2026-09-09..2026-12-07,ai dispatcher for trucking,ai-dispatch-for-owner-operators,0,15,0,28.3
+query_page,90d 2026-09-09..2026-12-07,loadhunt.ai ai dispatcher,ai-dispatch-for-owner-operators,0,15,0,15.7
+query_page,90d 2026-09-09..2026-12-07,ai trucking dispatch,ai-dispatch-for-owner-operators,0,14,0,35.6
+query_page,90d 2026-09-09..2026-12-07,ai dispatch for carriers,ai-dispatch-for-owner-operators,0,9,0,33.1
+query_page,90d 2026-09-09..2026-12-07,how do i get started with ai-powered load booking as an owner-operator who has only ever used a traditional dispatcher?,ai-dispatch-for-owner-operators,0,8,0,7.5
+query_page,90d 2026-09-09..2026-12-07,loadboot dispatch,ai-dispatch-for-owner-operators,0,7,0,9.6
+query_page,90d 2026-09-09..2026-12-07,"""claude.ai/referral/"" -site:claude.ai -site:anthropic.com",freight-agent-vs-freight-broker,0,6,0,2.2
+query_page,90d 2026-09-09..2026-12-07,ai load board,ai-dispatch-for-owner-operators,0,6,0,52.3
+query_page,90d 2026-09-09..2026-12-07,chat ai dispatcher,ai-dispatch-for-owner-operators,0,6,0,23.8
+query_page,90d 2026-09-09..2026-12-07,ai dispatch for trucking,ai-dispatch-for-owner-operators,0,5,0,35.2
+query_page,90d 2026-09-09..2026-12-07,ai dispatch trucking,ai-dispatch-for-owner-operators,0,5,0,29.4
+query_page,90d 2026-09-09..2026-12-07,ai for truck dispatching,ai-dispatch-for-owner-operators,0,5,0,40.2
+query_page,90d 2026-09-09..2026-12-07,ai truck dispatching,ai-dispatch-for-owner-operators,0,4,0,25
+query_page,90d 2026-09-09..2026-12-07,what are the advantages of an ai dispatch tool over paying a third-party dispatcher 5–10% of every load?,ai-dispatch-for-owner-operators,0,4,0,9.5
+query_page,90d 2026-09-09..2026-12-07,what is ai dispatching in trucking and how can it help owner-operators find better loads without a human dispatcher?,ai-dispatch-for-owner-operators,0,4,0,9.2
+query_page,90d 2026-09-09..2026-12-07,"""claude.ai/referral/"" -site:claude.ai -site:anthropic.com",how-new-freight-brokers-find-carriers,0,3,0,3
+query_page,90d 2026-09-09..2026-12-07,ai dispatching software,ai-dispatch-for-owner-operators,0,3,0,26.7
+query_page,90d 2026-09-09..2026-12-07,"can an ai dispatcher help me earn more per mile than i currently make, and what results should i realistically expect?",ai-dispatch-for-owner-operators,0,3,0,8.7
+query_page,90d 2026-09-09..2026-12-07,what are the advantages of an ai dispatch tool over paying a third-party dispatcher 5–10% of every load?,truck-dispatcher-vs-dispatch-software,0,3,0,10
+query_page,90d 2026-09-09..2026-12-07,what does an ai dispatching tool cost per month compared to what i currently pay a human dispatcher?,truck-dispatcher-vs-dispatch-software,0,3,0,4.3
+query_page,90d 2026-09-09..2026-12-07,what is ai dispatch,ai-dispatch-for-owner-operators,0,3,0,28
+query_page,90d 2026-09-09..2026-12-07,"""claude.ai/referral/"" -site:claude.ai -site:anthropic.com",freight-broker-software-cost,0,2,0,2.5
+query_page,90d 2026-09-09..2026-12-07,"""claude.ai/referral/"" -site:claude.ai -site:anthropic.com",how-to-become-a-freight-broker,0,2,0,1
+query_page,90d 2026-09-09..2026-12-07,"""claude.ai/referral/"" -site:reddit.com -site:x.com -site:claudecoworkcourse.com",flatbed-freight-rates,0,2,0,2
+query_page,90d 2026-09-09..2026-12-07,advantages of ai dispatching vs human dispatchers,ai-dispatch-for-owner-operators,0,2,0,64
+query_page,90d 2026-09-09..2026-12-07,is there an ai dispatch tool i can use today to book trucking loads automatically without a human dispatcher?,ai-dispatch-for-owner-operators,0,2,0,10
+query_page,90d 2026-09-09..2026-12-07,restoration ai dispatcher,ai-dispatch-for-owner-operators,0,2,0,30
+query_page,90d 2026-09-09..2026-12-07,what does an ai dispatching tool cost per month compared to what i currently pay a human dispatcher?,ai-dispatch-for-owner-operators,0,2,0,2
+query_page,90d 2026-09-09..2026-12-07,www.r1ai.com,ai-dispatch-for-owner-operators,0,2,0,4.5
+query_page,90d 2026-09-09..2026-12-07,"""claude.ai/referral/"" -site:claude.ai -site:anthropic.com",ai-dispatch-for-owner-operators,0,1,0,9
+query_page,90d 2026-09-09..2026-12-07,"""claude.ai/referral/"" -site:claude.ai -site:anthropic.com",broker-agents,0,1,0,10
+query_page,90d 2026-09-09..2026-12-07,"""claude.ai/referral/"" -site:claude.ai -site:anthropic.com",where-freight-brokers-get-loads,0,1,0,4
+query_page,90d 2026-09-09..2026-12-07,ai dispatch assistant trucking,ai-dispatch-for-owner-operators,0,1,0,43
+query_page,90d 2026-09-09..2026-12-07,ai dispatch for jobber,ai-dispatch-for-owner-operators,0,1,0,23
+query_page,90d 2026-09-09..2026-12-07,ai dispatch for owner operators,ai-dispatch-for-owner-operators,0,1,0,6
+query_page,90d 2026-09-09..2026-12-07,ai dispatch vs manual dispatch,ai-dispatch-for-owner-operators,0,1,0,97
+query_page,90d 2026-09-09..2026-12-07,ai for trucking dispatch,ai-dispatch-for-owner-operators,0,1,0,28
+query_page,90d 2026-09-09..2026-12-07,ai trucking dispatcher for small fleets,ai-dispatch-for-owner-operators,0,1,0,81
+query_page,90d 2026-09-09..2026-12-07,can artificial intelligence replace a freight dispatcher for an independent truck driver and how does it work in practice?,ai-dispatch-for-owner-operators,0,1,0,3
+query_page,90d 2026-09-09..2026-12-07,does your dispatcher lose control with ai dispatch software,ai-dispatch-for-owner-operators,0,1,0,18
+query_page,90d 2026-09-09..2026-12-07,r1ai.com,ai-dispatch-for-owner-operators,0,1,0,58
+page_week,wk 2026-09-21,,ai-dispatch-for-owner-operators,0,16,0.0,39.1
+page_week,wk 2026-09-21,,broker-agents,0,3,0.0,8.7
+page_week,wk 2026-09-21,,dedicated-truck-dispatcher,0,6,0.0,3.3
+page_week,wk 2026-09-21,,how-loadboot-dispatch-works,1,6,0.1667,2.5
+page_week,wk 2026-09-21,,truck-dispatcher-vs-dispatch-software,0,19,0.0,36.6
+page_week,wk 2026-09-28,,ai-dispatch-for-owner-operators,0,60,0.0,35.0
+page_week,wk 2026-09-28,,broker-agents,0,4,0.0,3.8
+page_week,wk 2026-09-28,,dedicated-truck-dispatcher,0,21,0.0,19.0
+page_week,wk 2026-09-28,,how-loadboot-dispatch-works,0,15,0.0,14.5
+page_week,wk 2026-09-28,,truck-dispatcher-vs-dispatch-software,0,57,0.0,25.5
+page_week,wk 2026-10-05,,ai-dispatch-for-owner-operators,0,34,0.0,38.7
+page_week,wk 2026-10-05,,broker-agents,0,16,0.0,57.6
+page_week,wk 2026-10-05,,dedicated-truck-dispatcher,0,13,0.0,14.4
+page_week,wk 2026-10-05,,how-loadboot-dispatch-works,0,13,0.0,18.9
+page_week,wk 2026-10-05,,truck-dispatcher-vs-dispatch-software,0,51,0.0,29.5
+page_week,wk 2026-10-12,,ai-dispatch-for-owner-operators,0,59,0.0,39.5
+page_week,wk 2026-10-12,,broker-agents,0,23,0.0,34.1
+page_week,wk 2026-10-12,,dedicated-truck-dispatcher,0,12,0.0,13.1
+page_week,wk 2026-10-12,,how-loadboot-dispatch-works,0,12,0.0,13.8
+page_week,wk 2026-10-12,,truck-dispatcher-vs-dispatch-software,0,24,0.0,49.0
+page_week,wk 2026-10-19,,ai-dispatch-for-owner-operators,1,72,0.0139,27.5
+page_week,wk 2026-10-19,,broker-agents,0,11,0.0,7.1
+page_week,wk 2026-10-19,,dedicated-truck-dispatcher,0,14,0.0,7.5
+page_week,wk 2026-10-19,,how-loadboot-dispatch-works,0,5,0.0,5.2
+page_week,wk 2026-10-19,,truck-dispatcher-vs-dispatch-software,0,23,0.0,34.4
+page_week,wk 2026-10-26,,ai-dispatch-for-owner-operators,0,47,0.0,24.9
+page_week,wk 2026-10-26,,broker-agents,0,11,0.0,10.1
+page_week,wk 2026-10-26,,dedicated-truck-dispatcher,0,22,0.0,14.5
+page_week,wk 2026-10-26,,how-loadboot-dispatch-works,0,11,0.0,6.4
+page_week,wk 2026-10-26,,truck-dispatcher-vs-dispatch-software,0,27,0.0,21.2
+page_week,wk 2026-11-02,,ai-dispatch-for-owner-operators,0,73,0.0,35.5
+page_week,wk 2026-11-02,,broker-agents,0,18,0.0,5.0
+page_week,wk 2026-11-02,,dedicated-truck-dispatcher,1,26,0.0385,15.1
+page_week,wk 2026-11-02,,how-loadboot-dispatch-works,0,10,0.0,9.0
+page_week,wk 2026-11-02,,truck-dispatcher-vs-dispatch-software,0,51,0.0,31.7
+page_week,wk 2026-11-09,,ai-dispatch-for-owner-operators,0,111,0.0,33.9
+page_week,wk 2026-11-09,,broker-agents,0,21,0.0,10.6
+page_week,wk 2026-11-09,,dedicated-truck-dispatcher,0,17,0.0,13.1
+page_week,wk 2026-11-09,,how-loadboot-dispatch-works,0,7,0.0,17.1
+page_week,wk 2026-11-09,,truck-dispatcher-vs-dispatch-software,0,63,0.0,37.8
+page_week,wk 2026-11-16,,ai-dispatch-for-owner-operators,0,111,0.0,27.8
+page_week,wk 2026-11-16,,broker-agents,1,10,0.1,5.1
+page_week,wk 2026-11-16,,dedicated-truck-dispatcher,1,15,0.0667,8.1
+page_week,wk 2026-11-16,,how-loadboot-dispatch-works,0,7,0.0,6.7
+page_week,wk 2026-11-16,,truck-dispatcher-vs-dispatch-software,0,110,0.0,71.0
+page_week,wk 2026-11-23,,ai-dispatch-for-owner-operators,0,128,0.0,29.0
+page_week,wk 2026-11-23,,broker-agents,0,8,0.0,41.9
+page_week,wk 2026-11-23,,dedicated-truck-dispatcher,0,23,0.0,25.8
+page_week,wk 2026-11-23,,how-loadboot-dispatch-works,0,5,0.0,29.4
+page_week,wk 2026-11-23,,truck-dispatcher-vs-dispatch-software,0,131,0.0,72.3
+page_week,wk 2026-11-30,,ai-dispatch-for-owner-operators,0,99,0.0,23.7
+page_week,wk 2026-11-30,,broker-agents,0,8,0.0,5.2
+page_week,wk 2026-11-30,,dedicated-truck-dispatcher,0,30,0.0,5.8
+page_week,wk 2026-11-30,,how-loadboot-dispatch-works,0,12,0.0,11.9
+page_week,wk 2026-11-30,,truck-dispatcher-vs-dispatch-software,0,156,0.0,65.0
+page_week,wk 2026-12-07,,ai-dispatch-for-owner-operators,0,11,0.0,15.5
+page_week,wk 2026-12-07,,broker-agents,0,5,0.0,17.6
+page_week,wk 2026-12-07,,dedicated-truck-dispatcher,0,1,0.0,7.0
+page_week,wk 2026-12-07,,how-loadboot-dispatch-works,0,3,0.0,28.7
+page_week,wk 2026-12-07,,truck-dispatcher-vs-dispatch-software,0,20,0.0,62.8
