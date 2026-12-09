@@ -126,7 +126,9 @@ export function MoreDetails({ dp, sources, hazWarn, onSaved }: { dp: Record<stri
           />
         );
       })}
-      {open ? <DetailSheet key={open} k={open} dp={dp} onClose={() => setOpen(null)} onSaved={() => (setOpen(null), onSaved())} /> : null}
+      {/* iPhone: the sheet as the card's own last child closed the app when it was dismissed (React Native's unmount check
+          on the card failed). It now mounts inside this always-present holder, so the card's own children never change. */}
+      <View collapsable={false}>{open ? <DetailSheet key={open} k={open} dp={dp} onClose={() => setOpen(null)} onSaved={() => (setOpen(null), onSaved())} /> : null}</View>
     </>
   );
 }
