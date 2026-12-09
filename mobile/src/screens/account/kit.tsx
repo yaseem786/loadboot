@@ -219,7 +219,9 @@ export function Hint({ children, style }: { children: ReactNode; style?: StylePr
 export function Confirm({ title, body, ok, onAnswer }: { title: string; body: string; ok: string; onAnswer: (yes: boolean) => void }) {
   const { dark } = useCp();
   const ink = dark ? '#EAF1FB' : '#0F1E36';
+  // in its own plain holder, like every Sheet (components/cpx.tsx says why)
   return (
+    <View collapsable={false} style={{ position: 'absolute', width: 0, height: 0 }}>
     <Modal visible transparent statusBarTranslucent animationType="fade" onRequestClose={() => onAnswer(false)}>
       <Pressable accessibilityLabel="Cancel" onPress={() => onAnswer(false)} style={{ flex: 1, padding: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(4,9,18,0.72)' }}>
         <Pressable accessibilityRole="none" onPress={() => {}} style={{ width: '100%', maxWidth: 460, padding: 22, borderRadius: 18, borderWidth: 1, borderColor: dark ? 'rgba(255,255,255,0.12)' : '#E3E8EF', overflow: 'hidden', boxShadow: '0px 30px 80px -20px rgba(0,0,0,0.85)' }}>
@@ -243,6 +245,7 @@ export function Confirm({ title, body, ok, onAnswer }: { title: string; body: st
         </Pressable>
       </Pressable>
     </Modal>
+    </View>
   );
 }
 

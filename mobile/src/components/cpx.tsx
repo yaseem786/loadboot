@@ -33,7 +33,11 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
   const lift = Math.max(0, Math.min(kb, win.height * 0.6));
   // The dim area and the sheet are siblings, not parent and child: a press-catcher wrapped around the sheet used to
   // take the finger, so the sheet's list scrolled only where a touch happened to land on a scrolling part.
+  // iPhone: a Modal whose direct parent was a card (clipped, bordered) closed the app when it was dismissed — React
+  // Native's unmount check on the card failed. Every sheet therefore sits in its own plain holder: whatever screen
+  // mounts it, the Modal's parent is this view, never a card. Out of the layout flow, so it takes no room and no gap.
   return (
+    <View collapsable={false} style={{ position: 'absolute', width: 0, height: 0 }}>
     <Modal visible transparent statusBarTranslucent navigationBarTranslucent animationType="none" onRequestClose={onClose}>
       <View style={{ flex: 1, justifyContent: 'flex-end', paddingBottom: lift }}>
         <Animated.View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, opacity: t }}>
@@ -59,6 +63,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
         </Animated.View>
       </View>
     </Modal>
+    </View>
   );
 }
 
