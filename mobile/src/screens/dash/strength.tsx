@@ -246,7 +246,15 @@ export function useStrength(autoAsk: boolean, reloadKey?: unknown, onSaved?: () 
     );
   }
 
-  return { s, modal, show, openAsk };
+  // iPhone: a sheet that is the direct child of a card closed the app when it was dismissed (React Native's unmount check
+  // on the card, see account/details.tsx). The sheet lives inside this always-present holder, so the parent's own
+  // children never change when it opens or closes. Out of the layout flow: it takes no room and no gap.
+  const held = (
+    <View collapsable={false} style={{ position: 'absolute', width: 0, height: 0 }}>
+      {modal}
+    </View>
+  );
+  return { s, modal: held, show, openAsk };
 }
 
 /** .mx-in — the text box inside a section sheet */
