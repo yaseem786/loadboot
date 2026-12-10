@@ -343,7 +343,8 @@ export function reqDocType(name: string) {
 
 /** fmcsaVerify — edge function fmcsa-verify; 25 s, above the server's own worst case */
 export async function fmcsaVerify(o: { carrierOrg?: string | null; mc?: string | null; dot?: string | null }) {
-  const inv = supabase.functions.invoke('fmcsa-verify', { body: { carrier_org: o.carrierOrg ?? null, dot: o.dot ?? null, mc: o.mc ?? null } });
+  // FMCSA (QCMobile, L&I and SAFER) answers 403 to servers outside the US. Supabase runs a function in the region nearest the caller, so a lookup made from Pakistan or Europe came back 'authority unknown' (10 Dec 2026). Pin it to a US region.
+  const inv = supabase.functions.invoke('fmcsa-verify', { headers: { 'x-region': 'us-east-1' }, body: { carrier_org: o.carrierOrg ?? null, dot: o.dot ?? null, mc: o.mc ?? null } });
   const tm = new Promise<never>((_, rej) => setTimeout(() => rej(new Error('FMCSA is taking too long. Please try again, or upload your authority letter (PDF) instead.')), 25000));
   const { data, error } = (await Promise.race([inv, tm])) as { data: any; error: any };
   if (error) throw new Error((error && error.message) || 'FMCSA verification failed');
