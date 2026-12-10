@@ -631,7 +631,7 @@ textarea.cc-input { resize:vertical; font-family:inherit; }
 .cc-shell.cc-collapsed { grid-template-columns: 72px 1fr; }
 .cc-shell.cc-collapsed .cc-side { padding: 14px 0 16px; align-items: stretch; overflow-x: hidden; scrollbar-width: none; }
 .cc-shell.cc-collapsed .cc-side::-webkit-scrollbar { display: none; }
-.cc-shell.cc-collapsed .cc-brand { padding: 6px 0 14px; margin: 0 14px 6px; display: flex; justify-content: center; }
+.cc-shell.cc-collapsed .cc-brand { padding: 14px 0 12px; margin: -14px 0 6px; display: flex; justify-content: center; position: sticky; top: -14px; z-index: 2; background: #0b1424; border-bottom-color: rgba(255,255,255,.07); }   /* the mark stays put while the icons scroll */
 .cc-shell.cc-collapsed .cc-brandrow { justify-content: center; gap: 0 !important; }
 .cc-shell.cc-collapsed .cc-brandrow > span + span { display: none !important; }   /* the wordmark carries an inline display */
 .cc-shell.cc-collapsed .cc-brand-tag,
@@ -665,7 +665,7 @@ textarea.cc-input { resize:vertical; font-family:inherit; }
   /* phones and tablets: the menu is a drawer, never an icon rail - undo the rail */
   .cc-shell.cc-collapsed .cc-brandrow > span + span { display: inline-flex !important; }
   .cc-shell.cc-collapsed .cc-side { align-items: stretch; overflow-x: visible; scrollbar-width: thin; }
-  .cc-shell.cc-collapsed .cc-brand { padding: 14px 10px 16px; margin: 2px 2px 8px; display: block; }
+  .cc-shell.cc-collapsed .cc-brand { padding: 14px 10px 16px; margin: 2px 2px 8px; display: block; position: static; background: none; }
   .cc-shell.cc-collapsed .cc-brandrow { justify-content: flex-start; gap: 8px !important; }
   .cc-shell.cc-collapsed .cc-brandrow > span:first-child { width: auto; height: auto; display: block !important; background: none; box-shadow: none; }
   .cc-shell.cc-collapsed .cc-nav-group { font-size: .66rem; padding: 14px 11px 5px; height: auto; margin: 0; background: none; display: block !important; }
