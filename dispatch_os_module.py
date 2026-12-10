@@ -426,37 +426,205 @@ def _page_dedicated():
     return fname, title, desc, body, schema
 
 # ---- 3. ai-dispatch-for-owner-operators.html ----------------------------------------------------
+# 10 Dec 2026: premium design for ai-dispatch-for-owner-operators only (scoped .aid-*; no other page reads this)
+AID_CSS = '''<style>
+.aid{--navy:#0A1628;--ink:#10223B;--blue:#0883F7;--orange:#FC5305;--line:#e6ebf3;--mut:#5b6b82}
+.aid .reveal{will-change:transform}
+/* hero */
+.aid-hero{position:relative;overflow:hidden;background:#070f1d;color:#fff;padding:84px 0 96px}
+.aid-hero:before{content:"";position:absolute;inset:0;background:radial-gradient(900px 520px at 85% 20%,rgba(8,131,247,.32),transparent 60%),radial-gradient(700px 480px at 10% 110%,rgba(252,83,5,.20),transparent 60%);pointer-events:none}
+.aid-hero:after{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);background-size:56px 56px;mask-image:radial-gradient(ellipse at 60% 40%,#000 30%,transparent 75%);-webkit-mask-image:radial-gradient(ellipse at 60% 40%,#000 30%,transparent 75%);pointer-events:none}
+.aid-hero-grid{position:relative;z-index:1;display:grid;grid-template-columns:1.08fr .92fr;gap:56px;align-items:center}
+.aid-hero h1{color:#fff;font-size:clamp(2.1rem,4.6vw,3.6rem);line-height:1.04;letter-spacing:-.035em;margin:16px 0 18px;font-weight:800}
+.aid-hero-lead{color:#b9c7dc;font-size:1.12rem;line-height:1.7;max-width:58ch;margin:0}
+.aid-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;margin-top:30px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.12);border-radius:18px;overflow:hidden}
+.aid-stats span{background:rgba(7,15,29,.72);backdrop-filter:blur(8px);padding:16px 14px;font-size:.8rem;line-height:1.4;color:#9fb0c8}
+.aid-stats b{display:block;color:#fff;font-size:1.15rem;letter-spacing:-.01em;margin-bottom:4px;font-weight:800}
+.aid-ctas{display:flex;gap:12px;flex-wrap:wrap;margin-top:30px}
+.aid-ctas .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:54px;padding:0 26px;border-radius:14px;font-weight:800;line-height:1;box-sizing:border-box;margin:0}
+.aid-ghost{background:rgba(255,255,255,.06)!important;color:#fff!important;border:1px solid rgba(255,255,255,.22)!important}
+.aid-ghost:hover{background:rgba(255,255,255,.12)!important}
+/* hero art */
+.aid-hero-art{position:relative;padding:44px 10px}
+.aid-console{position:relative;background:linear-gradient(180deg,#ffffff,#f6f8fc);color:var(--ink);border-radius:26px;padding:22px;box-shadow:0 50px 100px -30px rgba(0,0,0,.65),0 0 0 1px rgba(255,255,255,.08);transform:perspective(1400px) rotateY(-7deg) rotateX(3deg)}
+.aid-console-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding-bottom:14px;border-bottom:1px solid var(--line);margin-bottom:8px}
+.aid-console-top small{display:block;font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;color:#8492a6;font-weight:800}
+.aid-console-top b{display:block;font-size:1.05rem;margin-top:4px;letter-spacing:-.01em}
+.aid-pill{display:inline-flex;align-items:center;gap:7px;border-radius:999px;padding:6px 11px;font-size:.72rem;font-weight:800;white-space:nowrap}
+.aid-pill.ai{background:#eaf4ff;color:#0b63c9}
+.aid-pill.ai i{width:7px;height:7px;border-radius:50%;background:var(--blue);box-shadow:0 0 0 0 rgba(8,131,247,.6);animation:aidPulse 1.8s infinite}
+@keyframes aidPulse{0%{box-shadow:0 0 0 0 rgba(8,131,247,.55)}100%{box-shadow:0 0 0 9px rgba(8,131,247,0)}}
+.aid-parse{display:grid;grid-template-columns:90px 1fr 24px;align-items:center;padding:10px 2px;border-bottom:1px dashed #e8edf5;font-size:.9rem}
+.aid-parse span{color:#8492a6;font-weight:600}
+.aid-parse b{font-weight:800}
+.aid-parse em,.aid-sign em{font-style:normal;width:22px;height:22px;border-radius:50%;background:#e8f7ef;color:#059669;display:flex;align-items:center;justify-content:center}
+.aid-parse em svg,.aid-sign em svg{width:12px;height:12px}
+.aid-split{display:flex;align-items:center;gap:10px;margin:16px 0 10px;font-size:.68rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase}
+.aid-split span:first-child{color:var(--blue)}.aid-split span:last-child{color:var(--orange)}
+.aid-split i{flex:1;height:2px;background:linear-gradient(90deg,var(--blue),var(--orange));border-radius:2px}
+.aid-sign{display:grid;grid-template-columns:38px 1fr 24px;gap:12px;align-items:center;padding:10px 12px;background:#fff;border:1px solid var(--line);border-radius:14px;margin-top:8px}
+.aid-sign b{display:block;font-size:.9rem}.aid-sign small{color:#8492a6;font-size:.78rem}
+.aid-av{width:38px;height:38px;border-radius:12px;background:linear-gradient(135deg,#fff1e8,#ffd9c2);color:#c2410c;font-weight:800;font-size:.78rem;display:flex;align-items:center;justify-content:center}
+.aid-av.lb{background:linear-gradient(135deg,#10223B,#1e3a5f);color:#fff}
+.aid-go{margin-top:14px;background:var(--ink);color:#fff;border-radius:14px;padding:13px;text-align:center;font-weight:800;font-size:.9rem;display:flex;gap:8px;align-items:center;justify-content:center}
+.aid-go svg{width:18px;height:18px}
+.aid-float{position:absolute;z-index:2;display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.96);color:var(--ink);border-radius:16px;padding:11px 14px 11px 11px;box-shadow:0 24px 50px -18px rgba(0,0,0,.55);animation:aidBob 6s ease-in-out infinite}
+.aid-float b{display:block;font-size:.84rem}.aid-float small{color:#8492a6;font-size:.74rem}
+.aid-float-a{top:-14px;right:-14px}
+.aid-float-b{bottom:-14px;left:-22px;animation-delay:-3s}
+@keyframes aidBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+.aid-dot{width:34px;height:34px;border-radius:11px;display:flex;align-items:center;justify-content:center;color:#fff}
+.aid-dot svg{width:17px;height:17px}
+.aid-dot.b{background:linear-gradient(135deg,#3ba2ff,#0b63c9)}.aid-dot.o{background:linear-gradient(135deg,#ff8a4c,#e04400)}
+/* definition */
+.aid-def{padding:96px 0 72px;background:#fff}
+.aid-def-grid{display:grid;grid-template-columns:1.1fr .9fr;gap:48px;align-items:start}
+.aid-def .dos-h2{font-size:clamp(1.9rem,3.6vw,2.8rem);letter-spacing:-.03em;line-height:1.08;margin:0 0 22px;max-width:16ch}
+.aid-big{font-size:1.18rem;line-height:1.75;color:#334155;margin:0}
+.aid-big b{color:var(--ink)}
+.aid-us{display:flex;gap:16px;align-items:flex-start;margin-top:30px;padding:22px 22px 22px 20px;border-radius:20px;background:linear-gradient(135deg,#fff7f2,#fff);border:1px solid #ffd9c2;position:relative}
+.aid-us:before{content:"";position:absolute;left:0;top:18px;bottom:18px;width:4px;border-radius:0 4px 4px 0;background:var(--orange)}
+.aid-us-mark{flex:0 0 auto;width:42px;height:42px;border-radius:13px;background:var(--ink);color:#fff;font-weight:800;font-size:.85rem;display:flex;align-items:center;justify-content:center}
+.aid-us p{margin:0;color:#475569;line-height:1.7}.aid-us b{color:var(--ink)}
+.aid-def-side{display:grid;gap:16px}
+.aid-price{background:linear-gradient(160deg,#0b1a30,#10223B 55%,#143a66);color:#c7d5ea;border-radius:24px;padding:24px;box-shadow:0 30px 60px -32px rgba(16,34,59,.7)}
+.aid-price-rows{display:grid;gap:8px;margin-bottom:18px}
+.aid-price-rows div{display:flex;justify-content:space-between;align-items:baseline;gap:12px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:13px 16px}
+.aid-price-rows span{font-size:.86rem;color:#9fb0c8;font-weight:600}
+.aid-price-rows b{color:#fff;font-size:1.25rem;letter-spacing:-.02em;white-space:nowrap}
+.aid-price-rows small{font-size:.74rem;color:#9fb0c8;font-weight:600;letter-spacing:0}
+.aid-price-rows .us{background:linear-gradient(90deg,rgba(252,83,5,.22),rgba(252,83,5,.06));border-color:rgba(252,83,5,.45)}
+.aid-price-rows .us span{color:#ffd2bd}
+.aid-price p{margin:0;font-size:.95rem;line-height:1.7;color:#d3deee!important}.aid-price p b{color:#fff}
+.aid-ask{background:#f6f8fc;border:1px solid var(--line);border-radius:24px;padding:22px 24px}
+.aid-ask p{margin:0 0 10px;color:var(--ink)}
+.aid-ask ol{margin:0;padding:0;list-style:none;counter-reset:q}
+.aid-ask li{counter-increment:q;display:flex;gap:12px;align-items:center;padding:11px 0;border-top:1px solid var(--line);color:#334155;font-size:.97rem}
+.aid-ask li:first-child{border-top:0}
+.aid-ask li:before{content:counter(q);flex:0 0 auto;width:26px;height:26px;border-radius:8px;background:#fff;border:1px solid #d6deea;color:var(--blue);font-weight:800;font-size:.8rem;display:flex;align-items:center;justify-content:center}
+.aid-note{color:#8492a6;font-size:.82rem;margin:28px 0 0;max-width:820px}
+/* cards */
+.aid-jobs{padding:88px 0;background:linear-gradient(180deg,#f6f8fc,#fff)}
+.aid-jobs .dos-h2,.aid-human .dos-h2{font-size:clamp(1.8rem,3.4vw,2.6rem);letter-spacing:-.03em}
+.aid-grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:40px}
+.aid-grid2{display:grid;grid-template-columns:repeat(2,1fr);gap:18px;margin-top:40px}
+.aid-card{position:relative;background:#fff;border:1px solid var(--line);border-radius:24px;padding:26px;transition:transform .25s,box-shadow .25s,border-color .25s}
+.aid-card:hover{transform:translateY(-6px);box-shadow:0 30px 60px -30px rgba(16,34,59,.35);border-color:#bcd9fb}
+.aid-card-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px}
+.aid-ic{width:48px;height:48px;border-radius:15px;display:flex;align-items:center;justify-content:center;color:#fff}
+.aid-ic svg{width:22px;height:22px}
+.aid-ic.b{background:linear-gradient(135deg,#3ba2ff,#0b63c9);box-shadow:0 12px 24px -10px rgba(8,131,247,.7)}
+.aid-ic.o{background:linear-gradient(135deg,#ff8a4c,#e04400);box-shadow:0 12px 24px -10px rgba(252,83,5,.7)}
+.aid-tag{font-size:.7rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;border-radius:999px;padding:6px 10px}
+.aid-tag.ai{background:#eaf4ff;color:#0b63c9}
+.aid-tag.hu{background:rgba(252,83,5,.14);color:#ffb08a;border:1px solid rgba(252,83,5,.35)}
+.aid-card h3,.aid-hcard h3{font-size:1.14rem;letter-spacing:-.01em;margin:0 0 8px}
+.aid-card p{margin:0;color:var(--mut);line-height:1.65;font-size:.95rem}
+.aid-card a{color:var(--blue);font-weight:700}
+.aid-human{position:relative;overflow:hidden;padding:92px 0;background:#070f1d;color:#fff}
+.aid-human:before{content:"";position:absolute;inset:0;background:radial-gradient(800px 420px at 15% 0%,rgba(252,83,5,.18),transparent 60%),radial-gradient(800px 420px at 100% 100%,rgba(8,131,247,.18),transparent 60%);pointer-events:none}
+.aid-human .dos-wrap{position:relative}
+.aid-human .dos-eyebrow{color:#ffb08a}
+.aid-hcard{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);border-radius:24px;padding:28px;backdrop-filter:blur(6px);transition:transform .25s,border-color .25s,background .25s}
+.aid-hcard:hover{transform:translateY(-5px);border-color:rgba(252,83,5,.45);background:rgba(255,255,255,.06)}
+.aid-hcard h3{color:#fff}
+.aid-hcard p{margin:0;color:#a9b8cd;line-height:1.7;font-size:.96rem}
+.aid-hcard a{color:#ffb08a;font-weight:700}
+/* faq */
+.aid section .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:54px;padding:0 26px;border-radius:14px;line-height:1;box-sizing:border-box}
+@media(max-width:640px){.aid section .btn{width:100%}}
+.aid details{border-radius:18px!important;padding:20px 24px!important;border:1px solid var(--line)!important;transition:box-shadow .2s,border-color .2s}
+.aid details[open]{box-shadow:0 20px 44px -28px rgba(16,34,59,.35);border-color:#bcd9fb!important}
+.aid summary{list-style:none;display:flex;justify-content:space-between;align-items:center;gap:16px;font-size:1.02rem}
+.aid summary::-webkit-details-marker{display:none}
+.aid summary:after{content:"+";flex:0 0 auto;width:30px;height:30px;border-radius:10px;background:#f1f5fb;color:var(--ink);font-weight:700;font-size:1.15rem;display:flex;align-items:center;justify-content:center;transition:transform .2s,background .2s}
+.aid details[open] summary:after{transform:rotate(45deg);background:var(--ink);color:#fff}
+@media(max-width:980px){.aid-hero-grid,.aid-def-grid{grid-template-columns:1fr}.aid-hero{padding:64px 0 72px}.aid-hero-art{max-width:520px;margin:10px auto 0;width:100%}.aid-console{transform:none}.aid-grid3{grid-template-columns:repeat(2,1fr)}.aid-def .dos-h2{max-width:none}}
+@media(max-width:640px){.aid-stats{grid-template-columns:repeat(2,1fr)}.aid-grid3,.aid-grid2{grid-template-columns:1fr}.aid-hero-art{padding:52px 0 52px}.aid-float{padding:9px 12px 9px 9px}.aid-float-a{right:4px;top:-6px}.aid-float-b{left:4px;bottom:-6px}.aid-console{padding:18px;border-radius:22px}.aid-parse{grid-template-columns:80px 1fr 24px}.aid-def{padding:64px 0 48px}.aid-jobs,.aid-human{padding:64px 0}.aid-big{font-size:1.06rem}.aid-ctas{flex-direction:column}.aid-ctas .btn{width:100%}}
+@media(prefers-reduced-motion:reduce){.aid-float,.aid-pill.ai i{animation:none}.aid-card,.aid-hcard{transition:none}}
+</style>'''
+
 def _page_ai():
     fname = 'ai-dispatch-for-owner-operators.html'
     title = "AI Truck Dispatcher for Owner-Operators: What It Can and Can't Do | LoadBoot"   # 9 Dec page session (was 107 chars, no 'AI dispatcher' phrase)
     desc = 'What an AI dispatcher does, what it costs and what to check before trusting one, plus what AI does on LoadBoot and what a human dispatcher still does.'
     h1 = 'AI truck dispatch, honestly: what the AI does here, and what a human still does'
-    body = DOS_CSS + _hero('AI dispatch for trucking', h1,
-        '&ldquo;AI dispatcher&rdquo; is the new banner on half the load-board apps. Some of it is real, some of it is a chatbot with a truck emoji. LoadBoot runs AI on the parts of dispatch that are pattern work, and keeps a tested human on the parts that are judgement and relationship. Here is the exact split.',
-        chips=(('24/7', 'Riley answers the phone'), ('Seconds', 'to pre-check a COI or W-9'), ('Every rate con', 'parsed, then human-approved'), ('1 human', 'dedicated dispatcher on your truck')))
-    body += _prose('What an AI dispatcher is, and what it costs',
-        'An <b>AI dispatcher</b> is software that does the searching part of a dispatcher&rsquo;s job. It watches the load boards for your lanes and equipment, ranks loads against your rate floor, and in some products calls or emails brokers to ask for more. How far it goes on its own depends on the product: some only suggest loads, some negotiate inside a floor you set, and a few book when your permissions allow it.',
-        'The owner-operator AI dispatch apps we checked publish flat plans: a free tier with usage limits, and about <b>$49 a month</b> for unlimited use. Services that sell AI-assisted dispatch as a share of revenue charge roughly 5 to 10% of gross, the same range as a human dispatcher. A flat fee is due whether you run or not; a percentage is paid only on loads that move.',
-        '<b>Before you trust one, ask:</b> does it book without your OK? Does it tell the broker it is software? Who picks up when a load goes wrong at 2 a.m.? Who can see your rate floor and your lanes?',
-        '<b>LoadBoot is not an AI dispatcher.</b> The platform is free for carriers. AI does the reading and scoring below, and a vetted human dispatcher finds and books your loads, for a flat 5% of line-haul charged only on loads a LoadBoot dispatcher books and you deliver.',
-        '<span style="color:#64748b;font-size:.85rem">AI dispatch prices are the published plans of owner-operator AI dispatch apps and the revenue-share range AI dispatch services publish, checked December 2026. No vendor is named.</span>',
-        id='what-is-an-ai-dispatcher')
-    body += ('<section><div class="wrap dos-wrap">' + _head('What AI actually does on LoadBoot', 'Six jobs the software does better than a person at 2 a.m.', '') +
-             '<div class="grid g3 reveal" style="margin-top:26px">'
-             '<div class="card"><div class="icon">&#128196;</div><h3>Reads your documents on upload</h3><p>COI, W-9, authority letters: an AI pre-check flags what is missing or expiring in seconds, before a human reviews it and before it costs you a load. <a href="compliance.html">Compliance hub</a>.</p></div>'
-             '<div class="card"><div class="icon">&#129518;</div><h3>Parses every rate confirmation</h3><p>The rate con your dispatcher attaches is read by AI &mdash; lane, dates, rate, accessorial terms &mdash; so the desk approves against your SOP fast, and the trip is created with the right pins for the geofence.</p></div>'
-             '<div class="card"><div class="icon">&#128222;</div><h3>Answers the phone 24/7</h3><p>Riley, our AI front desk, picks up every call, answers what it can, takes the rest for the desk, and steps in when a dispatcher cannot pick up. <a href="contact.html">Contact</a>.</p></div>'
-             '<div class="card"><div class="icon">&#128172;</div><h3>Opens your account in chat</h3><p>Say &ldquo;set me up&rdquo; in the chat bubble: MC lookup, FMCSA card, document check, W-9 and dispatch agreement e-signed in the thread &mdash; English or Spanish. <a href="how-it-works.html">How it works</a>.</p></div>'
-             '<div class="card"><div class="icon">&#128202;</div><h3>Scores loads and lanes</h3><p>Load Score turns a posting into TAKE, NEGOTIATE or PASS from your own cost per mile; market rates and your account health score are computed, not guessed. <a href="load-score.html">Load Score</a>.</p></div>'
-             '<div class="card"><div class="icon">&#9201;&#65039;</div><h3>Drafts detention and TONU claims</h3><p>Geofenced arrive/depart stamps start the clock; a claim drafts itself with the evidence attached. <a href="detention-pay-policy.html">Detention policy</a>.</p></div>'
+    # 10 Dec 2026: premium page design (owner ask). Presentation only: every heading, paragraph, card and FAQ is
+    # word-for-word the 9 Dec text (the SEO test reads that text). New words are only the aria-hidden hero illustration.
+    body = AID_CSS + DOS_CSS + '<div class="aid">'
+    body += ('<section class="aid-hero"><div class="aid-glow"></div><div class="wrap dos-wrap aid-hero-grid">'
+             '<div class="aid-hero-copy">'
+             '<div class="dos-eyebrow reveal" style="color:#9ed1ff"><i></i>AI dispatch for trucking</div>'
+             '<h1 class="reveal d1">' + h1 + '</h1>'
+             '<p class="aid-hero-lead reveal d2">&ldquo;AI dispatcher&rdquo; is the new banner on half the load-board apps. Some of it is real, some of it is a chatbot with a truck emoji. LoadBoot runs AI on the parts of dispatch that are pattern work, and keeps a tested human on the parts that are judgement and relationship. Here is the exact split.</p>'
+             '<div class="aid-stats reveal d2">'
+             '<span><b>24/7</b>Riley answers the phone</span>'
+             '<span><b>Seconds</b>to pre-check a COI or W-9</span>'
+             '<span><b>Every rate con</b>parsed, then human-approved</span>'
+             '<span><b>1 human</b>dedicated dispatcher on your truck</span>'
+             '</div>'
+             '<div class="aid-ctas reveal d3"><a href="carrier-application.html" class="btn btn-primary">Apply as a carrier &rarr;</a>'
+             '<a href="how-loadboot-dispatch-works.html" class="btn btn-secondary aid-ghost">How dispatch works</a></div>'
+             '</div>'
+             '<div class="aid-hero-art reveal d2" aria-hidden="true">'
+             '<div class="aid-float aid-float-a"><span class="aid-dot b">&#128196;</span><div><b>COI pre-check</b><small>4 seconds</small></div></div>'
+             '<div class="aid-console">'
+             '<div class="aid-console-top"><div><small>Rate confirmation</small><b>Dallas, TX &rarr; Atlanta, GA</b></div><span class="aid-pill ai"><i></i>AI reading</span></div>'
+             '<div class="aid-parse"><span>Rate</span><b>$2,450</b><em>&#10003;</em></div>'
+             '<div class="aid-parse"><span>Pickup</span><b>Tue 08:00</b><em>&#10003;</em></div>'
+             '<div class="aid-parse"><span>Detention</span><b>$50/hr after 2 h</b><em>&#10003;</em></div>'
+             '<div class="aid-split"><span>AI</span><i></i><span>Human</span></div>'
+             '<div class="aid-sign"><span class="aid-av">You</span><div><b>Approved</b><small>against your floor</small></div><em>&#10003;</em></div>'
+             '<div class="aid-sign"><span class="aid-av lb">LB</span><div><b>Desk approved</b><small>against your SOP</small></div><em>&#10003;</em></div>'
+             '<div class="aid-go">&#128666; Truck moves</div>'
+             '</div>'
+             '<div class="aid-float aid-float-b"><span class="aid-dot o">&#128222;</span><div><b>Riley</b><small>call answered 2:14 a.m.</small></div></div>'
+             '</div>'
+             '</div></section>')
+    body += ('<section id="what-is-an-ai-dispatcher" class="aid-def"><div class="wrap dos-wrap"><div class="aid-def-grid">'
+             '<div class="aid-def-main reveal">'
+             '<h2 class="dos-h2">What an AI dispatcher is, and what it costs</h2>'
+             '<p class="aid-big">An <b>AI dispatcher</b> is software that does the searching part of a dispatcher&rsquo;s job. It watches the load boards for your lanes and equipment, ranks loads against your rate floor, and in some products calls or emails brokers to ask for more. How far it goes on its own depends on the product: some only suggest loads, some negotiate inside a floor you set, and a few book when your permissions allow it.</p>'
+             '<div class="aid-us"><span class="aid-us-mark" aria-hidden="true">LB</span><p><b>LoadBoot is not an AI dispatcher.</b> The platform is free for carriers. AI does the reading and scoring below, and a vetted human dispatcher finds and books your loads, for a flat 5% of line-haul charged only on loads a LoadBoot dispatcher books and you deliver.</p></div>'
+             '</div>'
+             '<div class="aid-def-side">'
+             '<div class="aid-price reveal d1">'
+             '<div class="aid-price-rows" aria-hidden="true">'
+             '<div><span>AI dispatch app</span><b>~$49<small>/mo</small></b></div>'
+             '<div><span>AI dispatch service</span><b>5&ndash;10%<small> of gross</small></b></div>'
+             '<div class="us"><span>LoadBoot</span><b>5%<small> of line-haul, delivered</small></b></div>'
+             '</div>'
+             '<p>The owner-operator AI dispatch apps we checked publish flat plans: a free tier with usage limits, and about <b>$49 a month</b> for unlimited use. Services that sell AI-assisted dispatch as a share of revenue charge roughly 5 to 10% of gross, the same range as a human dispatcher. A flat fee is due whether you run or not; a percentage is paid only on loads that move.</p>'
+             '</div>'
+             '<div class="aid-ask reveal d2"><p><b>Before you trust one, ask:</b></p><ol>'
+             '<li>does it book without your OK?</li><li>Does it tell the broker it is software?</li><li>Who picks up when a load goes wrong at 2 a.m.?</li><li>Who can see your rate floor and your lanes?</li>'
+             '</ol></div>'
+             '</div>'
+             '</div>'
+             '<p class="aid-note">AI dispatch prices are the published plans of owner-operator AI dispatch apps and the revenue-share range AI dispatch services publish, checked December 2026. No vendor is named.</p>'
+             '</div></section>')
+    ai_jobs = [
+     ('&#128196;', 'Reads your documents on upload', 'COI, W-9, authority letters: an AI pre-check flags what is missing or expiring in seconds, before a human reviews it and before it costs you a load. <a href="compliance.html">Compliance hub</a>.'),
+     ('&#128203;', 'Parses every rate confirmation', 'The rate con your dispatcher attaches is read by AI &mdash; lane, dates, rate, accessorial terms &mdash; so the desk approves against your SOP fast, and the trip is created with the right pins for the geofence.'),
+     ('&#128222;', 'Answers the phone 24/7', 'Riley, our AI front desk, picks up every call, answers what it can, takes the rest for the desk, and steps in when a dispatcher cannot pick up. <a href="contact.html">Contact</a>.'),
+     ('&#128172;', 'Opens your account in chat', 'Say &ldquo;set me up&rdquo; in the chat bubble: MC lookup, FMCSA card, document check, W-9 and dispatch agreement e-signed in the thread &mdash; English or Spanish. <a href="how-it-works.html">How it works</a>.'),
+     ('&#128202;', 'Scores loads and lanes', 'Load Score turns a posting into TAKE, NEGOTIATE or PASS from your own cost per mile; market rates and your account health score are computed, not guessed. <a href="load-score.html">Load Score</a>.'),
+     ('&#9201;&#65039;', 'Drafts detention and TONU claims', 'Geofenced arrive/depart stamps start the clock; a claim drafts itself with the evidence attached. <a href="detention-pay-policy.html">Detention policy</a>.'),
+    ]
+    body += ('<section class="aid-jobs"><div class="wrap dos-wrap">' + _head('What AI actually does on LoadBoot', 'Six jobs the software does better than a person at 2&nbsp;a.m.', '') +
+             '<div class="aid-grid3">' +
+             ''.join('<div class="aid-card reveal"><div class="aid-card-top"><span class="aid-ic b">%s</span><span class="aid-tag ai" aria-hidden="true">AI &middot; %02d</span></div><h3>%s</h3><p>%s</p></div>' % (ic, i + 1, t, p) for i, (ic, t, p) in enumerate(ai_jobs)) +
              '</div></div></section>')
-    body += ('<section class="bg-soft"><div class="wrap dos-wrap">' + _head('What stays human', 'Four jobs we will not hand to a model',
-             'Not because we cannot build it &mdash; because the mistakes are expensive and yours.') +
-             '<div class="grid g2 reveal" style="margin-top:26px">'
-             '<div class="card"><div class="icon">&#128100;</div><h3>Finding and negotiating your loads</h3><p>A LoadBoot-vetted dispatcher works the boards, the broker relationships and the direct shippers, negotiates to your floor and never below it, and plans your reload. AI recommends; a person books. <a href="dedicated-truck-dispatcher.html">Dedicated dispatcher</a>.</p></div>'
-             '<div class="card"><div class="icon">&#9989;</div><h3>Approving the rate confirmation</h3><p>You approve every load against your floor. Then LoadBoot&rsquo;s desk approves the rate con against your SOP before the truck moves. Two humans, every time.</p></div>'
-             '<div class="card"><div class="icon">&#128176;</div><h3>Anything that moves money</h3><p>Software prepares every settlement, payout and fee; a person signs it off. The maker and the checker are never the same account. <a href="payments-settlements.html">Payments</a>.</p></div>'
-             '<div class="card"><div class="icon">&#128221;</div><h3>Final document decisions</h3><p>AI pre-checks; a compliance reviewer decides. A model can read a COI, but a person carries the responsibility for saying your truck is ready.</p></div>'
+    human_jobs = [
+     ('&#129309;', 'Finding and negotiating your loads', 'A LoadBoot-vetted dispatcher works the boards, the broker relationships and the direct shippers, negotiates to your floor and never below it, and plans your reload. AI recommends; a person books. <a href="dedicated-truck-dispatcher.html">Dedicated dispatcher</a>.'),
+     ('&#9989;', 'Approving the rate confirmation', 'You approve every load against your floor. Then LoadBoot&rsquo;s desk approves the rate con against your SOP before the truck moves. Two humans, every time.'),
+     ('&#128181;', 'Anything that moves money', 'Software prepares every settlement, payout and fee; a person signs it off. The maker and the checker are never the same account. <a href="payments-settlements.html">Payments</a>.'),
+     ('&#128221;', 'Final document decisions', 'AI pre-checks; a compliance reviewer decides. A model can read a COI, but a person carries the responsibility for saying your truck is ready.'),
+    ]
+    body += ('<section class="aid-human"><div class="wrap dos-wrap">' + _head('What stays human', 'Four jobs we will not hand to a model',
+             'Not because we cannot build it &mdash; because the mistakes are expensive and yours.', light=True) +
+             '<div class="aid-grid2">' +
+             ''.join('<div class="aid-hcard reveal"><div class="aid-card-top"><span class="aid-ic o">%s</span><span class="aid-tag hu" aria-hidden="true">Human</span></div><h3>%s</h3><p>%s</p></div>' % (ic, t, p) for ic, t, p in human_jobs) +
              '</div></div></section>')
     body += dos_steps('short', eyebrow='Where AI sits in the loop', h2='The eight steps, with the AI marked in', lead='Steps 1, 5 and 6 are where AI does the heavy reading; every other step has a person accountable for it.')
     faq = [
@@ -468,7 +636,7 @@ def _page_ai():
      ('Does the AI see my documents?', 'Your uploads are pre-checked by a document model and then reviewed by LoadBoot compliance staff. They are stored in your vault with expiry tracking; see the <a href="privacy.html">privacy policy</a> for how data is handled.'),
     ]
     fh, fs = _faq_html(faq)
-    body += fh + _cta('AI where it helps. A person where it counts.', 'Apply in five minutes; your documents are checked before you finish typing. A dedicated human dispatcher follows within 3 business days.')
+    body += fh + _cta('AI where it helps. A person where it counts.', 'Apply in five minutes; your documents are checked before you finish typing. A dedicated human dispatcher follows within 3 business days.') + '</div>'
     schema = _article_schema(fname, h1, desc, mod='2026-12-09') + fs   # 9 Dec AI dispatcher page session
     return fname, title, desc, body, schema
 
