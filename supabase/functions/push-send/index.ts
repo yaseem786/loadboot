@@ -75,11 +75,15 @@ async function sendApns(deviceToken: string, title: string, body: string, url: s
   return { ok: false, dead, status, reason };
 }
 
+// 10 Dec 2026: same cleaning as push-worker (a padded or quoted secret made web-push throw).
+const vapidKey = (v?: string | null): string => (v ?? "").trim().replace(/^["']+|["']+$/g, "").replace(/\s+/g, "").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   try {
     const URL_ = Deno.env.get("SUPABASE_URL") ?? ""; const ANON = Deno.env.get("SUPABASE_ANON_KEY") ?? ""; const SR = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-    const pub = Deno.env.get("VAPID_PUBLIC_KEY"); const priv = Deno.env.get("VAPID_PRIVATE_KEY"); const subj = Deno.env.get("VAPID_SUBJECT") || "mailto:support@loadboot.com";
+    const pub = vapidKey(Deno.env.get("VAPID_PUBLIC_KEY")); const priv = vapidKey(Deno.env.get("VAPID_PRIVATE_KEY")); const subj = Deno.env.get("VAPID_SUBJECT") || "mailto:support@loadboot.com";
     const auth = req.headers.get("Authorization"); if (!auth) return json({ error: "missing authorization" }, 401);
     if (!(await isStaff(auth, URL_, ANON))) return json({ error: "staff access required" }, 403);
     const body = await req.json().catch(() => ({}));
