@@ -22,7 +22,7 @@ import {
 } from '../shared/api.js';
 import { setTrainingBanner, trainingBannerHeight } from '../shared/training-banner.js';   // bl_train_0548
 import { BALL_LABEL, introLastText } from '../shared/dispatcher-rules.js';   // bl_disp_0555 — "where is the load" line on your posts
-import { threadChat } from '../shared/thread-chat.js';   // bl_ui_0502
+import { threadChat, chatFullScreen, chatFullScreenButton } from '../shared/thread-chat.js';   // bl_ui_0502
 import { uploadDocument, signedDocumentUrl } from '../shared/storage.js';
 import { el, mount, clear } from '../shared/ui/dom.js';
 import { lockPage, unlockPage } from '../shared/ui/scrollLock.js';   // bl_ui_0413: page lock behind every sheet/drawer
@@ -1266,7 +1266,8 @@ export async function mountDispatcherWorkspace(host, opts = {}) {
     const open = () => {
       if (activeChat) activeChat.destroy();
       activeChat = threadChat({ assignmentId: cur.id, theme: document.documentElement.getAttribute('data-lbtheme') === 'dark' ? 'dark' : 'light',   // bl_ui_theme: follows the portal theme
-        height: '52vh', placeholder: 'Message the carrier + LoadBoot… (everyone in this thread sees it)',
+        height: '52vh', placeholder: 'Message the carrier…',
+        quick: ['Where is the truck empty, and when?', 'I have a load for you — details coming', 'Please send the signed POD', 'Rate con is with LoadBoot for approval', 'Call me when you can'],
         emptyText: 'No messages yet. Introduce yourself — the carrier and LoadBoot both see this.',
         onSent: () => { try { dwLive.send('message', { assignment: cur.id }); } catch (_) {} },
         onLoaded: () => { cur.unread = 0; } });
@@ -1276,7 +1277,10 @@ export async function mountDispatcherWorkspace(host, opts = {}) {
     const sel = h('select', { class: 'dw-in', style: 'width:auto', 'aria-label': 'Carrier thread', onChange: () => { cur = as.find((a) => a.id === sel.value); focusOrg = cur.carrier_org_id; syncTrain(); open(); } }, as.map((a) => h('option', { value: a.id, selected: a.id === cur.id }, ((a.carrier && a.carrier.name) || 'Carrier') + (Number(a.unread || 0) ? ' (' + a.unread + ')' : ''))));
     stopThreadPoll(); threadVisible = true;
     open();
-    mount(wrap, h('div', { class: 'dw-card' }, [h('h3', null, [title, as.length > 1 ? sel : null]), slot]));
+    // 10 Dec 2026: same full-screen view the carrier has (their name in the header, the box stays above the keyboard)
+    const fsBtn = chatFullScreenButton(() => { if (!activeChat) return; const nm = (cur.carrier && cur.carrier.name) || 'Carrier';
+      chatFullScreen(activeChat, { name: nm, initials: nm.split(/\s+/).slice(0, 2).map((x) => x.charAt(0)).join('').toUpperCase(), sub: 'You · the carrier · LoadBoot' }); });
+    mount(wrap, h('div', { class: 'dw-card' }, [h('h3', { style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap' }, [title, as.length > 1 ? sel : null, h('span', { style: 'margin-left:auto' }, fsBtn)]), slot]));
     return wrap;
   }
 
