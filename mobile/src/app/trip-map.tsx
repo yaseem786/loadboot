@@ -15,7 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Badge, Button, T } from '@/components/ui';
 import { ENV } from '@/lib/env';
 import { askTrip, type TripIntent } from '@/lib/trip-intent';
-import { arriveNow, beginTrip, endTrip, getActive, gpsRunning, leavePickup, leaveStop, markDelivered, nextStop, simPosition, simRunning, startGps, startSim, stopSim, subscribe, syncWith, type Active, type Phase } from '@/lib/trip-task';
+import { arriveNow, beginTrip, deliverNoPin, endTrip, getActive, gpsRunning, leavePickup, leaveStop, markDelivered, nextStop, simPosition, simRunning, startGps, startSim, stopSim, subscribe, syncWith, type Active, type Phase } from '@/lib/trip-task';
 import {
   boundsOf,
   cachedTrip,
@@ -536,6 +536,19 @@ export default function TripMap() {
   const leaving = () => setGate({ g: GATE_LEAVE, run: () => leavePickup(dot ? { lat: dot[1], lng: dot[0], acc: sim ? null : (me?.acc ?? null) } : null) });
   const doneHere = () => guard(() => leaveStop(dot ? { lat: dot[1], lng: dot[0], acc: sim ? null : (me?.acc ?? null) } : null));
   const delivered = () => setGate({ g: GATE_DELIVERED, run: markDelivered });
+  // On the road to a delivery that has no pin: no circle to check in at, so "Mark delivered" is the driver's own press (trip-map.js :581, :675)
+  const manualDel = !!trip && !mine && trip.status === 'in_transit' && !B && !finding;
+  const deliveredByHand = () =>
+    setGate({
+      g: GATE_DELIVERED,
+      run: async () => {
+        if (!trip) return;
+        await deliverNoPin(trip.id);
+        setTrip({ ...trip, status: 'delivered' });
+        flash('🏁 Delivered ✓');
+        fetchTrips().then(() => { const t = cachedTrip(id); if (t) setTrip(t); }, () => {});
+      },
+    });
 
   // Speed · Dist left · Appt time (trip-map.js paint). Miles and mph, as the rest of this screen.
   const apptAt = heading === 'delivery' ? trip?.scheduled_delivery : trip?.scheduled_pickup;
@@ -634,6 +647,14 @@ export default function TripMap() {
             <Pin letter="B" color={brand.orange} />
           </Marker>
         ) : null}
+        {/* the whole trip's drive time and length, in a bubble over B (trip-map.js bubble / etaBub) */}
+        {B && route ? (
+          <Marker id="lb-eta" lngLat={B} anchor="bottom" offset={[0, -24]}>
+            <View pointerEvents="none" style={styles.bubble}>
+              <Text style={{ fontFamily: font.extrabold, fontSize: 13, color: '#FFFFFF' }}>{`${fmtMins(route.min)} · ${fmtMiles(route.km * 1000)}`}</Text>
+            </View>
+          </Marker>
+        ) : null}
         {dot ? (
           <Marker id="lb-truck" lngLat={dot}>
             <Truck head={sim ? simHead : (me?.head ?? null)} />
@@ -693,20 +714,44 @@ export default function TripMap() {
           <T tone="muted">Opening the trip…</T>
         ) : (
           <>
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm }}>
-              {xStop ? <Badge label={atStop ? `AT STOP ${xN}/${xOf}` : `TO STOP ${xN}/${xOf}`} tone="warn" /> : phase ? <Badge label={PHASE[phase].badge} tone={PHASE[phase].tone} /> : <Badge label={st.label.toUpperCase()} tone={st.tone} />}
-              <View style={{ flex: 1 }} />
-              {trip.rate != null ? <Text style={{ fontFamily: font.extrabold, fontSize: 16.8, color: brand.orange }}>{money(trip.rate)}</Text> : null}
-              <Pressable accessibilityRole="button" hitSlop={10} onPress={() => { reveal(); setCollapsed(!collapsed); }} style={[styles.fold, { borderColor: c.border2 }]}>
-                <Text style={{ fontFamily: font.bold, fontSize: 13, color: c.text }}>{collapsed ? '🗂  Trip details' : '⛶  Full map'}</Text>
-              </Pressable>
-            </View>
-            {/* route length, drive time and the pickup countdown on a line of their own: beside the badge and the rate they were cut off */}
-            {headLine ? (
-              <T v="small" tone="muted" numberOfLines={1}>
-                {headLine}
-              </T>
-            ) : null}
+            {collapsed ? (
+              // folded: the time left in large green, the distance and arrival under it, Details and a red Exit (trip-map.js miniRow)
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <Pressable accessibilityRole="button" accessibilityLabel="Open trip details" onPress={() => { reveal(); setCollapsed(false); }} style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text numberOfLines={1} style={{ fontFamily: font.extrabold, fontSize: 21.6, lineHeight: 26, color: c.okText }}>
+                      {driving && nav.view ? fmtMins(nav.view.min) : headLine}
+                    </Text>
+                    <Text numberOfLines={1} style={{ fontFamily: font.bold, fontSize: 13.1, color: c.text3 }}>
+                      {driving && nav.view ? `${fmtMiles(nav.view.left)} · arrive ${arriveAt(now + nav.view.min * 60000, now)}` : 'tap to open trip details'}
+                    </Text>
+                  </View>
+                  <View style={[styles.mini, { borderWidth: 1, borderColor: c.border2, backgroundColor: c.surface2 }]}>
+                    <Text style={{ fontFamily: font.extrabold, fontSize: 13.6, color: c.text }}>▴ Details</Text>
+                  </View>
+                </Pressable>
+                <Pressable accessibilityRole="button" accessibilityLabel="Close the trip map" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} style={[styles.mini, { backgroundColor: '#dc2626', paddingHorizontal: 20 }]}>
+                  <Text style={{ fontFamily: font.extrabold, fontSize: 14.7, color: '#FFFFFF' }}>Exit</Text>
+                </Pressable>
+              </View>
+            ) : (
+              <>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm }}>
+                {xStop ? <Badge label={atStop ? `AT STOP ${xN}/${xOf}` : `TO STOP ${xN}/${xOf}`} tone="warn" /> : phase ? <Badge label={PHASE[phase].badge} tone={PHASE[phase].tone} /> : <Badge label={st.label.toUpperCase()} tone={st.tone} />}
+                <View style={{ flex: 1 }} />
+                {trip.rate != null ? <Text style={{ fontFamily: font.extrabold, fontSize: 16.8, color: brand.orange }}>{money(trip.rate)}</Text> : null}
+                <Pressable accessibilityRole="button" hitSlop={10} onPress={() => { reveal(); setCollapsed(true); }} style={[styles.fold, { borderColor: c.border2 }]}>
+                  <Text style={{ fontFamily: font.bold, fontSize: 13, color: c.text }}>⛶  Full map</Text>
+                </Pressable>
+              </View>
+              {/* route length, drive time and the pickup countdown on a line of their own: beside the badge and the rate they were cut off */}
+              {headLine ? (
+                <T v="small" tone="muted" numberOfLines={1}>
+                  {headLine}
+                </T>
+              ) : null}
+              </>
+            )}
             {collapsed ? null : (
               <>
             <Journey at={delivered9 ? 4 : phase ? (phase === 'to_pickup' || phase === 'at_pickup' ? 1 : phase === 'to_delivery' ? 2 : 3) : trip.status === 'in_transit' ? 2 : trip.status === 'dispatched' ? 1 : 0} />
@@ -724,10 +769,10 @@ export default function TripMap() {
                 {trip.destination || 'Delivery not set'}
               </T>
             </View>
-            <T v="small" tone={finding ? 'muted' : gps === 'denied' || noPins ? 'danger' : 'muted'}>
+            <T v="small" tone={finding ? 'muted' : gps === 'denied' || (noPins && !manualDel && !delivered9) ? 'danger' : 'muted'}>
               {finding
                 ? 'Finding the pickup and delivery on the map…'
-                : noPins
+                : noPins && !manualDel && !delivered9
                 ? 'The stops of this trip could not be placed on the map, so check-in cannot run here. Ask your dispatcher to set the pickup and delivery address on the load.'
                 : gps === 'denied'
                   ? 'Location is off for LoadBoot, so your position is not shown. Allow it in the phone settings.'
@@ -765,6 +810,11 @@ export default function TripMap() {
                   </>
                 ) : null}
                 {sim ? <Button title="Stop test drive" kind="secondary" onPress={stopSim} /> : null}
+              </>
+            ) : manualDel ? (
+              <>
+                <Button title="✓  Mark delivered" kind="action" loading={busy} onPress={deliveredByHand} />
+                <T v="small">The delivery point is not pinned on the map, so check-in is manual. Tap only once you are unloaded and released — then upload the POD.</T>
               </>
             ) : isLive(trip) && !noPins && xStops == null ? (
               <T v="small" tone="muted">
@@ -830,6 +880,8 @@ const styles = StyleSheet.create({
   haz: { width: 48, height: 48, borderRadius: 24, borderWidth: 1, borderColor: 'rgba(251,191,36,0.6)', alignItems: 'center', justifyContent: 'center', elevation: 3 },
   rec: { position: 'absolute', left: space.md, minHeight: 46, paddingHorizontal: 18, borderRadius: radius.pill, backgroundColor: brand.blue, alignItems: 'center', justifyContent: 'center', elevation: 6 },
   truck: { width: 46, height: 46, borderRadius: 23, backgroundColor: brand.orange, alignItems: 'center', justifyContent: 'center', elevation: 6, boxShadow: '0px 6px 16px rgba(0,0,0,0.6)' },
+  mini: { minHeight: 44, paddingHorizontal: 16, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  bubble: { backgroundColor: '#10223B', borderWidth: 1, borderColor: 'rgba(255,255,255,0.3)', paddingVertical: 7, paddingHorizontal: 12, borderRadius: 12, boxShadow: '0px 4px 14px rgba(0,0,0,0.45)' },
   fold: { minHeight: 36, paddingHorizontal: space.md, borderRadius: radius.pill, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   pin: { width: 30, height: 30, borderRadius: 15, margin: 5, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#FFFFFF' },
   pinText: { color: '#FFFFFF', fontFamily: font.extrabold, fontSize: 14 },

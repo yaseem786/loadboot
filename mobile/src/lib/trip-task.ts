@@ -441,6 +441,9 @@ export async function markDelivered() {
   await save(a.left ? said({ ...a, phase: 'done' }, 'Delivered — trip complete') : said({ ...a, phase: 'delivered' }, 'Delivered — tracking stops when you leave the receiver'));
 }
 
+/** "Mark delivered" on a trip whose delivery has no map pin, so no trip runs on this phone for it (web: manualDel). */
+export const deliverNoPin = (id: string) => call('cc_pocket_advance_trip', { p_trip: id, p_status: 'delivered' });
+
 /** Stops everything and forgets the trip on this phone (sign-out, or starting another trip). Nothing changes on the server. */
 export async function endTrip() {
   stopSim();
