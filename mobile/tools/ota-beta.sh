@@ -23,6 +23,7 @@ if [ -n "$(git status --porcelain -- . ':!tools/compare')" ]; then
 fi
 COMMIT="$(git rev-parse --short HEAD)"
 
+export EXPO_PUBLIC_LB_COMMIT="$COMMIT"   # shown under Account, so the phone tells which code it runs
 export EXPO_PUBLIC_LB_ENV=production   # same as eas.json prod-apk: also keeps the fingerprint equal to the APK's
 npx expo export --platform android --output-dir "$OUT" >/dev/null
 

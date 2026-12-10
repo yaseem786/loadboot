@@ -673,7 +673,7 @@ function Page({ d, ov, go, email, meta, signOut, reload, pulling, setPulling, da
             <Pressable accessibilityRole="button" disabled={!!outBusy} onPress={() => out('foot')} style={{ paddingVertical: 12, paddingHorizontal: 26, borderRadius: 12 }}>
               <Text style={{ fontFamily: w[700], fontSize: 14.72, color: dark ? '#8EA2C3' : '#5F6B7A' }}>{outBusy === 'foot' ? 'Signing out…' : 'Sign out'}</Text>
             </Pressable>
-            <Text style={{ marginTop: 6, fontFamily: w[600], fontSize: 11.52, color: '#5A6E8F', textAlign: 'center' }}>{'LoadBoot · The Operating System for Trucking' + (nativeApplicationVersion ? ' · ' + nativeApplicationVersion : '')}</Text>
+            <Text style={{ marginTop: 6, fontFamily: w[600], fontSize: 11.52, color: '#5A6E8F', textAlign: 'center' }}>{'LoadBoot · The Operating System for Trucking' + (nativeApplicationVersion ? ' · ' + nativeApplicationVersion : '') + (process.env.EXPO_PUBLIC_LB_COMMIT ? ' · ' + process.env.EXPO_PUBLIC_LB_COMMIT : '')}</Text>
           </View>
         </View>
       </DeepScroll>
