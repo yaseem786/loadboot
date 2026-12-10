@@ -39,9 +39,9 @@ function ensureLeaflet() {
   return leafletP;
 }
 function ensurePulseCss() {
-  if (document.getElementById('lb-map-css')) return;
-  const st = document.createElement('style'); st.id = 'lb-map-css';
-  st.textContent = '@keyframes lbpulse{0%{box-shadow:0 0 0 0 rgba(252,83,5,.45)}70%{box-shadow:0 0 0 22px rgba(252,83,5,0)}100%{box-shadow:0 0 0 0 rgba(252,83,5,0)}} .lb-flow{stroke-dasharray:2 16;animation:lbdash 1.1s linear infinite} @keyframes lbdash{to{stroke-dashoffset:-18}} @keyframes lbdrop{0%{transform:translate(-50%,-140%);opacity:0}100%{transform:translate(-50%,0);opacity:1}}';
+  if (document.getElementById('lb-map-css2')) return;
+  const st = document.createElement('style'); st.id = 'lb-map-css2';
+  st.textContent = '@keyframes lbpulse{0%{box-shadow:0 0 0 0 rgba(252,83,5,.45)}70%{box-shadow:0 0 0 22px rgba(252,83,5,0)}100%{box-shadow:0 0 0 0 rgba(252,83,5,0)}} .lb-flow{stroke-dasharray:2 16;animation:lbdash 1.1s linear infinite} @keyframes lbdash{to{stroke-dashoffset:-18}} .lb-auto::before{content:"";flex:none;width:9px;height:9px;border-radius:50%;background:#0883F7;animation:lbblink 1.4s ease-in-out infinite} @keyframes lbblink{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.7)}} .lb-sheet-in::-webkit-scrollbar{display:none} @keyframes lbdrop{0%{transform:translate(-50%,-140%);opacity:0}100%{transform:translate(-50%,0);opacity:1}}';
   document.head.appendChild(st);
 }
 async function geocode(q) {
@@ -120,7 +120,10 @@ const getStep = (t) => {
   const saved = sessionStorage.getItem(stKey(t.id));
   if (t.status === 'delivered' || t.status === 'invoiced') return 'done';
   if (t.status === 'in_transit') return saved === 'at_delivery' ? 'at_delivery' : 'to_delivery';
-  if (t.status === 'dispatched') return 'at_pickup';
+  // 10 Dec 2026: 'dispatched' does not prove a pickup check-in (a dispatcher can set it). Opening such a trip as
+  // at_pickup skipped the check-in for good, and without one the server never lets the trip go in_transit.
+  // It opens as to_pickup: inside 800 m the check-in runs (an existing one answers "already recorded"), see `probe`.
+  if (t.status === 'dispatched') return saved === 'at_pickup' ? 'at_pickup' : 'to_pickup';
   return 'to_pickup'; // planned: Mark delivered can NEVER appear here
 };
 const setStep = (t, s) => { try { sessionStorage.setItem(stKey(t.id), s); } catch (_) {} };
@@ -139,34 +142,54 @@ export async function openTripMap(t, opts = {}) {
 
   // ---- top bar: stage chip + rate + docs/close ----
   const top = el('div', 'position:absolute;top:0;left:0;right:0;z-index:1000;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:13px 14px;background:none');
-  const stageChip = { set textContent(v) { if (openTripMap._h) openTripMap._h.textContent = v; } }; // routed to sheet header
+  const stageChip = { set textContent(v) {} }; // the sheet's hero says this now (paint → setHero)
+  // 10 Dec 2026: the sheet follows the portal theme and the native app's design (mobile/src/screens/trips/map-parts.tsx)
+  let tripRt = null; // the whole A→B road, for the hero before there is a GPS fix
+  const DARK = document.documentElement.getAttribute('data-lbtheme') === 'dark';
+  const C = DARK
+    ? { surface: '#121A2B', surface2: '#1A2336', border: '#273247', border2: '#34405A', text: '#E6EAF0', text2: '#A9B4C4', text3: '#8C98A8', link: '#6CB6FA', okText: '#86EFAC', warnText: '#FDBA74', tintInfo: 'rgba(8,131,247,.18)' }
+    : { surface: '#FFFFFF', surface2: '#EEF2F7', border: '#E3E8EF', border2: '#CBD3DE', text: '#10223B', text2: '#4B5A6E', text3: '#5F6B7A', link: '#0868C9', okText: '#166534', warnText: '#B53F04', tintInfo: 'rgba(8,131,247,.08)' };
+  const LIFT = 'box-shadow:0 4px 14px rgba(16,34,59,' + (DARK ? '.45' : '.16') + ')';
+  const plain = (v) => { const o = String(v == null ? '' : v).replace(/^[^A-Za-z0-9$]+/, ''); return o || String(v == null ? '' : v); };
+  const svg = (d, fill) => '<svg width="20" height="20" viewBox="0 0 24 24" fill="' + (fill ? 'currentColor' : 'none') + '" stroke="currentColor" stroke-width="' + (fill ? 0 : 2) + '" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>';
+  const IC = {
+    doc: svg('<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>'),
+    volume: svg('<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>'),
+    mute: svg('<path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 5 6M21 9l-5 6"/>'),
+    moon: svg('<path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/>'),
+    globe: svg('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14.5 14.5 0 0 1 0 18M12 3a14.5 14.5 0 0 0 0 18"/>'),
+    sun: svg('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'),
+    nav: svg('<path d="M3 11.5 21 3l-8.5 18-1.7-7.8z"/>'),
+    flask: svg('<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4A2 2 0 0 0 19 18l-5-9V3"/><path d="M7.5 15h9"/>'),
+    stop: svg('<rect x="6" y="6" width="12" height="12" rx="2.5"/>', true),
+    x: svg('<path d="M6 6l12 12M18 6 6 18"/>'),
+    down: svg('<path d="m6 9 6 6 6-6"/>'),
+  };
   const topSpacer = el('div', '');
-  const chipBtn = (txt) => el('button', 'pointer-events:auto;background:rgba(13,18,26,.72);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.14);color:#fff;font-size:.8rem;font-weight:800;height:40px;padding:0 12px;border-radius:12px;cursor:pointer;font-family:Manrope,sans-serif;box-shadow:0 4px 12px rgba(0,0,0,.25)', txt);
-  const docsBtn = chipBtn('📄');
-  const styleBtn = chipBtn({ day: '🌙', dark: '🛰️', sat: '☀️' }[localStorage.getItem('lb:mapstyle') || 'day'] || '🌙');
+  const chipBtn = (ico, label) => { const b0 = el('button', 'pointer-events:auto;background:' + C.surface + ';border:0;color:' + C.text + ';width:42px;height:42px;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;' + LIFT); b0.innerHTML = ico; if (label) { b0.title = label; b0.setAttribute('aria-label', label); } return b0; };
+  const docsBtn = chipBtn(IC.doc, 'Trip documents');
+  const styleBtn = chipBtn({ day: IC.moon, dark: IC.globe, sat: IC.sun }[localStorage.getItem('lb:mapstyle') || 'day'] || IC.moon, 'Map style');
   let voiceOn = localStorage.getItem('lb:voice') !== '0';
-  const voiceBtn = chipBtn(voiceOn ? '🔊' : '🔇');
-  voiceBtn.onclick = () => { voiceOn = !voiceOn; localStorage.setItem('lb:voice', voiceOn ? '1' : '0'); voiceBtn.textContent = voiceOn ? '🔊' : '🔇'; };
+  const voiceBtn = chipBtn(voiceOn ? IC.volume : IC.mute, 'Voice directions');
+  voiceBtn.onclick = () => { voiceOn = !voiceOn; localStorage.setItem('lb:voice', voiceOn ? '1' : '0'); voiceBtn.innerHTML = voiceOn ? IC.volume : IC.mute; };
   const say = (txt) => { if (!voiceOn) return; try { const u2 = new SpeechSynthesisUtterance(txt); u2.lang = 'en-US'; u2.rate = 1.02; speechSynthesis.cancel(); speechSynthesis.speak(u2); } catch (_) {} };
   styleBtn.onclick = () => {
     mode = MODE_NEXT[mode] || 'day';
     localStorage.setItem('lb:mapstyle', mode);
-    styleBtn.textContent = MODE_ICON[mode];
+    styleBtn.innerHTML = MODE_ICON[mode];
     tiles.setUrl(TILES[mode]); setTileLook();
     if (mode === 'sat') tiles.options.maxZoom = 19;
     mapDiv.style.background = mode === 'day' ? '#e8ecf1' : '#0f1114';
     try { openTripMap._flow && openTripMap._flow.setStyle({ color: mode === 'day' ? '#10223B' : '#ffffff' }); } catch (_) {}
   };
-  const fsBtn = chipBtn('⛶');
-  fsBtn.onclick = () => toggleSheet();
   const sim = { on: false, timer: null, path: [], i: 0, pauseUntil: 0, pausedOnce: false };
   // bl_train_0548: training carriers get the test-drive simulator too — a trainee is never physically at the pickup.
   const DEV_HOST = /^(\d+\.|localhost$|192\.|172\.|10\.)/.test(location.hostname) || !!window.__LB_TRAINING;
-  const gmapBtn = chipBtn('🗺'); gmapBtn.title = 'Navigate in Google Maps — switch back to LoadBoot at each stop so your check-in is recorded';
-  const simBtn = DEV_HOST ? chipBtn('🧪') : null;
-  const x = chipBtn('✕');
+  const gmapBtn = chipBtn(IC.nav); gmapBtn.setAttribute('aria-label', 'Navigate in Google Maps'); gmapBtn.title = 'Navigate in Google Maps — switch back to LoadBoot at each stop so your check-in is recorded';
+  const simBtn = DEV_HOST ? chipBtn(IC.flask, 'Test drive') : null;
+  const x = chipBtn(IC.x, 'Close map');
   const btns = el('div', 'display:flex;gap:7px;align-items:center');
-  btns.append(...[gmapBtn, simBtn, voiceBtn, styleBtn, fsBtn, docsBtn, x].filter(Boolean));
+  btns.append(...[gmapBtn, simBtn, voiceBtn, styleBtn, docsBtn, x].filter(Boolean));
   gmapBtn.onclick = () => {
     const tg9 = (typeof target === 'function' ? target() : null) || D || P;
     if (!tg9) { flash('Stops not pinned yet — wait a moment.'); return; }
@@ -219,7 +242,7 @@ export async function openTripMap(t, opts = {}) {
   // 22 Oct 2026: CARTO basemaps started painting "API KEY REQUIRED" over the driver map. OpenStreetMap tiles need no key;
   // dark = the same tiles through a CSS invert (applied in setTileLook) so all three modes keep working.
   const TILES = { dark: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', day: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', sat: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}' };
-  const MODE_ICON = { day: '🌙', dark: '🛰️', sat: '☀️' }; // icon = what you get NEXT
+  const MODE_ICON = { day: IC.moon, dark: IC.globe, sat: IC.sun }; // icon = what you get NEXT
   const MODE_NEXT = { day: 'dark', dark: 'sat', sat: 'day' };
   let mode = localStorage.getItem('lb:mapstyle') || 'day';
   let tiles = L.tileLayer(TILES[mode] || TILES.day, { maxZoom: 19 }).addTo(map);
@@ -252,8 +275,15 @@ export async function openTripMap(t, opts = {}) {
 
   let me = null, meMark = null, routeGlow = null, routeLine = null, etaBub = null, feeder = null, abDrawn = false;
   let step = getStep(t);
-  let onway = localStorage.getItem(stKey(t.id, 'onway')) === '1';
+  let onway = localStorage.getItem(stKey(t.id, 'onway')) === '1' || t.status === 'dispatched';
+  // a dispatched trip opened away from the pickup: one try to close an arrival another device may have left open
+  let probe = t.status === 'dispatched' && step === 'to_pickup';
   let autoBusy = false, follow = true;
+  // 10 Dec 2026: a refused automatic step used to be asked again on every GPS fix (every few seconds). A refused
+  // "rolling" alerts the broker each time it is asked, so that one waits 5 minutes; anything else waits a minute.
+  let autoRetryAt = 0;
+  let lastRefused = '';
+  const waitAfter = (e) => { lastRefused = (e && e.message) || ''; autoRetryAt = Date.now() + (/HOLD/.test(lastRefused) ? 300000 : 60000); };
   // ---- MULTI-STOP (Stage 2): extra stops ride between pickup and delivery ----
   let XS = [], xsIdx = 0, atStop = false;
   (async () => {
@@ -350,7 +380,7 @@ export async function openTripMap(t, opts = {}) {
     // full load route A→B is ALWAYS on the map — no GPS needed for it
     if (!abDrawn && P && D) {
       abDrawn = true;
-      const rt = await osrmRoute(P, D);
+      const rt = await osrmRoute(P, D); tripRt = rt; try { paint(); } catch (_) {}
       const pts = rt ? rt.latlngs : [[P.lat, P.lng], [D.lat, D.lng]];
       routeGlow = L.polyline(pts, { color: ORANGE, weight: 11, opacity: .16 }).addTo(map);
       routeLine = L.polyline(pts, { color: ORANGE, weight: 4.5, opacity: .95 }).addTo(map);
@@ -363,22 +393,24 @@ export async function openTripMap(t, opts = {}) {
     updateFeeder();
   }
 
-  // ---- bottom sheet (premium, safe-area aware) ----
-  const sheet = el('div', 'background:#12171f;border-top:1px solid rgba(255,255,255,.08);border-radius:20px 20px 0 0;margin-top:-18px;position:relative;z-index:1001;padding:9px 16px calc(16px + env(safe-area-inset-bottom, 10px));box-shadow:0 -14px 44px rgba(0,0,0,.55)');
+  // ---- bottom sheet (10 Dec 2026: same design as the native app — hero, thin steps, one orange button, joined cards) ----
+  const sheet = el('div', 'background:' + C.surface + ';border-radius:28px 28px 0 0;margin-top:-22px;position:relative;z-index:1001;padding:8px 18px calc(14px + env(safe-area-inset-bottom, 10px));box-shadow:0 -10px 34px rgba(16,34,59,' + (DARK ? '.55' : '.18') + ')');
   try { new ResizeObserver(() => { try { map.invalidateSize(); } catch (_) {} }).observe(sheet); } catch (_) {}
   bottom.appendChild(sheet);
-  const handle = el('div', 'width:100%;padding:2px 0 9px;cursor:pointer');
-  handle.appendChild(el('div', 'width:44px;height:5px;border-radius:99px;background:rgba(255,255,255,.25);margin:0 auto'));
+  const handle = el('div', 'width:100%;padding:2px 0 10px;cursor:pointer');
+  handle.appendChild(el('div', 'width:40px;height:5px;border-radius:99px;background:' + C.border2 + ';margin:0 auto'));
   sheet.appendChild(handle);
-  const contentWrap = el('div', '');
-  const miniRow = el('div', 'display:none;align-items:center;justify-content:space-between;gap:10px;padding:2px 2px 4px;cursor:pointer');
-  const miniL = el('div', 'min-width:0');
-  const miniTime = el('div', 'color:#4ade80;font-weight:900;font-size:1.35rem;line-height:1.1', '');
-  const miniTxt = el('div', 'color:#9fb0c8;font-weight:700;font-size:.82rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis', '');
+  const contentWrap = el('div', 'max-height:56dvh;overflow-y:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch');
+  contentWrap.className = 'lb-sheet-in';
+  const miniRow = el('div', 'display:none;align-items:center;justify-content:space-between;gap:10px;padding:0 0 4px;cursor:pointer');
+  const miniL = el('div', 'min-width:0;flex:1');
+  const miniTime = el('div', 'color:' + C.text + ';font-weight:800;font-size:1.4rem;letter-spacing:-.02em;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis', '');
+  const miniTxt = el('div', 'color:' + C.text2 + ';font-weight:600;font-size:.82rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis', '');
   miniL.append(miniTime, miniTxt);
-  const exitBtn = el('button', 'flex:none;border:0;border-radius:99px;padding:12px 20px;background:#dc2626;color:#fff;font-weight:900;font-size:.92rem;cursor:pointer;font-family:Manrope,sans-serif', 'Exit');
+  const exitBtn = el('button', 'flex:none;border:0;border-radius:99px;padding:12px 20px;background:#dc2626;color:#fff;font-weight:800;font-size:.9rem;cursor:pointer;font-family:Manrope,sans-serif', 'Exit');
   exitBtn.onclick = (e2) => { e2.stopPropagation(); close(); };
-  const openHint = el('button', 'flex:none;border:1px solid rgba(255,255,255,.18);border-radius:99px;padding:12px 16px;background:rgba(255,255,255,.08);color:#fff;font-weight:800;font-size:.85rem;cursor:pointer;font-family:Manrope,sans-serif', '\u25b4 Details');
+  const openHint = el('button', 'flex:none;border:0;border-radius:99px;padding:12px 16px;background:' + C.surface2 + ';color:' + C.text + ';font-weight:800;font-size:.85rem;cursor:pointer;font-family:Manrope,sans-serif', 'Details');
+  openHint.setAttribute('aria-label', 'Open trip details');
   openHint.onclick = (e2) => { e2.stopPropagation(); toggleSheet(); };
   miniRow.append(miniL, openHint, exitBtn);
   sheet.appendChild(miniRow);
@@ -387,38 +419,46 @@ export async function openTripMap(t, opts = {}) {
     collapsed = !collapsed;
     contentWrap.style.display = collapsed ? 'none' : '';
     miniRow.style.display = collapsed ? 'flex' : 'none';
-    if (openTripMap._fs) openTripMap._fs.textContent = collapsed ? '🗂  Trip details' : '⛶  Full map';
+    if (openTripMap._fs) openTripMap._fs.textContent = collapsed ? 'Trip details' : 'Full map';
+    try { paint(); } catch (_) {}
     setTimeout(() => { try { map.invalidateSize(); if (routeLine && !collapsed) map.fitBounds(routeLine.getBounds(), { padding: [70, 70] }); } catch (_) {} }, 60);
   };
   handle.onclick = toggleSheet; miniRow.onclick = toggleSheet;
   openTripMap._toggle = toggleSheet;
-  const headRow = el('div', 'display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:2px');
-  const headTxt = el('div', 'color:#fff;font-weight:900;font-size:1rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis');
-  const headRate = el('div', 'color:' + ORANGE + ';font-weight:900;font-size:1.05rem;flex:none');
-  headRate.textContent = money(t.rate);
-  headRow.append(headTxt, headRate);
-  openTripMap._h = headTxt;
   sheet.appendChild(contentWrap);
-  contentWrap.appendChild(headRow);
-  const statsRow = el('div', 'display:flex;gap:8px;margin:8px 0 4px');
-  const statBox = (label2) => {
-    const b2 = el('div', 'flex:1;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.07);border-radius:12px;padding:8px 10px;text-align:center');
-    const v2 = el('div', 'color:#fff;font-weight:900;font-size:.98rem', '—');
-    b2.append(v2, el('div', 'color:#7f8a9c;font-size:.66rem;font-weight:800;letter-spacing:.07em;text-transform:uppercase;margin-top:2px', label2));
-    b2._v = v2; return b2;
+  // hero: a small status line, one big number, one line under it; the rate and the fold button on the right
+  const heroRow = el('div', 'display:flex;align-items:flex-start;gap:12px');
+  const heroL = el('div', 'flex:1;min-width:0');
+  const eyeRow = el('div', 'display:flex;align-items:center;gap:6px');
+  const eyeDot = el('span', 'flex:none;width:7px;height:7px;border-radius:50%;background:' + BLUE);
+  const eyeTxt = el('span', 'font-weight:800;font-size:.69rem;letter-spacing:.08em;color:' + C.link + ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis', '');
+  eyeRow.append(eyeDot, eyeTxt);
+  const heroBig = el('div', 'margin-top:2px;font-weight:800;font-size:1.9rem;line-height:1.2;letter-spacing:-.03em;color:' + C.text + ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis', '');
+  const heroSub = el('div', 'font-weight:600;font-size:.85rem;line-height:1.4;color:' + C.text2 + ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis', '');
+  heroL.append(eyeRow, heroBig, heroSub);
+  const heroR = el('div', 'flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:8px');
+  const foldBtn = el('button', 'width:38px;height:38px;border:0;border-radius:50%;background:' + C.surface2 + ';color:' + C.text + ';display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0');
+  foldBtn.innerHTML = IC.down; foldBtn.setAttribute('aria-label', 'Full map'); foldBtn.onclick = () => toggleSheet();
+  const headRate = el('div', 'color:' + C.text + ';font-weight:800;font-size:1.06rem;letter-spacing:-.01em');
+  headRate.textContent = money(t.rate);
+  heroR.append(foldBtn, headRate);
+  heroRow.append(heroL, heroR);
+  contentWrap.appendChild(heroRow);
+  let heroNow = { big: '', sub: '' };
+  const setHero = (eyebrow, tone, big, sub) => {
+    eyeTxt.textContent = eyebrow; eyeTxt.style.color = tone === 'ok' ? C.okText : tone === 'warn' ? C.warnText : C.link;
+    eyeDot.style.background = tone === 'ok' ? '#16A34A' : tone === 'warn' ? ORANGE : BLUE;
+    heroBig.textContent = big; heroSub.textContent = sub; heroSub.style.display = sub ? '' : 'none';
+    heroNow = { big, sub };
   };
-  const sbSpeed = statBox('Speed'), sbDist = statBox('Dist left'), sbSched = statBox('Appt time');
-  statsRow.append(sbSpeed, sbDist, sbSched);
-  contentWrap.appendChild(statsRow);
-  // ---- journey step tracker: shows WHERE you are + what comes next (hint system) ----
-  const STEPS = [['\u{1F697}','Start'],['\u{1F4CD}','Pickup'],['\u{1F6E3}\uFE0F','Drive'],['\u{1F3C1}','Deliver'],['\u{1F4B0}','Paid']];
-  const stepsRow = el('div', 'display:flex;align-items:flex-start;gap:0;margin:2px 0 10px');
-  const stepEls = STEPS.map(([ic, lb], i) => {
-    const wrap = el('div', 'flex:1;display:flex;flex-direction:column;align-items:center;position:relative');
-    if (i > 0) wrap.appendChild(el('div', 'position:absolute;left:-50%;top:13px;width:100%;height:2px;background:rgba(255,255,255,.12);z-index:0'));
-    const dot = el('div', 'width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.8rem;background:rgba(255,255,255,.07);border:2px solid rgba(255,255,255,.14);z-index:1;transition:all .25s', ic);
-    const txt = el('div', 'font-size:.6rem;font-weight:800;letter-spacing:.04em;color:#7f8a9c;margin-top:4px;text-transform:uppercase', lb);
-    wrap.append(dot, txt); wrap._dot = dot; wrap._txt = txt; wrap._line = i > 0 ? wrap.firstChild : null;
+  // ---- journey: five thin bars — done green, current orange ----
+  const STEPS = ['Start', 'Pickup', 'Drive', 'Deliver', 'Paid'];
+  const stepsRow = el('div', 'display:flex;gap:6px;margin:14px 0 14px');
+  const stepEls = STEPS.map((lb) => {
+    const wrap = el('div', 'flex:1;min-width:0');
+    const bar = el('div', 'height:4px;border-radius:2px;background:' + C.border + ';transition:background .25s');
+    const txt = el('div', 'font-size:.66rem;font-weight:700;color:' + C.text3 + ';margin-top:6px', lb);
+    wrap.append(bar, txt); wrap._bar = bar; wrap._txt = txt;
     return wrap;
   });
   stepEls.forEach(w => stepsRow.appendChild(w));
@@ -426,46 +466,85 @@ export async function openTripMap(t, opts = {}) {
   function paintSteps(idx) { // idx = current step 0..4
     stepEls.forEach((w, i) => {
       const done = i < idx, cur = i === idx;
-      w._dot.style.background = done ? '#16a34a' : cur ? ORANGE : 'rgba(255,255,255,.07)';
-      w._dot.style.borderColor = done ? '#16a34a' : cur ? ORANGE : 'rgba(255,255,255,.14)';
-      w._dot.style.boxShadow = cur ? '0 0 14px rgba(252,83,5,.55)' : 'none';
-      if (done) w._dot.textContent = '\u2713';
-      w._txt.style.color = done ? '#4ade80' : cur ? '#fff' : '#7f8a9c';
-      if (w._line) w._line.style.background = done || cur ? '#16a34a' : 'rgba(255,255,255,.12)';
+      w._bar.style.background = done ? '#16A34A' : cur ? ORANGE : C.border;
+      w._txt.style.color = cur ? C.text : done ? C.text2 : C.text3;
+      w._txt.style.fontWeight = cur ? '800' : '700';
     });
   }
-  // ---- one-time coach banner: explains that the trip runs itself ----
+  const card = el('div', '');
+  contentWrap.appendChild(card);
+  const ACT_CSS = 'width:100%;min-height:56px;border:0;border-radius:18px;padding:14px 16px;font-size:1.03rem;font-weight:800;font-family:Manrope,sans-serif;cursor:pointer;background:' + ORANGE + ';color:#fff;box-shadow:0 8px 22px rgba(252,83,5,.32);transition:opacity .15s';
+  const AUTO_CSS = 'width:100%;min-height:54px;border:0;border-radius:18px;padding:13px 16px;font-size:.92rem;font-weight:700;font-family:Manrope,sans-serif;cursor:default;background:' + C.tintInfo + ';color:' + C.text + ';display:flex;align-items:center;gap:11px;text-align:left;line-height:1.35';
+  const actBtn = el('button', ACT_CSS, '…');
+  const statEl = el('div', 'color:' + C.text2 + ';font-size:.83rem;font-weight:500;margin:10px 2px 0;line-height:1.5');
+  // an automatic step is a calm blue row with a live dot, not a faded orange button; emoji stay out of the sheet
+  function dress() {
+    const raw = actBtn.textContent, wait = /Waiting for GPS/.test(raw), auto = actBtn.disabled && !wait;
+    actBtn.textContent = plain(raw);
+    actBtn.className = auto ? 'lb-auto' : '';
+    actBtn.style.cssText = auto ? AUTO_CSS : ACT_CSS + (wait ? ';opacity:.5;cursor:default' : '');
+    statEl.textContent = plain(statEl.textContent);
+  }
+  // pickup → delivery as one card
+  const when = (iso) => { if (!iso) return ''; try { return new Date(iso).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); } catch (_) { return ''; } };
+  const routeCard = el('div', 'border-radius:18px;background:' + C.surface2 + ';padding:14px;margin-top:14px');
+  const rcRow = (color, letter, title, sub, last) => {
+    const r0 = el('div', 'display:flex;gap:12px');
+    const rail = el('div', 'flex:none;width:24px;display:flex;flex-direction:column;align-items:center');
+    const pin = el('div', 'width:24px;height:24px;border-radius:50%;background:' + color + ';color:#fff;font-weight:800;font-size:.72rem;display:flex;align-items:center;justify-content:center', letter);
+    rail.appendChild(pin);
+    if (!last) rail.appendChild(el('div', 'flex:1;width:2px;min-height:14px;margin:3px 0;border-radius:1px;background:' + C.border2));
+    const body = el('div', 'flex:1;min-width:0;padding-bottom:' + (last ? '0' : '12px'));
+    const ti = el('div', 'font-weight:700;font-size:.94rem;line-height:1.4;color:' + C.text, title);
+    const su = el('div', 'font-weight:500;font-size:.78rem;line-height:1.4;color:' + C.text3 + (sub ? '' : ';display:none'), sub);
+    body.append(ti, su); r0.append(rail, body); r0._pin = pin; r0._ti = ti;
+    return r0;
+  };
+  const rcStops = rcRow('#a855f7', '', '', 'Purple pins on the map');
+  rcStops.style.display = 'none';
+  routeCard.append(
+    rcRow(BLUE, 'A', t.origin || 'Pickup', t.pickup_mode === 'fcfs' ? 'First come, first served' : when(t.scheduled_pickup)),
+    rcStops,
+    rcRow(ORANGE, 'B', t.destination || 'Delivery', when(t.scheduled_delivery), true));
+  const statsRow = el('div', 'display:flex;border-radius:18px;background:' + C.surface2 + ';margin-top:10px;padding:12px 0');
+  const statBox = (label2, first) => {
+    const b2 = el('div', 'flex:1;min-width:0;text-align:center;padding:0 8px' + (first ? '' : ';border-left:1px solid ' + C.border2));
+    const v2 = el('div', 'color:' + C.text + ';font-weight:800;font-size:1rem;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis', '—');
+    b2.append(v2, el('div', 'color:' + C.text3 + ';font-size:.7rem;font-weight:600;margin-top:2px', label2));
+    b2._v = v2; return b2;
+  };
+  const sbSpeed = statBox('Speed', true), sbDist = statBox('Left'), sbSched = statBox('Appointment');
+  statsRow.append(sbSpeed, sbDist, sbSched);
+  const capLbl = (txt) => el('div', 'font-weight:800;font-size:.66rem;letter-spacing:.08em;color:' + C.text3 + ';margin:16px 2px 8px', txt);
+  const proofSlot = el('div', 'display:none');
+  // external navigation row — always available
+  const extRow = el('div', 'display:flex;gap:8px');
+  const extBtn = (label) => el('button', 'flex:1;min-width:0;border:0;border-radius:14px;padding:12px 6px;font-size:.8rem;font-weight:700;cursor:pointer;background:' + C.surface2 + ';color:' + C.text + ';font-family:Manrope,sans-serif', label);
+  const gBtn = extBtn('Google Maps'), wBtn = extBtn('Waze'), oBtn = extBtn('Other apps');
+  extRow.append(gBtn, wBtn, oBtn);
+  const extNote = el('div', 'color:' + C.text3 + ';font-size:.74rem;font-weight:500;margin:8px 2px 0;line-height:1.45', 'Check-ins and proof stay in LoadBoot whichever app you drive with.');
+  card.append(actBtn, statEl, routeCard, statsRow, proofSlot, capLbl('NAVIGATE WITH'), extRow, extNote);
+  // ---- one-time coach card: explains that the trip runs itself ----
   let coachEl = null;
   try {
     if (!localStorage.getItem('lb:trip:coach')) {
-      coachEl = el('div', 'background:linear-gradient(135deg,rgba(8,131,247,.16),rgba(252,83,5,.10));border:1px solid rgba(8,131,247,.35);border-radius:14px;padding:12px 13px;margin:0 0 10px');
+      coachEl = el('div', 'background:' + C.tintInfo + ';border-radius:18px;padding:14px;margin-top:14px');
       coachEl.append(
-        el('div', 'color:#fff;font-weight:900;font-size:.88rem;margin-bottom:4px', '\u{1F4A1} This trip mostly drives itself'),
-        el('div', 'color:#b9c6da;font-size:.79rem;font-weight:600;line-height:1.55', 'Just drive \u2014 LoadBoot checks you in automatically at pickup and delivery, starts your detention clock at the dock, and records departure. Your only taps: \u201CI am on my way\u201D at the start, \u201CMark delivered\u201D at the end, then upload the POD to get paid.'));
-      const okB = el('button', 'margin-top:9px;border:0;border-radius:10px;padding:8px 16px;font-weight:800;font-size:.78rem;cursor:pointer;background:rgba(8,131,247,.9);color:#fff;font-family:Manrope,sans-serif', 'Got it \u2713');
+        el('div', 'color:' + C.text + ';font-weight:800;font-size:.9rem;margin-bottom:4px', 'This trip mostly drives itself'),
+        el('div', 'color:' + C.text2 + ';font-size:.8rem;font-weight:500;line-height:1.55', 'Just drive — LoadBoot checks you in automatically at pickup and delivery, starts your detention clock at the dock, and records departure. Your only taps: “I am on my way” at the start, “Mark delivered” at the end, then upload the POD to get paid.'));
+      const okB = el('button', 'margin-top:8px;border:0;padding:4px 0;font-weight:800;font-size:.84rem;cursor:pointer;background:none;color:' + C.link + ';font-family:Manrope,sans-serif', 'Got it');
       okB.onclick = () => { try { localStorage.setItem('lb:trip:coach', '1'); } catch (_) {} coachEl.remove(); coachEl = null; };
       coachEl.appendChild(okB);
       contentWrap.appendChild(coachEl);
     }
   } catch (_) {}
-  const card = el('div', '');
-  contentWrap.appendChild(card);
-  const statEl = el('div', 'color:#93a0b4;font-size:.83rem;font-weight:600;margin:2px 0 11px;line-height:1.5');
-  const actBtn = el('button', 'width:100%;border:0;border-radius:16px;padding:16px;font-size:1.03rem;font-weight:900;font-family:Manrope,sans-serif;cursor:pointer;background:' + ORANGE + ';color:#fff;box-shadow:0 0 22px rgba(252,83,5,.35);transition:opacity .15s', '…');
-  // external navigation row — inDrive style, always available
-  const extRow = el('div', 'display:flex;gap:8px;margin-top:9px');
-  const extBtn = (label) => el('button', 'flex:1;border:0;border-radius:12px;padding:11px 6px;font-size:.78rem;font-weight:800;cursor:pointer;background:rgba(255,255,255,.09);backdrop-filter:blur(6px);color:#dbe6f5;font-family:Manrope,sans-serif', label);
-  const gBtn = extBtn('🧭 Google Maps'), wBtn = extBtn('🟦 Waze'), oBtn = extBtn('📱 Other apps');
-  extRow.append(gBtn, wBtn, oBtn);
-  const extNote = el('div', 'color:#7f8a9c;font-size:.72rem;font-weight:600;text-align:center;margin-top:7px', 'Navigate with any app — check-ins and proof stay in LoadBoot automatically.');
-  card.append(statEl, actBtn, extRow, extNote);
   // ---- dock evidence quick-capture: shows ONLY while on site (paper + GPS = bulletproof claim) ----
-  const proofRow = el('div', 'display:none;gap:8px;margin-top:9px');
-  const proofNote = el('div', 'display:none;color:#7f8a9c;font-size:.72rem;font-weight:600;text-align:center;margin-top:6px', '\u{1F4CE} While you wait: photo the dock, the facility-signed BOL/POD (with IN/OUT times) and any lumper receipt \u2014 they attach to this trip and land in any claim automatically.');
+  const proofRow = el('div', 'display:flex;gap:8px');
+  const proofNote = el('div', 'color:' + C.text3 + ';font-size:.74rem;font-weight:500;margin:8px 2px 0;line-height:1.45', 'Photo the dock, the facility-signed BOL/POD (with IN/OUT times) and any lumper receipt \u2014 they attach to this trip and land in any claim automatically.');
   const proofInput = (() => { const i9 = el('input', 'display:none'); i9.type = 'file'; i9.accept = '.pdf,.jpg,.jpeg,.png,.webp'; return i9; })();
   let proofKind = 'stop_photo';
   const mkProof = (label9, kind9) => { const b9 = extBtn(label9); b9.onclick = () => { proofKind = kind9; proofInput.click(); }; return b9; };
-  proofRow.append(mkProof('\u{1F4F7} Dock photo', 'stop_photo'), mkProof('\u{1F4DD} Signed BOL/POD', 'bol_signed'), mkProof('\u{1F9FE} Lumper receipt', 'lumper_receipt'));
+  proofRow.append(mkProof('Dock photo', 'stop_photo'), mkProof('Signed BOL/POD', 'bol_signed'), mkProof('Lumper receipt', 'lumper_receipt'));
   proofInput.onchange = async () => {
     const f9 = proofInput.files && proofInput.files[0]; if (!f9) return;
     const kind9 = (proofKind === 'bol_signed' && (step === 'at_delivery' || step === 'to_delivery' || step === 'done')) ? 'pod_signed' : proofKind;
@@ -478,7 +557,7 @@ export async function openTripMap(t, opts = {}) {
     } catch (e9) { flash((e9 && e9.message) || 'Upload failed', true); }
     proofInput.value = '';
   };
-  card.append(proofRow, proofNote, proofInput);
+  proofSlot.append(capLbl('ADD PROOF WHILE YOU WAIT'), proofRow, proofNote, proofInput);
   const destLL = () => { const tg = target(); return tg ? tg.lat + ',' + tg.lng : encodeURIComponent(((step === 'to_delivery' || step === 'at_delivery') ? t.destination : t.origin) || ''); };
   gBtn.onclick = () => window.open('https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=' + destLL(), '_blank');
   wBtn.onclick = () => window.open('https://waze.com/ul?ll=' + destLL() + '&navigate=yes', '_blank');
@@ -489,14 +568,14 @@ export async function openTripMap(t, opts = {}) {
   };
   // recenter
   const ICO = {
-    globe: '<svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14.5 14.5 0 0 1 0 18M12 3a14.5 14.5 0 0 0 0 18"/></svg>',
-    route: '<svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><circle cx="6" cy="19" r="2.6"/><circle cx="18" cy="5" r="2.6"/><path d="M8 17c6-2 2-8 8-10" stroke-dasharray="3 3"/></svg>',
-    locate: '<svg width="22" height="22" viewBox="0 0 24 24" fill="#fff"><path d="M3 11.5 L21 3 L12.5 21 L10.8 13.2 Z"/></svg>',
-    warn: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FBBF24" stroke-width="2" stroke-linejoin="round"><path d="M12 3 L22 20 H2 Z"/><path d="M12 9v5" stroke-linecap="round"/><circle cx="12" cy="17" r="0.6" fill="#FBBF24"/></svg>',
+    globe: '<svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14.5 14.5 0 0 1 0 18M12 3a14.5 14.5 0 0 0 0 18"/></svg>',
+    route: '<svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="6" cy="19" r="2.6"/><circle cx="18" cy="5" r="2.6"/><path d="M8 17c6-2 2-8 8-10" stroke-dasharray="3 3"/></svg>',
+    locate: '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M3 11.5 L21 3 L12.5 21 L10.8 13.2 Z"/></svg>',
+    warn: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#D97706" stroke-width="2" stroke-linejoin="round"><path d="M12 3 L22 20 H2 Z"/><path d="M12 9v5" stroke-linecap="round"/><circle cx="12" cy="17" r="0.6" fill="#D97706"/></svg>',
   };
-  const stack = el('div', 'position:absolute;right:12px;bottom:30px;z-index:1000;display:flex;flex-direction:column;background:rgba(13,18,26,.85);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.12);border-radius:99px;box-shadow:0 10px 28px rgba(0,0,0,.5);overflow:hidden');
-  const stackBtn = (svg) => { const b2 = el('button', 'width:52px;height:52px;border:0;background:none;display:flex;align-items:center;justify-content:center;cursor:pointer'); b2.innerHTML = svg; return b2; };
-  const sep = () => el('div', 'height:1px;margin:0 14px;background:rgba(255,255,255,.12)');
+  const stack = el('div', 'position:absolute;right:12px;bottom:30px;z-index:1000;display:flex;flex-direction:column;background:' + C.surface + ';color:' + C.text + ';border-radius:99px;overflow:hidden;' + LIFT);
+  const stackBtn = (svg) => { const b2 = el('button', 'width:52px;height:52px;border:0;background:none;color:inherit;display:flex;align-items:center;justify-content:center;cursor:pointer'); b2.innerHTML = svg; return b2; };
+  const sep = () => el('div', 'height:1px;margin:0 14px;background:' + C.border);
   const glBtn = stackBtn(ICO.globe);
   glBtn.onclick = () => styleBtn.onclick();
   const ovwBtn = stackBtn(ICO.route);
@@ -504,16 +583,16 @@ export async function openTripMap(t, opts = {}) {
   const rec = stackBtn(ICO.locate);
   stack.append(glBtn, sep(), ovwBtn, sep(), rec);
   ui.appendChild(stack);
-  const hazBtn = el('button', 'position:absolute;right:12px;bottom:212px;z-index:1000;width:52px;height:52px;border-radius:50%;border:1px solid rgba(251,191,36,.35);background:rgba(13,18,26,.85);backdrop-filter:blur(14px);display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 8px 22px rgba(0,0,0,.45)');
+  const hazBtn = el('button', 'position:absolute;right:12px;bottom:212px;z-index:1000;width:52px;height:52px;border-radius:50%;border:0;background:' + C.surface + ';display:flex;align-items:center;justify-content:center;cursor:pointer;' + LIFT);
   hazBtn.innerHTML = ICO.warn;
   hazBtn.onclick = () => { close(); if (opts.emergency) try { opts.emergency(); } catch (_) {} };
   ui.appendChild(hazBtn);
   let recPillShow = () => {};
-  const fsPill = el('button', 'position:absolute;left:14px;bottom:30px;z-index:1000;border:0;border-radius:99px;padding:12px 16px;font-size:.84rem;font-weight:800;font-family:Manrope,sans-serif;background:rgba(10,14,20,.78);backdrop-filter:blur(10px);color:#fff;cursor:pointer;box-shadow:0 6px 16px rgba(0,0,0,.45)', '⛶  Full map');
+  const fsPill = el('button', 'position:absolute;left:14px;bottom:30px;z-index:1000;border:0;border-radius:99px;padding:12px 16px;font-size:.84rem;font-weight:800;font-family:Manrope,sans-serif;background:' + C.surface + ';color:' + C.text + ';cursor:pointer;' + LIFT, 'Full map');
   ui.appendChild(fsPill);
   openTripMap._fs = fsPill;
   fsPill.onclick = () => { if (openTripMap._toggle) openTripMap._toggle(); };
-  const recPill = el('button', 'position:absolute;left:14px;bottom:86px;z-index:1000;display:none;border:0;border-radius:99px;padding:13px 18px;font-size:.9rem;font-weight:900;font-family:Manrope,sans-serif;background:#0883F7;color:#fff;cursor:pointer;box-shadow:0 8px 20px rgba(8,131,247,.45)', '\u25b2  Re-center');
+  const recPill = el('button', 'position:absolute;left:14px;bottom:86px;z-index:1000;display:none;border:0;border-radius:99px;padding:13px 18px;font-size:.9rem;font-weight:900;font-family:Manrope,sans-serif;background:#0883F7;color:#fff;cursor:pointer;box-shadow:0 8px 20px rgba(8,131,247,.45)', 'Re-center');
   ui.appendChild(recPill);
   const doRecenter = () => {
     follow = true; recPill.style.display = 'none';
@@ -536,8 +615,6 @@ export async function openTripMap(t, opts = {}) {
     const tg = target();
     const distM = (me && tg) ? hav(me.lat, me.lng, tg.lat, tg.lng) : null;
     if (collapsed) {
-      miniTime.textContent = nav.min != null ? nav.min + ' min' : (openTripMap._h ? openTripMap._h.textContent.slice(0, 16) : '');
-      miniTxt.textContent = nav.min != null ? (nav.km.toFixed(1) + ' km · arrive ' + nav.at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })) : 'tap to open trip details';
     }
     sbSpeed._v.textContent = lastSpeed != null ? Math.round(lastSpeed * 3.6) + ' km/h' : '—';
     sbDist._v.textContent = distM != null ? fmtKm(distM) : '—';
@@ -546,7 +623,7 @@ export async function openTripMap(t, opts = {}) {
     if (step === 'to_delivery' && xsIdx < XS.length && XS[xsIdx]) { sbSched._v.textContent = XS[xsIdx].sched === 'Appointment' ? (XS[xsIdx].time || 'appt') : (XS[xsIdx].window ? 'FCFS' : sbSched._v.textContent); }
     paintSteps(step === 'to_pickup' ? (onway ? 1 : 0) : step === 'at_pickup' ? 1 : step === 'to_delivery' ? 2 : step === 'at_delivery' ? 3 : 4);
     const onSite = step === 'at_pickup' || step === 'at_delivery' || atStop;
-    proofRow.style.display = onSite ? 'flex' : 'none'; proofNote.style.display = onSite ? 'block' : 'none';
+    proofSlot.style.display = onSite ? 'block' : 'none';
     const near = distM != null && distM <= RADIUS_M;
     actBtn.disabled = false; actBtn.style.opacity = '1';
     const etaTxt = nav.min != null ? (nav.min + ' min · ' + nav.km.toFixed(1) + ' km · ' + nav.at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })) : null;
@@ -566,11 +643,18 @@ export async function openTripMap(t, opts = {}) {
       }
     } else if (step === 'at_pickup') {
       stageChip.textContent = '📦 At pickup · detention clock running';
-      actBtn.textContent = '🚛  Loaded — leaving pickup';
-      statEl.textContent = 'Checked in at A ✓ (broker notified). When you drive out of the zone we record departure automatically — or tap when loaded.';
+      // 10 Dec 2026: the server refuses a departure inside 800 m (or without GPS), so inside the zone this button could only fail
+      if (!me || (P && hav(me.lat, me.lng, P.lat, P.lng) <= RADIUS_M)) {
+        actBtn.textContent = '🚛  Just drive out — leaving records itself'; actBtn.disabled = true; actBtn.style.opacity = '.55';
+        statEl.textContent = 'Checked in at A ✓ (broker notified). Load up — when you drive out of the 800 m zone, your departure records itself. No tap needed.';
+      } else {
+        actBtn.textContent = '🚛  Loaded — leaving pickup';
+        statEl.textContent = 'Checked in at A ✓ (broker notified). When you drive out of the zone we record departure automatically — or tap when loaded.';
+      }
     } else if (step === 'to_delivery' && atStop && XS[xsIdx]) {
       stageChip.textContent = '📦 At stop ' + (xsIdx + 1) + '/' + XS.length + ' · detention clock running';
-      actBtn.textContent = '🚛  Done here — leaving stop ' + (xsIdx + 1);
+      if (!me || hav(me.lat, me.lng, XS[xsIdx].lat, XS[xsIdx].lng) <= RADIUS_M) { actBtn.textContent = '🚛  Just drive out — leaving stop ' + (xsIdx + 1) + ' records itself'; actBtn.disabled = true; actBtn.style.opacity = '.55'; }
+      else actBtn.textContent = '🚛  Done here — leaving stop ' + (xsIdx + 1);
       statEl.textContent = (XS[xsIdx].kind === 'pickup' ? '📦 Load the freight: ' : '📤 Drop the freight: ') + (XS[xsIdx].purpose || 'as per rate con') + ' — GPS-stamped, broker notified. Drive out of the zone and departure records itself.';
     } else if (step === 'to_delivery' && xsIdx < XS.length) {
       stageChip.textContent = etaTxt ? '🚛 ' + etaTxt + ' · stop ' + (xsIdx + 1) + '/' + XS.length : '🚛 To stop ' + (xsIdx + 1) + '/' + XS.length + (distM != null ? ' · ' + fmtKm(distM) : '');
@@ -578,7 +662,8 @@ export async function openTripMap(t, opts = {}) {
       else { actBtn.textContent = '📍  Auto check-in at 800 m — stop ' + (xsIdx + 1) + (distM != null ? ' · ' + fmtKm(distM) : ''); actBtn.disabled = true; actBtn.style.opacity = '.55'; statEl.textContent = (XS[xsIdx].kind === 'pickup' ? '📦 EXTRA PICKUP' : '📤 EXTRA DELIVERY') + ' ' + (xsIdx + 1) + (XS[xsIdx].purpose ? ' — ' + XS[xsIdx].purpose : '') + (XS[xsIdx].address ? ' · ' + XS[xsIdx].address : '') + '. Entering the purple circle checks you in automatically — its own detention clock and stop-off fee are tracked.'; }
     } else if (step === 'to_delivery') {
       stageChip.textContent = etaTxt ? '🚛 ' + etaTxt : '🚛 On the road' + (distM != null ? ' · ' + fmtKm(distM) + ' to B' : '') + ' · ' + money(t.rate);
-      if (!tg) { actBtn.textContent = '✓  Mark delivered'; statEl.textContent = 'The delivery point is not pinned on the map, so check-in is manual. Tap only once you are unloaded and released — then upload the POD.'; }
+      // 10 Dec 2026: this was a "Mark delivered" button, but the server only accepts delivered after a GPS check-in at a pinned delivery, so it could never work
+      if (!tg) { actBtn.textContent = '📍  Delivery not on the map'; actBtn.disabled = true; actBtn.style.opacity = '.55'; statEl.textContent = 'The delivery could not be placed on the map, so check-in cannot run. Ask your dispatcher to set the delivery address on the load.'; }
       else if (near) { actBtn.textContent = '📍  Checking you in at the delivery…'; statEl.textContent = 'Inside the delivery zone — auto check-in is running.'; }
       else { actBtn.textContent = '📍  Auto check-in at 800 m' + (distM != null ? ' — ' + fmtKm(distM) + ' to go' : ''); actBtn.disabled = true; actBtn.style.opacity = '.55'; statEl.textContent = 'Drive to B. Entering the orange circle checks you in automatically.'; }
     } else if (step === 'at_delivery') {
@@ -590,10 +675,31 @@ export async function openTripMap(t, opts = {}) {
       actBtn.textContent = opts.pod ? '📄  Upload POD' : 'Delivered ✓ — close';
       statEl.textContent = opts.pod ? 'Trip complete. Tap Upload POD to send the signed BOL/POD and get paid.' : 'Trip complete. Upload your POD from the trip card.';
     }
+    // while a refused automatic step waits for its next try, the driver keeps seeing why (it used to vanish on the next GPS fix)
+    if (lastRefused && Date.now() < autoRetryAt) statEl.textContent = lastRefused;
+    dress();
+    // hero — the same words the native app shows
+    const xOn = step === 'to_delivery' && xsIdx < XS.length && XS[xsIdx];
+    const xLbl = (xsIdx + 1) + ' of ' + XS.length;
+    const mins = (m) => m >= 60 ? Math.floor(m / 60) + ' h ' + (m % 60) + ' min' : m + ' min';
+    const arr = () => nav.km.toFixed(1) + ' km \u00b7 arrive ' + nav.at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    if (step === 'done') setHero('DELIVERED', 'ok', 'Delivered', opts.pod ? 'Upload the POD to get paid' : 'Upload your POD from the trip card');
+    else if (xOn && atStop) setHero('CHECKED IN', 'warn', 'At stop ' + xLbl, 'Detention clock running');
+    else if (step === 'at_pickup') setHero('CHECKED IN', 'ok', 'At pickup', 'Detention clock running');
+    else if (step === 'at_delivery') setHero('CHECKED IN', 'ok', 'At delivery', 'Unload, then mark delivered');
+    else {
+      const eb = xOn ? 'TO STOP ' + (xsIdx + 1) + '/' + XS.length : step === 'to_pickup' ? 'TO PICKUP' : 'ON THE ROAD';
+      if (nav.min != null) setHero(eb, xOn ? 'warn' : 'info', mins(nav.min), arr());
+      else setHero(eb, xOn ? 'warn' : 'info', distM != null ? fmtKm(distM) : tripRt ? mins(tripRt.min) : '\u2014', xOn ? 'to stop ' + xLbl : step === 'to_pickup' ? 'to pickup' + puIn() : 'to delivery');
+    }
+    rcStops.style.display = XS.length ? 'flex' : 'none';
+    if (XS.length) { rcStops._pin.textContent = String(XS.length); rcStops._ti.textContent = XS.length === 1 ? '1 extra stop on the way' : XS.length + ' extra stops on the way'; }
+    if (collapsed) { miniTime.textContent = heroNow.big; miniTxt.textContent = heroNow.sub; }
   }
 
   function flash(msg, bad) {
-    const b2 = el('div', 'position:absolute;top:64px;left:50%;transform:translate(-50%,0);z-index:1002;background:' + (bad ? '#dc2626' : '#16a34a') + ';color:#fff;font-weight:800;font-size:.86rem;padding:11px 18px;border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.5);animation:lbdrop .3s ease-out;max-width:88%;text-align:center', msg);
+    const b2 = el('div', 'position:absolute;top:64px;left:50%;transform:translate(-50%,0);z-index:1002;display:flex;align-items:center;gap:9px;background:#10223B;color:#fff;font-weight:700;font-size:.86rem;line-height:1.4;padding:11px 18px;border-radius:22px;box-shadow:0 10px 28px rgba(0,0,0,.35);animation:lbdrop .3s ease-out;max-width:88%');
+    b2.append(el('span', 'flex:none;width:8px;height:8px;border-radius:50%;background:' + (bad ? '#F87171' : '#34D399')), el('span', 'min-width:0', plain(msg)));
     mapWrap.appendChild(b2);
     try { navigator.vibrate && navigator.vibrate([120, 60, 120]); } catch (_) {}
     setTimeout(() => { b2.style.transition = 'opacity .4s'; b2.style.opacity = '0'; setTimeout(() => b2.remove(), 450); }, 3200);
@@ -601,13 +707,32 @@ export async function openTripMap(t, opts = {}) {
   async function doArrive(stop) {
     if (autoBusy) return; autoBusy = true;
     try {
+      let again = false;
       try { await tripArriveGps(t.id, stop, me && me.lat, me && me.lng, sim.on ? 0 : undefined); }
-      catch (e) { if (!/already recorded/i.test(e.message || '')) throw e; }
-      step = stop === 'pickup' ? 'at_pickup' : 'at_delivery';
+      catch (e) { if (!/already recorded/i.test(e.message || '')) throw e; again = true; }
+      step = stop === 'pickup' ? 'at_pickup' : 'at_delivery'; probe = false;
       setStep(t, step); await drawRoute(); paint();
       if (nav.line) { nav.line.remove(); nav.line = null; } nav.steps = null; navBox.style.display = 'none';
-      flash(stop === 'pickup' ? '\u2713 Checked in at pickup \u2014 broker notified' : '\u2713 Checked in at delivery \u2014 almost done');
-    } catch (e) { flash((e && e.message) || 'Check-in failed — try the button.', true); statEl.textContent = (e && e.message) || ''; }
+      openUp();
+      if (!again) flash(stop === 'pickup' ? '\u2713 Checked in at pickup \u2014 broker notified' : '\u2713 Checked in at delivery \u2014 almost done');
+    } catch (e) { waitAfter(e); flash((e && e.message) || 'Check-in failed — try the button.', true); statEl.textContent = (e && e.message) || ''; }
+    autoBusy = false;
+  }
+  // checked in at a stop: the folded sheet opens again and the buttons come back, so the next button is in sight
+  function openUp() { try { if (collapsed) toggleSheet(); lastReveal = Date.now(); setChrome(true); } catch (_) {} }
+  // dispatched trip, truck already away from the pickup: if an arrival is open there, close it and roll; if none, keep heading to A
+  async function doProbeDepart() {
+    if (autoBusy) { probe = true; return; } autoBusy = true;
+    let left = false;
+    try {
+      try { await tripDepart(t.id, 'pickup', me && me.lat, me && me.lng); left = true; } catch (e) { if (!/no open/i.test(e.message || '')) throw e; }
+      if (left) {
+        step = 'at_pickup'; // if rolling is refused (rate con not signed), the trip stays at this step and tries again, as before
+        await pocketAdvanceTrip(t.id, 'in_transit');
+        step = 'to_delivery'; setStep(t, step); await drawRoute(); paint(); buildNav(true);
+        flash('\ud83d\ude9b On the road \u2014 departure recorded, detention stamped');
+      }
+    } catch (e) { waitAfter(e); statEl.textContent = (e && e.message) || ''; }
     autoBusy = false;
   }
   async function doDepartPickup() {
@@ -618,7 +743,7 @@ export async function openTripMap(t, opts = {}) {
       step = 'to_delivery'; setStep(t, step); await drawRoute(); paint();
       buildNav(true);
       flash('\ud83d\ude9b On the road \u2014 departure recorded, detention stamped');
-    } catch (e) { statEl.textContent = (e && e.message) || 'Could not record departure.'; }
+    } catch (e) { waitAfter(e); statEl.textContent = (e && e.message) || 'Could not record departure.'; }
     autoBusy = false;
   }
 
@@ -630,7 +755,7 @@ export async function openTripMap(t, opts = {}) {
       try { if (watchId != null) { navigator.geolocation.clearWatch(watchId); watchId = null; } } catch (_) {}
       try { if (sim.on) { sim.on = false; window.__lbSimOn = false; clearInterval(sim.timer); } } catch (_) {}
       statEl.textContent = 'Delivery dock time is GPS-stamped \u2014 if the receiver held you past free time, the detention claim builds itself.';
-    } catch (e) { statEl.textContent = (e && e.message) || ''; }
+    } catch (e) { waitAfter(e); statEl.textContent = (e && e.message) || ''; }
     autoBusy = false;
   }
   async function doArriveStop() {
@@ -641,8 +766,9 @@ export async function openTripMap(t, opts = {}) {
       catch (e) { if (!/already recorded/i.test(e.message || '')) throw e; }
       atStop = true; await drawRoute(); paint();
       if (nav.line) { nav.line.remove(); nav.line = null; } nav.steps = null; navBox.style.display = 'none';
+      openUp();
       flash('\u2713 Checked in at stop ' + (xsIdx + 1) + '/' + XS.length + ' \u2014 its own detention clock is running');
-    } catch (e) { flash((e && e.message) || 'Stop check-in failed \u2014 try the button.', true); statEl.textContent = (e && e.message) || ''; }
+    } catch (e) { waitAfter(e); flash((e && e.message) || 'Stop check-in failed \u2014 try the button.', true); statEl.textContent = (e && e.message) || ''; }
     autoBusy = false;
   }
   async function doDepartStop() {
@@ -653,7 +779,7 @@ export async function openTripMap(t, opts = {}) {
       atStop = false; xsIdx = Math.min(xsIdx + 1, XS.length);
       await drawRoute(); paint(); buildNav(true);
       flash('\ud83d\ude9b Stop ' + xsIdx + '/' + XS.length + ' done \u2014 dock time + stop-off fee recorded. Next: ' + (xsIdx < XS.length ? 'stop ' + (xsIdx + 1) : 'final delivery'));
-    } catch (e) { statEl.textContent = (e && e.message) || 'Could not record stop departure.'; }
+    } catch (e) { waitAfter(e); statEl.textContent = (e && e.message) || 'Could not record stop departure.'; }
     autoBusy = false;
   }
   function warnGate(o) {
@@ -695,6 +821,8 @@ export async function openTripMap(t, opts = {}) {
       paint();
     } catch (e) { if (manualDel && step === 'at_delivery') step = 'to_delivery'; actBtn.textContent = was; flash((e && e.message) || 'Could not update the trip.', true); }
     actBtn.disabled = false;
+    if (autoRetryAt - Date.now() < 61000) autoRetryAt = 0; // a refused tap does not hold the automatic steps back (a rate-con HOLD still does)
+    paint();
   };
 
   let firstFix = true;
@@ -715,9 +843,10 @@ export async function openTripMap(t, opts = {}) {
     buildNav(false); updateFeeder(); navTick(); autoImmerse();
     // AUTO GEOFENCE — the map does the work:
     const tg = target();
-    if (tg && me) {
+    if (tg && me && Date.now() >= autoRetryAt) {
       const dm = hav(me.lat, me.lng, tg.lat, tg.lng);
-      if (step === 'to_pickup' && onway && dm <= RADIUS_M) doArrive('pickup');
+      if (step === 'to_pickup' && probe && P && hav(me.lat, me.lng, P.lat, P.lng) > RADIUS_M + 150) { probe = false; doProbeDepart(); }
+      else if (step === 'to_pickup' && onway && dm <= RADIUS_M) doArrive('pickup');
       else if (step === 'at_pickup' && P && hav(me.lat, me.lng, P.lat, P.lng) > RADIUS_M + 150) doDepartPickup();
       else if (step === 'to_delivery' && atStop && XS[xsIdx] && hav(me.lat, me.lng, XS[xsIdx].lat, XS[xsIdx].lng) > RADIUS_M + 150) doDepartStop();
       else if (step === 'to_delivery' && !atStop && dm <= RADIUS_M) { if (xsIdx < XS.length) doArriveStop(); else doArrive('delivery'); }
@@ -729,7 +858,7 @@ export async function openTripMap(t, opts = {}) {
     watchId = navigator.geolocation.watchPosition((pos) => {
       if (sim.on) return; // simulation drives the truck
       handleFix({ lat: pos.coords.latitude, lng: pos.coords.longitude, speed: pos.coords.speed, heading: pos.coords.heading });
-    }, () => { if (!sim.on) statEl.textContent = (location.protocol !== 'https:' && !/^localhost$/.test(location.hostname)) ? 'Browser blocks GPS on this HTTP test address — tap 🧪 to experience the full trip in simulation.' : 'GPS is off — enable location. Auto check-in needs it.'; },
+    }, () => { if (!sim.on) statEl.textContent = (location.protocol !== 'https:' && !/^localhost$/.test(location.hostname)) ? 'Browser blocks GPS on this HTTP test address — tap Start test drive to experience the full trip in simulation.' : 'GPS is off — enable location. Auto check-in needs it.'; },
     { enableHighAccuracy: true, maximumAge: 4000, timeout: 15000 });
   }
   map.on('dragstart', () => { follow = false; recPill.style.display = ''; });
@@ -755,7 +884,7 @@ export async function openTripMap(t, opts = {}) {
   // approach → auto check-in at pickup → 80s dock time (detention proof builds, free time 0)
   // → auto departure → highway → auto check-in at delivery. Everything real except the wheels.
   async function toggleSim() {
-    if (sim.on) { sim.on = false; window.__lbSimOn = false; clearInterval(sim.timer); simBtn.textContent = '🧪'; flash('Simulation stopped'); return; }
+    if (sim.on) { sim.on = false; window.__lbSimOn = false; clearInterval(sim.timer); simBtn.innerHTML = IC.flask; flash('Simulation stopped'); return; }
     if (!P || !D) { alert('Stops are not pinned yet — wait a moment.'); return; }
     // multi-stop sim: drive THROUGH every extra stop (P → S1 → … → D)
     const wps9 = [P, ...XS, D];
@@ -769,7 +898,7 @@ export async function openTripMap(t, opts = {}) {
     const approach = []; for (let i2 = 0; i2 <= 13; i2++) approach.push([a0.lat + (P.lat - a0.lat) * i2 / 13, a0.lng + (P.lng - a0.lng) * i2 / 13]);
     const stepN = Math.max(1, Math.floor(road.length / (220 + XS.length * 80)));
     sim.path = approach.concat(road.filter((_, i2) => i2 % stepN === 0), [[D.lat, D.lng]]);
-    sim.i = 0; sim.on = true; window.__lbSimOn = true; sim.pauseUntil = 0; sim.pausedOnce = false; sim.stopPaused = {}; simBtn.textContent = '⏹';
+    sim.i = 0; sim.on = true; window.__lbSimOn = true; sim.pauseUntil = 0; sim.pausedOnce = false; sim.stopPaused = {}; simBtn.innerHTML = IC.stop;
     onway = true; localStorage.setItem(stKey(t.id, 'onway'), '1');
     follow = true;
     say('Navigation started.');
@@ -788,7 +917,7 @@ export async function openTripMap(t, opts = {}) {
         return;
       }
       const pt2 = sim.path[sim.i];
-      if (!pt2) { sim.on = false; window.__lbSimOn = false; clearInterval(sim.timer); simBtn.textContent = '🧪'; flash('🏁 Simulation complete — mark it delivered'); return; }
+      if (!pt2) { sim.on = false; window.__lbSimOn = false; clearInterval(sim.timer); simBtn.innerHTML = IC.flask; flash('🏁 Simulation complete — mark it delivered'); return; }
       const prev = sim.path[Math.max(0, sim.i - 1)];
       const hd2 = 90 - Math.atan2(pt2[0] - prev[0], pt2[1] - prev[1]) * 180 / Math.PI;
       handleFix({ lat: pt2[0], lng: pt2[1], speed: 16, heading: hd2 });

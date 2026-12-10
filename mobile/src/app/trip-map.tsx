@@ -9,13 +9,15 @@ import { useKeepAwake } from 'expo-keep-awake';
 import * as Location from 'expo-location';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Animated, AppState, Easing, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Badge, Button, T } from '@/components/ui';
+import { isTraining } from '@/components/training-banner';
+import { Glyph } from '@/components/glyph';
+import { T } from '@/components/ui';
 import { ENV } from '@/lib/env';
 import { askTrip, type TripIntent } from '@/lib/trip-intent';
-import { beginTrip, endTrip, getActive, gpsRunning, leavePickup, leaveStop, markDelivered, nextStop, simPosition, simRunning, startGps, startSim, stopSim, subscribe, syncWith, type Active, type Phase } from '@/lib/trip-task';
+import { arriveNow, beginTrip, endTrip, getActive, gpsRunning, leavePickup, leaveStop, markDelivered, nextStop, onSimNote, simPosition, simRunning, startGps, startSim, stopSim, subscribe, syncWith, type Active, type Phase } from '@/lib/trip-task';
 import {
   boundsOf,
   cachedTrip,
@@ -28,6 +30,7 @@ import {
   metres,
   pickupOf,
   pinTrip,
+  RADIUS_M,
   ring,
   roadRoute,
   stage,
@@ -37,7 +40,7 @@ import {
   type XStop,
 } from '@/lib/trips';
 import { NavBox, useTurnNav, useVoice } from '@/screens/trips/nav';
-import { Coach, Flash, Journey, NavRow, ProofRow, PushAsk, Stats, WarnGate, money, puIn, type Gate, type Toast } from '@/screens/trips/map-parts';
+import { ActBtn, AutoRow, Coach, Flash, Hero, Journey, LIFT, NavRow, Notice, ProofRow, PushAsk, RouteCard, SoftBtn, Stats, WarnGate, money, puIn, type Gate, type Toast } from '@/screens/trips/map-parts';
 import { brand, font, radius, space, useTheme } from '@/theme/tokens';
 
 const STYLE = {
@@ -53,7 +56,7 @@ const SAT = {
 // day → dark → satellite → day; the button shows what the next tap gives (trip-map.js MODE_ICON / MODE_NEXT)
 type Look = 'day' | 'dark' | 'sat';
 const LOOK_NEXT: Record<Look, Look> = { day: 'dark', dark: 'sat', sat: 'day' };
-const LOOK_ICON: Record<Look, string> = { day: '🌙', dark: '🛰️', sat: '☀️' };
+const LOOK_ICON: Record<Look, string> = { day: 'moon', dark: 'globe', sat: 'sun' };
 const LOOK_KEY = 'lb:mapstyle';
 const USA: [number, number, number, number] = [-124.8, 24.5, -66.9, 49.4];
 
@@ -66,6 +69,12 @@ const arriveAt = (at: number, now: number) => {
   const d = new Date(at);
   const time = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   return d.toDateString() === new Date(now).toDateString() ? time : `${d.toLocaleDateString([], { weekday: 'short' })} ${time}`;
+};
+
+/** " · Thu 11:17 AM" for a stop's planned time; "" when there is none */
+const when = (iso: string | null | undefined) => {
+  const d = iso ? new Date(iso) : null;
+  return d && !Number.isNaN(d.getTime()) ? ` · ${d.toLocaleDateString([], { weekday: 'short' })} ${d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : '';
 };
 
 /** degrees from north, going from a to b */
@@ -94,14 +103,14 @@ const GATE_DELIVERED: Gate = {
   cta: '✓ Yes, unloaded & released',
 };
 
-// What the driver reads under the addresses, for each part of a running trip.
-const PHASE: Record<Phase, { badge: string; tone: 'info' | 'warn' | 'ok'; text: string }> = {
-  to_pickup: { badge: 'GOING TO PICKUP', tone: 'info', text: 'Just drive. Inside the blue circle at A, LoadBoot checks you in by itself.' },
-  at_pickup: { badge: 'AT PICKUP', tone: 'warn', text: 'Checked in at A. Load up — when you drive out of the circle, your departure is recorded by itself.' },
-  to_delivery: { badge: 'ON THE ROAD', tone: 'warn', text: 'Drive to B. Inside the orange circle, LoadBoot checks you in by itself.' },
-  at_delivery: { badge: 'AT DELIVERY', tone: 'warn', text: 'Checked in at B. Press "Mark delivered" only after you are unloaded and released.' },
-  delivered: { badge: 'DELIVERED', tone: 'ok', text: 'Delivered. Tracking stays on until you leave the receiver, so your dock time is proven.' },
-  done: { badge: 'TRIP COMPLETE', tone: 'ok', text: 'Trip complete. Tracking is off.' },
+// The badge beside the rate, for each part of a running trip.
+const PHASE: Record<Phase, { badge: string; tone: 'info' | 'warn' | 'ok' }> = {
+  to_pickup: { badge: 'GOING TO PICKUP', tone: 'info' },
+  at_pickup: { badge: 'AT PICKUP', tone: 'warn' },
+  to_delivery: { badge: 'ON THE ROAD', tone: 'warn' },
+  at_delivery: { badge: 'AT DELIVERY', tone: 'warn' },
+  delivered: { badge: 'DELIVERED', tone: 'ok' },
+  done: { badge: 'TRIP COMPLETE', tone: 'ok' },
 };
 
 function Pin({ letter, color }: { letter: string; color: string }) {
@@ -113,13 +122,66 @@ function Pin({ letter, color }: { letter: string; color: string }) {
   );
 }
 
-/** The truck itself (trip-map.js truckIcon): a 46px orange disc with the truck, turned to the way it is moving. */
+const PULSE = 90 / 46; // the ring grows 22px past the 46px disc on every side
+/** The truck itself (trip-map.js truckIcon): a 46px orange disc with the truck, turned to the way it is moving, and
+ *  an orange ring that spreads out of it every 2 s (the web's lbpulse). */
 function Truck({ head }: { head: number | null }) {
+  const [beat] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    // each beat starts the next one (Animated.loop ran once and stopped in the browser preview)
+    let alive = true;
+    const run = () => {
+      beat.setValue(0);
+      Animated.timing(beat, { toValue: 1, duration: 2000, easing: Easing.linear, useNativeDriver: true }).start(({ finished }) => finished && alive && run());
+    };
+    run();
+    return () => {
+      alive = false;
+      beat.stopAnimation();
+    };
+  }, [beat]);
   return (
-    <View style={[styles.truck, head != null ? { transform: [{ rotate: `${Math.round(head)}deg` }] } : null]}>
-      <Text style={{ fontSize: 23 }}>🚛</Text>
+    <View pointerEvents="none" style={styles.truckBox}>
+      <Animated.View
+        style={[styles.pulse, { opacity: beat.interpolate({ inputRange: [0, 0.7, 1], outputRange: [0.45, 0, 0] }), transform: [{ scale: beat.interpolate({ inputRange: [0, 0.7, 1], outputRange: [1, PULSE, PULSE] }) }] }]}
+      />
+      <View style={[styles.truck, head != null ? { transform: [{ rotate: `${Math.round(head)}deg` }] } : null]}>
+        <Text style={{ fontSize: 23 }}>🚛</Text>
+      </View>
     </View>
   );
+}
+
+// The dots that run along the trip's road from A to B (trip-map.js .lb-flow: 2px dots 16px apart on a 2.5px line,
+// one 18px step every 1.1 s). The map has no dash offset, so the same dash is drawn 9 times a step, each a little
+// further on. Lengths are in line widths (0.8 = 2px, 6.4 = 16px); a pattern has to open with a dash, so it opens with one of no length.
+const FLOW_FRAMES = Array.from({ length: 9 }, (_, k) => [0, 0.8 * k, 0.8, 6.4 - 0.8 * k]);
+/** `source` is handed in by the GeoJSONSource this sits in. */
+function Flow({ color, source }: { color: string; source?: string }) {
+  const [k, setK] = useState(0);
+  useEffect(() => {
+    // not while the app is in the background: a running trip keeps this screen alive there
+    const t = setInterval(() => AppState.currentState === 'active' && setK((n) => (n + 1) % FLOW_FRAMES.length), 1100 / FLOW_FRAMES.length);
+    return () => clearInterval(t);
+  }, []);
+  const paint = { 'line-color': color, 'line-width': 2.5, 'line-opacity': 0.9, 'line-dasharray': FLOW_FRAMES[k], 'line-dasharray-transition': { duration: 0, delay: 0 } };
+  return <Layer id="lb-route-flow" type="line" source={source} layout={{ 'line-join': 'round' }} paint={paint as never} />;
+}
+
+/** The point of another road that lies furthest from the road in use: where its "+N min" label sits. */
+function apart(line: LngLat[], main: LngLat[]): LngLat {
+  const some = (l: LngLat[], n: number) => l.filter((_, i) => i % Math.max(1, Math.ceil(l.length / n)) === 0);
+  const m = some(main, 120);
+  let best = line[Math.floor(line.length / 2)], far = -1;
+  for (const p of some(line, 60)) {
+    let d = Infinity;
+    for (const q of m) d = Math.min(d, metres(p, q));
+    if (d > far) {
+      far = d;
+      best = p;
+    }
+  }
+  return best;
 }
 
 function RoundBtn({ label, onPress, active }: { label: string; onPress: () => void; active?: boolean }) {
@@ -128,7 +190,7 @@ function RoundBtn({ label, onPress, active }: { label: string; onPress: () => vo
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
-      style={[styles.roundBtn, { backgroundColor: active ? c.accentStrong : c.surface, borderColor: active ? c.accentStrong : c.border2 }]}>
+      style={[styles.roundBtn, { backgroundColor: active ? c.accentStrong : c.surface }]}>
       <Text style={{ fontFamily: font.bold, fontSize: 14, color: active ? c.onAccent : c.text }}>{label}</Text>
     </Pressable>
   );
@@ -138,6 +200,7 @@ export default function TripMap() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { c, scheme } = useTheme();
   const insets = useSafeAreaInsets();
+  const win = useWindowDimensions();
   const camera = useRef<CameraRef>(null);
 
   const [trip, setTrip] = useState<Trip | null>(() => cachedTrip(id));
@@ -165,6 +228,7 @@ export default function TripMap() {
   const [mapReady, setMapReady] = useState(false);
   // The trip this phone is running (lib/trip-task.ts) — maybe this one, maybe another.
   const [active, setActive] = useState<Active | null>(null);
+  const [activeRead, setActiveRead] = useState(false); // the phone's running trip has been read (it starts as "none" before that)
   const [running, setRunning] = useState(true);
   const [busy, setBusy] = useState(false);
   // iPhone only: false = location is "While Using", so swiping the app away ends tracking (null = not checked / not an iPhone)
@@ -191,6 +255,10 @@ export default function TripMap() {
   };
   const [toast, setToast] = useState<Toast | null>(null);
   const flash = useCallback((msg: string, bad?: boolean) => setToast({ k: Date.now(), msg, bad }), []);
+  // the test drive says what it is doing ("⏳ Dock time (80s) …") while this map is open
+  useEffect(() => onSimNote(flash), [flash]);
+  // a training carrier is never at the pickup: its trip map offers the test drive on the live server too (bl_train_0548)
+  const [canSim] = useState(() => !ENV.isProduction || isTraining());
   // the warning card before a manual step, and what "yes" runs
   const [gate, setGate] = useState<{ g: Gate; run: () => Promise<void> } | null>(null);
   // the pickup countdown is read off the clock: draw it again every half minute
@@ -209,6 +277,7 @@ export default function TripMap() {
   useEffect(() => {
     const see = (a: Active | null) => {
       setActive(a);
+      setActiveRead(true);
       const at = simPosition();
       setSimAt(at);
       if (at && simRunning()) {
@@ -272,6 +341,17 @@ export default function TripMap() {
     was.current = phase ? { id: String(id), phase } : null;
     if (phase && before && before.id === String(id) && before.phase !== phase && MOVED[phase]) flash(MOVED[phase]!);
   }, [id, phase, flash]);
+  // Checked in at a stop: the folded sheet opens again and the buttons come back, so "Loaded — leaving pickup" / "Mark delivered" is in sight.
+  const standing = phase === 'at_pickup' || phase === 'at_delivery' || (!!mine?.atStop && phase === 'to_delivery');
+  useEffect(() => {
+    if (!standing) return;
+    const t = setTimeout(() => {
+      lastReveal.current = Date.now();
+      setChrome(true);
+      setCollapsed(false);
+    }, 0);
+    return () => clearTimeout(t);
+  }, [standing]);
   // A step the server refused (trip-task keeps the reason in its note): show it in red.
   const refused = mine?.bad ? mine.note : null;
   useEffect(() => {
@@ -363,7 +443,9 @@ export default function TripMap() {
     };
   }, [immerse]);
 
-  const pad = useMemo(() => ({ top: insets.top + 80, bottom: 330, left: 50, right: 50 }), [insets.top]);
+  // the sheet covers the lower 56% of the screen at most: the trip is framed in what is left above it
+  const sheetMax = Math.round(win.height * 0.56);
+  const pad = useMemo(() => ({ top: insets.top + 110, bottom: sheetMax + 24, left: 70, right: 100 }), [insets.top, sheetMax]);
 
   const frame = useCallback(() => {
     const pts = [A, B, ...(xStops ?? []).map((x) => x.at), ...(route?.line ?? [])].filter(Boolean) as LngLat[];
@@ -403,13 +485,6 @@ export default function TripMap() {
   // On a staging test drive the dot is the made-up truck, not the phone.
   const sim = simRunning();
   const dot = sim && simAt ? simAt : me?.at;
-  const meDot = useMemo(
-    () => ({
-      type: 'FeatureCollection' as const,
-      features: dot ? [{ type: 'Feature' as const, properties: {}, geometry: { type: 'Point' as const, coordinates: dot } }] : [],
-    }),
-    [dot],
-  );
 
   const toGo = dot && target ? metres(dot, target) : null;
   const spd = sim ? 16 : (me?.speed ?? 0);
@@ -459,6 +534,9 @@ export default function TripMap() {
     }),
     [nav.alts],
   );
+  // "+3 min" on each other road, where it runs furthest from the road in use (web: the grey line's tooltip)
+  const navRoute = nav.route;
+  const altTags = useMemo(() => (navRoute ? nav.alts.map((a) => ({ i: a.i, at: apart(a.rt.line, navRoute.line), extra: a.rt.min - navRoute.min })) : []), [nav.alts, navRoute]);
   const noPins = !!trip && (!A || !B);
   const finding = noPins && pinFailed !== trip?.id;
   const delivered9 = phase === 'delivered' || phase === 'done' || trip?.status === 'delivered' || trip?.status === 'invoiced';
@@ -496,8 +574,12 @@ export default function TripMap() {
       }
       if (active && active.id !== trip.id) await endTrip();
       await beginTrip(trip, me ? { lat: me.at[1], lng: me.at[0], acc: me.acc } : null, { gps: !testDrive });
-      if (testDrive) startSim(route?.line ?? null);
+      if (testDrive) simGo();
     });
+  const simGo = () => {
+    startSim(route?.line ?? null);
+    flash('🧪 Test drive started — sit back and watch the whole trip');
+  };
 
   const start = (testDrive: boolean) => {
     if (active && active.id !== id && active.phase !== 'done')
@@ -508,6 +590,27 @@ export default function TripMap() {
     else begin(testDrive);
   };
 
+  // A trip that is already under way opens at its step and tracks from there, with no button to press
+  // (web: getStep — the map watches the GPS from the moment it opens). Once per trip; if it cannot start
+  // (location refused, another trip running on this phone) the "Start tracking this trip" button stays.
+  const autoTried = useRef<string | null>(null);
+  const under = trip?.status === 'dispatched' || trip?.status === 'in_transit';
+  const canAuto = !!trip && under && activeRead && !busy && (!active || active.phase === 'done') && !!A && !!B && xStops != null && gps === 'on';
+  useEffect(() => {
+    if (!canAuto || !trip || autoTried.current === trip.id) return;
+    const tid = trip.id;
+    const t = setTimeout(() => {
+      autoTried.current = tid;
+      begin(false);
+    }, 0);
+    return () => clearTimeout(t);
+    // begin is a new function on every draw; the conditions above are what matter
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canAuto, trip?.id]);
+
+  // inside the 800 m circle the check-in also has a button (web: doArrive / doArriveStop)
+  const near = toGo != null && toGo <= RADIUS_M;
+  const checkIn = () => guard(() => arriveNow(dot ? { lat: dot[1], lng: dot[0], acc: sim ? null : (me?.acc ?? null) } : null));
   // both manual steps go through the web's warning card first (trip-map.js warnGate)
   const leaving = () => setGate({ g: GATE_LEAVE, run: () => leavePickup(dot ? { lat: dot[1], lng: dot[0], acc: sim ? null : (me?.acc ?? null) } : null) });
   const doneHere = () => guard(() => leaveStop(dot ? { lat: dot[1], lng: dot[0], acc: sim ? null : (me?.acc ?? null) } : null));
@@ -521,9 +624,52 @@ export default function TripMap() {
     // heading to an extra stop: its own appointment time, or FCFS when it has a window (trip-map.js paint)
     appt: xStop && xStop.sched === 'Appointment' ? xStop.time || 'appt' : xStop && xStop.window ? 'FCFS' : trip?.pickup_mode === 'fcfs' ? 'FCFS' : apptAt && !Number.isNaN(new Date(apptAt).getTime()) ? new Date(apptAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '—',
   };
-  const goingToA = !!trip && isLive(trip) && heading === 'pickup' && phase !== 'at_pickup' && trip.status === 'planned';
-  const navLine = driving && nav.view ? `${fmtMins(nav.view.min)} · ${fmtMiles(nav.view.left)} · arrive ${arriveAt(now + nav.view.min * 60000, now)}` : '';
-  const headLine = navLine || [route ? `${fmtMiles(route.km * 1000)} · ${fmtMins(route.min)}` : '', goingToA ? puIn(trip!, now).replace(/^ · /, '') : ''].filter(Boolean).join(' · ');
+  const left = toGo != null ? fmtMiles(toGo) : '';
+  // the top of the sheet: a state line, one big number, and what it means
+  const eyebrow = xStop ? (atStop ? 'CHECKED IN' : `TO STOP ${xN}/${xOf}`) : phase === 'at_pickup' || phase === 'at_delivery' ? 'CHECKED IN' : phase ? PHASE[phase].badge : (st?.label ?? '').toUpperCase();
+  const tone0 = xStop ? 'warn' : phase ? PHASE[phase].tone : st?.tone;
+  const heroTone: 'info' | 'warn' | 'ok' = tone0 === 'ok' ? 'ok' : tone0 === 'warn' ? 'warn' : 'info';
+  const hero: { big: string; sub: string } = !trip
+    ? { big: '', sub: '' }
+    : delivered9
+      ? { big: 'Delivered', sub: 'Upload the POD to get paid' }
+      : !isLive(trip)
+        ? { big: route ? fmtMins(route.min) : (st?.label ?? ''), sub: route ? fmtMiles(route.km * 1000) : '' }
+        : atStop
+          ? { big: `At stop ${xN} of ${xOf}`, sub: 'Detention clock running' }
+          : phase === 'at_pickup'
+            ? { big: 'At pickup', sub: 'Detention clock running' }
+            : phase === 'at_delivery'
+              ? { big: 'At delivery', sub: 'Unload, then mark delivered' }
+              : driving && nav.view
+                ? { big: fmtMins(nav.view.min), sub: `${fmtMiles(nav.view.left)} · arrive ${arriveAt(now + nav.view.min * 60000, now)}` }
+                : { big: left || (route ? fmtMiles(route.km * 1000) : '—'), sub: xStop ? `to stop ${xN} of ${xOf}` : heading === 'pickup' ? `to pickup${puIn(trip, now)}` : 'to delivery' };
+  const auto = `📍  Auto check-in at 800 m`;
+  // the server refuses a departure inside 800 m (or without a position): there the leave buttons could only fail
+  const inside = toGo == null || toGo <= RADIUS_M;
+  const act: { title: string; stat: string; off?: boolean; run?: () => void } | null = !mine || !phase
+    ? null
+    : atStop && xStop
+      ? { title: inside ? `🚛  Just drive out — leaving stop ${xN} records itself` : `🚛  Done here — leaving stop ${xN}`, off: inside, run: doneHere, stat: `${xStop.kind === 'pickup' ? '📦 Load the freight: ' : '📤 Drop the freight: '}${xStop.purpose || 'as per rate con'} — GPS-stamped, broker notified. Drive out of the zone and departure records itself.` }
+      : xStop
+        ? near
+          ? { title: `📍  Checking you in at stop ${xN}…`, run: checkIn, stat: 'Inside the stop zone — auto check-in is running.' }
+          : { title: `${auto} — stop ${xN}${left ? ` · ${left}` : ''}`, off: true, stat: `${xStop.kind === 'pickup' ? '📦 EXTRA PICKUP' : '📤 EXTRA DELIVERY'} ${xN}${xStop.purpose ? ` — ${xStop.purpose}` : ''}${xStop.address ? ` · ${xStop.address}` : ''}. Entering the purple circle checks you in automatically — its own detention clock and stop-off fee are tracked.` }
+        : phase === 'to_pickup'
+          ? near
+            ? { title: '📍  Checking you in at the pickup…', run: checkIn, stat: 'You are inside the pickup zone — auto check-in is running.' }
+            : { title: `${auto}${left ? ` — ${left} to go` : ''}`, off: true, stat: 'Just drive. The moment you enter the blue circle at A, LoadBoot checks you in and updates the broker — no tap needed.' }
+          : phase === 'at_pickup'
+            ? inside
+              ? { title: '🚛  Just drive out — leaving records itself', off: true, stat: 'Checked in at A ✓ (broker notified). Load up — when you drive out of the 800 m zone, your departure records itself. No tap needed.' }
+              : { title: '🚛  Loaded — leaving pickup', run: leaving, stat: 'Checked in at A ✓ (broker notified). When you drive out of the zone we record departure automatically — or tap when loaded.' }
+            : phase === 'to_delivery'
+              ? near
+                ? { title: '📍  Checking you in at the delivery…', run: checkIn, stat: 'Inside the delivery zone — auto check-in is running.' }
+                : { title: `${auto}${left ? ` — ${left} to go` : ''}`, off: true, stat: 'Drive to B. Entering the orange circle checks you in automatically.' }
+              : phase === 'at_delivery'
+                ? { title: '✓  Mark delivered', run: delivered, stat: 'Checked in at B ✓ Unload, mark delivered, then upload the POD to get paid faster.' }
+                : null;
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
@@ -539,6 +685,8 @@ export default function TripMap() {
           {/* the web map's route (trip-map.js :353): a wide soft orange glow under an orange line */}
           <Layer id="lb-route-case" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': brand.orange, 'line-width': 11, 'line-opacity': 0.16 }} />
           <Layer id="lb-route-line" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': brand.orange, 'line-width': 4.5, 'line-opacity': 0.95 }} />
+          {/* dots running from A to B along it: navy on the day map, white on dark and satellite (web: _flow) */}
+          <Flow color={mapLook === 'day' ? '#10223B' : '#FFFFFF'} />
         </GeoJSONSource>
 
         {/* the other roads to the stop, grey dots: tap one to take it (web: altLines) */}
@@ -557,10 +705,6 @@ export default function TripMap() {
           <Layer id="lb-nav-feeder" type="line" filter={['has', 'feeder']} paint={{ 'line-color': brand.blue, 'line-width': 3, 'line-opacity': 0.85, 'line-dasharray': [2.7, 2.7] }} />
         </GeoJSONSource>
 
-        <GeoJSONSource id="lb-me" data={meDot}>
-          <Layer id="lb-me-halo" type="circle" paint={{ 'circle-radius': 30, 'circle-color': brand.orange, 'circle-opacity': 0.22 }} />
-        </GeoJSONSource>
-
         {A ? (
           <Marker id="lb-a" lngLat={A}>
             <Pin letter="A" color={brand.blue} />
@@ -571,11 +715,26 @@ export default function TripMap() {
             <Pin letter="B" color={brand.orange} />
           </Marker>
         ) : null}
+        {/* the whole trip's drive time and length, in a bubble over B (trip-map.js bubble / etaBub) */}
+        {B && route ? (
+          <Marker id="lb-eta" lngLat={B} anchor="bottom" offset={[0, -24]}>
+            <View pointerEvents="none" style={styles.bubble}>
+              <Text style={{ fontFamily: font.extrabold, fontSize: 13, color: '#FFFFFF' }}>{`${fmtMins(route.min)} · ${fmtMiles(route.km * 1000)}`}</Text>
+            </View>
+          </Marker>
+        ) : null}
         {dot ? (
           <Marker id="lb-truck" lngLat={dot}>
             <Truck head={sim ? simHead : (me?.head ?? null)} />
           </Marker>
         ) : null}
+        {altTags.map((a) => (
+          <Marker key={a.i} id={`lb-alt-${a.i}`} lngLat={a.at} onPress={() => nav.pick(a.i)}>
+            <View style={styles.altTag}>
+              <Text style={{ fontFamily: font.extrabold, fontSize: 12, color: '#FFFFFF' }}>{`${a.extra >= 0 ? '+' : ''}${a.extra} min`}</Text>
+            </View>
+          </Marker>
+        ))}
         {(xStops ?? []).map((x, i) => (
           <Marker key={x.seq} id={`lb-s${x.seq}`} lngLat={x.at}>
             <Pin letter={`S${i + 1}`} color={PURPLE} />
@@ -594,7 +753,11 @@ export default function TripMap() {
       <View style={[styles.top, { top: insets.top + space.sm }]}>
         <RoundBtn label="‹ Back" onPress={() => router.back()} />
         <View style={{ flexDirection: 'row', gap: space.sm }}>
-          {trip ? <RoundBtn label="📄" onPress={() => leave('docs')} /> : null}
+          {trip ? (
+            <Pressable accessibilityRole="button" accessibilityLabel="Trip documents" onPress={() => leave('docs')} style={[styles.roundBtn, { width: 44, paddingHorizontal: 0, backgroundColor: c.surface }]}>
+              <Glyph name="doc" size={21} color={c.text} sw={1.8} />
+            </Pressable>
+          ) : null}
           <RoundBtn label="Whole trip" onPress={showAll} />
           {me ? <RoundBtn label="Me" active={following} onPress={() => setFollow(true)} /> : null}
         </View>
@@ -604,15 +767,15 @@ export default function TripMap() {
       {trip && chrome ? (
         <View style={[styles.side, { top: insets.top + space.sm + 52 + (driving && nav.view ? navH + 8 : 0) }]}>
           <Pressable accessibilityRole="button" accessibilityLabel="Report an emergency" onPress={() => leave('emergency')} style={[styles.haz, { backgroundColor: c.surface }]}>
-            <Text style={{ fontSize: 20 }}>⚠️</Text>
+            <Glyph name="alert" size={24} color="#D97706" sw={1.9} />
           </Pressable>
           {driving ? (
-            <Pressable accessibilityRole="button" accessibilityLabel={voice ? 'Turn voice directions off' : 'Turn voice directions on'} onPress={flipVoice} style={[styles.haz, { backgroundColor: c.surface, borderColor: c.border2 }]}>
-              <Text style={{ fontSize: 20 }}>{voice ? '🔊' : '🔇'}</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel={voice ? 'Turn voice directions off' : 'Turn voice directions on'} onPress={flipVoice} style={[styles.haz, { backgroundColor: c.surface }]}>
+              <Glyph name={voice ? 'volume' : 'mute'} size={23} color={c.text} sw={1.8} />
             </Pressable>
           ) : null}
-          <Pressable accessibilityRole="button" accessibilityLabel="Change the map look" onPress={nextLook} style={[styles.haz, { backgroundColor: c.surface, borderColor: c.border2 }]}>
-            <Text style={{ fontSize: 20 }}>{LOOK_ICON[mapLook]}</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="Change the map look" onPress={nextLook} style={[styles.haz, { backgroundColor: c.surface }]}>
+            <Glyph name={LOOK_ICON[mapLook]} size={23} color={c.text} sw={1.8} />
           </Pressable>
         </View>
       ) : null}
@@ -623,48 +786,81 @@ export default function TripMap() {
         </Pressable>
       ) : null}
 
-      <View style={[styles.sheet, { backgroundColor: c.surface, borderColor: c.border, paddingBottom: insets.bottom + space.lg }]}>
+      {/* the sheet leaves the map in sight: at most 56% of the screen, the rest scrolls */}
+      <View style={[styles.sheet, { backgroundColor: c.surface, paddingBottom: insets.bottom + space.lg, maxHeight: sheetMax }]}>
+        <View style={[styles.grab, { backgroundColor: c.border2 }]} />
+        <ScrollView bounces={false} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 14 }}>
         {missing ? (
           <T tone="danger">This trip could not be opened. Go back and pull the list again.</T>
         ) : !trip || !st ? (
           <T tone="muted">Opening the trip…</T>
+        ) : collapsed ? (
+          // folded: the time left in large type, the distance and arrival under it, Details and a red Exit (trip-map.js miniRow)
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Open trip details" onPress={() => { reveal(); setCollapsed(false); }} style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: font.extrabold, fontSize: 24, lineHeight: 30, letterSpacing: -0.5, color: c.text }}>
+                  {hero.big}
+                </Text>
+                <Text numberOfLines={1} style={{ fontFamily: font.semibold, fontSize: 13, color: c.text2 }}>
+                  {hero.sub || 'Tap for trip details'}
+                </Text>
+              </View>
+              <View style={[styles.mini, { backgroundColor: c.surface2 }]}>
+                <Text style={{ fontFamily: font.extrabold, fontSize: 13.6, color: c.text }}>Details</Text>
+              </View>
+            </Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel="Close the trip map" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} style={[styles.mini, { backgroundColor: '#dc2626', paddingHorizontal: 20 }]}>
+              <Text style={{ fontFamily: font.extrabold, fontSize: 14.7, color: '#FFFFFF' }}>Exit</Text>
+            </Pressable>
+          </View>
         ) : (
           <>
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm }}>
-              {xStop ? <Badge label={atStop ? `AT STOP ${xN}/${xOf}` : `TO STOP ${xN}/${xOf}`} tone="warn" /> : phase ? <Badge label={PHASE[phase].badge} tone={PHASE[phase].tone} /> : <Badge label={st.label.toUpperCase()} tone={st.tone} />}
-              <View style={{ flex: 1 }} />
-              {trip.rate != null ? <Text style={{ fontFamily: font.extrabold, fontSize: 16.8, color: brand.orange }}>{money(trip.rate)}</Text> : null}
-              <Pressable accessibilityRole="button" hitSlop={10} onPress={() => { reveal(); setCollapsed(!collapsed); }} style={[styles.fold, { borderColor: c.border2 }]}>
-                <Text style={{ fontFamily: font.bold, fontSize: 13, color: c.text }}>{collapsed ? '🗂  Trip details' : '⛶  Full map'}</Text>
-              </Pressable>
-            </View>
-            {/* route length, drive time and the pickup countdown on a line of their own: beside the badge and the rate they were cut off */}
-            {headLine ? (
-              <T v="small" tone="muted" numberOfLines={1}>
-                {headLine}
-              </T>
-            ) : null}
-            {collapsed ? null : (
-              <>
+            <Hero eyebrow={eyebrow} tone={heroTone} big={hero.big} sub={hero.sub} rate={trip.rate != null ? money(trip.rate) : null} onFold={() => { reveal(); setCollapsed(true); }} />
             <Journey at={delivered9 ? 4 : phase ? (phase === 'to_pickup' || phase === 'at_pickup' ? 1 : phase === 'to_delivery' ? 2 : 3) : trip.status === 'in_transit' ? 2 : trip.status === 'dispatched' ? 1 : 0} />
+
+            {mine && phase ? (
+              <>
+                {act ? act.off ? <AutoRow title={act.title} /> : <ActBtn title={act.title} loading={busy} onPress={act.run ?? (() => {})} /> : null}
+                {act ? <Text style={[styles.note, { color: c.text2 }]}>{act.stat}</Text> : null}
+                {mine.note ? <Text style={[styles.note, { color: mine.bad ? c.dangerText : c.text3 }]}>{mine.log[0] ?? mine.note}</Text> : null}
+                {phase !== 'done' && always === false ? (
+                  <Notice text="Location is set to “While Using”. If you swipe LoadBoot away, check-in stops. Set Location to “Always” for LoadBoot so the phone can wake it again." cta="Open Settings" onPress={() => Linking.openSettings().catch(() => {})} />
+                ) : null}
+                {phase !== 'done' && !mine.left && !running && !sim ? <Notice text="Tracking is off on this phone, so check-in cannot happen." cta="Turn tracking back on" loading={busy} onPress={() => guard(startGps)} /> : null}
+                {sim ? (
+                  <SoftBtn title="Stop test drive" onPress={() => { stopSim(); flash('Simulation stopped'); }} />
+                ) : canSim && phase !== 'done' && !mine.left ? (
+                  <SoftBtn title="Start test drive" disabled={busy} onPress={simGo} />
+                ) : null}
+              </>
+            ) : isLive(trip) && !noPins && xStops == null ? (
+              <Text style={[styles.note, { color: c.text3 }]}>Checking this load…</Text>
+            ) : isLive(trip) && !noPins ? (
+              <>
+                <ActBtn title={trip.status !== 'planned' ? 'Start tracking this trip' : me ? 'I am on my way' : 'Waiting for GPS…'} loading={busy} disabled={trip.status === 'planned' && !me} onPress={() => start(false)} />
+                <Text style={[styles.note, { color: c.text2 }]}>
+                  {trip.status === 'planned' && !me ? 'The trip cannot start without location — enable GPS to begin. ' : ''}
+                  Starting shares your location with your dispatcher and the broker until you leave the delivery, even with the app closed. Check-in at A and B{xStops?.length ? ' and at each extra stop (purple)' : ''} then happens by itself.
+                </Text>
+                {canSim ? <SoftBtn title={ENV.isProduction ? 'Start test drive' : 'Test drive (staging only)'} disabled={busy} onPress={() => start(true)} /> : null}
+                {canSim && ENV.isProduction ? <Text style={[styles.note, { color: c.text3 }]}>Training account — the simulator drives the whole trip for you: auto check-in, dock time, departure, delivery.</Text> : null}
+              </>
+            ) : null}
+            {delivered9 ? (
+              <>
+                <ActBtn title="Upload POD" onPress={() => leave('pod')} />
+                <Text style={[styles.note, { color: c.text2 }]}>Trip complete. Upload the signed BOL/POD to get paid.</Text>
+              </>
+            ) : null}
+            {err ? <Text style={[styles.note, { color: c.dangerText }]}>{err}</Text> : null}
+
+            <RouteCard from={trip.origin || 'Pickup not set'} fromSub={`Pickup${trip.pickup_mode === 'fcfs' ? ' · FCFS' : when(trip.scheduled_pickup)}`} to={trip.destination || 'Delivery not set'} toSub={`Delivery${when(trip.scheduled_delivery)}`} stops={xStops?.length ?? 0} />
             {isLive(trip) ? <Stats speed={stats.speed} dist={stats.dist} appt={stats.appt} /> : null}
-            {isLive(trip) ? <Coach /> : null}
-            <View style={styles.row}>
-              <Pin letter="A" color={brand.blue} />
-              <T v="bodyBold" style={{ flex: 1 }} numberOfLines={2}>
-                {trip.origin || 'Pickup not set'}
-              </T>
-            </View>
-            <View style={styles.row}>
-              <Pin letter="B" color={brand.orange} />
-              <T v="bodyBold" style={{ flex: 1 }} numberOfLines={2}>
-                {trip.destination || 'Delivery not set'}
-              </T>
-            </View>
-            <T v="small" tone={finding ? 'muted' : gps === 'denied' || noPins ? 'danger' : 'muted'}>
+            <Text style={[styles.note, { fontSize: 12, color: finding ? c.text3 : gps === 'denied' || (noPins && !delivered9) ? c.dangerText : c.text3 }]}>
               {finding
                 ? 'Finding the pickup and delivery on the map…'
-                : noPins
+                : noPins && !delivered9
                 ? 'The stops of this trip could not be placed on the map, so check-in cannot run here. Ask your dispatcher to set the pickup and delivery address on the load.'
                 : gps === 'denied'
                   ? 'Location is off for LoadBoot, so your position is not shown. Allow it in the phone settings.'
@@ -673,74 +869,14 @@ export default function TripMap() {
                     : toGo != null
                       ? `${fmtMiles(toGo)} in a straight line to ${xStop ? `stop ${xN} (S${xN})` : heading === 'pickup' ? 'pickup (A)' : 'delivery (B)'}${sim ? ' · test drive' : me.acc != null ? ` · GPS ±${Math.round(me.acc)} m` : ''}`
                       : `Your location is on the map${me.acc != null ? ` · GPS ±${Math.round(me.acc)} m` : ''}`}
-            </T>
-
-            {mine && phase ? (
-              <>
-                {phase !== 'done' ? <PushAsk /> : null}
-                {phase !== 'done' && always === false ? (
-                  <>
-                    <T v="small" tone="danger">
-                      Location is set to “While Using”. If you swipe LoadBoot away, check-in stops. Set Location to “Always” for LoadBoot so the phone can wake it again.
-                    </T>
-                    <Button title="Open Settings" kind="secondary" onPress={() => Linking.openSettings().catch(() => {})} />
-                  </>
-                ) : null}
-                <T v="small">
-                  {xStop
-                    ? atStop
-                      ? `${xStop.kind === 'pickup' ? '📦 Load the freight: ' : '📤 Drop the freight: '}${xStop.purpose || 'as per rate con'} — GPS-stamped, broker notified. Drive out of the zone and departure records itself.`
-                      : `${xStop.kind === 'pickup' ? '📦 EXTRA PICKUP' : '📤 EXTRA DELIVERY'} ${xN}${xStop.purpose ? ` — ${xStop.purpose}` : ''}${xStop.address ? ` · ${xStop.address}` : ''}. Entering the purple circle checks you in automatically — its own detention clock and stop-off fee are tracked.`
-                    : PHASE[phase].text}
-                </T>
-                {mine.note ? (
-                  <T v="small" tone={mine.bad ? 'danger' : 'muted'}>
-                    {mine.log[0] ?? mine.note}
-                  </T>
-                ) : null}
-                {phase === 'at_pickup' ? <Button title="🚛  Loaded — leaving pickup" kind="action" loading={busy} onPress={leaving} /> : null}
-                {atStop ? <Button title={`🚛  Done here — leaving stop ${xN}`} kind="action" loading={busy} onPress={doneHere} /> : null}
-                {phase === 'at_delivery' ? <Button title="✓  Mark delivered" kind="action" loading={busy} onPress={delivered} /> : null}
-                {phase !== 'done' && !mine.left && !running && !sim ? (
-                  <>
-                    <T v="small" tone="danger">
-                      Tracking is off on this phone, so check-in cannot happen.
-                    </T>
-                    <Button title="Turn tracking back on" loading={busy} onPress={() => guard(startGps)} />
-                  </>
-                ) : null}
-                {sim ? <Button title="Stop test drive" kind="secondary" onPress={stopSim} /> : null}
-              </>
-            ) : isLive(trip) && !noPins && xStops == null ? (
-              <T v="small" tone="muted">
-                Checking this load…
-              </T>
-            ) : isLive(trip) && !noPins ? (
-              <>
-                <T v="small" tone="muted">
-                  Starting shares your location with your dispatcher and the broker until you leave the delivery, even with the app closed. Check-in at A and B{xStops?.length ? ' and at each extra stop (purple)' : ''} then happens by itself.
-                </T>
-                <Button title={trip.status === 'planned' ? 'I am on my way' : 'Start tracking this trip'} kind="action" loading={busy} onPress={() => start(false)} />
-                {ENV.isProduction ? null : <Button title="Test drive (staging only)" kind="secondary" disabled={busy} onPress={() => start(true)} />}
-              </>
-            ) : null}
-            {isLive(trip) && !delivered9 && heading ? <NavRow to={target} text={xStop ? xStop.address : heading === 'pickup' ? trip.origin : trip.destination} /> : null}
+            </Text>
             {mine && (phase === 'at_pickup' || phase === 'at_delivery' || atStop) ? <ProofRow trip={trip.id} pod={phase === 'at_delivery' || phase === 'to_delivery'} flash={flash} /> : null}
-            {delivered9 ? (
-              <>
-                <T v="small">Trip complete. Tap Upload POD to send the signed BOL/POD and get paid.</T>
-                <Button title="📄  Upload POD" kind="action" onPress={() => leave('pod')} />
-              </>
-            ) : null}
-            {err ? (
-              <T v="small" tone="danger">
-                {err}
-              </T>
-            ) : null}
-              </>
-            )}
+            {isLive(trip) && !delivered9 && heading ? <NavRow to={target} text={xStop ? xStop.address : heading === 'pickup' ? trip.origin : trip.destination} /> : null}
+            {isLive(trip) ? <Coach /> : null}
+            {mine && phase && phase !== 'done' ? <PushAsk /> : null}
           </>
         )}
+        </ScrollView>
       </View>
 
       {driving && nav.view ? <NavBox view={nav.view} speed={sim ? null : (me?.speed ?? null)} top={chrome ? insets.top + space.sm + 52 : insets.top + 10} onLayout={(e) => setNavH(e.nativeEvent.layout.height)} /> : null}
@@ -761,14 +897,19 @@ export default function TripMap() {
 const styles = StyleSheet.create({
   loading: { alignItems: 'center', justifyContent: 'center', gap: space.md, paddingBottom: 200 },
   top: { position: 'absolute', left: space.md, right: space.md, flexDirection: 'row', justifyContent: 'space-between' },
-  roundBtn: { minHeight: 44, paddingHorizontal: space.lg, borderRadius: radius.pill, borderWidth: 1, alignItems: 'center', justifyContent: 'center', elevation: 3 },
-  sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, borderWidth: 1, padding: space.lg, gap: space.md },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  roundBtn: { minHeight: 44, paddingHorizontal: space.lg, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', elevation: 4, boxShadow: LIFT },
+  sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: 20, paddingTop: 10, elevation: 16, boxShadow: '0px -10px 30px rgba(16,34,59,0.18)' },
+  grab: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, marginBottom: 14 },
+  note: { fontFamily: font.medium, fontSize: 13, lineHeight: 19 },
   side: { position: 'absolute', right: space.md, gap: space.sm },
-  haz: { width: 48, height: 48, borderRadius: 24, borderWidth: 1, borderColor: 'rgba(251,191,36,0.6)', alignItems: 'center', justifyContent: 'center', elevation: 3 },
+  haz: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', elevation: 4, boxShadow: LIFT },
   rec: { position: 'absolute', left: space.md, minHeight: 46, paddingHorizontal: 18, borderRadius: radius.pill, backgroundColor: brand.blue, alignItems: 'center', justifyContent: 'center', elevation: 6 },
+  truckBox: { width: 90, height: 90, alignItems: 'center', justifyContent: 'center' },
+  pulse: { position: 'absolute', width: 46, height: 46, borderRadius: 23, backgroundColor: brand.orange },
+  altTag: { backgroundColor: '#3b4658', borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)', paddingVertical: 4, paddingHorizontal: 9, borderRadius: 10, boxShadow: '0px 3px 10px rgba(0,0,0,0.4)' },
   truck: { width: 46, height: 46, borderRadius: 23, backgroundColor: brand.orange, alignItems: 'center', justifyContent: 'center', elevation: 6, boxShadow: '0px 6px 16px rgba(0,0,0,0.6)' },
-  fold: { minHeight: 36, paddingHorizontal: space.md, borderRadius: radius.pill, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  mini: { minHeight: 44, paddingHorizontal: 16, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  bubble: { backgroundColor: '#10223B', borderWidth: 1, borderColor: 'rgba(255,255,255,0.3)', paddingVertical: 7, paddingHorizontal: 12, borderRadius: 12, boxShadow: '0px 4px 14px rgba(0,0,0,0.45)' },
   pin: { width: 30, height: 30, borderRadius: 15, margin: 5, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#FFFFFF' },
   pinText: { color: '#FFFFFF', fontFamily: font.extrabold, fontSize: 14 },
 });
