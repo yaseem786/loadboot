@@ -28,7 +28,7 @@ import { ccLcList, ccLcGet, ccLcReply, ccLcSetStatus, ccLcStats, ccLcMisses, ccL
          ccRetellCallback, ccLcCalls, ccLcPresenceGet, ccLcPresenceSet,
          ccLcHeartbeat, ccLcTyping, ccLcBotResume, ccLcAssist, ccLcBrain } from '../../shared/api.js';
 import { humanizeError, toast } from '../../shared/errors.js';
-import { richText, parseDirectives } from '../../shared/ui/chatText.js';
+import { richText, parseDirectives, escapeHtml, safePageHref } from '../../shared/ui/chatText.js';
 import { ico, icoHtml, ensureIcons } from '../../shared/ui/lucide.js';
 
 const CSS_HREF = '/app/command-center/livechat-v3.css?v=20260927';   // bl_perf_0458: absolute — import.meta.url moves once the CC is bundled
@@ -116,7 +116,7 @@ function splitSys(body) {
   return s.slice(0, 7) === '[[sys]]' ? { sys: true, rest: s.slice(7).trim() } : { sys: false, rest: s };
 }
 function tag(text, cls, iconName, title) {
-  return el('span', { class: 'lcv-tag ' + (cls || ''), title: title || null, html: (iconName ? icoHtml(iconName) : '') + text });
+  return el('span', { class: 'lcv-tag ' + (cls || ''), title: title || null, html: (iconName ? icoHtml(iconName) : '') + escapeHtml(text) });
 }
 function beep() {
   try {
@@ -287,7 +287,7 @@ export function renderLiveChatV3(host) {
     const b = e.target.closest('[data-href]');
     if (!b || !root.contains(b)) { linkbar.classList.remove('show'); return; }
     const k = b.dataset.kind || 'staff';
-    linkbar.innerHTML = '<i>' + (k === 'customer' ? 'INSERTS LINK' : k === 'call' ? 'ACTION' : 'OPENS') + '</i><b>' + b.dataset.href + '</b>';
+    linkbar.innerHTML = '<i>' + (k === 'customer' ? 'INSERTS LINK' : k === 'call' ? 'ACTION' : 'OPENS') + '</i><b>' + escapeHtml(b.dataset.href) + '</b>';
     linkbar.classList.add('show');
   };
   document.addEventListener('mouseover', onOver);
@@ -697,7 +697,7 @@ export function renderLiveChatV3(host) {
     sub.push(ent('#' + c.id, chatLink(c.id), 'staff', () => copy(location.origin + location.pathname + chatLink(c.id))));
     sub.push(el('span', null, (c.messages || []).length + ' msgs'));
     if (st === 'wa' && c.waiting_secs != null) sub.push(el('span', { class: 'lcv-waitt' }, 'waiting ' + mmss(Number(c.waiting_secs))));
-    if (c.visitor_online) sub.push(el('span', { class: 'lcv-onpage', html: '<span class="lcv-ldot"></span> on ' + (c.page || 'the page') }));
+    if (c.visitor_online) sub.push(el('span', { class: 'lcv-onpage' }, [el('span', { class: 'lcv-ldot' }), ' on ' + (c.page || 'the page')]));   // 10 Dec 2026: c.page comes from the visitor (lc_start p_page) - text node, never html
     else if (c.page) sub.push(el('span', null, 'last on ' + c.page));
 
     const ask = firstAsk(c);
@@ -881,7 +881,7 @@ export function renderLiveChatV3(host) {
       kv('Role', R.lbl), (c.mc || c.dot) ? kv('MC / DOT', (c.mc || '—') + ' / ' + (c.dot || '—')) : null,
       c.email ? el('div', { class: 'lcv-kv' }, [el('u', null, 'Email'), el('a', { href: 'mailto:' + c.email }, c.email)]) : kv('Email', null),
       kv('Signed in', c.user_id ? 'Yes' : 'No — anonymous'), kv('Company', c.company), kv('Profile', c.profile_status),
-      c.page ? el('div', { class: 'lcv-kv' }, [el('u', null, 'On page'), el('a', { href: c.page, target: '_blank', rel: 'noopener noreferrer' }, String(c.page).slice(0, 40))]) : null,
+      c.page ? el('div', { class: 'lcv-kv' }, [el('u', null, 'On page'), el('a', { href: safePageHref(c.page), target: '_blank', rel: 'noopener noreferrer' }, String(c.page).slice(0, 40))]) : null,
       kv('Language', c.lang === 'es' ? 'Español' : 'English'), kv('Source', c.origin),
     ].filter(Boolean)));
     if (a) kids.push(card('Equipment (' + (a.trucks || []).length + ')', 'truck', (a.trucks || []).length
