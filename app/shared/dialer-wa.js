@@ -14,7 +14,8 @@
 //     Outside it, only an APPROVED Utility template goes out. The server refuses anything else — this screen only
 //     shows the state honestly (countdown, or the template picker).
 //   * Templates are approved by Meta, not by us. Until Meta approves them the picker is empty and says so.
-import { waVoiceFile } from './wa-opus.js';   // bl_wa_0378 - Chrome records webm; WhatsApp needs ogg
+import { waVoiceFile } from './wa-opus.js';
+import { voiceNote } from './voice-note.js';   // bl_ui_0648 — the one WhatsApp-style voice player   // bl_wa_0378 - Chrome records webm; WhatsApp needs ogg
 // bl_wa_0462 — composer grows with its text like WhatsApp, capped at ~7 lines then scrolls
 function growTa(ta) { try { ta.style.height = 'auto'; ta.style.height = Math.min(170, Math.max(40, ta.scrollHeight)) + 'px'; } catch (_) {} }
 
@@ -39,7 +40,8 @@ export function createWaPanel(ctx) {
   padding:3px 10px;border-radius:999px;margin:8px 0 2px;letter-spacing:.3px}
 .lbdwa-img{max-width:230px;max-height:280px;border-radius:12px;display:block;cursor:zoom-in;object-fit:cover}
 .lbdwa-ph{width:200px;height:110px;border-radius:12px;display:grid;place-items:center;background:rgba(255,255,255,.08);color:#9fb3d6;font-size:11.5px}
-.lbdwa-aud{width:238px;height:36px;margin:2px 0}
+.lbd-bub .vn{--vn-on:#25d366;--vn-off:rgba(159,179,214,.38);--vn-ink:#cbd7ee;--vn-halo:#1b2537;white-space:normal}
+.lbd-bub.out .vn{--vn-on:#fff;--vn-off:rgba(255,255,255,.42);--vn-ink:#fff;--vn-halo:var(--bl)}.lbd-bub.out .vn-sp{background:rgba(255,255,255,.24)}
 .lbdwa-img.pend{min-height:140px;min-width:170px;background:rgba(255,255,255,.06)}
 .lbdwa-lb{position:fixed;inset:0;z-index:99999;background:rgba(3,8,20,.93);display:grid;place-items:center;cursor:zoom-out}
 .lbdwa-lb img{max-width:92vw;max-height:92vh;border-radius:10px;box-shadow:0 18px 60px rgba(0,0,0,.6)}
@@ -139,6 +141,7 @@ export function createWaPanel(ctx) {
   }
 
   // the attachment itself: a picture you can open, a voice note you can play, a file you can download
+  const vnPlayers = new Map();   // message id -> voice player (bl_ui_0648)
   function mediaEl(m) {
     const kind = m.media_kind || '';
     const mime = m.mime || '';
@@ -166,9 +169,13 @@ export function createWaPanel(ctx) {
       return img;
     }
     if (kind === 'audio' || kind === 'voice' || mime.startsWith('audio/')) {
-      const au = h('audio', { class: 'lbdwa-aud', controls: 'controls', preload: 'none' });
-      mediaUrl(m.id).then((u) => { au.src = u; }).catch(() => { au.replaceWith(h('div', { class: 'lbdwa-ph' }, 'Audio unavailable')); });
-      return h('div', null, [m.voice ? h('small', { style: 'opacity:.75' }, 'Voice message') : null, au]);
+      // bl_ui_0648 — the shared WhatsApp-style player, kept per message so it keeps playing when the chat redraws
+      const had = vnPlayers.get(m.id); if (had) return had.el;
+      const out = m.direction === 'outbound'; const th = S.waThread && S.waThread.thread;
+      const nm = (th && th.contact_name) || '';
+      const ini = out ? 'Y' : (nm.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '•');
+      const p = voiceNote({ id: 'wa:' + m.id, mine: out, initial: ini, color: out ? 'rgba(255,255,255,.24)' : '#334155', getUrl: () => mediaUrl(m.id), preload: true });
+      vnPlayers.set(m.id, p); return p.el;
     }
     if (kind === 'video' || mime.startsWith('video/')) {
       const v = h('video', { class: 'lbdwa-img', controls: 'controls', preload: 'none' });
@@ -199,7 +206,7 @@ export function createWaPanel(ctx) {
     } catch (_) {}
   }
 
-  function close() { if (timer) { clearInterval(timer); timer = null; } S.waId = null; S.waThread = null; S.waDraft = ''; S.waTpl = null; S.waVars = []; clearPend(); dropReply(); killMenu(); msgsBox = null; waTop = 0; waAtEnd = true; }
+  function close() { vnPlayers.forEach((p) => p.pause()); vnPlayers.clear(); if (timer) { clearInterval(timer); timer = null; } S.waId = null; S.waThread = null; S.waDraft = ''; S.waTpl = null; S.waVars = []; clearPend(); dropReply(); killMenu(); msgsBox = null; waTop = 0; waAtEnd = true; }
 
   async function loadThread(quiet) {
     if (!S.waId) return;

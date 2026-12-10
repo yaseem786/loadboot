@@ -15,6 +15,7 @@
 import { dispatcherThreadList, dispatcherThreadSend, dispatcherThreadMarkRead } from './api.js';
 import { getClient } from './supabaseClient.js';
 import { getUser } from './session.js';
+import { voiceNote } from './voice-note.js';   // bl_ui_0648 — the one WhatsApp-style voice player (native twin: VoiceNote in thread-chat.tsx)
 
 // ---- bl_thread_0646: photos, files and voice notes. Private bucket `thread-media`, path <assignment>/<my uid>/<file>;
 // the server checks every path again when the message is sent, and only the people of the thread can read a file.
@@ -113,16 +114,20 @@ function injectCss() {
 .tc-stage{display:flex;gap:8px;overflow-x:auto;padding:10px 12px 0;background:var(--tc-in)}.tc-stage:empty{display:none}
 .tc-st{position:relative;flex:none;width:64px;height:64px;border-radius:12px;overflow:hidden;border:1px solid var(--tc-line);background:var(--tc-bg);display:grid;place-items:center;color:var(--tc-in-ink);font-size:10px;font-weight:700;text-align:center}.tc-st img{width:100%;height:100%;object-fit:cover}
 .tc-st button{position:absolute;top:2px;right:2px;width:20px;height:20px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;display:grid;place-items:center;cursor:pointer;padding:0}
-.tc-rec{flex:1;display:flex;align-items:center;gap:10px;min-height:40px;padding:0 6px;color:var(--tc-in-ink);font-weight:700;font-size:14px;font-variant-numeric:tabular-nums}
-.tc-rec i{width:10px;height:10px;border-radius:50%;background:#EF4444;animation:tcpulse 1s infinite}.tc-rec span{flex:1;font-weight:500;font-size:12.5px;opacity:.75}
-@keyframes tcpulse{50%{opacity:.25}}
+.tc-rec{flex:1;min-width:0;display:flex;align-items:center;gap:9px;min-height:46px;padding:0 4px 0 2px;border-radius:23px;background:var(--tc-bg);color:var(--tc-in-ink)}
+.tc-rec .rb{flex:none;width:38px;height:38px;border:0;border-radius:50%;background:none;display:grid;place-items:center;cursor:pointer;color:var(--tc-mut)}.tc-rec .rb.del{color:#dc2626}.tc-rec .rb:hover{background:rgba(148,163,184,.16)}
+.tc-rec .rd{width:10px;height:10px;border-radius:50%;background:#EF4444;flex:none;animation:tcpulse 1s steps(2,start) infinite}.tc-rec.off .rd{animation:none;opacity:.35}
+.tc-rec b{font-weight:800;font-size:15px;font-variant-numeric:tabular-nums;min-width:38px;flex:none}
+.tc-rec .rw{flex:1;display:flex;align-items:center;gap:2px;height:26px;overflow:hidden;min-width:0}
+.tc-rec .rw i{flex:1;max-width:3px;min-width:2px;border-radius:2px;background:#0883F7;height:6px;animation:tcwave .9s ease-in-out infinite}.tc-rec.off .rw i{animation:none;opacity:.45}
+@keyframes tcpulse{50%{opacity:.25}}@keyframes tcwave{0%,100%{height:6px}50%{height:24px}}
+.tc .vn{--vn-on:#0883F7;--vn-off:rgba(100,116,139,.40);--vn-ink:#54657a;--vn-halo:var(--tc-them)}
+.tc[data-theme=dark] .vn{--vn-on:#4aa8ff;--vn-off:rgba(148,163,184,.38);--vn-ink:#b9c8de}
+.tc .tc-row.me .vn{--vn-on:#fff;--vn-off:rgba(255,255,255,.42);--vn-ink:#fff;--vn-halo:var(--tc-me)}.tc .tc-row.me .vn-sp{background:rgba(255,255,255,.24)}
+.tc .tc-b .vn+.tc-meta{margin-top:-2px}
 .tc-atts{display:grid;gap:4px;margin:-2px -4px 6px}.tc-atts.n2,.tc-atts.n3,.tc-atts.n4{grid-template-columns:1fr 1fr}
 .tc-img{display:block;border:0;padding:0;border-radius:10px;overflow:hidden;cursor:zoom-in;background:rgba(148,163,184,.2);min-height:90px;max-width:260px}.tc-atts.n1 .tc-img{min-width:200px}
 .tc-img img{display:block;width:100%;max-height:300px;object-fit:cover}.tc-atts:not(.n1) .tc-img img{height:120px}
-.tc-aud{display:flex;align-items:center;gap:10px;min-width:210px;padding:4px 2px}
-.tc-aud button{flex:none;width:38px;height:38px;border-radius:50%;border:0;display:grid;place-items:center;cursor:pointer;background:rgba(255,255,255,.22);color:inherit}.tc-row:not(.me) .tc-aud button{background:#0883F7;color:#fff}
-.tc-aud .bar{flex:1;height:4px;border-radius:2px;background:rgba(148,163,184,.4);overflow:hidden;cursor:pointer}.tc-aud .bar i{display:block;height:100%;width:0;background:currentColor;border-radius:2px}.tc-row:not(.me) .tc-aud .bar i{background:#0883F7}
-.tc-aud em{font-style:normal;font-size:11.5px;opacity:.8;font-variant-numeric:tabular-nums}
 .tc-file{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:10px;background:rgba(148,163,184,.18);border:0;color:inherit;font:inherit;cursor:pointer;text-align:left;max-width:260px}.tc-file b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tc-file span{font-size:11px;opacity:.75}
 .tc-view{position:fixed;inset:0;z-index:2147483600;background:rgba(3,8,18,.94);display:grid;place-items:center;cursor:zoom-out}.tc-view img{max-width:96vw;max-height:92dvh;border-radius:8px}.tc-view button{position:absolute;top:calc(12px + env(safe-area-inset-top));right:12px;width:42px;height:42px;border-radius:50%;border:0;background:rgba(255,255,255,.14);color:#fff;display:grid;place-items:center;cursor:pointer}
 .tc-comp{display:flex;align-items:flex-end;gap:6px;padding:8px 10px;border-top:1px solid var(--tc-line);background:var(--tc-in)}
@@ -204,7 +209,7 @@ export function threadChat(opts) {
   sendBtn.innerHTML = SEND_SVG;
   const count = E('span');
   const hint = E('span', { class: 'tc-hint' }, touch() ? '' : 'Enter to send · Shift+Enter for a new line');
-  let playingNow = null;
+  const players = new Map();   // file -> voice-note player (bl_ui_0648)
   let savedDept = 'support'; try { savedDept = localStorage.getItem(DEPT_KEY) || 'support'; } catch (_) {}
   const deptSel = E('select', { class: 'tc-dept', 'aria-label': 'Reply as department', title: 'Your message shows as "LoadBoot <department>"', style: 'display:none' },
     DEPTS.map(([v, l]) => E('option', { value: v, selected: v === savedDept }, 'LoadBoot ' + l)));
@@ -241,25 +246,42 @@ export function threadChat(opts) {
   picker.addEventListener('change', () => { addFiles(picker.files); picker.value = ''; });
   ta.addEventListener('paste', (e) => { const fs = Array.from((e.clipboardData && e.clipboardData.files) || []); if (fs.length) { e.preventDefault(); addFiles(fs); } });
   function recUi(on) { ta.style.display = on ? 'none' : ''; clipBtn.style.display = on ? 'none' : ''; recBox.style.display = on ? 'flex' : 'none'; sync(); }
+  // bl_ui_0648 — the recorder reads like WhatsApp's (and the dispatcher's WhatsApp dock): bin · blinking dot + clock ·
+  // moving wave · pause/resume · the round send button. Paused time is not counted.
+  const recSecs = () => (rec ? rec.acc + (rec.since ? (Date.now() - rec.since) / 1000 : 0) : 0);
   async function recStart() {
     if (rec || readOnly()) return;
     if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder)) { fail('This browser cannot record a voice note. Try Chrome or Safari.'); return; }
     let stream; try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (_) { fail('Allow the microphone to record a voice note.'); return; }
     const type = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus', 'audio/webm'].find((t) => MediaRecorder.isTypeSupported(t)) || '';
     const mr = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
-    const chunks = []; const t0 = Date.now(); const clock = E('b', null, '0:00');
-    rec = { mr, stream, t0, send: false };
+    const chunks = []; const clock = E('b', null, '0:00');
+    rec = { mr, stream, acc: 0, since: Date.now(), send: false };
     mr.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
     mr.onstop = () => {
       clearInterval(rec.iv); stream.getTracks().forEach((t) => t.stop());
-      const dur = (Date.now() - t0) / 1000; const go = rec.send; rec = null; recUi(false);
+      const dur = recSecs(); const go = rec.send; rec = null; recUi(false);
       if (!go || dur < 0.7) return;
       const mt = (mr.mimeType || type || 'audio/webm').split(';')[0];
       const blob = new Blob(chunks, { type: mt });
       post('', [{ file: new File([blob], 'voice', { type: mt }), kind: 'audio', url: URL.createObjectURL(blob), dur }]);
     };
-    rec.iv = setInterval(() => { const s = (Date.now() - t0) / 1000; clock.textContent = mmss(s); if (s >= VOICE_MAX_S) recStop(true); }, 250);
-    recBox.replaceChildren(E('button', { class: 'tc-ibtn', type: 'button', 'aria-label': 'Delete the recording', title: 'Delete', onClick: () => recStop(false) }, svg(IC.trash, 19)), E('i'), clock, E('span', null, 'Recording… tap send when done'));
+    rec.iv = setInterval(() => { const s = recSecs(); clock.textContent = mmss(s); if (s >= VOICE_MAX_S) recStop(true); }, 250);
+    const bars = []; for (let i = 0; i < 22; i++) bars.push(E('i', { style: 'animation-delay:' + (i * 60) + 'ms' }));
+    const pauseBtn = E('button', { class: 'rb', type: 'button', 'aria-label': 'Pause recording', title: 'Pause' }, svg(IC.pause, 18));
+    pauseBtn.onclick = () => {
+      if (!rec) return;
+      try {
+        if (rec.since) { rec.mr.pause(); rec.acc += (Date.now() - rec.since) / 1000; rec.since = 0; }
+        else { rec.mr.resume(); rec.since = Date.now(); }
+      } catch (_) { return; }
+      const on = !rec.since; recBox.classList.toggle('off', on);
+      pauseBtn.replaceChildren(svg(on ? IC.mic : IC.pause, 18)); pauseBtn.setAttribute('aria-label', on ? 'Resume recording' : 'Pause recording'); pauseBtn.title = on ? 'Resume' : 'Pause';
+    };
+    if (typeof mr.pause !== 'function') pauseBtn.style.display = 'none';
+    recBox.classList.remove('off');
+    recBox.replaceChildren(E('button', { class: 'rb del', type: 'button', 'aria-label': 'Delete the recording', title: 'Delete', onClick: () => recStop(false) }, svg(IC.trash, 19)),
+      E('span', { class: 'rd' }), clock, E('span', { class: 'rw' }, bars), pauseBtn);
     recUi(true); mr.start(200);
   }
   function recStop(sendIt) { if (!rec) return; rec.send = sendIt; try { rec.mr.stop(); } catch (_) {} }
@@ -374,29 +396,21 @@ export function threadChat(opts) {
       if (a._url) set(a._url); else mediaUrl(a.path).then(set).catch(() => { b.textContent = 'Photo unavailable'; });
       return b;
     })));
-    at.filter((a) => a.kind === 'audio').forEach((a) => out.push(audioNode(a)));
+    at.filter((a) => a.kind === 'audio').forEach((a) => out.push(audioNode(a, m)));
     at.filter((a) => a.kind === 'file').forEach((a) => out.push(E('button', { class: 'tc-file', type: 'button', onClick: async () => { try { window.open(a._url || await mediaUrl(a.path), '_blank', 'noopener'); } catch (_) {} } },
       [svg(IC.doc, 22), E('div', { style: 'min-width:0' }, [E('b', null, a.name || 'Document'), E('span', null, 'PDF · ' + kb(a.size))])])));
     return out;
   }
-  function audioNode(a) {
-    const btn = E('button', { type: 'button', 'aria-label': 'Play voice note' }, svg(IC.play, 16));
-    const fill = E('i'); const bar = E('div', { class: 'bar' }, fill); const t = E('em', null, mmss(a.dur));
-    let au = null;
-    const icon = (playing) => btn.replaceChildren(svg(playing ? IC.pause : IC.play, 16));
-    btn.onclick = async () => {
-      try {
-        if (!au) {
-          au = new Audio(a._url || await mediaUrl(a.path));
-          au.ontimeupdate = () => { const d = isFinite(au.duration) && au.duration ? au.duration : (a.dur || 0); fill.style.width = d ? Math.min(100, (au.currentTime / d) * 100) + '%' : '0'; t.textContent = mmss(au.currentTime); };
-          au.onended = () => { icon(false); fill.style.width = '0'; t.textContent = mmss(a.dur); };
-          au.onpause = () => icon(false); au.onplay = () => icon(true);
-        }
-        if (au.paused) { document.querySelectorAll('audio').forEach((x) => x.pause()); if (playingNow && playingNow !== au) playingNow.pause(); playingNow = au; await au.play(); } else au.pause();
-      } catch (_) { t.textContent = 'Cannot play'; }
-    };
-    bar.onclick = (e) => { if (au && isFinite(au.duration)) { const r = bar.getBoundingClientRect(); au.currentTime = ((e.clientX - r.left) / r.width) * au.duration; } };
-    return E('div', { class: 'tc-aud' }, [btn, bar, t]);
+  // bl_ui_0648 — WhatsApp-style player (voice-note.js). Kept per file, so a note that is playing keeps playing when
+  // a new message arrives and the list is drawn again.
+  function audioNode(a, m) {
+    const key = a.path || a._url;
+    const had = key && players.get(key); if (had) return had.el;
+    const mine = isMine(m);
+    const p = voiceNote({ id: key, dur: a.dur, mine, initial: (sender(m).trim()[0] || '•'), color: mine ? 'rgba(255,255,255,.24)' : (ROLE_COLOR[m.role] || ROLE_COLOR.system),
+      url: a._url || null, getUrl: () => mediaUrl(a.path) });
+    if (key) players.set(key, p);
+    return p.el;
   }
   function viewImage(u) {
     const v = E('div', { class: 'tc-view', role: 'dialog', 'aria-label': 'Photo' }, [E('img', { src: u, alt: 'Photo' }), E('button', { type: 'button', 'aria-label': 'Close' }, svg(IC.x, 20))]);
@@ -471,7 +485,7 @@ export function threadChat(opts) {
     if (!document.body.contains(root)) { if (list.dataset.painted) destroy(); return; }
     if (document.visibilityState === 'visible') load(false);
   }, o.poll);
-  function destroy() { dead = true; if (timer) clearInterval(timer); timer = null; }
+  function destroy() { dead = true; players.forEach((p) => p.pause()); if (rec) recStop(false); if (timer) clearInterval(timer); timer = null; }
   return { el: root, refresh: () => load(false), focus: () => ta.focus(), destroy };
 }
 

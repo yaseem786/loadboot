@@ -8,7 +8,7 @@
 import * as Linking from 'expo-linking';
 import { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Image } from 'expo-image';
-import { AppState, Modal, Platform, Pressable, ScrollView, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
+import { Animated, AppState, Easing, Modal, Platform, Pressable, ScrollView, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
 import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus, useAudioRecorder } from 'expo-audio';
 import Svg, { Path } from 'react-native-svg';
 
@@ -98,7 +98,9 @@ export function ThreadChat({ assignmentId, height = 380, fill, quick, placeholde
   const recorder = useAudioRecorder({ ...RecordingPresets.HIGH_QUALITY, numberOfChannels: 1, bitRate: 64000 });
   const [recOn, setRecOn] = useState(false);
   const [recS, setRecS] = useState(0);
-  const rec = useRef<{ t0: number; iv: ReturnType<typeof setInterval> | null; busy: boolean }>({ t0: 0, iv: null, busy: false });
+  // t0 = started (0 = not recording); acc = seconds already recorded before the last pause; since = when the current stretch began (0 = paused)
+  const rec = useRef<{ t0: number; acc: number; since: number; iv: ReturnType<typeof setInterval> | null; busy: boolean }>({ t0: 0, acc: 0, since: 0, iv: null, busy: false });
+  const [recPaused, setRecPaused] = useState(false);
   const [jump, setJump] = useState(false);
   const [flash, setFlash] = useState<string | null>(null);
 
@@ -202,15 +204,33 @@ export function ThreadChat({ assignmentId, height = 380, fill, quick, placeholde
     near.current = true;
     deliver(m);
   };
-  // voice note: start / stop. A note under 0.7 s, or a cancelled one, is dropped (as the web)
+  // voice note: start / pause / stop. A note under 0.7 s, or a cancelled one, is dropped (as the web). Paused time is not counted.
+  const recSecs = () => rec.current.acc + (rec.current.since ? (Date.now() - rec.current.since) / 1000 : 0);
+  const recPause = () => {
+    const r = rec.current;
+    if (!r.t0 || r.busy) return;
+    try {
+      if (r.since) {
+        recorder.pause();
+        r.acc += (Date.now() - r.since) / 1000;
+        r.since = 0;
+        setRecPaused(true);
+      } else {
+        recorder.record();
+        r.since = Date.now();
+        setRecPaused(false);
+      }
+    } catch {}
+  };
   const recStop = async (sendIt: boolean) => {
     const r = rec.current;
     if (!r.t0 || r.busy) return;
     r.busy = true;
     if (r.iv) clearInterval(r.iv);
-    const dur = Math.min(VOICE_MAX_S, (Date.now() - r.t0) / 1000);
+    const dur = Math.min(VOICE_MAX_S, recSecs());
     r.t0 = 0;
     setRecOn(false);
+    setRecPaused(false);
     try {
       await recorder.stop();
     } catch {}
@@ -244,10 +264,13 @@ export function ThreadChat({ assignmentId, height = 380, fill, quick, placeholde
       await recorder.prepareToRecordAsync();
       recorder.record();
       rec.current.t0 = Date.now();
+      rec.current.acc = 0;
+      rec.current.since = rec.current.t0;
       setRecS(0);
+      setRecPaused(false);
       setRecOn(true);
       rec.current.iv = setInterval(() => {
-        const sec = (Date.now() - rec.current.t0) / 1000;
+        const sec = recSecs();
         setRecS(sec);
         if (sec >= VOICE_MAX_S) recStop(true);
       }, 250);
@@ -357,7 +380,7 @@ export function ThreadChat({ assignmentId, height = 380, fill, quick, placeholde
               <Text numberOfLines={3} style={{ fontFamily: w[400], fontSize: 12.5, lineHeight: 17, color: ink }}>{snippet(q.body, 160)}</Text>
             </Pressable>
           ) : null}
-          {m.attachments && m.attachments.length ? <Atts list={m.attachments} ink={ink} mine={mine} onView={setView} /> : null}
+          {m.attachments && m.attachments.length ? <Atts list={m.attachments} ink={ink} mine={mine} onView={setView} initial={(sender(m).trim()[0] || '•').toUpperCase()} color={ROLE_COLOR[m.role] || ROLE_COLOR.system} dark={dark} halo={failed ? '#fee2e2' : mine ? '#0883F7' : c.them} /> : null}
           {m.body ? <Text style={{ fontFamily: w[400], fontSize: 14, lineHeight: 20.3, color: ink }}>{rich(m.body, ink)}</Text> : null}
           <Text style={{ alignSelf: 'flex-end', fontFamily: w[400], fontSize: 10.5, color: ink, opacity: 0.72, marginTop: 2 }}>{time + (cont ? '' : ' ' + TZL) + tick}</Text>
         </View>
@@ -480,13 +503,17 @@ export function ThreadChat({ assignmentId, height = 380, fill, quick, placeholde
           ) : null}
           <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingVertical: 8, paddingHorizontal: 10, borderTopWidth: reply || (quick && quick.length && !text) ? 0 : 1, borderTopColor: c.line, backgroundColor: c.inBg }}>
             {recOn ? (
-              <View style={{ flex: 1, minHeight: 46, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 6 }}>
-                <Pressable accessibilityRole="button" accessibilityLabel="Delete the recording" hitSlop={6} onPress={() => recStop(false)} style={({ pressed }) => ({ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
+              // bl_ui_0648 — the web's recorder strip: bin · blinking dot + clock · moving wave · pause/resume (send = the round button)
+              <View style={{ flex: 1, minHeight: 46, flexDirection: 'row', alignItems: 'center', gap: 9, paddingLeft: 2, paddingRight: 4, borderRadius: 23, backgroundColor: c.bg }}>
+                <Pressable accessibilityRole="button" accessibilityLabel="Delete the recording" hitSlop={6} onPress={() => recStop(false)} style={({ pressed }) => ({ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
                   <Glyph name="trash" size={20} color="#dc2626" sw={2} />
                 </Pressable>
-                <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: '#dc2626' }} />
-                <Text style={{ fontFamily: w[800], fontSize: 15, color: c.inInk, fontVariant: ['tabular-nums'] }}>{mmss(recS)}</Text>
-                <Text numberOfLines={1} style={{ flex: 1, fontFamily: w[400], fontSize: 13, color: c.mut }}>Recording… tap send when done</Text>
+                <RecDot paused={recPaused} />
+                <Text style={{ minWidth: 38, fontFamily: w[800], fontSize: 15, color: c.inInk, fontVariant: ['tabular-nums'] }}>{mmss(recS)}</Text>
+                <RecWave paused={recPaused} />
+                <Pressable accessibilityRole="button" accessibilityLabel={recPaused ? 'Resume recording' : 'Pause recording'} hitSlop={6} onPress={recPause} style={({ pressed }) => ({ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
+                  {recPaused ? <MicIcon size={19} color={c.mut} /> : <Glyph name="pause" size={18} color={c.mut} sw={2} />}
+                </Pressable>
               </View>
             ) : null}
             {recOn ? null : (
@@ -547,7 +574,7 @@ export function ThreadChat({ assignmentId, height = 380, fill, quick, placeholde
 }
 
 /** one message's photos (grid, tap = full view), voice notes and files (tap = open) */
-function Atts({ list, ink, mine, onView }: { list: Att[]; ink: string; mine: boolean; onView: (u: string) => void }) {
+function Atts({ list, ink, mine, onView, initial, color, dark, halo }: { list: Att[]; ink: string; mine: boolean; onView: (u: string) => void; initial: string; color: string; dark: boolean; halo: string }) {
   const [urls, setUrls] = useState<Record<string, string>>({});
   const need = list.filter((a) => a.path && !a._uri).map((a) => a.path as string).join('|');
   useEffect(() => {
@@ -573,7 +600,7 @@ function Atts({ list, ink, mine, onView }: { list: Att[]; ink: string; mine: boo
           })}
         </View>
       ) : null}
-      {rest.filter((a) => a.kind === 'audio').map((a, i) => <Voice key={(a.path || a._uri || '') + i} src={src(a)} dur={a.dur} ink={ink} mine={mine} />)}
+      {rest.filter((a) => a.kind === 'audio').map((a, i) => <VoiceNote key={(a.path || a._uri || '') + i} id={a.path || a._uri || 'voice'} src={src(a)} dur={a.dur} mine={mine} initial={initial} color={color} dark={dark} halo={halo} />)}
       {rest.filter((a) => a.kind !== 'audio').map((a, i) => (
         <Pressable key={(a.path || '') + i} accessibilityRole="button" onPress={() => { const u = src(a); if (u) Linking.openURL(u); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: 8, paddingHorizontal: 10, borderRadius: 10, backgroundColor: mine ? 'rgba(255,255,255,0.2)' : 'rgba(148,163,184,0.2)', minWidth: 190 }}>
           <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: mine ? 'rgba(255,255,255,0.25)' : '#0883F7', alignItems: 'center', justifyContent: 'center' }}>
@@ -589,31 +616,190 @@ function Atts({ list, ink, mine, onView }: { list: Att[]; ink: string; mine: boo
   );
 }
 
-/** a voice note with an in-app player (play / pause, time) — the web's audio row */
-function Voice({ src, dur, ink, mine }: { src?: string; dur?: number | null; ink: string; mine: boolean }) {
+// ---- bl_ui_0648: the WhatsApp-style voice note — the native twin of app/shared/voice-note.js. Change both together.
+//   [ ▶ ]  ▂▅▇▃▆█▅▂▃ ●▂▃▅▂   [ avatar + mic ]     (while playing: a 1× / 1.5× / 2× pill instead of the avatar)
+// Tap or drag on the wave to jump; one note plays at a time; the mic is green until you have played the note once.
+// The wave comes from the note's path with the web's formula, so the same note has the same wave everywhere.
+const VN_BARS = 32;
+export function waveFor(seed: string, n = VN_BARS) {
+  let h = 2166136261;
+  const str = String(seed || 'voice');
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  const rnd = () => {
+    h += 0x6d2b79f5;
+    let t = h;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const raw: number[] = [];
+  for (let i = 0; i < n; i++) raw.push(rnd());
+  return raw.map((v, i) => {
+    const a = raw[i - 1] ?? v;
+    const b = raw[i + 1] ?? v;
+    const edge = Math.min(1, (i + 1) / 3, (n - i) / 3);
+    return Math.max(0.16, Math.min(1, (0.35 * a + 0.4 * v + 0.25 * b) * 1.25 * (0.55 + 0.45 * edge)));
+  });
+}
+const HEARD_KEY = 'vn-heard';
+const heardList = (): string[] => {
+  const v = peekLocal(HEARD_KEY);
+  return Array.isArray(v) ? (v as string[]) : [];
+};
+const VN_RATES = [1, 1.5, 2];
+let vnRate = 1; // the speed carries over to the next note, like WhatsApp
+let vnNow: { token: object; pause: () => void } | null = null; // the note that is playing (one at a time)
+
+const MIC_D = 'M12 15a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v7a3 3 0 0 0 3 3z M19 11a1 1 0 0 0-2 0 5 5 0 0 1-10 0 1 1 0 0 0-2 0 7 7 0 0 0 6 6.92V21h-2a1 1 0 0 0 0 2h6a1 1 0 0 0 0-2h-2v-3.08A7 7 0 0 0 19 11z';
+function MicIcon({ size, color, halo }: { size: number; color: string; halo?: string }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      {halo ? <Path d={MIC_D} fill={halo} stroke={halo} strokeWidth={3.2} strokeLinejoin="round" /> : null}
+      <Path d={MIC_D} fill={color} />
+    </Svg>
+  );
+}
+
+function VoiceNote({ id, src, dur, mine, initial, color, dark, halo }: { id: string; src?: string; dur?: number | null; mine: boolean; initial: string; color: string; dark: boolean; halo: string }) {
   const player = useAudioPlayer(src ? { uri: src } : null);
   const st = useAudioPlayerStatus(player);
+  const [token] = useState(() => ({}));
+  const [heard, setHeard] = useState(() => mine || heardList().includes(id));
+  const [rate, setRate] = useState(vnRate);
+  const [drag, setDrag] = useState<number | null>(null); // 0..1 while a finger is on the wave
+  const width = useRef(1);
+  const [bars] = useState(() => waveFor(id));
   const total = st.duration > 0 ? st.duration : dur || 0;
+  const live = st.playing || st.currentTime > 0.05;
+  const pct = drag != null ? drag : total > 0 ? Math.min(1, st.currentTime / total) : 0;
+  const k = Math.round(pct * bars.length);
+  const on = mine ? '#fff' : dark ? '#4aa8ff' : '#0883F7';
+  const off = mine ? 'rgba(255,255,255,0.42)' : dark ? 'rgba(148,163,184,0.38)' : 'rgba(100,116,139,0.40)';
+  const ink = mine ? '#fff' : dark ? '#b9c8de' : '#54657a';
+  // the end: back to the start, the avatar comes back (WhatsApp)
+  useEffect(() => {
+    if (st.didJustFinish) {
+      try {
+        player.pause();
+        player.seekTo(0).catch(() => {});
+      } catch {}
+      if (vnNow && vnNow.token === token) vnNow = null;
+    }
+  }, [st.didJustFinish, player, token]);
   const toggle = async () => {
     if (!src) return;
     if (st.playing) return player.pause();
+    if (vnNow && vnNow.token !== token) vnNow.pause();
+    vnNow = { token, pause: () => { try { player.pause(); } catch {} } };
     await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false }).catch(() => {});
-    if (st.didJustFinish || (total > 0 && st.currentTime >= total - 0.05)) await player.seekTo(0);
+    if (total > 0 && st.currentTime >= total - 0.05) await player.seekTo(0);
+    try { player.setPlaybackRate(vnRate); } catch {}
+    setRate(vnRate);
     player.play();
+    if (!mine && !heard) {
+      setHeard(true);
+      keepLocal(HEARD_KEY, [...heardList().filter((x) => x !== id), id].slice(-400));
+    }
   };
-  const pct = total > 0 ? Math.min(1, st.currentTime / total) : 0;
+  const speed = () => {
+    vnRate = VN_RATES[(VN_RATES.indexOf(vnRate) + 1) % VN_RATES.length];
+    setRate(vnRate);
+    try { player.setPlaybackRate(vnRate); } catch {}
+  };
+  const at = (x: number) => Math.max(0, Math.min(1, x / width.current));
+  const clock = drag != null ? drag * total : live ? st.currentTime : total;
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={st.playing ? 'Pause voice note' : 'Play voice note'} disabled={!src} onPress={toggle} style={{ flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: 8, paddingHorizontal: 10, borderRadius: 10, backgroundColor: mine ? 'rgba(255,255,255,0.2)' : 'rgba(148,163,184,0.2)', minWidth: 200 }}>
-      <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: mine ? 'rgba(255,255,255,0.25)' : '#16A34A', alignItems: 'center', justifyContent: 'center', opacity: src ? 1 : 0.5 }}>
-        <Glyph name={st.playing ? 'pause' : 'play'} size={15} color="#fff" sw={2} />
-      </View>
-      <View style={{ flex: 1, minWidth: 0, gap: 5 }}>
-        <View style={{ height: 4, borderRadius: 2, backgroundColor: mine ? 'rgba(255,255,255,0.3)' : 'rgba(148,163,184,0.45)', overflow: 'hidden' }}>
-          <View style={{ width: `${Math.round(pct * 100)}%`, height: 4, backgroundColor: mine ? '#fff' : '#16A34A' }} />
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, width: 262, maxWidth: '100%', paddingTop: 3, paddingBottom: 1 }}>
+      <Pressable accessibilityRole="button" accessibilityLabel={st.playing ? 'Pause voice note' : 'Play voice note'} disabled={!src} onPress={toggle} hitSlop={6} style={({ pressed }) => ({ width: 36, height: 36, alignItems: 'center', justifyContent: 'center', opacity: !src ? 0.35 : pressed ? 0.6 : 0.9 })}>
+        <Svg width={30} height={30} viewBox="0 0 24 24">
+          {st.playing ? <Path d="M7.2 4.5h2.4a1.2 1.2 0 0 1 1.2 1.2v12.6a1.2 1.2 0 0 1-1.2 1.2H7.2A1.2 1.2 0 0 1 6 18.3V5.7a1.2 1.2 0 0 1 1.2-1.2z M15 4.5h2.4a1.2 1.2 0 0 1 1.2 1.2v12.6a1.2 1.2 0 0 1-1.2 1.2H15a1.2 1.2 0 0 1-1.2-1.2V5.7A1.2 1.2 0 0 1 15 4.5z" fill={ink} /> : <Path d="M8 5.14v13.72a1 1 0 0 0 1.52.85l10.6-6.86a1 1 0 0 0 0-1.7L9.52 4.29A1 1 0 0 0 8 5.14z" fill={ink} />}
+        </Svg>
+      </Pressable>
+      <View style={{ flex: 1, minWidth: 0, gap: 3, paddingTop: 14 }}>
+        <View onLayout={(e) => (width.current = Math.max(1, e.nativeEvent.layout.width))} style={{ height: 28, flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+          {bars.map((v, i) => (
+            <View key={i} style={{ flex: 1, maxWidth: 3.5, height: Math.round(4 + v * 22), borderRadius: 3, backgroundColor: i < k ? on : off }} />
+          ))}
+          <View pointerEvents="none" style={{ position: 'absolute', top: 7.5, left: `${pct * 100}%`, marginLeft: -6.5, width: 13, height: 13, borderRadius: 6.5, backgroundColor: on, transform: [{ scale: drag != null ? 1.25 : 1 }], shadowColor: '#000', shadowOpacity: 0.3, shadowRadius: 2, shadowOffset: { width: 0, height: 1 }, elevation: 2 }} />
+          <View
+            accessibilityLabel="Voice note position"
+            style={{ position: 'absolute', left: 0, right: 0, top: -8, bottom: -8 }}
+            onStartShouldSetResponder={() => !!src && total > 0}
+            onMoveShouldSetResponder={() => !!src && total > 0}
+            onResponderTerminationRequest={() => false}
+            onResponderGrant={(e) => setDrag(at(e.nativeEvent.locationX))}
+            onResponderMove={(e) => setDrag(at(e.nativeEvent.locationX))}
+            onResponderRelease={(e) => {
+              const f = at(e.nativeEvent.locationX);
+              setDrag(null);
+              if (total > 0) player.seekTo(f * total).catch(() => {});
+            }}
+            onResponderTerminate={() => setDrag(null)}
+          />
         </View>
-        <Text style={{ fontFamily: w[400], fontSize: 11, color: ink, opacity: 0.8 }}>{'Voice message · ' + mmss(st.playing || st.currentTime > 0 ? st.currentTime : total)}</Text>
+        <Text style={{ fontFamily: w[400], fontSize: 11, lineHeight: 13, color: ink, opacity: 0.72, fontVariant: ['tabular-nums'] }}>{mmss(clock)}</Text>
       </View>
-    </Pressable>
+      <View style={{ width: 46, height: 46, alignItems: 'center', justifyContent: 'center' }}>
+        {live ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="Playback speed" onPress={speed} hitSlop={6} style={({ pressed }) => ({ minWidth: 40, height: 26, paddingHorizontal: 9, borderRadius: 13, backgroundColor: mine ? 'rgba(255,255,255,0.24)' : 'rgba(100,116,139,0.28)', alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}>
+            <Text style={{ fontFamily: w[800], fontSize: 12.5, color: ink, fontVariant: ['tabular-nums'] }}>{rate === 1.5 ? '1.5×' : rate + '×'}</Text>
+          </Pressable>
+        ) : (
+          <>
+            <View style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: mine ? 'rgba(255,255,255,0.24)' : color, alignItems: 'center', justifyContent: 'center' }}>
+              <Text style={{ fontFamily: w[800], fontSize: 17, color: '#fff' }}>{initial}</Text>
+            </View>
+            <View style={{ position: 'absolute', left: -5, bottom: -1 }}>
+              <MicIcon size={20} color={mine ? on : heard ? '#53bdeb' : '#25D366'} halo={halo} />
+            </View>
+          </>
+        )}
+      </View>
+    </View>
+  );
+}
+
+/** the recorder's blinking red dot (still while paused) */
+function RecDot({ paused }: { paused: boolean }) {
+  const [o] = useState(() => new Animated.Value(1));
+  useEffect(() => {
+    if (paused) {
+      o.setValue(0.35);
+      return;
+    }
+    const loop = Animated.loop(Animated.sequence([Animated.timing(o, { toValue: 0.25, duration: 500, easing: Easing.step0, useNativeDriver: true }), Animated.timing(o, { toValue: 1, duration: 500, easing: Easing.step0, useNativeDriver: true })]));
+    loop.start();
+    return () => loop.stop();
+  }, [paused, o]);
+  return <Animated.View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: '#EF4444', opacity: o }} />;
+}
+
+/** the recorder's moving wave (the web's .rw bars), still while paused */
+function RecWave({ paused }: { paused: boolean }) {
+  const [vals] = useState(() => Array.from({ length: 22 }, () => new Animated.Value(0.25)));
+  useEffect(() => {
+    if (paused) {
+      vals.forEach((v) => v.setValue(0.25));
+      return;
+    }
+    const loops = vals.map((v, i) =>
+      Animated.sequence([
+        Animated.delay(i * 60),
+        Animated.loop(Animated.sequence([Animated.timing(v, { toValue: 1, duration: 450, easing: Easing.inOut(Easing.ease), useNativeDriver: true }), Animated.timing(v, { toValue: 0.25, duration: 450, easing: Easing.inOut(Easing.ease), useNativeDriver: true })])),
+      ]),
+    );
+    loops.forEach((l) => l.start());
+    return () => loops.forEach((l) => l.stop());
+  }, [paused, vals]);
+  return (
+    <View style={{ flex: 1, minWidth: 0, height: 26, flexDirection: 'row', alignItems: 'center', gap: 2, overflow: 'hidden' }}>
+      {vals.map((v, i) => (
+        <Animated.View key={i} style={{ flex: 1, maxWidth: 3, minWidth: 2, height: 24, borderRadius: 2, backgroundColor: '#0883F7', opacity: paused ? 0.45 : 1, transform: [{ scaleY: v }] }} />
+      ))}
+    </View>
   );
 }
 

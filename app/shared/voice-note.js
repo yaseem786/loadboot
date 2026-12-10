@@ -88,6 +88,7 @@ const RATES = [1, 1.5, 2];
  *   url | getUrl   the audio, or an async function that returns it (signed URLs are fetched on first play)
  *   dur      seconds, if known (shown before the file has loaded)
  *   initial / color / photo   the avatar on the right (photo wins)
+ *   preload  fetch the audio now, so the length shows before the first play (WhatsApp notes carry no length)
  *   mine     my own note (its mic takes the bubble's colour; it is never "unheard")
  */
 export function voiceNote(o) {
@@ -121,21 +122,24 @@ export function voiceNote(o) {
   const live = (on) => root.classList.toggle('live', on);
   draw();
 
-  async function ensure() {
-    if (au) return au;
+  let loading = null;   // one fetch, even if preload, a tap on play and a drag on the wave all ask at once
+  function ensure() {
+    if (au) return Promise.resolve(au);
+    if (loading) return loading;
     play.classList.add('load'); play.disabled = true;
-    try {
+    loading = (async () => {
       const src = o.url || (o.getUrl ? await o.getUrl() : null);
       if (!src) throw new Error('no audio');
-      au = new Audio(); au.preload = 'auto'; au.src = src;
-      au.addEventListener('loadedmetadata', () => { if (isFinite(au.duration) && au.duration > 0) { total = au.duration; draw(); } });
-      au.addEventListener('durationchange', () => { if (isFinite(au.duration) && au.duration > 0) { total = au.duration; draw(); } });
-      au.addEventListener('timeupdate', () => { if (!dragging) { pos = au.currentTime; if (pos > total) total = pos; draw(); } });
-      au.addEventListener('play', () => { icon(true); live(true); });
-      au.addEventListener('pause', () => { icon(false); if (current === api) current = null; });
-      au.addEventListener('ended', () => { icon(false); live(false); pos = 0; draw(); if (current === api) current = null; });
-      return au;
-    } finally { play.classList.remove('load'); play.disabled = false; }
+      const a = new Audio(); a.preload = 'auto';
+      const len = () => { if (isFinite(a.duration) && a.duration > 0) { total = a.duration; draw(); } };
+      a.addEventListener('loadedmetadata', len); a.addEventListener('durationchange', len);
+      a.addEventListener('timeupdate', () => { if (!dragging) { pos = a.currentTime; if (pos > total) total = pos; draw(); } });
+      a.addEventListener('play', () => { icon(true); live(true); });
+      a.addEventListener('pause', () => { icon(false); if (current === api) current = null; });
+      a.addEventListener('ended', () => { icon(false); live(false); pos = 0; draw(); if (current === api) current = null; });
+      a.src = src; au = a; return a;
+    })().finally(() => { loading = null; play.classList.remove('load'); play.disabled = false; });
+    return loading;
   }
   async function toggle() {
     try {
@@ -151,6 +155,7 @@ export function voiceNote(o) {
   }
   const api = { el: root, pause: () => { if (au && !au.paused) au.pause(); }, setRate: (r) => { if (au) au.playbackRate = r; sp.textContent = fmtRate(); } };
 
+  if (o.preload) ensure().catch(() => { t.textContent = 'Audio unavailable'; play.disabled = true; });
   play.addEventListener('click', toggle);
   sp.addEventListener('click', (e) => {
     e.stopPropagation();
