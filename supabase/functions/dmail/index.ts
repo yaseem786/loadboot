@@ -1,4 +1,4 @@
-// dmail v2 (bl_mail_0636: claimed, parallel, time-budgeted sync) · v1 (bl_dmail_0356) + alias mode (bl_dmail_0489) + all folders (bl_mail_0576) — Dispatcher Mailbox engine. One function, two callers:
+// dmail v3 (10 Dec 2026: a message the database refuses is stored as a placeholder, it no longer stalls the mailbox) · v2 (bl_mail_0636: claimed, parallel, time-budgeted sync) · v1 (bl_dmail_0356) + alias mode (bl_dmail_0489) + all folders (bl_mail_0576) — Dispatcher Mailbox engine. One function, two callers:
 //   • pg_cron every minute  → header x-dmail-secret (checked by dmail_cron_check) → sync every due mailbox
 //   • the portal (user JWT) → {action, account, ...}; access is decided by the dmail_access RPC run WITH the
 //     caller's JWT (assigned dispatcher or staff). The mailbox password lives in Vault, is read here with the
@@ -131,7 +131,25 @@ async function syncRun(svc: SupabaseClient, acc: Any, client: Any, run: { settle
             if (big.length) for await (const m of client.fetch(big.join(","), { uid: true, flags: true, size: true, internalDate: true, envelope: true }, { uid: true })) raw.push(m);
             const msgs = []; for (const m of raw) { try { msgs.push(await parseMsg(m)); } catch (e) { msgs.push({ uid: m.uid, subject: "(unreadable message)", text: String(e).slice(0, 200), to: [], cc: [], bcc: [], refs: [], attachments: [] }); } }
             // one RPC per message keeps each payload small; ingest is idempotent on (folder, uidvalidity, uid)
-            for (const one of msgs) { const { data, error } = await svc.rpc("dmail_ingest", { p_account: acc.id, p_folder: role, p_uidvalidity: uv, p_msgs: [scrub(one)] }); if (error) throw new Error("ingest: " + error.message); added += Number(data || 0); }
+            for (const one of msgs) {
+              let { data, error } = await svc.rpc("dmail_ingest", { p_account: acc.id, p_folder: role, p_uidvalidity: uv, p_msgs: [scrub(one)] });
+              // v3: a message the database refuses because of its CONTENT (data / constraint / size error) used to fail the
+              // same way every minute and hold back all mail behind it. It is stored as a short placeholder instead, so the
+              // mailbox keeps moving and staff see who wrote and that it must be opened in webmail. Anything else (timeout,
+              // outage, permission) still stops the run and is retried: a good email is never replaced by a placeholder.
+              if (error && /^(22|23|54)/.test(String((error as Any).code || ""))) {
+                console.warn("dmail quarantined:", acc.address, role, one.uid, String(error.message).slice(0, 160));
+                const o: Any = one;
+                const stub = { uid: o.uid, size: o.size, seen: o.seen ?? false, starred: o.starred ?? false, answered: o.answered ?? false, date: o.date,
+                  message_id: o.message_id || null, in_reply_to: null, refs: [], from_name: String(o.from_name || "").slice(0, 200), from_email: String(o.from_email || "").slice(0, 320),
+                  to: [], cc: [], bcc: [], rcpt: Array.isArray(o.rcpt) ? o.rcpt : [], subject: ("(could not be stored) " + String(o.subject || "")).slice(0, 300),
+                  snippet: "This email could not be stored here. Open it in webmail.", html: null, attachments: [],
+                  text: "This email could not be stored in LoadBoot (" + String(error.message).slice(0, 200) + "). It is safe on the mail server: open it in webmail to read it." };
+                ({ data, error } = await svc.rpc("dmail_ingest", { p_account: acc.id, p_folder: role, p_uidvalidity: uv, p_msgs: [scrub(stub)] }));
+              }
+              if (error) throw new Error("ingest: " + error.message);
+              added += Number(data || 0);
+            }
             last = found[found.length - 1];
           } else last = uidNext - 1;
         }

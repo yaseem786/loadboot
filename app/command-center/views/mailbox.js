@@ -57,7 +57,7 @@
 import { el, mount } from '../../shared/ui/dom.js';
 import { fmtDateTime, askConfirm, openDrawer } from '../../shared/ui/components.js';
 import {
-  mailList, mailThread, mailDraftSave, mailDraftDiscard, mailSend, mailStats, mailSetFolder,
+  mailList, mailThread, mailDraftSave, mailDraftDiscard, mailSend, mailResend, mailStats, mailSetFolder,
   mailThreadAction, mailComposeSave, mailDraftAttach, mailAttachUpload, mailAttachRemove, mailAttachUrl, mailAttachType, MAIL_ATTACH_MAX,
   mailWorkCounts, mailRoleCounts, mailOwners, mailAssign, mailSetStatus, mailViewing, mailSenderCard,
   mailAttachments, staffUploadDocument, dmailAct, ccDmailOverview, ccDmailAccountSave, globalSearch,
@@ -1579,7 +1579,23 @@ function createMailbox(host) {
     } else {
       mount(bodyHost, el('div', { class: 'gm-plain' }, d.text || '(empty message)'));
     }
-    const status = m.status === 'draft' ? el('span', { class: 'gm-draft' }, 'Draft') : m.status === 'failed' ? el('span', { class: 'gm-draft' }, 'Failed: ' + (m.send_error || 'not delivered')) : null;
+    // bl_mail_0643: a message that was not delivered can be queued again as it is (same gates as a first send).
+    const resend = isOut && m.status === 'failed' && S.canSend ? el('button', { type: 'button', class: 'gm-draft', style: 'cursor:pointer;margin-left:6px', title: 'Send this same message again', onClick: async (e) => {
+      e.stopPropagation();
+      const btn = e.currentTarget;
+      const ok = await askConfirm('Send this message again?', {
+        body: 'This emails ' + (m.peer_email || 'the recipient') + ' the same message once more. Last attempt: ' + (m.send_error || 'not delivered') + '.',
+        subtitle: 'Outbound email', confirmLabel: 'Send again',
+      });
+      if (!ok) return;
+      btn.disabled = true;
+      try {
+        const res = await mailResend(m.id);
+        snack(res && res.ok === false ? ((res.reason && (res.reason[0].toUpperCase() + res.reason.slice(1))) || 'Not sent again') + '.' : 'Sent again.');
+        loadStats(); openThread(S.thread, false);
+      } catch (err) { toast(mailErr(err), 'error'); btn.disabled = false; }
+    } }, 'Send again') : null;
+    const status = m.status === 'draft' ? el('span', { class: 'gm-draft' }, 'Draft') : m.status === 'failed' ? el('span', null, [el('span', { class: 'gm-draft' }, 'Failed: ' + (m.send_error || 'not delivered')), resend]) : null;
     return el('div', { class: 'gm-msg' }, [
       avatar(isOut ? 'LoadBoot' : (m.peer_name || m.peer_email)),
       el('div', { class: 'gm-msg-main' }, [

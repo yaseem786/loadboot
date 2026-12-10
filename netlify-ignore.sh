@@ -9,8 +9,13 @@
 #    same commit, new data, so a git diff would wrongly say "nothing changed";
 #  - it is a manual "Trigger deploy", the first build, or a cache-cleared build (no usable CACHED_COMMIT_REF);
 #  - git cannot compare the two commits for any reason (shallow clone, missing ref) - fail safe = build.
+# 10 Dec 2026: migrations/ and supabase/ added to the skipped folders. build_site.py reads no file from either
+# (they go to Supabase, not to Netlify), yet 23 of the 62 building commits of 5-10 Dec touched nothing else, at
+# 15 credits a production deploy. The build does read live data from prod (site facts, market rates, load
+# opportunities, announcements): after a database-only change that the public site shows, rebuild with the
+# CC "Publish -> rebuild site" hook or a manual "Trigger deploy" - both always build.
 [ -n "$INCOMING_HOOK_URL" ] && exit 1
 [ -z "$CACHED_COMMIT_REF" ] && exit 1
 [ "$CACHED_COMMIT_REF" = "$COMMIT_REF" ] && exit 1
-git diff --quiet "$CACHED_COMMIT_REF" "$COMMIT_REF" -- . ':(exclude)docs' ':(exclude)mobile' ':(exclude)claude' && exit 0
+git diff --quiet "$CACHED_COMMIT_REF" "$COMMIT_REF" -- . ':(exclude)docs' ':(exclude)mobile' ':(exclude)claude' ':(exclude)migrations' ':(exclude)supabase' && exit 0
 exit 1
