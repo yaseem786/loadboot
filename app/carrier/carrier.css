@@ -1372,3 +1372,10 @@ div.cpx-req-actions.cpx-req-actions .cpx-req-bw > .cp-btn:first-child { padding:
 .cpx-d-stat.q div { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .cpx-d-stat.q b { font-size: 15.5px; line-height: 19px; white-space: nowrap; }
 .cpx-d-stat.q span { font-size: 10.5px; text-transform: none; letter-spacing: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 560px) {
+  [data-lb="doc-checklist"] .cp-row { flex-wrap: wrap; gap: 8px; }
+  [data-lb="doc-checklist"] .cp-row > div:first-child { flex: 1 1 100% !important; order: 2; }
+  [data-lb="doc-checklist"] .cp-row > div:first-child + div { order: 1; flex: 1 1 100%; justify-content: space-between; }
+  [data-lb="doc-checklist"] .cp-row > button { order: 3; }
+}
+.ob2-sec .cp-err:empty { display: none; }
