@@ -1,38 +1,45 @@
-// Onboarding — a native copy of loadOnboarding() in app/carrier/app.js (:9003): six steps — Company & authority
-// (FMCSA verify, also run silently on Continue) → Operation & equipment → Factoring & payment (factor remit-to, NOA
-// letter, payout bank, legal owner) → Dispatch preferences (required) → Documents (./onboarding/docs-step.tsx) →
-// Review & submit, with "Back" / "Save & continue" (each step's checks and server saves exactly as on the web) and
-// the "Submitted for review" card. The progress figure is lbOnboardingPct (lib/onboarding.ts).
-// Web → native: the wizard's in-page answers → a module-level draft kept while the app is open (leaving the tab
-// does not lose typed answers, as a browser tab keeps them while it stays open); <datalist> → a suggestion list;
-// sessionStorage 'lb:onb:jump' → ONB_JUMP. Differs on purpose (owner's ask): line icons instead of emoji.
+// Onboarding v2 (owner's ask, 10 Dec 2026) — the six steps of loadOnboarding() in app/carrier/app.js, redrawn as a
+// premium wizard and built on one rule: ASK ONCE. Company & authority (MC/DOT first; FMCSA fills the company, phone,
+// home base and truck count) → Operation & equipment → Factoring & payment → Dispatch preferences → Documents
+// (./onboarding/docs-step.tsx) → Review & submit. Every check and server save is the old one; what is new:
+//   · an answer is written to every place that needs it (lib/onboarding.ts: syncMatching, saveProfile with the rate
+//     floor) so the dashboard's match card, Post your truck and Account do not ask for it again;
+//   · a later step starts from the earlier answers (carryForward: WhatsApp = phone, account title = company, dispatch
+//     equipment = your equipment; home base is asked once, on step 2);
+//   · Review shows the first truck and driver the submit needs, and opens those forms already filled.
+// Web twin: loadOnboarding() draws the same wizard (.ob2-* rules). The draft is kept while the app is open.
 import { useEffect, useRef, useState } from 'react';
 import { ScrollView, Text, View, type ScrollViewInstance } from 'react-native';
 
-import { CpBtn, CpCard, Grad, Icon, RowS, RowT } from '@/components/cp';
-import { Field, Row as CpRow, Select } from '@/components/cpx';
+import { CpBtn, CpCard, Icon, RowS, RowT } from '@/components/cp';
+import { Field, FormSec } from '@/components/cpx';
 import { useDocGates } from '@/components/doc-gates';
 import { toast } from '@/components/toast';
 import { US_CITIES } from '@/data/us-places';
 import { rpc, useCarrier } from '@/lib/carrier';
 import { fmcsaScreen, fmcsaVerify, pickDoc, saveDocument, uploadDocument, type FmcsaScreen } from '@/lib/documents';
 import { DeepScroll } from '@/lib/deep';
-import { EQUIP, FACTORS, ONB_JUMP, onboardingPct, prefsOf, profOf, saveBank, savePrefs, saveProfile, STEPS, type Prefs, type Prof } from '@/lib/onboarding';
+import { onFleetSaved, openDriverForm, openTruckForm } from '@/lib/fleet-forms';
+import { carryForward, DEADHEAD, driverPrefill, EQUIP, FACTORS, fmcsaPatch, ONB_JUMP, onboardingPct, prefsOf, profOf, RADII, REGIONS, RPM_QUICK, saveBank, savePrefs, saveProfile, STEPS, syncMatching, truckPrefill, type Prefs, type Prof } from '@/lib/onboarding';
 import { Chip2 } from '@/screens/post-truck';
 import { DocsStep } from '@/screens/onboarding/docs-step';
-import { Fld, SuggestField } from '@/screens/onboarding/parts';
+import { Choice, Counter, Lbl, ReviewCard, StepHero } from '@/screens/onboarding/kit';
+import { SuggestField } from '@/screens/onboarding/parts';
 import { useCp, w } from '@/theme/cp';
 
 type Fm = { res: any; scr: FmcsaScreen } | null;
-type Draft = { f: Prof; dpf: Prefs; st: number; fm: Fm };
+/** auto: field → where we filled it from ("From FMCSA", "From step 1") — dropped the moment the carrier edits it */
+type Draft = { f: Prof; dpf: Prefs; st: number; fm: Fm; auto: Record<string, string> };
 // kept until the app closes; written only from an effect (React compiler rules)
 const DRAFT: { v: Draft | null } = { v: null };
 
 const errOf = (e: unknown, fb: string) => String((e && (e as Error).message) || fb);
 const say = (m: string, tone: string, title: string) => toast(m, tone, title);
+const list = (s: string) => s.split(',').map((x) => x.trim()).filter(Boolean);
+const tagAll = (keys: string[], from: string) => Object.fromEntries(keys.map((k) => [k, from]));
 
 export default function Onboarding() {
-  const { p, dark } = useCp();
+  const { p } = useCp();
   const { go } = useCarrier();
   const [d, setD] = useState<Draft | null>(null);
   const [comp, setComp] = useState<any>(null);
@@ -47,7 +54,7 @@ export default function Onboarding() {
       let base = DRAFT.v;
       if (!base) {
         const [prof, dp] = await Promise.all([rpc<any>('cc_pocket_get_profile').catch(() => ({})), rpc<any>('cc_get_dispatch_prefs').catch(() => null)]);
-        base = { f: profOf(prof), dpf: prefsOf(dp), st: 0, fm: null };
+        base = { f: profOf(prof), dpf: prefsOf(dp), st: 0, fm: null, auto: {} };
       }
       if (jump != null) base = { ...base, st: Math.max(0, Math.min(5, jump)) };
       if (on) setD(base);
@@ -67,24 +74,33 @@ export default function Onboarding() {
       <ScrollView contentContainerStyle={{ padding: 14 }}>
         <CpCard>
           <View style={{ alignItems: 'center', paddingVertical: 26, paddingHorizontal: 10 }}>
-            <View style={{ width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(22,163,74,0.12)' }}>
-              <Icon name="check" size={32} color="#16a34a" sw={2.4} />
+            <View style={{ width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(22,163,74,0.12)' }}>
+              <Icon name="check" size={36} color="#16a34a" sw={2.4} />
             </View>
-            <Text style={{ fontFamily: w[800], fontSize: 18.7, color: p.ink, marginTop: 12, marginBottom: 4 }}>Submitted for review</Text>
+            <Text style={{ fontFamily: w[800], fontSize: 20.8, color: p.ink, marginTop: 14, marginBottom: 4 }}>Submitted for review</Text>
             <RowS style={{ textAlign: 'center' }}>Thanks! Our team is reviewing your onboarding. You’ll get a notification when it’s approved.</RowS>
-            <CpBtn size="sm" title="Back to dashboard" onPress={() => go('dashboard')} style={{ alignSelf: 'center', marginTop: 14 }} />
+            <CpBtn title="Back to dashboard" onPress={() => go('dashboard')} style={{ alignSelf: 'stretch', marginTop: 18 }} />
           </View>
         </CpCard>
       </ScrollView>
     );
 
   if (!d) return <View style={{ flex: 1, backgroundColor: p.bg }} />;
-  const { f, dpf, st, fm } = d;
-  const setF = (patch: Partial<Prof>) => setD((o) => (o ? { ...o, f: { ...o.f, ...patch } } : o));
-  const setP = (patch: Partial<Prefs>) => setD((o) => (o ? { ...o, dpf: { ...o.dpf, ...patch } } : o));
+  const { f, dpf, st, fm, auto } = d;
+  const untag = (o: Draft, patch: object) => Object.fromEntries(Object.entries(o.auto).filter(([k]) => !(k in patch)));
+  const setF = (patch: Partial<Prof>) => setD((o) => (o ? { ...o, f: { ...o.f, ...patch }, auto: untag(o, patch) } : o));
+  const setP = (patch: Partial<Prefs>) => setD((o) => (o ? { ...o, dpf: { ...o.dpf, ...patch }, auto: untag(o, patch) } : o));
   const setSt = (n: number) => {
     setD((o) => (o ? { ...o, st: n } : o));
     scroll.current?.scrollTo({ y: 0, animated: false });
+  };
+  /** an FMCSA answer: keep it, and fill what it knows */
+  const takeFmcsa = (r: any, base: Prof): Fm => {
+    const scr = fmcsaScreen(r);
+    const { patch, keys } = r ? fmcsaPatch(r, base) : { patch: {}, keys: [] as string[] };
+    const v = { res: r, scr };
+    setD((o) => (o ? { ...o, fm: v, f: { ...o.f, ...patch }, auto: { ...o.auto, ...tagAll(keys, 'From FMCSA') } } : o));
+    return v;
   };
   const refreshComp = () => rpc<any>('cc_pocket_compliance').then(setComp, () => {});
   const pct = onboardingPct(f, comp).pct;
@@ -93,20 +109,21 @@ export default function Onboarding() {
     setBusy('Saving…');
     try {
       let fmNow = fm;
+      let fNow = f, pNow = dpf;
       if (st === 0) {
-        if (!f.company.trim() || !f.contact_name.trim() || (!f.mc.trim() && !f.dot.trim())) throw new Error('Company name, your name, and MC or DOT number are required to continue.');
+        if (!f.mc.trim() && !f.dot.trim()) throw new Error('Enter your MC or DOT number to continue.');
         if (!fmNow) {
           // the carrier skipped Verify — run the FMCSA screen before allowing continue (unreachable = review flag, not a pass)
           setBusy('Checking FMCSA…');
+          let r: any = null;
           try {
-            const r = (await fmcsaVerify({ mc: f.mc.trim() || null, dot: f.dot.trim() || null })) || {};
-            fmNow = { res: r, scr: fmcsaScreen(r) };
-          } catch {
-            fmNow = { res: null, scr: fmcsaScreen(null) };
-          }
-          setD((o) => (o ? { ...o, fm: fmNow } : o));
+            r = (await fmcsaVerify({ mc: f.mc.trim() || null, dot: f.dot.trim() || null })) || {};
+          } catch {}
+          fmNow = takeFmcsa(r, f);
+          if (r) fNow = { ...f, ...fmcsaPatch(r, f).patch };
         }
         if (fmNow && fmNow.scr.block) throw new Error(fmNow.scr.msg || 'FMCSA shows this authority as INACTIVE or out of service — onboarding is blocked until your authority is active again.');
+        if (!fNow.company.trim() || !fNow.contact_name.trim()) throw new Error('Company name and your name are required to continue.');
       }
       if (st === 1) {
         const miss: string[] = [];
@@ -123,9 +140,16 @@ export default function Onboarding() {
           c = await rpc('cc_pocket_compliance');
         } catch {}
         const bad = ((c && c.requirements) || []).filter((r: any) => r.mandatory && ['missing', 'expired', 'rejected'].includes(String(r.status || 'missing').toLowerCase())).map((r: any) => r.name);
+        if (c) setComp(c);
         if (bad.length) throw new Error('Required documents still missing: ' + bad.join(' · ') + '. Upload each one (“In review” is enough) before continuing.');
       }
-      await saveProfile(f);
+      // what this step's answers give the next one (never over something already typed)
+      const cf = carryForward(fNow, pNow);
+      fNow = { ...fNow, ...cf.f };
+      pNow = { ...pNow, ...cf.dpf };
+      await saveProfile(fNow, pNow);
+      if (st === 1) await syncMatching(fNow);
+      setD((o) => (o ? { ...o, f: { ...o.f, ...cf.f }, dpf: { ...o.dpf, ...cf.dpf }, auto: { ...o.auto, ...tagAll(cf.keys, 'From your earlier answers') } } : o));
       setBusy('');
       setSt(st + 1);
     } catch (e) {
@@ -136,7 +160,7 @@ export default function Onboarding() {
   const submit = async () => {
     setBusy('Submitting…');
     try {
-      await saveProfile(f);
+      await saveProfile(f, dpf);
       await rpc('cc_pocket_submit_onboarding');
       setBusy('');
       setDone(true);
@@ -149,43 +173,39 @@ export default function Onboarding() {
   };
 
   let body;
-  if (st === 0) body = <Step0 f={f} setF={setF} fm={fm} setFm={(v) => setD((o) => (o ? { ...o, fm: v } : o))} />;
-  else if (st === 1) body = <Step1 f={f} setF={setF} />;
-  else if (st === 2) body = <Step2 f={f} setF={setF} />;
-  else if (st === 3) body = <Step3 dpf={dpf} setP={setP} />;
+  if (st === 0) body = <Step0 f={f} setF={setF} fm={fm} auto={auto} takeFmcsa={takeFmcsa} />;
+  else if (st === 1) body = <Step1 f={f} setF={setF} auto={auto} />;
+  else if (st === 2) body = <Step2 f={f} setF={setF} auto={auto} />;
+  else if (st === 3) body = <Step3 f={f} dpf={dpf} setP={setP} auto={auto} edit={setSt} />;
   else if (st === 4) body = <DocsStep hazmat={f.hazmat} carrier={f.company} onComp={refreshComp} />;
-  else body = <Review f={f} dpf={dpf} />;
+  else body = <Review f={f} dpf={dpf} comp={comp} edit={setSt} />;
 
   return (
     <DeepScroll ref={scroll} contentContainerStyle={{ padding: 14, paddingBottom: 28 }} keyboardShouldPersistTaps="handled">
-      <CpCard>
-        <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 10, marginBottom: 10 }}>
-          <Text style={{ flex: 1, fontFamily: w[700], fontSize: 16, lineHeight: 20, color: p.ink }}>{'Step ' + (st + 1) + ' of ' + STEPS.length + ' — ' + STEPS[st]}</Text>
-          <RowS style={{ marginTop: 0 }}>{pct + '%'}</RowS>
-        </View>
-        <View style={{ height: 8, borderRadius: 6, overflow: 'hidden', backgroundColor: dark ? 'rgba(255,255,255,0.08)' : '#eef2f8', marginBottom: 16 }}>
-          <View style={{ width: pct + '%', height: 8, borderRadius: 6, overflow: 'hidden' }}>
-            <Grad colors={['#0883F7', '#60a5fa']} angle={90} />
-          </View>
-        </View>
-        <View style={{ minHeight: 180 }}>{body}</View>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 10, marginTop: 18 }}>
-          {st > 0 ? <CpBtn size="sm" ghost icon="chevL" title="Back" onPress={() => setSt(st - 1)} disabled={!!busy} /> : <View />}
-          {st < STEPS.length - 1 ? (
-            <CpBtn size="sm" title={busy || 'Save & continue'} busy={!!busy} onPress={next} />
-          ) : (
-            <CpBtn size="sm" icon={busy ? undefined : 'send'} title={busy || 'Submit for review'} busy={!!busy} onPress={submit} />
-          )}
-        </View>
-      </CpCard>
+      <StepHero st={st} pct={pct} onJump={setSt} />
+      {st === 4 ? <CpCard>{body}</CpCard> : <View>{body}</View>}
+      <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
+        {st > 0 ? <CpBtn ghost icon="chevL" title="Back" onPress={() => setSt(st - 1)} disabled={!!busy} /> : null}
+        {st < STEPS.length - 1 ? (
+          <CpBtn title={busy || (st === 0 && !fm ? 'Verify & continue' : 'Save & continue')} busy={!!busy} onPress={next} style={{ flex: 1 }} />
+        ) : (
+          <CpBtn icon={busy ? undefined : 'send'} title={busy || 'Submit for review'} busy={!!busy} onPress={submit} style={{ flex: 1 }} />
+        )}
+      </View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 12 }}>
+        <Icon name="lock" size={12} color="#94a3b8" sw={2} />
+        <Text style={{ fontFamily: w[500], fontSize: 11.84, color: '#94a3b8' }}>Saved as you go — you can leave and come back any time.</Text>
+      </View>
     </DeepScroll>
   );
 }
 
+type StepP = { f: Prof; setF: (p: Partial<Prof>) => void; auto: Record<string, string> };
+
 // ---------------------------------------------------------------- step 1 — Company & authority
 
-function Step0({ f, setF, fm, setFm }: { f: Prof; setF: (p: Partial<Prof>) => void; fm: Fm; setFm: (v: Fm) => void }) {
-  const { p, x } = useCp();
+function Step0({ f, setF, fm, auto, takeFmcsa }: StepP & { fm: Fm; takeFmcsa: (r: any, base: Prof) => Fm }) {
+  const { p, x, dark } = useCp();
   const [busy, setBusy] = useState('');
   const [err, setErr] = useState('');
   const verify = async () => {
@@ -203,18 +223,8 @@ function Step0({ f, setF, fm, setFm }: { f: Prof; setF: (p: Partial<Prof>) => vo
         await new Promise((res) => setTimeout(res, 1500));
         r = await fmcsaVerify({ mc: mc || null, dot: dot || null });
       }
-      r = r || {};
-      const cr = r.carrier || r.result || r;
-      const patch: Partial<Prof> = {};
-      const nm = cr && (cr.legalName || cr.legal_name || cr.dbaName || cr.name);
-      if (nm) patch.company = nm;
-      if (cr && cr.phone && !f.phone.trim()) patch.phone = String(cr.phone);
-      if (cr && cr.mcNumber) patch.mc = String(cr.mcNumber).replace(/\D/g, '');
-      if (cr && cr.dotNumber) patch.dot = String(cr.dotNumber);
-      setF(patch);
-      const scr = fmcsaScreen(r);
-      setFm({ res: r, scr });
-      if (scr.block || scr.flag) toast(scr.msg || '', scr.block ? 'urgent' : 'action', scr.title);
+      const v = takeFmcsa(r || {}, f)!;
+      if (v.scr.block || v.scr.flag) toast(v.scr.msg || '', v.scr.block ? 'urgent' : 'action', v.scr.title);
     } catch (e) {
       setErr(errOf(e, 'FMCSA verification failed — you can still continue and upload your authority letter.'));
     }
@@ -231,157 +241,178 @@ function Step0({ f, setF, fm, setFm }: { f: Prof; setF: (p: Partial<Prof>) => vo
   };
   const ann = fm && (fm.scr.block || fm.scr.flag) ? fm.scr : null;
   const [annBg, annLine] = ann ? p.ann[ann.block ? 'emergency' : 'warning'] : ['', ''];
-  const kv = (k: string, v: string, bold?: boolean) => (
-    <CpRow style={{ flexWrap: 'nowrap' }}>
-      <Text style={{ fontFamily: w[400], fontSize: 14.4, color: p.ink }}>{k}</Text>
-      <Text style={{ flexShrink: 1, textAlign: 'right', fontFamily: bold ? w[800] : w[400], fontSize: 14.4, color: p.ink }}>{v}</Text>
-    </CpRow>
+  const ok = !!(fm && fm.res && !ann);
+  const filled = Object.keys(auto).filter((k) => auto[k] === 'From FMCSA').map((k) => ({ company: 'company name', phone: 'phone', home_base: 'home base', truck_count: 'number of trucks' })[k]).filter(Boolean);
+  const fact = (k: string, v: string) => (
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: 6, borderTopWidth: 1, borderTopColor: p.line }}>
+      <Text style={{ fontFamily: w[500], fontSize: 13.12, color: x('ink3', '#94a3b8') }}>{k}</Text>
+      <Text style={{ flexShrink: 1, textAlign: 'right', fontFamily: w[800], fontSize: 13.44, color: p.ink }}>{v}</Text>
+    </View>
   );
   return (
-    <View style={{ gap: 12 }}>
-      <Fld label="Company / carrier name">
-        <Field value={f.company} onChangeText={(v) => setF({ company: v })} placeholder="Acme Trucking LLC" />
-      </Fld>
-      <Fld label="Your name">
-        <Field value={f.contact_name} onChangeText={(v) => setF({ contact_name: v })} />
-      </Fld>
-      <Fld label="Phone">
-        <Field value={f.phone} onChangeText={(v) => setF({ phone: v })} keyboardType="phone-pad" />
-      </Fld>
-      <Fld label="MC number">
-        <Field value={f.mc} onChangeText={(v) => setF({ mc: v })} placeholder="6, 7 or 8 digits" keyboardType="number-pad" />
-      </Fld>
-      <Fld label="DOT number">
-        <Field value={f.dot} onChangeText={(v) => setF({ dot: v })} placeholder="e.g. 1234567" keyboardType="number-pad" />
-      </Fld>
-      <View style={{ flexDirection: 'row', gap: 6, alignItems: 'flex-start' }}>
-        <View style={{ marginTop: 3 }}>
-          <Icon name="info" size={14} color="#0883F7" sw={2} />
-        </View>
-        <RowS style={{ flex: 1, marginTop: 0 }}>Your MC can be 6, 7 or 8 digits — FMCSA issues 8-digit dockets to newer authorities and all of them are valid here. Enter it exactly as FMCSA shows it, without the “MC” prefix.</RowS>
-      </View>
-      <RowS style={{ marginTop: 0 }}>Verify your authority live with FMCSA — instant, nothing to upload for THIS step. (Insurance, W-9 and other documents come later, at the Documents step.)</RowS>
-      <CpBtn size="sm" icon={busy ? undefined : 'shield'} title={busy || 'Verify with FMCSA'} busy={!!busy} onPress={verify} />
-      {err ? <Text style={{ fontFamily: w[700], fontSize: 13.12, lineHeight: 20, color: x('danger', '#f87171') }}>{err}</Text> : null}
-      {fm && fm.res ? (
-        <CpCard style={{ padding: 14 }}>
-          {kv('Legal name', String(g('legal_name') || g('name') || f.company || '—'), true)}
-          {kv('Authority', String(g('authority_status') || g('authority') || g('operating_status') || g('allowed_to_operate') || 'checked'), true)}
-          {kv('Safety rating', String(g('safety_rating') || 'none'))}
-          {ann ? (
-            <View style={{ marginTop: 8, borderRadius: 12, padding: 12, backgroundColor: annBg, borderLeftWidth: 4, borderLeftColor: annLine }}>
-              <Text style={{ fontFamily: w[800], fontSize: 14.4, color: p.ink }}>{ann.title}</Text>
-              <Text style={{ fontFamily: w[400], fontSize: 13.12, lineHeight: 20, color: p.annBody, marginTop: 3 }}>{ann.msg}</Text>
-            </View>
-          ) : null}
-          <View style={{ flexDirection: 'row', gap: 5, alignItems: 'flex-start', marginTop: 8 }}>
-            <View style={{ marginTop: 3 }}>
-              <Icon name="check" size={13} color={x('ok', '#4ade80')} sw={2.2} />
-            </View>
-            <RowS style={{ flex: 1, marginTop: 0 }}>Live from FMCSA (SAFER/QCMobile). Verified authority strengthens your profile.</RowS>
+    <View>
+      <FormSec icon="shield" title="Your authority" sub="One number is enough — we check it live with FMCSA. Nothing to upload here.">
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <View style={{ flex: 1 }}>
+            <Lbl label="MC number">
+              <Field accessibilityLabel="MC number" value={f.mc} onChangeText={(v) => setF({ mc: v })} placeholder="6–8 digits" keyboardType="number-pad" />
+            </Lbl>
           </View>
-        </CpCard>
-      ) : null}
+          <View style={{ flex: 1 }}>
+            <Lbl label="USDOT number">
+              <Field accessibilityLabel="USDOT number" value={f.dot} onChangeText={(v) => setF({ dot: v })} placeholder="e.g. 1234567" keyboardType="number-pad" />
+            </Lbl>
+          </View>
+        </View>
+        <RowS style={{ marginTop: 0 }}>MC can be 6, 7 or 8 digits — enter it exactly as FMCSA shows it, without the “MC” prefix.</RowS>
+        <CpBtn ghost={!!fm} icon={busy ? undefined : fm ? 'refresh' : 'shield'} title={busy || (fm ? 'Check again' : 'Verify with FMCSA')} busy={!!busy} onPress={verify} style={{ alignSelf: 'stretch' }} />
+        {err ? <Text style={{ fontFamily: w[700], fontSize: 13.12, lineHeight: 20, color: x('danger', '#f87171') }}>{err}</Text> : null}
+        {fm && fm.res ? (
+          <View style={{ borderRadius: 14, padding: 12, borderWidth: 1, borderColor: ok ? 'rgba(16,185,129,0.40)' : p.line, backgroundColor: ok ? 'rgba(16,185,129,0.08)' : dark ? 'rgba(255,255,255,0.03)' : '#FFFFFF' }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+              <View style={{ width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: ok ? '#10b981' : annLine || '#94a3b8' }}>
+                <Icon name={ok ? 'check' : 'alert'} size={14} color="#FFFFFF" sw={2.6} />
+              </View>
+              <Text style={{ flex: 1, fontFamily: w[800], fontSize: 14.4, color: p.ink }}>{ok ? 'Verified with FMCSA' : 'FMCSA answered — please read'}</Text>
+            </View>
+            {fact('Legal name', String(g('legal_name') || g('name') || f.company || '—'))}
+            {fact('Authority', String(g('authority_status') || g('authority') || g('operating_status') || g('allowed_to_operate') || 'checked'))}
+            {fact('Safety rating', String(g('safety_rating') || 'none'))}
+            {ann ? (
+              <View style={{ marginTop: 8, borderRadius: 12, padding: 12, backgroundColor: annBg, borderLeftWidth: 4, borderLeftColor: annLine }}>
+                <Text style={{ fontFamily: w[800], fontSize: 14.4, color: p.ink }}>{ann.title}</Text>
+                <Text style={{ fontFamily: w[400], fontSize: 13.12, lineHeight: 20, color: p.annBody, marginTop: 3 }}>{ann.msg}</Text>
+              </View>
+            ) : null}
+            {filled.length ? <RowS style={{ marginTop: 8 }}>{'Filled in for you: ' + filled.join(' · ') + '. Change anything that is not right.'}</RowS> : null}
+          </View>
+        ) : null}
+      </FormSec>
+      <FormSec icon="building" title="Company & contact" sub="Who we are dispatching for, and who we call.">
+        <Lbl label="Company / carrier name" auto={auto.company}>
+          <Field accessibilityLabel="Company / carrier name" value={f.company} onChangeText={(v) => setF({ company: v })} placeholder="Filled from FMCSA when you verify" />
+        </Lbl>
+        <Lbl label="Your name">
+          <Field accessibilityLabel="Your name" value={f.contact_name} onChangeText={(v) => setF({ contact_name: v })} placeholder="First and last name" autoComplete="name" />
+        </Lbl>
+        <Lbl label="Phone" auto={auto.phone} sub="Your dispatcher calls this number about loads.">
+          <Field accessibilityLabel="Phone" value={f.phone} onChangeText={(v) => setF({ phone: v })} keyboardType="phone-pad" autoComplete="tel" placeholder="(555) 123-4567" />
+        </Lbl>
+      </FormSec>
     </View>
   );
 }
 
 // ---------------------------------------------------------------- step 2 — Operation & equipment
 
-function Step1({ f, setF }: { f: Prof; setF: (p: Partial<Prof>) => void }) {
+function Step1({ f, setF, auto }: StepP) {
+  const [custom, setCustom] = useState(!!f.radius_miles && !RADII.includes(f.radius_miles));
   const toggleEq = (e: string) => setF({ equipment_types: f.equipment_types.includes(e) ? f.equipment_types.filter((x) => x !== e) : [...f.equipment_types, e] });
   return (
-    <View style={{ gap: 12 }}>
-      <Fld label="Home base (city, ST)">
-        <SuggestField list={US_CITIES} value={f.home_base} onChangeText={(v) => setF({ home_base: v })} placeholder="Dallas, TX" />
-      </Fld>
-      <Fld label="Search radius (miles)">
-        <Field value={f.radius_miles} onChangeText={(v) => setF({ radius_miles: v })} placeholder="300" keyboardType="number-pad" />
-      </Fld>
-      <Fld label="Number of trucks">
-        <Field value={f.truck_count} onChangeText={(v) => setF({ truck_count: v })} placeholder="1" keyboardType="number-pad" />
-      </Fld>
-      <Fld label="Equipment types">
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>
-          {EQUIP.map((e) => (
-            <Chip2 key={e} on={f.equipment_types.includes(e)} onPress={() => toggleEq(e)}>
-              {e}
+    <View>
+      <FormSec icon="pin" title="Home base & reach" sub="Where your truck starts, and how far you run from there.">
+        <Lbl label="Home base (city, ST)" auto={auto.home_base}>
+          <SuggestField list={US_CITIES} accessibilityLabel="Home base (city, ST)" value={f.home_base} onChangeText={(v) => setF({ home_base: v })} placeholder="Dallas, TX" />
+        </Lbl>
+        <Lbl label="How far from home will you run?" sub="We search loads inside this radius first.">
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>
+            {RADII.map((r) => (
+              <Chip2 key={r} on={!custom && f.radius_miles === r} onPress={() => (setCustom(false), setF({ radius_miles: r }))}>
+                {r + ' mi'}
+              </Chip2>
+            ))}
+            <Chip2 on={custom} onPress={() => setCustom(true)}>
+              Other
             </Chip2>
-          ))}
+          </View>
+          {custom ? <Field accessibilityLabel="Search radius (miles)" value={f.radius_miles} onChangeText={(v) => setF({ radius_miles: v.replace(/\D/g, '') })} placeholder="Miles, e.g. 300" keyboardType="number-pad" /> : null}
+        </Lbl>
+      </FormSec>
+      <FormSec icon="truck" title="Your trucks" sub="Brokers match and offer loads by equipment.">
+        <Lbl label="Number of trucks" auto={auto.truck_count}>
+          <Counter value={f.truck_count} onChange={(v) => setF({ truck_count: v })} />
+        </Lbl>
+        <Lbl label="Equipment types" sub="Pick every type you run.">
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>
+            {EQUIP.map((e) => (
+              <Chip2 key={e} on={f.equipment_types.includes(e)} onPress={() => toggleEq(e)}>
+                {e}
+              </Chip2>
+            ))}
+          </View>
+        </Lbl>
+      </FormSec>
+      <FormSec icon="user" title="Who drives?" sub="It decides which loads suit you, and whose licence we need.">
+        <View accessibilityRole="radiogroup" style={{ gap: 8 }}>
+          <Choice on={f.owner_drives === 'owner'} icon="user" title="I drive" sub="Owner-operator — you drive your own truck" onPress={() => setF({ owner_drives: 'owner' })} />
+          <Choice on={f.owner_drives === 'employed'} icon="users" title="My drivers do" sub="Fleet owner — hired drivers run the trucks" onPress={() => setF({ owner_drives: 'employed' })} />
+          <Choice on={f.owner_drives === 'both'} icon="handshake" title="Both" sub="You drive, and you have drivers too" onPress={() => setF({ owner_drives: 'both' })} />
         </View>
-      </Fld>
-      <Fld label="Who drives?" sub="An owner-operator drives their own truck. With a hired driver you are a fleet owner, and different loads suit you.">
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginTop: 1 }}>
-          {([['owner', 'I drive'], ['employed', 'My drivers do'], ['both', 'Both']] as const).map(([v, l]) => (
-            <Chip2 key={v} on={f.owner_drives === v} onPress={() => setF({ owner_drives: v })}>
-              {l}
-            </Chip2>
-          ))}
-        </View>
-      </Fld>
-      <Fld label="Haul hazmat">
-        <Chip2
-          on={f.hazmat}
-          style={{ alignItems: 'center' }}
-          onPress={() => {
-            setF({ hazmat: !f.hazmat });
-            if (!f.hazmat) toast('You will need 3 documents at the Documents step: PHMSA Hazmat Registration · Driver CDL Hazmat (H) Endorsement · Hazmat Liability Insurance COI. Hazmat loads unlock after the Command Center approves all three.', 'action', 'Hazmat — 3 documents required');
-          }}>
-          Haul hazmat
-        </Chip2>
-      </Fld>
-      {/* bl_pref_0533 — unanswered stays unanswered (null); tapping the chosen answer again clears it */}
-      <Fld label="Available weekends" sub="Saturday pickups / Sunday deliveries">
-        <View style={{ flexDirection: 'row', gap: 6 }}>
-          {([[true, 'Yes'], [false, 'No']] as const).map(([v, l]) => (
-            <Chip2 key={l} on={f.weekend_ok === v} onPress={() => setF({ weekend_ok: f.weekend_ok === v ? null : v })}>
-              {l}
-            </Chip2>
-          ))}
-        </View>
-      </Fld>
+      </FormSec>
+      <FormSec icon="clock" title="Schedule & special freight">
+        {/* bl_pref_0533 — unanswered stays unanswered (null); tapping the chosen answer again clears it */}
+        <Lbl label="Available weekends?" sub="Saturday pickups / Sunday deliveries">
+          <View style={{ flexDirection: 'row', gap: 7 }}>
+            {([[true, 'Yes'], [false, 'No']] as const).map(([v, l]) => (
+              <Chip2 key={l} on={f.weekend_ok === v} style={{ minWidth: 76, alignItems: 'center' }} onPress={() => setF({ weekend_ok: f.weekend_ok === v ? null : v })}>
+                {l}
+              </Chip2>
+            ))}
+          </View>
+        </Lbl>
+        <Lbl label="Do you haul hazmat?" sub="Yes adds 3 documents: PHMSA registration, CDL (H) endorsement, hazmat COI.">
+          <View style={{ flexDirection: 'row', gap: 7 }}>
+            {([[true, 'Yes'], [false, 'No']] as const).map(([v, l]) => (
+              <Chip2
+                key={l}
+                on={f.hazmat === v}
+                style={{ minWidth: 76, alignItems: 'center' }}
+                onPress={() => {
+                  setF({ hazmat: v });
+                  if (v && !f.hazmat) toast('You will need 3 documents at the Documents step: PHMSA Hazmat Registration · Driver CDL Hazmat (H) Endorsement · Hazmat Liability Insurance COI. Hazmat loads unlock after the Command Center approves all three.', 'action', 'Hazmat — 3 documents required');
+                }}>
+                {l}
+              </Chip2>
+            ))}
+          </View>
+        </Lbl>
+      </FormSec>
     </View>
   );
 }
 
 // ---------------------------------------------------------------- step 3 — Factoring & payment
 
-function Step2({ f, setF }: { f: Prof; setF: (p: Partial<Prof>) => void }) {
+function Step2({ f, setF, auto }: StepP) {
   const { p, x, dark } = useCp();
-  const fld = (label: string, key: keyof Prof, ph?: string, kb?: 'number-pad' | 'decimal-pad' | 'email-address' | 'phone-pad') => (
-    <Fld key={key} label={label}>
+  const fld = (label: string, key: keyof Prof, ph?: string, kb?: 'number-pad' | 'decimal-pad' | 'email-address' | 'phone-pad', sub?: string) => (
+    <Lbl key={key} label={label} auto={auto[key]} sub={sub}>
       <Field accessibilityLabel={label} value={String(f[key] ?? '')} onChangeText={(v) => setF({ [key]: v } as Partial<Prof>)} placeholder={ph} keyboardType={kb} autoCapitalize={kb === 'email-address' ? 'none' : undefined} />
-    </Fld>
+    </Lbl>
   );
   const fs = f.factoring_status;
   return (
-    <View style={{ gap: 12 }}>
-      <RowS style={{ marginTop: 0 }}>We don’t manage your factoring — we only need to know where money flows: after delivery we route your invoice/BOL paperwork to the right place, and your dispatch fee is collected the right way.</RowS>
-      {fs === 'interested' ? (
-        <View style={{ borderRadius: 12, padding: 12, borderLeftWidth: 4, borderLeftColor: p.ann.info[1], backgroundColor: p.ann.info[0] }}>
-          <RowT>We’ll connect you ✓</RowT>
-          <Text style={{ fontFamily: w[400], fontSize: 13.12, lineHeight: 20, color: p.annBody, marginTop: 3 }}>After you submit, our team reaches out with 2–3 recommended factoring partners — you sign with them directly. Until your factoring is live, add your bank below so settlements can reach you.</Text>
+    <View>
+      <FormSec icon="wallet" title="How do you get paid?" sub="We don’t manage your factoring — we only need to know where money flows, so your paperwork and your dispatch fee go the right way.">
+        <View accessibilityRole="radiogroup" style={{ gap: 8 }}>
+          <Choice on={fs === 'yes'} icon="bank" title="I use factoring" sub="Brokers pay my factoring company" onPress={() => setF({ factoring_status: 'yes' })} />
+          <Choice on={fs === 'no'} icon="wallet" title="No factoring — pay me direct" sub="Brokers pay my own bank account" onPress={() => setF({ factoring_status: 'no' })} />
+          <Choice on={fs === 'interested'} icon="star" title="Recommend me a factoring partner" sub="We send you 2–3 trusted options" onPress={() => setF({ factoring_status: 'interested' })} />
         </View>
-      ) : null}
-      <Fld label="Factoring">
-        <Select title="Factoring" value={fs} onChange={(v) => setF({ factoring_status: v })} options={[['', '—'], ['yes', 'I use factoring'], ['no', 'No factoring — pay me direct'], ['interested', 'Recommend me a factoring partner']]} />
-      </Fld>
-      <Fld label={fs === 'interested' ? 'Pick a recommended factoring partner' : 'Factoring company'}>
-        <SuggestField list={fs === 'interested' ? FACTORS : null} value={f.factoring_company} onChangeText={(v) => setF({ factoring_company: v })} placeholder={fs === 'interested' ? 'Tap to see our recommended list' : 'Your factoring company’s name'} />
-      </Fld>
-      <Fld label="Preferred contact">
-        <Select title="Preferred contact" value={f.contact_method} onChange={(v) => setF({ contact_method: v })} options={[['', '—'], ['phone', 'Phone'], ['sms', 'SMS'], ['whatsapp', 'WhatsApp'], ['email', 'Email']]} />
-      </Fld>
-      {fld('WhatsApp number', 'whatsapp', undefined, 'phone-pad')}
-      <Fld label="Bank account for settlement payouts" sub="Encrypted & tokenized. Factoring carriers: optional but RECOMMENDED — direct-pay / quick-pay brokers and your dispatch fee can settle here while factored loads pay via your factor. No factoring: required. The account title MUST match your legal company name (sole proprietors: the owner’s name on the W-9) — mismatched titles fail verification." />
-      <Fld label="Who the IRS has on file" sub="On a W-9 this is Line 1, and for most owner-operators it is a person, not the company. If your LLC is single-member and files on your SSN, put YOUR name here and the LLC goes on Line 2. Getting this one line wrong is the most common reason a W-9 comes back." />
-      {fld('Legal owner name — exactly as on your tax records', 'legal_owner_name', 'e.g. Rosa Linda Gonzalez')}
-      {fld('Bank name', 'bank_name', 'e.g. Chase')}
-      {fld('Account holder / title — must match your LEGAL company name', 'account_title', 'Exactly as on your W-9 / authority')}
-      {fld('Account number', 'account_number', undefined, 'number-pad')}
-      {fld('Routing number (ABA)', 'routing_number', '9 digits', 'number-pad')}
+        {fs === 'interested' ? (
+          <View style={{ borderRadius: 12, padding: 12, borderLeftWidth: 4, borderLeftColor: p.ann.info[1], backgroundColor: p.ann.info[0] }}>
+            <RowT>We’ll connect you ✓</RowT>
+            <Text style={{ fontFamily: w[400], fontSize: 13.12, lineHeight: 20, color: p.annBody, marginTop: 3 }}>After you submit, our team reaches out with 2–3 recommended factoring partners — you sign with them directly. Until your factoring is live, add your bank below so settlements can reach you.</Text>
+          </View>
+        ) : null}
+        {fs === 'yes' || fs === 'interested' ? (
+          <Lbl label={fs === 'interested' ? 'Pick a recommended factoring partner' : 'Factoring company'}>
+            <SuggestField list={fs === 'interested' ? FACTORS : null} accessibilityLabel="Factoring company" value={f.factoring_company} onChangeText={(v) => setF({ factoring_company: v })} placeholder={fs === 'interested' ? 'Tap to see our recommended list' : 'Your factoring company’s name'} />
+          </Lbl>
+        ) : null}
+      </FormSec>
       {fs === 'yes' ? (
-        <View style={{ borderWidth: 1.5, borderColor: 'rgba(139,92,246,0.4)', backgroundColor: 'rgba(139,92,246,0.07)', borderRadius: 14, paddingVertical: 12, paddingHorizontal: 14, gap: 12 }}>
+        <View style={{ marginTop: 12, borderWidth: 1.5, borderColor: 'rgba(139,92,246,0.4)', backgroundColor: 'rgba(139,92,246,0.07)', borderRadius: 16, paddingVertical: 14, paddingHorizontal: 14, gap: 12 }}>
           <View>
             <View style={{ flexDirection: 'row', gap: 6, alignItems: 'flex-start' }}>
               <View style={{ marginTop: 3 }}>
@@ -389,7 +420,7 @@ function Step2({ f, setF }: { f: Prof; setF: (p: Partial<Prof>) => void }) {
               </View>
               <RowT style={{ flex: 1 }}>Your factor’s REMIT-TO — exactly what brokers need to pay them</RowT>
             </View>
-            <RowS style={{ lineHeight: 20 }}>Copy these from your factoring company’s NOA / remittance sheet. Once verified, every broker automatically sees THESE details (never your bank) on the pay panel of every load, with the NOA warning. Upload the NOA letter itself at the Documents step (type: Notice of assignment).</RowS>
+            <RowS style={{ lineHeight: 20 }}>Copy these from your factoring company’s NOA / remittance sheet. Once verified, every broker automatically sees THESE details (never your bank) on the pay panel of every load, with the NOA warning.</RowS>
           </View>
           {fld('Remit-to payee name *', 'fr_title', 'exactly as the factor wrote it')}
           {fld('Factor’s bank *', 'fr_bank')}
@@ -409,6 +440,25 @@ function Step2({ f, setF }: { f: Prof; setF: (p: Partial<Prof>) => void }) {
           </View>
         </View>
       ) : null}
+      <FormSec icon="bank" title={fs === 'yes' ? 'Your own bank (recommended)' : 'Payout bank account'} sub={fs === 'yes' ? 'Optional with factoring — direct-pay and quick-pay brokers settle here.' : 'Encrypted & tokenized. Settlements are paid to this account.'}>
+        {fld('Bank name', 'bank_name', 'e.g. Chase')}
+        {fld('Account holder / title', 'account_title', 'Exactly as on your W-9 / authority', undefined, 'Must match your LEGAL company name (sole proprietors: the owner’s name on the W-9) — a different title fails verification.')}
+        {fld('Account number', 'account_number', undefined, 'number-pad')}
+        {fld('Routing number (ABA)', 'routing_number', '9 digits', 'number-pad')}
+      </FormSec>
+      <FormSec icon="idcard" title="Name on your tax records" sub="This is Line 1 of your W-9. We ask once here and fill your W-9 with it.">
+        {fld('Legal owner name', 'legal_owner_name', 'e.g. Rosa Linda Gonzalez', undefined, 'For most owner-operators it is a person, not the company. Single-member LLC filing on your SSN: put YOUR name; the LLC goes on Line 2.')}
+      </FormSec>
+      <FormSec icon="phone" title="How should we reach you?" sub="Load offers and updates come this way.">
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>
+          {([['phone', 'Phone call'], ['sms', 'SMS'], ['whatsapp', 'WhatsApp'], ['email', 'Email']] as const).map(([v, l]) => (
+            <Chip2 key={v} on={f.contact_method === v} onPress={() => setF({ contact_method: f.contact_method === v ? '' : v })}>
+              {l}
+            </Chip2>
+          ))}
+        </View>
+        {fld('WhatsApp number', 'whatsapp', undefined, 'phone-pad')}
+      </FormSec>
     </View>
   );
 }
@@ -462,32 +512,87 @@ function NoaUpload({ f, setF }: { f: Prof; setF: (p: Partial<Prof>) => void }) {
 
 // ---------------------------------------------------------------- step 4 — Dispatch preferences
 
-function Step3({ dpf, setP }: { dpf: Prefs; setP: (p: Partial<Prefs>) => void }) {
-  const { x } = useCp();
-  const fld = (label: string, key: 'min_rpm' | 'preferred_equipment' | 'preferred_lanes' | 'max_deadhead_miles', ph: string, kb?: 'decimal-pad' | 'number-pad') => (
-    <Fld label={label}>
-      <Field accessibilityLabel={label} value={dpf[key]} onChangeText={(v) => setP({ [key]: v })} placeholder={ph} keyboardType={kb} />
-    </Fld>
-  );
+function Step3({ f, dpf, setP, auto, edit }: { f: Prof; dpf: Prefs; setP: (p: Partial<Prefs>) => void; auto: Record<string, string>; edit: (n: number) => void }) {
+  const { p, x, dark } = useCp();
+  const [lane, setLane] = useState('');
+  const eq = list(dpf.preferred_equipment), lanes = list(dpf.preferred_lanes);
+  const flip = (key: 'preferred_equipment' | 'preferred_lanes', cur: string[], v: string) => setP({ [key]: (cur.includes(v) ? cur.filter((c) => c !== v) : [...cur, v]).join(', ') });
+  const addLane = () => {
+    const v = lane.trim();
+    if (v && !lanes.includes(v)) setP({ preferred_lanes: [...lanes, v].join(', ') });
+    setLane('');
+  };
   const toggle = (k: string) => setP({ haul_types: dpf.haul_types.includes(k) ? dpf.haul_types.filter((h) => h !== k) : [...dpf.haul_types, k] });
+  const eqAll = EQUIP.concat(eq.filter((e) => !EQUIP.includes(e)));
   return (
-    <View style={{ gap: 12 }}>
-      <RowS style={{ marginTop: 0 }}>Required — these drive your best-match loads: the AI Pilot and your dispatcher only push loads that fit your minimum rate, equipment and lanes. You can change them any time in Account.</RowS>
-      {fld('Minimum rate ($/mi) *', 'min_rpm', 'e.g. 2.25', 'decimal-pad')}
-      {fld('Preferred equipment (comma separated) *', 'preferred_equipment', 'Dry Van, Reefer')}
-      {fld('Preferred lanes / regions (comma separated) *', 'preferred_lanes', 'TX, Atlanta, Midwest')}
-      {fld('Max deadhead (miles)', 'max_deadhead_miles', 'e.g. 250', 'number-pad')}
-      <Fld label="Home base">
-        <SuggestField list={US_CITIES} value={dpf.home_base} onChangeText={(v) => setP({ home_base: v })} placeholder="Dallas, TX" />
-      </Fld>
-      <View>
-        <RowS style={{ marginTop: 0, marginBottom: 6, fontFamily: w[700] }}>How do you run? (optional — pick all that apply)</RowS>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          {[['local', 'Local', 'up to 250 mi'], ['regional', 'Regional', '250–800 mi'], ['otr', 'OTR', '800+ mi']].map(([k, l, b]) => (
-            <CpBtn key={k} size="sm" ghost={!dpf.haul_types.includes(k)} title={l + ' · ' + b} onPress={() => toggle(k)} />
+    <View>
+      <FormSec icon="tag" title="Your rate floor *" sub="We never offer you a load that pays less per mile than this.">
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <Text style={{ fontFamily: w[800], fontSize: 22, color: p.ink }}>$</Text>
+          <Field accessibilityLabel="Minimum rate, dollars per mile" value={dpf.min_rpm} onChangeText={(v) => setP({ min_rpm: v.replace(/[^0-9.]/g, '') })} placeholder="2.25" keyboardType="decimal-pad" style={{ flex: 1 }} />
+          <Text style={{ fontFamily: w[700], fontSize: 14.4, color: x('ink3', '#94a3b8') }}>per mile</Text>
+        </View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>
+          {RPM_QUICK.map((r) => (
+            <Chip2 key={r} on={Number(dpf.min_rpm) === Number(r)} onPress={() => setP({ min_rpm: r })}>
+              {'$' + r}
+            </Chip2>
           ))}
         </View>
-        <RowS style={{ marginTop: 6, color: x('ink3', '#94a3b8') }}>Leave all three off and we show you every length of haul.</RowS>
+      </FormSec>
+      <FormSec icon="truck" title="Equipment to dispatch *" sub="Loads are only offered for the types switched on here.">
+        <Lbl label="Preferred equipment" auto={auto.preferred_equipment}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>
+            {eqAll.map((e) => (
+              <Chip2 key={e} on={eq.includes(e)} onPress={() => flip('preferred_equipment', eq, e)}>
+                {e}
+              </Chip2>
+            ))}
+          </View>
+        </Lbl>
+      </FormSec>
+      <FormSec icon="nav" title="Where you like to run *" sub="Pick regions, or add your own city, state or lane.">
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>
+          {REGIONS.concat(lanes.filter((l) => !REGIONS.includes(l))).map((r) => (
+            <Chip2 key={r} on={lanes.includes(r)} onPress={() => flip('preferred_lanes', lanes, r)}>
+              {r}
+            </Chip2>
+          ))}
+        </View>
+        <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+          <Field accessibilityLabel="Add a city, state or lane" value={lane} onChangeText={setLane} onSubmitEditing={addLane} placeholder="Add your own: TX, Atlanta, Dallas → Chicago" style={{ flex: 1 }} returnKeyType="done" />
+          <CpBtn size="sm" ghost icon="plus" title="Add" onPress={addLane} disabled={!lane.trim()} />
+        </View>
+        <Lbl label="Max deadhead" sub="Empty miles you accept to reach a pickup.">
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>
+            {DEADHEAD.map((r) => (
+              <Chip2 key={r} on={dpf.max_deadhead_miles === r} onPress={() => setP({ max_deadhead_miles: dpf.max_deadhead_miles === r ? '' : r })}>
+                {r + ' mi'}
+              </Chip2>
+            ))}
+          </View>
+        </Lbl>
+        <Lbl label="How do you run?" sub="Optional — leave all off and we show every length of haul.">
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>
+            {[['local', 'Local', 'up to 250 mi'], ['regional', 'Regional', '250–800 mi'], ['otr', 'OTR', '800+ mi']].map(([k, l, b]) => (
+              <Chip2 key={k} on={dpf.haul_types.includes(k)} sub={b} onPress={() => toggle(k)}>
+                {l}
+              </Chip2>
+            ))}
+          </View>
+        </Lbl>
+      </FormSec>
+      <View style={{ marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 14, borderWidth: 1, borderColor: p.line, padding: 12, backgroundColor: dark ? 'rgba(255,255,255,0.03)' : '#FFFFFF' }}>
+        <Icon name="pin" size={16} color="#10b981" sw={2} />
+        <Text style={{ flex: 1, fontFamily: w[500], fontSize: 13.12, lineHeight: 19, color: p.ink2 }}>
+          {'Home base '}
+          <Text style={{ fontFamily: w[800], color: p.ink }}>{f.home_base || '—'}</Text>
+          {f.radius_miles ? ' · ' + f.radius_miles + ' mi' : ''}
+          {' — already saved from step 2.'}
+        </Text>
+        <Text accessibilityRole="button" onPress={() => edit(1)} style={{ fontFamily: w[800], fontSize: 13.12, color: x('link', '#0883F7'), paddingVertical: 8 }}>
+          Edit
+        </Text>
       </View>
     </View>
   );
@@ -495,28 +600,49 @@ function Step3({ dpf, setP }: { dpf: Prefs; setP: (p: Partial<Prefs>) => void })
 
 // ---------------------------------------------------------------- step 6 — Review & submit
 
-function Review({ f, dpf }: { f: Prof; dpf: Prefs }) {
-  const { p } = useCp();
-  const row = (k: string, v: string) => (
-    <CpRow key={k} style={{ flexWrap: 'nowrap', alignItems: 'flex-start' }}>
-      <RowT style={{ flexShrink: 0, maxWidth: '40%' }}>{k}</RowT>
-      <Text style={{ flexShrink: 1, textAlign: 'right', fontFamily: w[400], fontSize: 14.4, lineHeight: 22, color: p.ink }}>{v || '—'}</Text>
-    </CpRow>
-  );
+function Review({ f, dpf, comp, edit }: { f: Prof; dpf: Prefs; comp: any; edit: (n: number) => void }) {
+  const { p, x } = useCp();
+  const [fleet, setFleet] = useState<{ trucks: any[]; drivers: any[] } | null>(null);
+  const [round, setRound] = useState(0);
+  useEffect(() => onFleetSaved(() => setRound((n) => n + 1)), []);
+  useEffect(() => {
+    let on = true;
+    Promise.all([rpc<any[]>('cc_pocket_trucks').catch(() => []), rpc<any[]>('cc_pocket_drivers').catch(() => [])]).then(([t, dr]) => on && setFleet({ trucks: t || [], drivers: dr || [] }));
+    return () => {
+      on = false;
+    };
+  }, [round]);
+  const today = new Date().toISOString().slice(0, 10);
+  const live = (r: any) => String(r.status || 'active') !== 'inactive';
+  const truck = fleet ? fleet.trucks.find(live) : null;
+  const driver = fleet ? fleet.drivers.find((r) => live(r) && String(r.license_exp || '') > today && String(r.medical_exp || '') > today) : null;
   const fs = f.factoring_status;
+  const mand = ((comp && comp.requirements) || []).filter((r: any) => r.mandatory);
+  const sent = mand.filter((r: any) => !['missing', 'expired', 'rejected'].includes(String(r.status || 'missing').toLowerCase())).length;
+  const need = (ok: boolean, title: string, sub: string, cta: string, go: () => void) => (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9, borderTopWidth: 1, borderTopColor: p.line }}>
+      <View style={{ width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: ok ? '#10b981' : 'rgba(252,83,5,0.14)' }}>
+        <Icon name={ok ? 'check' : 'alert'} size={13} color={ok ? '#FFFFFF' : '#FC5305'} sw={2.6} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text style={{ fontFamily: w[700], fontSize: 13.76, color: p.ink }}>{title}</Text>
+        <Text style={{ fontFamily: w[400], fontSize: 12.16, lineHeight: 17, color: x('ink3', '#94a3b8') }}>{sub}</Text>
+      </View>
+      {ok ? null : <CpBtn size="sm" title={cta} onPress={go} />}
+    </View>
+  );
   return (
-    <View>
-      <RowS style={{ marginTop: 0, marginBottom: 4 }}>Check your details, then submit. Our team reviews and approves your account.</RowS>
-      {row('Company', f.company)}
-      {row('Contact', [f.contact_name, f.phone].filter(Boolean).join(' · '))}
-      {row('MC / DOT', (f.mc || '—') + ' / ' + (f.dot || '—'))}
-      {row('Home base', f.home_base)}
-      {row('Equipment', f.equipment_types.join(', '))}
-      {row('Trucks', f.truck_count)}
-      {row('Factoring', [fs === 'yes' ? 'Yes' : fs === 'no' ? 'No — direct pay' : fs === 'interested' ? 'Wants a recommendation' : '', f.factoring_company].filter(Boolean).join(' · '))}
-      {row('Payout', fs === 'yes' ? 'Via ' + (f.factoring_company || 'factor') + (f.fr_title ? ' — remit-to ' + f.fr_title : '') + (f.fr_days ? ' · broker pays in ' + f.fr_days + 'd' : '') : f.bank_name ? f.bank_name + ' ····' + f.account_number.slice(-4) : '—')}
-      {row('Dispatch prefs', (dpf.min_rpm ? '$' + dpf.min_rpm + '/mi min' : '—') + (dpf.preferred_lanes ? ' · ' + dpf.preferred_lanes : ''))}
+    <View style={{ gap: 12 }}>
+      <ReviewCard icon="truck" title="Ready to dispatch">
+        <RowS style={{ marginTop: 0, marginBottom: 6 }}>A truck and a legal driver must be on file before we can offer you loads. The forms open already filled from your answers.</RowS>
+        {need(!!truck, truck ? 'Truck ' + (truck.unit_no || '') + ' on file' : 'Add your first truck', truck ? [truck.equipment, truck.vin].filter(Boolean).join(' · ') : 'Unit number, VIN and payload — equipment and home base are filled in.', 'Add truck', () => openTruckForm(truckPrefill(f, dpf)))}
+        {need(!!driver, driver ? 'Driver ' + (driver.name || '') + ' on file' : 'Add your first driver', driver ? 'Licence and medical card are current' : f.owner_drives === 'employed' ? 'Name, licence expiry and medical card expiry.' : 'Your name and phone are filled in — add licence and medical card expiry.', 'Add driver', () => openDriverForm(driverPrefill(f)))}
+        {mand.length ? need(sent === mand.length, 'Required documents', sent + ' of ' + mand.length + ' sent', 'Open', () => edit(4)) : null}
+      </ReviewCard>
+      <ReviewCard icon="building" title="Company & authority" onEdit={() => edit(0)} rows={[['Company', f.company], ['Contact', [f.contact_name, f.phone].filter(Boolean).join(' · ')], ['MC / DOT', (f.mc || '—') + ' / ' + (f.dot || '—')]]} />
+      <ReviewCard icon="pin" title="Operation & equipment" onEdit={() => edit(1)} rows={[['Home base', f.home_base + (f.home_base && f.radius_miles ? ' · ' + f.radius_miles + ' mi' : '')], ['Equipment', f.equipment_types.join(', ')], ['Trucks', f.truck_count], ['Who drives', ({ owner: 'I drive', employed: 'My drivers', both: 'Both' } as Record<string, string>)[f.owner_drives] || 'Not answered']]} />
+      <ReviewCard icon="wallet" title="Factoring & payment" onEdit={() => edit(2)} rows={[['Factoring', [fs === 'yes' ? 'Yes' : fs === 'no' ? 'No — direct pay' : fs === 'interested' ? 'Wants a recommendation' : '', f.factoring_company].filter(Boolean).join(' · ')], ['Payout', fs === 'yes' ? 'Via ' + (f.factoring_company || 'factor') + (f.fr_title ? ' — remit-to ' + f.fr_title : '') + (f.fr_days ? ' · broker pays in ' + f.fr_days + 'd' : '') : f.bank_name ? f.bank_name + ' ····' + f.account_number.slice(-4) : 'Not entered in this visit']]} />
+      <ReviewCard icon="nav" title="Dispatch preferences" onEdit={() => edit(3)} rows={[['Rate floor', dpf.min_rpm ? '$' + dpf.min_rpm + ' / mile' : ''], ['Lanes', dpf.preferred_lanes], ['Equipment', dpf.preferred_equipment]]} />
     </View>
   );
 }
-

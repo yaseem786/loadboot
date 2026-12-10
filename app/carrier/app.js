@@ -15,7 +15,7 @@ import {
   myCarrierOrg, pocketOverview, pocketTrips, pocketInvoices, tripPnl, tripFinanceAdd, tripFinanceRemove, carrierEarnings, getCostModel, setCostModel, pocketCompliance, pocketConfirmTrip,
   pocketSetConsent, pocketPostLocation, tripSetDriving, pocketRaiseIssue, pocketMyIssues, pocketAnnouncements,
   pocketReportIssue, pocketDisputeInvoice, publicLoadOpportunities, pocketUploadPod, pocketTripPods, pocketTripDocs, requestPacketCopies,
-  pocketDrivers, pocketUpsertDriver, pocketTrucks, pocketUpsertTruck, pocketTruckDrivers, pocketSetTruckDriver, coiVehicles, vinCoverage, fleetFmcsaCheck, setLegalOwner, truckLoadingProfiles, pocketTeam, pocketSetMember, carrierInviteDriver, myCapacity,
+  prefsSaveSection, pocketDrivers, pocketUpsertDriver, pocketTrucks, pocketUpsertTruck, pocketTruckDrivers, pocketSetTruckDriver, coiVehicles, vinCoverage, fleetFmcsaCheck, setLegalOwner, truckLoadingProfiles, pocketTeam, pocketSetMember, carrierInviteDriver, myCapacity,
   pocketFleetAlerts, pocketStatement, pocketTripTimeline, pocketMyExceptions, pocketAssignTrip, pocketAdvanceTrip,
   carrierUploadDocument, carrierListDocuments, fmcsaVerify, carrierAgreementSignature, carrierW9,
   emergencyContacts, emergencyContactAdd, emergencyContactDelete, driverEmergencyContacts, reportTripIncident, myTripIncidents,
@@ -220,6 +220,8 @@ const h = (tag, attrs, kids) => {
   (Array.isArray(kids) ? kids : kids != null ? [kids] : []).forEach(c => { const n = lbNode(c); if (n) e.appendChild(n); });
   return e;
 };
+// Onboarding v2: Review opens Add truck / Add driver already filled from the wizard's answers (a row with no id).
+function lbTakeFleetPrefill(k) { try { const p = window.__lbFleetPrefill; if (p && p.k === k) { window.__lbFleetPrefill = null; return p.row || null; } } catch (_) {} return null; }
 const mount = (el, kids) => { el.innerHTML = ''; (Array.isArray(kids) ? kids : [kids]).forEach(c => { const n = lbNode(c); if (n) el.appendChild(n); }); };
 
 // ── DEEP LINKS  #tab/target ───────────────────────────────────────────────────
@@ -653,6 +655,9 @@ const ic = (name) => ({
   logout: 'M15 4h3a2 2 0 012 2v12a2 2 0 01-2 2h-3M10 17l-5-5 5-5M5 12h11',
   pin: 'M12 21s6.5-6 6.5-10.5a6.5 6.5 0 10-13 0C5.5 15 12 21 12 21zM12 12.6a2.4 2.4 0 100-4.8 2.4 2.4 0 000 4.8',
   plus: 'M12 5v14M5 12h14',
+  shield: 'M12 2l8 3v6c0 5-3.4 8.4-8 11-4.6-2.6-8-6-8-11V5z',
+  nav: 'M3 11l19-9-9 19-2-8-8-2z',
+  star: 'M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1L12 2z',
   ship: 'M4 7h16v13H4zM4 7l2-3h12l2 3M9.5 11h5',
   // the Dispatcher menu item called icon('handshake') with no path behind it and drew an empty gap (3 Dec 2026);
   // same glyph as app/shared/ui/icons.js.
@@ -6852,7 +6857,7 @@ function tripStepper(status) {
       } }, 'Save');
       const reqNote9 = h('div', { class: 'cp-row-s', style: 'margin-bottom:8px;font-size:.8rem;color:var(--lbc-x-ink3,#94a3b8)' }, 'Fields marked * are required.');
       const draftHostD9 = h('div');
-      const closeD9 = openModal((d ? 'Edit driver' : 'Add driver'), [reqNote9, draftHostD9, name, phone, email, h('div', { class: 'cp-formrow2' }, [lic, st]), h('label', { class: 'cp-row-s' }, 'License expiry'), lexp, h('label', { class: 'cp-row-s' }, 'Medical expiry'), mexp, save]);
+      const closeD9 = openModal((d && d.id ? 'Edit driver' : 'Add driver'), [reqNote9, draftHostD9, name, phone, email, h('div', { class: 'cp-formrow2' }, [lic, st]), h('label', { class: 'cp-row-s' }, 'License expiry'), lexp, h('label', { class: 'cp-row-s' }, 'Medical expiry'), mexp, save]);
       const dkeyD9 = 'driver:' + ((d && d.id) || 'new');
       const draftD9 = attachDraft(dkeyD9, { name: name, phone: phone, email: email, lic: lic, st: st, lexp: lexp, mexp: mexp },
         { ttlMinutes: 60 * 24 * 7 });
@@ -7328,7 +7333,7 @@ function tripStepper(status) {
         h('label', { class: 'cp-row-s' }, 'Annual inspection expires'), insp,
         h('div', { style: 'height:10px' }), postReady, save,
       ]);
-      const closeT9 = openModal((t ? 'Edit truck' : 'Add truck'), [bodyT9]);
+      const closeT9 = openModal((t && t.id ? 'Edit truck' : 'Add truck'), [bodyT9]);
       const dkeyT9 = 'truck:' + ((t && t.id) || 'new');
       const draftT9 = attachDraftToContainer(dkeyT9, bodyT9, { ttlMinutes: 60 * 24 * 7 });
       fpWatch('truck', bodyT9);
@@ -7429,12 +7434,12 @@ function tripStepper(status) {
       readyHost,
       h('div', { class: 'cp-card', 'data-lb': 'drivers-card', 'data-tour': 'fleet-list' }, [
         cardHead('Drivers', drivers.length + ' total'),
-        h('button', { class: 'cp-btn cp-btn-sm', style: 'margin-bottom:12px', 'data-lb': 'add-driver', onClick: () => driverForm(null) }, '+ Add driver'),
+        h('button', { class: 'cp-btn cp-btn-sm', style: 'margin-bottom:12px', 'data-lb': 'add-driver', onClick: () => driverForm(lbTakeFleetPrefill('driver')) }, '+ Add driver'),
         driverList,
       ]),
       h('div', { class: 'cp-card', 'data-lb': 'trucks-card' }, [
         cardHead('Trucks & equipment', trucks.length + ' total'),
-        h('button', { class: 'cp-btn cp-btn-sm', style: 'margin-bottom:12px', 'data-lb': 'add-truck', onClick: () => truckForm(null) }, '+ Add truck'),
+        h('button', { class: 'cp-btn cp-btn-sm', style: 'margin-bottom:12px', 'data-lb': 'add-truck', onClick: () => truckForm(lbTakeFleetPrefill('truck')) }, '+ Add truck'),
         truckList,
       ]),
       (() => {
@@ -9345,31 +9350,32 @@ function tripStepper(status) {
     const dpf = { min_rpm: '', preferred_equipment: '', preferred_lanes: '', max_deadhead_miles: '', home_base: '', haul_types: [] };
     (async () => { try { const dp = await getDispatchPrefs(); if (dp) { dpf.min_rpm = dp.min_rpm || ''; dpf.haul_types = (dp.haul_types || []).slice(); dpf.preferred_equipment = (dp.preferred_equipment || []).join(', '); dpf.preferred_lanes = (dp.preferred_lanes || []).join(', '); dpf.max_deadhead_miles = dp.max_deadhead_miles || ''; dpf.home_base = dp.home_base || ''; } } catch (_) {} })();
     function prefsStep() {
-      const fldp = (label, key, ph, type) => { const i = h('input', { class: 'cp-in', type: type || 'text', placeholder: ph || '', value: dpf[key] == null ? '' : dpf[key] }); if (key === 'home_base') i.setAttribute('list', 'lb-uscities'); i.oninput = () => { dpf[key] = i.value; }; return h('label', { class: 'cp-fld' }, [h('span', { class: 'cp-row-t' }, label), i]); };
+      const listOf = (v) => String(v || '').split(',').map((x) => x.trim()).filter(Boolean);
+      const flip = (key, v) => { const cur = listOf(dpf[key]); const i = cur.indexOf(v); if (i >= 0) cur.splice(i, 1); else cur.push(v); dpf[key] = cur.join(', '); delete AUTO[key]; };
+      if (!listOf(dpf.preferred_equipment).length && (f.equipment_types || []).length) { dpf.preferred_equipment = f.equipment_types.join(', '); AUTO.preferred_equipment = 'From your earlier answers'; }
+      const rpm = h('input', { class: 'cp-in', type: 'number', step: '0.05', min: '0', inputmode: 'decimal', placeholder: '2.25', 'aria-label': 'Minimum rate, dollars per mile', value: dpf.min_rpm == null ? '' : dpf.min_rpm });
+      const rpmChips = chips(RPM_QUICK.map((r) => [r, '$' + r]), (v) => Number(dpf.min_rpm) === Number(v), (v) => { dpf.min_rpm = v; rpm.value = v; });
+      rpm.oninput = () => { dpf.min_rpm = rpm.value; rpmChips.__sync(); };
+      const eqAll = EQUIP.concat(listOf(dpf.preferred_equipment).filter((e) => EQUIP.indexOf(e) < 0));
+      const laneHost = h('div');
+      const drawLanes = () => { const ln = listOf(dpf.preferred_lanes); mount(laneHost, chips(REGIONS.concat(ln.filter((l) => REGIONS.indexOf(l) < 0)).map((r) => [r, r]), (v) => listOf(dpf.preferred_lanes).indexOf(v) >= 0, (v) => flip('preferred_lanes', v))); };
+      drawLanes();
+      const lane = h('input', { class: 'cp-in', placeholder: 'Add your own: TX, Atlanta, Dallas → Chicago', 'aria-label': 'Add a city, state or lane', enterkeyhint: 'done' });
+      const addLane = () => { const v = lane.value.trim(); if (v && listOf(dpf.preferred_lanes).indexOf(v) < 0) dpf.preferred_lanes = listOf(dpf.preferred_lanes).concat([v]).join(', '); lane.value = ''; drawLanes(); };
+      lane.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); addLane(); } };
       return h('div', null, [
-        h('p', { class: 'cp-row-s', style: 'margin-bottom:8px' }, 'Required — these drive your best-match loads: the AI Pilot and your dispatcher only push loads that fit your minimum rate, equipment and lanes. You can change them any time in Account.'),
-        h('div', { class: 'cp-wiz-grid' }, [
-          fldp('Minimum rate ($/mi) *', 'min_rpm', 'e.g. 2.25', 'number'),
-          fldp('Preferred equipment (comma separated) *', 'preferred_equipment', 'Dry Van, Reefer'),
-          fldp('Preferred lanes / regions (comma separated) *', 'preferred_lanes', 'TX, Atlanta, Midwest'),
-          fldp('Max deadhead (miles)', 'max_deadhead_miles', 'e.g. 250', 'number'),
-          fldp('Home base', 'home_base', 'Dallas, TX'),
+        sec('tag', 'Your rate floor *', 'We never offer you a load that pays less per mile than this.', [
+          h('div', { class: 'ob2-rate' }, [h('b', null, '$'), rpm, h('span', null, 'per mile')]), rpmChips]),
+        sec('truck', 'Equipment to dispatch *', 'Loads are only offered for the types switched on here.', [
+          lbl('Preferred equipment', 'preferred_equipment', chips(eqAll.map((e) => [e, e]), (v) => listOf(dpf.preferred_equipment).indexOf(v) >= 0, (v) => flip('preferred_equipment', v)))]),
+        sec('nav', 'Where you like to run *', 'Pick regions, or add your own city, state or lane.', [
+          laneHost,
+          h('div', { class: 'ob2-addrow' }, [lane, h('button', { type: 'button', class: 'cp-btn cp-btn-sm ghost', onClick: addLane }, '+ Add')]),
+          lbl('Max deadhead', null, chips(DEADHEAD.map((r) => [r, r + ' mi']), (v) => String(dpf.max_deadhead_miles || '') === v, (v) => { dpf.max_deadhead_miles = String(dpf.max_deadhead_miles || '') === v ? '' : v; }), 'Empty miles you accept to reach a pickup.'),
+          // 6 Sep 2026 (owner request): ask how they run, do not infer it. Nothing ticked means no filter.
+          lbl('How do you run?', null, chips([['local', 'Local', 'up to 250 mi'], ['regional', 'Regional', '250–800 mi'], ['otr', 'OTR', '800+ mi']], (v) => (dpf.haul_types || []).indexOf(v) >= 0, (v) => { const i9 = dpf.haul_types.indexOf(v); if (i9 >= 0) dpf.haul_types.splice(i9, 1); else dpf.haul_types.push(v); }), 'Optional — leave all off and we show every length of haul.'),
         ]),
-        // 6 Sep 2026 (owner request): ask how they run, do not infer it. Bands are printed on the
-        // chips; nothing ticked means no filter, which is what a brand-new carrier usually wants.
-        h('div', { style: 'margin-top:12px' }, [
-          h('div', { class: 'cp-row-s', style: 'font-weight:700;margin-bottom:6px' }, 'How do you run? (optional — pick all that apply)'),
-          h('div', { style: 'display:flex;flex-wrap:wrap;gap:8px' }, [['local', 'Local', 'up to 250 mi'], ['regional', 'Regional', '250\u2013800 mi'], ['otr', 'OTR', '800+ mi']].map(function (o9) {
-            const on9 = (dpf.haul_types || []).indexOf(o9[0]) >= 0;
-            const b9 = h('button', { type: 'button', class: 'cp-btn cp-btn-sm' + (on9 ? '' : ' ghost'), onClick: function () {
-              const i9 = dpf.haul_types.indexOf(o9[0]);
-              if (i9 >= 0) dpf.haul_types.splice(i9, 1); else dpf.haul_types.push(o9[0]);
-              b9.className = 'cp-btn cp-btn-sm' + (dpf.haul_types.indexOf(o9[0]) >= 0 ? '' : ' ghost');
-            } }, o9[1] + ' \u00b7 ' + o9[2]);
-            return b9;
-          })),
-          h('div', { class: 'cp-row-s', style: 'margin-top:6px;color:var(--lbc-x-ink3,#94a3b8)' }, 'Leave all three off and we show you every length of haul.'),
-        ]),
+        h('div', { class: 'ob2-note' }, [icon('pin', 16), h('span', null, ['Home base ', h('b', null, f.home_base || '—'), (f.radius_miles ? ' · ' + f.radius_miles + ' mi' : '') + ' — already saved from step 2.']), h('button', { type: 'button', class: 'cp-link', onClick: () => { st = 1; draw(true); } }, 'Edit')]),
       ]);
     }
     async function savePrefsStep() {
@@ -9383,7 +9389,7 @@ function tripStepper(status) {
       if (missing.length) throw new Error('Required: ' + missing.join(', ') + '.');
       if (!eq || !eq.length) { alert('Equipment type is REQUIRED \u2014 brokers match and offer loads by your equipment. Select at least one.'); return; }
       await setDispatchPrefs({ min_rpm: dpf.min_rpm, preferred_equipment: eq, preferred_lanes: ln,
-        max_deadhead_miles: dpf.max_deadhead_miles || null, home_base: (dpf.home_base || f.home_base || '').trim() || null,
+        max_deadhead_miles: dpf.max_deadhead_miles || null, home_base: (f.home_base || dpf.home_base || '').trim() || null,
         haul_types: dpf.haul_types || [] });
     }
     async function saveBankStep() {
@@ -9407,19 +9413,54 @@ function tripStepper(status) {
       await setMyPaymentProfile({ bank_name: String(f.bank_name).trim(), account_title: String(f.account_title).trim(), account_number: String(f.account_number).trim(), routing_number: String(f.routing_number).trim(), payment_method: 'ach' });
       lbToast('Bank account added \u2014 one more document is now required: Bank Verification (voided check or bank letter). It has been added to your Documents checklist.', 'action', 'Bank verification required');
     }
-    const host = h('div', { class: 'cp-card cp-wiz' });
+    const host = h('div', { class: 'ob2' });
+    // ---- Onboarding v2 (owner's ask, 10 Dec 2026): premium wizard, and ASK ONCE — every answer is written to each
+    // place that needs it and a later step starts from the earlier answers. Native twin: mobile/src/screens/onboarding.tsx.
+    const STEP_SUB = ['Type your MC or DOT — we pull your company details from FMCSA.', 'Tell us once. It fills your profile, your load matching and your truck posts.', 'Where the money goes after every delivered load.', 'Your dispatcher and the AI Pilot only send loads that fit these.', 'Upload once — reused in every broker packet.', 'One last look. Everything here is already saved.'];
+    const STEP_ICON = ['shield', 'truck', 'wallet', 'nav', 'docs', 'check'];
+    const RADII = ['100', '250', '500', '750', '1000'], RPM_QUICK = ['1.75', '2.00', '2.25', '2.50', '3.00'], DEADHEAD = ['50', '100', '150', '250'];
+    const REGIONS = ['Texas', 'Southeast', 'Midwest', 'Northeast', 'Southwest', 'West Coast', 'All 48 states'];
+    const AUTO = {};   // field -> where we filled it from; dropped the moment the carrier edits it
+    const lbl = (label, key, ctl, sub) => {
+      const tagHost = h('span');
+      if (key && AUTO[key]) tagHost.appendChild(h('span', { class: 'ob2-auto' }, [icon('zap', 11), AUTO[key]]));
+      if (key && ctl && ctl.addEventListener) { const off = () => { delete AUTO[key]; tagHost.innerHTML = ''; }; ctl.addEventListener('input', off); ctl.addEventListener('click', (e) => { if (e.target && e.target.closest && e.target.closest('button')) off(); }); }
+      return h('div', { class: 'ob2-fld' }, [h('div', { class: 'ob2-lbl' }, [h('span', null, label), tagHost]), sub ? h('div', { class: 'ob2-sub' }, sub) : null, ctl].filter(Boolean));
+    };
+    const inp = (label, key, ph, type, extra) => { const i = h('input', Object.assign({ class: 'cp-in', type: type || 'text', placeholder: ph || '', 'aria-label': label, value: f[key] == null ? '' : f[key] }, extra || {})); if (key === 'home_base') i.setAttribute('list', 'lb-uscities'); if (key === 'factoring_company' && String(f.factoring_status || '') === 'interested') i.setAttribute('list', 'lb-factors'); i.oninput = () => { f[key] = i.value; }; return i; };
+    const fl = (label, key, ph, type, sub, extra) => lbl(label, key, inp(label, key, ph, type, extra), sub);
+    const sec = (ic9, title, sub, kids) => h('section', { class: 'ob2-sec' }, [h('div', { class: 'ob2-sec-h' }, [h('span', { class: 'ob2-sec-ic' }, icon(ic9, 18)), h('div', null, [h('div', { class: 'ob2-sec-t' }, title), sub ? h('div', { class: 'ob2-sub' }, sub) : null].filter(Boolean))])].concat((kids || []).filter(Boolean)));
+    // chips: [value, label, small line]; they repaint themselves, so a tap never redraws (or scrolls) the page
+    const chips = (opts, isOn, onTap) => { const btns = []; const sync = () => btns.forEach((b, i) => { const on = !!isOn(opts[i][0]); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+      const row = h('div', { class: 'ob2-chips' }, opts.map((o) => { const b = h('button', { type: 'button', class: 'cp-chip2' + (o[2] ? ' two' : ''), onClick: () => { onTap(o[0]); sync(); } }, o[2] ? [h('span', null, o[1]), h('small', null, o[2])] : o[1]); btns.push(b); return b; }));
+      sync(); row.__sync = sync; return row; };
+    const choices = (opts, cur, set) => { const btns = []; const sync = () => btns.forEach((b, i) => { const on = cur() === opts[i][0]; b.classList.toggle('on', on); b.setAttribute('aria-checked', on ? 'true' : 'false'); });
+      const g = h('div', { class: 'ob2-choices', role: 'radiogroup' }, opts.map((o) => { const b = h('button', { type: 'button', class: 'ob2-choice', role: 'radio', onClick: () => { set(o[0]); sync(); } }, [h('span', { class: 'ob2-choice-ic' }, icon(o[1], 18)), h('span', { class: 'ob2-choice-b' }, [h('b', null, o[2]), h('small', null, o[3])]), h('span', { class: 'ob2-radio' }, icon('check', 13))]); btns.push(b); return b; }));
+      sync(); return g; };
+    const titleCase = (t) => String(t).toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase());
+    const cityFromAddress = (addr) => { const m = String(addr || '').match(/([A-Za-z .'-]+),\s*([A-Za-z]{2})\s*\d{5}(-\d{4})?\s*$/); if (!m) return ''; const c = m[1].split(',').pop().trim(); return c ? titleCase(c) + ', ' + m[2].toUpperCase() : ''; };
+    // what an FMCSA answer fills in (never over something already typed, except the legal name and the dockets)
+    const applyFmcsa = (dd) => { const cr = (dd && (dd.carrier || dd.result)) || dd || {}; const tag = (k) => { AUTO[k] = 'From FMCSA'; };
+      const nm = cr.legalName || cr.legal_name || cr.dbaName || cr.name; if (nm) { f.company = nm; tag('company'); }
+      if (cr.phone && !String(f.phone || '').trim()) { f.phone = String(cr.phone); tag('phone'); }
+      if (cr.mcNumber) f.mc = String(cr.mcNumber).replace(/\D/g, ''); if (cr.dotNumber) f.dot = String(cr.dotNumber);
+      const city = cityFromAddress(cr.physicalAddress); if (city && !String(f.home_base || '').trim()) { f.home_base = city; tag('home_base'); }
+      const pu = Number(cr.powerUnits); if (pu > 0 && !String(f.truck_count || '').trim()) { f.truck_count = String(pu); tag('truck_count'); } };
+    // one step's answers start the next: WhatsApp = phone, account title = company
+    const carryForward = () => { const tag = (k) => { AUTO[k] = 'From your earlier answers'; };
+      if (!String(f.whatsapp || '').trim() && String(f.phone || '').trim()) { f.whatsapp = String(f.phone).trim(); tag('whatsapp'); }
+      if (!String(f.account_title || '').trim() && String(f.company || '').trim()) { f.account_title = String(f.company).trim(); tag('account_title'); } };
+    // step 2's answers -> the dispatch match profile, so the dashboard's match card does not ask them again
+    const syncMatching = async () => { const soft = (pr) => pr.catch(() => {});
+      const hb = { home_base: String(f.home_base || '').trim() }; if (f.radius_miles && Number(f.radius_miles) > 0) hb.operating_radius_miles = Number(f.radius_miles);
+      await soft(prefsSaveSection('home_base', hb));
+      if ((f.equipment_types || []).length) await soft(prefsSaveSection('equipment', { preferred_equipment: f.equipment_types }));
+      if (f.weekend_ok === true || f.weekend_ok === false) await soft(prefsSaveSection('weekends', { weekend_ok: f.weekend_ok })); };
     if (!document.getElementById('lb-uscities')) document.body.appendChild(h('datalist', { id: 'lb-uscities', html: US_CITIES.map((c) => '<option value="' + c + '"></option>').join('') }));
     const FACTORS = ['RTS Financial', 'Triumph Business Capital', 'OTR Solutions', 'Apex Capital', 'TAFS (Transport Alliance Funding)', 'eCapital Freight Factoring', 'Riviera Finance', 'TCI Business Capital', 'Porter Freight Funding', 'Thunder Funding', 'Phoenix Capital Group', 'Compass Funding Solutions', 'Great Plains Transportation Services', 'England Carrier Services', 'Love\u2019s Financial', 'WEX Fleet One Factoring', 'Bobtail', 'Denim', 'CoreFund Capital', 'Steelhead Finance', 'Saint John Capital', 'FreightWaves Ratings partner \u2014 other'];
     if (!document.getElementById('lb-factors')) document.body.appendChild(h('datalist', { id: 'lb-factors', html: FACTORS.map((c) => '<option value="' + c + '"></option>').join('') }));
-    const field = (label, key, ph, type) => { const i = h('input', { class: 'cp-in', type: type || 'text', placeholder: ph || '', value: f[key] == null ? '' : f[key] }); if (key === 'home_base') i.setAttribute('list', 'lb-uscities'); if (key === 'factoring_company' && String(f.factoring_status || '') === 'interested') i.setAttribute('list', 'lb-factors'); i.oninput = () => { f[key] = i.value; }; return h('label', { class: 'cp-fld' }, [h('span', { class: 'cp-row-t' }, label), i]); };
-    const selectField = (label, key, opts) => { const s = h('select', { class: 'cp-in' }, opts.map(([v, l]) => h('option', { value: v, selected: f[key] === v ? 'selected' : null }, l))); s.onchange = () => { f[key] = s.value; if (key === 'factoring_status') draw(); }; return h('label', { class: 'cp-fld' }, [h('span', { class: 'cp-row-t' }, label), s]); };
-    const toggle = (label, key) => { const b = h('button', { class: 'cp-chip2' + (f[key] ? ' on' : ''), onClick: () => { f[key] = !f[key]; b.classList.toggle('on'); if (key === 'hazmat' && f[key]) lbToast('You will need 3 documents at the Documents step: PHMSA Hazmat Registration \u00b7 Driver CDL Hazmat (H) Endorsement \u00b7 Hazmat Liability Insurance COI. Hazmat loads unlock after the Command Center approves all three.', 'action', 'Hazmat \u2014 3 documents required'); } }, label); return h('label', { class: 'cp-fld' }, [h('span', { class: 'cp-row-t' }, label), b]); };
-    // bl_pref_0533 — a yes/no the carrier has not answered stays UNANSWERED (null). The old on/off chip
-    // silently sent "No" for everyone who never touched it, and the prefs row's DEFAULT then said "Yes".
-    const yesno = (label, key, sub) => { const mk = (v, txt) => { const b = h('button', { class: 'cp-chip2' + (f[key] === v ? ' on' : ''), onClick: () => { f[key] = (f[key] === v ? null : v); b.parentNode.querySelectorAll('.cp-chip2').forEach((x) => x.classList.remove('on')); if (f[key] === v) b.classList.add('on'); } }, txt); return b; };
-      return h('label', { class: 'cp-fld' }, [h('span', { class: 'cp-row-t' }, [label, sub ? h('div', { class: 'cp-row-s' }, sub) : null].filter(Boolean)), h('div', { style: 'display:flex;gap:6px' }, [mk(true, 'Yes'), mk(false, 'No')])]); };
     function save() {
-      return pocketSaveProfile({ company: f.company, contactName: f.contact_name, phone: f.phone, mc: f.mc, dot: f.dot, homeBase: f.home_base, radiusMiles: f.radius_miles ? Number(f.radius_miles) : null, equipmentTypes: (f.equipment_types && f.equipment_types.length) ? f.equipment_types : null, truckCount: f.truck_count, ownerDrives: f.owner_drives || null, hazmat: !!f.hazmat, weekendOk: (f.weekend_ok === true || f.weekend_ok === false) ? f.weekend_ok : null, factoringStatus: f.factoring_status, factoringCompany: f.factoring_company, contactMethod: f.contact_method, whatsapp: f.whatsapp });
+      return pocketSaveProfile({ company: f.company, contactName: f.contact_name, phone: f.phone, mc: f.mc, dot: f.dot, homeBase: f.home_base, radiusMiles: f.radius_miles ? Number(f.radius_miles) : null, equipmentTypes: (f.equipment_types && f.equipment_types.length) ? f.equipment_types : null, truckCount: f.truck_count, ownerDrives: f.owner_drives || null, hazmat: !!f.hazmat, weekendOk: (f.weekend_ok === true || f.weekend_ok === false) ? f.weekend_ok : null, minRpm: (Number(dpf.min_rpm) > 0 ? Number(dpf.min_rpm) : null), maxDeadhead: (Number(dpf.max_deadhead_miles) > 0 ? Number(dpf.max_deadhead_miles) : null), factoringStatus: f.factoring_status, factoringCompany: f.factoring_company, contactMethod: f.contact_method, whatsapp: f.whatsapp });
     }
     function docStep() {
       const types = [['w9', 'W-9'], ['authority', 'Operating authority'], ['insurance', 'Insurance / COI'], ['mcs150', 'MCS-150 (Biennial Update)'], ['safety', 'FMCSA Safety Rating'], ['noa', 'Notice of assignment (factoring)'], ['agreement', 'Signed agreement']].concat(f.hazmat ? [['hazmat_reg', 'PHMSA Hazmat Registration'], ['hazmat_h', 'CDL Hazmat (H) Endorsement'], ['hazmat_coi', 'Hazmat Insurance COI']] : []).concat([['bank_check', 'Bank verification (voided check / letter)'], ['other', 'Other']]);
@@ -9479,114 +9520,186 @@ function tripStepper(status) {
       return h('div', null, [reqHost, h('p', { class: 'cp-row-s' }, 'W-9 and the Dispatch Agreement are the only two you complete right here (tap Start W-9 / Sign \u2014 no file needed for these two). Every other document \u2014 insurance, authority, certificates \u2014 is a file upload from the checklist above, and agent-issued ones must be original PDFs.'), hazHost, h('p', { class: 'cp-row-s' }, 'Manual upload \u2014 pick the document type, then the file (up to 25 MB). Agent-issued documents must be the original PDF; photos are OK where noted.'), typeSel, guideHostW, trustHostW, h('div', { class: 'cp-inlineform', 'data-lb': 'doc-upload' }, [fileIn, up, msg]), h('div', { style: 'margin-top:10px' }, list)]);
     }
     function reviewStep() {
-      const row = (k, v) => h('div', { class: 'cp-row' }, [h('div', { class: 'cp-row-t' }, k), h('span', null, v || '—')]);
-      return h('div', null, [h('p', { class: 'cp-row-s' }, 'Check your details, then submit. Our team reviews and approves your account.'), row('Company', f.company), row('Contact', [f.contact_name, f.phone].filter(Boolean).join(' · ')), row('MC / DOT', (f.mc || '—') + ' / ' + (f.dot || '—')), row('Home base', f.home_base), row('Equipment', (f.equipment_types || []).join(', ')), row('Trucks', f.truck_count), row('Factoring', [f.factoring_status === 'yes' ? 'Yes' : f.factoring_status === 'no' ? 'No — direct pay' : f.factoring_status === 'interested' ? 'Wants a recommendation' : '', f.factoring_company].filter(Boolean).join(' · ')), row('Payout', String(f.factoring_status) === 'yes' ? ('Via ' + (f.factoring_company || 'factor') + (f.fr_title ? ' — remit-to ' + f.fr_title : '') + (f.fr_days ? ' · broker pays in ' + f.fr_days + 'd' : '')) : (f.bank_name ? (f.bank_name + ' ····' + String(f.account_number || '').slice(-4)) : '—')), row('Dispatch prefs', (dpf.min_rpm ? '$' + dpf.min_rpm + '/mi min' : '—') + (dpf.preferred_lanes ? ' · ' + dpf.preferred_lanes : ''))]);
+      const card = (ic9, title, n, rows, kids) => h('section', { class: 'ob2-sec ob2-rev' }, [h('div', { class: 'ob2-sec-h' }, [h('span', { class: 'ob2-sec-ic' }, icon(ic9, 16)), h('div', { class: 'ob2-sec-t', style: 'flex:1' }, title), n != null ? h('button', { type: 'button', class: 'cp-link', 'aria-label': 'Edit ' + title, onClick: () => { st = n; draw(true); } }, 'Edit') : null].filter(Boolean))].concat((rows || []).map((r) => h('div', { class: 'ob2-kv' }, [h('span', null, r[0]), h('b', { class: r[1] ? '' : 'miss' }, r[1] || 'Missing')])), kids || []));
+      const fs = String(f.factoring_status || '');
+      const readyHost = h('div');
+      const need = (ok, title, sub, cta, fn9) => h('div', { class: 'ob2-need' }, [h('span', { class: 'ob2-need-ic' + (ok ? ' ok' : '') }, icon(ok ? 'check' : 'alert', 13)), h('div', { style: 'flex:1;min-width:0' }, [h('div', { class: 'ob2-need-t' }, title), h('div', { class: 'ob2-sub' }, sub)]), ok ? null : h('button', { type: 'button', class: 'cp-btn cp-btn-sm', style: 'margin:0', onClick: fn9 }, cta)].filter(Boolean));
+      const openFleet = (k, row) => { try { window.__lbFleetPrefill = { k: k, row: row }; sessionStorage.setItem('lb:onb:jump', '5'); } catch (_) {} location.hash = '#fleet/add-' + k; };
+      (async () => {
+        let trucks = [], drivers = []; try { [trucks, drivers] = await Promise.all([pocketTrucks().catch(() => []), pocketDrivers().catch(() => [])]); } catch (_) {}
+        const today = new Date().toISOString().slice(0, 10); const live = (r) => String(r.status || 'active') !== 'inactive';
+        const truck = (trucks || []).find(live); const driver = (drivers || []).find((r) => live(r) && String(r.license_exp || '') > today && String(r.medical_exp || '') > today);
+        const mand = ((_obComp && _obComp.requirements) || []).filter((r) => r.mandatory); const sent = mand.filter((r) => ['missing', 'expired', 'rejected'].indexOf(String(r.status || 'missing').toLowerCase()) < 0).length;
+        const hb = String(f.home_base || '').split(',').map((x) => x.trim());
+        mount(readyHost, [
+          need(!!truck, truck ? 'Truck ' + (truck.unit_no || '') + ' on file' : 'Add your first truck', truck ? [truck.equipment, truck.vin].filter(Boolean).join(' · ') : 'Unit number, VIN and payload — equipment and home base are filled in.', 'Add truck', () => openFleet('truck', { equipment: (f.equipment_types || [])[0] || '', domicile_city: hb[0] || '', domicile_state: (hb[1] || '').slice(0, 2).toUpperCase(), max_radius_miles: f.radius_miles || '', min_rpm: dpf.min_rpm || '', hazmat_placarded: !!f.hazmat })),
+          need(!!driver, driver ? 'Driver ' + (driver.name || '') + ' on file' : 'Add your first driver', driver ? 'Licence and medical card are current' : f.owner_drives === 'employed' ? 'Name, licence expiry and medical card expiry.' : 'Your name and phone are filled in — add licence and medical card expiry.', 'Add driver', () => openFleet('driver', f.owner_drives === 'employed' ? null : { name: f.contact_name, phone: f.phone })),
+          mand.length ? need(sent === mand.length, 'Required documents', sent + ' of ' + mand.length + ' sent', 'Open', () => { st = 4; draw(true); }) : null,
+        ].filter(Boolean));
+      })();
+      return h('div', null, [
+        card('truck', 'Ready to dispatch', null, [], [h('p', { class: 'ob2-sub', style: 'margin:0 0 6px' }, 'A truck and a legal driver must be on file before we can offer you loads. The forms open already filled from your answers.'), readyHost]),
+        card('building', 'Company & authority', 0, [['Company', f.company], ['Contact', [f.contact_name, f.phone].filter(Boolean).join(' · ')], ['MC / DOT', (f.mc || '—') + ' / ' + (f.dot || '—')]]),
+        card('pin', 'Operation & equipment', 1, [['Home base', (f.home_base || '') + (f.home_base && f.radius_miles ? ' · ' + f.radius_miles + ' mi' : '')], ['Equipment', (f.equipment_types || []).join(', ')], ['Trucks', f.truck_count], ['Who drives', ({ owner: 'I drive', employed: 'My drivers', both: 'Both' })[f.owner_drives] || 'Not answered']]),
+        card('wallet', 'Factoring & payment', 2, [['Factoring', [fs === 'yes' ? 'Yes' : fs === 'no' ? 'No — direct pay' : fs === 'interested' ? 'Wants a recommendation' : '', f.factoring_company].filter(Boolean).join(' · ')], ['Payout', fs === 'yes' ? ('Via ' + (f.factoring_company || 'factor') + (f.fr_title ? ' — remit-to ' + f.fr_title : '') + (f.fr_days ? ' · broker pays in ' + f.fr_days + 'd' : '')) : (f.bank_name ? (f.bank_name + ' ····' + String(f.account_number || '').slice(-4)) : 'Not entered in this visit')]]),
+        card('nav', 'Dispatch preferences', 3, [['Rate floor', dpf.min_rpm ? '$' + dpf.min_rpm + ' / mile' : ''], ['Lanes', dpf.preferred_lanes], ['Equipment', dpf.preferred_equipment]]),
+      ]);
     }
-    function doneCard() { return [h('div', { class: 'cp-wiz-done' }, [h('div', { style: 'font-size:2.4rem' }, '✓'), h('h3', null, 'Submitted for review'), h('p', { class: 'cp-row-s' }, 'Thanks! Our team is reviewing your onboarding. You’ll get a notification when it’s approved.'), h('button', { class: 'cp-btn cp-btn-sm', onClick: () => go('dashboard') }, 'Back to dashboard')])]; }
-    function draw() {
+    function doneCard() { return [h('div', { class: 'cp-card cp-wiz-done' }, [h('div', { class: 'ob2-donemark' }, icon('check', 34)), h('h3', null, 'Submitted for review'), h('p', { class: 'cp-row-s' }, 'Thanks! Our team is reviewing your onboarding. You’ll get a notification when it’s approved.'), h('button', { class: 'cp-btn cp-btn-sm', onClick: () => go('dashboard') }, 'Back to dashboard')])]; }
+    function draw(top) {
       const pct = lbOnboardingPct(f, _obComp).pct;
+      // a redraw inside a step (FMCSA answer, factoring choice) keeps the page where it was; a step change starts at the top
+      const _sc = content.scrollTop, _wy = window.scrollY;
       let body;
       if (st === 0) {
         const vmsg = h('div', { class: 'cp-err' });
         const g = (k) => { if (!fmcsaRes) return null; const cc = k.replace(/_([a-z])/g, (_, c) => c.toUpperCase()); for (const src of [fmcsaRes, fmcsaRes.result, fmcsaRes.carrier]) { if (src && src[k] != null) return src[k]; if (src && src[cc] != null) return src[cc]; } return null; };
-        const resCard = fmcsaRes ? h('div', { class: 'cp-card', style: 'margin-top:8px' }, [
-          h('div', { class: 'cp-row' }, [h('span', null, 'Legal name'), h('b', null, String(g('legal_name') || g('name') || f.company || '\u2014'))]),
-          h('div', { class: 'cp-row' }, [h('span', null, 'Authority'), h('b', null, String(g('authority_status') || g('authority') || g('operating_status') || g('allowed_to_operate') || 'checked'))]),
-          h('div', { class: 'cp-row' }, [h('span', null, 'Safety rating'), h('span', null, String(g('safety_rating') || 'none'))]),
-          (fmcsaRes && fmcsaRes.__screen && (fmcsaRes.__screen.block || fmcsaRes.__screen.flag))
-            ? h('div', { class: 'cp-ann ' + (fmcsaRes.__screen.block ? 'emergency' : 'warning'), style: 'margin-top:8px' },
-                [h('div', { class: 'cp-ann-t' }, fmcsaRes.__screen.title), h('div', { class: 'cp-ann-b' }, fmcsaRes.__screen.msg)])
-            : null,
-            h('div', { class: 'cp-row-s' }, '\u2713 Live from FMCSA (SAFER/QCMobile). Verified authority strengthens your profile.'),
-        ]) : null;
-        const vbtn = h('button', { class: 'cp-btn cp-btn-sm', style: 'margin-top:6px', onClick: async (ev) => { const _vb = ev.currentTarget;
+        const scr = fmcsaRes && fmcsaRes.__screen; const ann = scr && (scr.block || scr.flag) ? scr : null; const answered = !!(fmcsaRes && (fmcsaRes.carrier || fmcsaRes.result)); const ok = answered && !ann;
+        const filled = Object.keys(AUTO).filter((k) => AUTO[k] === 'From FMCSA').map((k) => ({ company: 'company name', phone: 'phone', home_base: 'home base', truck_count: 'number of trucks' })[k]).filter(Boolean);
+        const resCard = answered ? h('div', { class: 'ob2-fm' + (ok ? ' ok' : '') }, [
+          h('div', { class: 'ob2-fm-h' }, [h('span', { class: 'ob2-need-ic' + (ok ? ' ok' : '') }, icon(ok ? 'check' : 'alert', 14)), h('b', null, ok ? 'Verified with FMCSA' : 'FMCSA answered — please read')]),
+          h('div', { class: 'ob2-kv' }, [h('span', null, 'Legal name'), h('b', null, String(g('legal_name') || g('name') || f.company || '—'))]),
+          h('div', { class: 'ob2-kv' }, [h('span', null, 'Authority'), h('b', null, String(g('authority_status') || g('authority') || g('operating_status') || g('allowed_to_operate') || 'checked'))]),
+          h('div', { class: 'ob2-kv' }, [h('span', null, 'Safety rating'), h('b', null, String(g('safety_rating') || 'none'))]),
+          ann ? h('div', { class: 'cp-ann ' + (ann.block ? 'emergency' : 'warning'), style: 'margin-top:8px' }, [h('div', { class: 'cp-ann-t' }, ann.title), h('div', { class: 'cp-ann-b' }, ann.msg)]) : null,
+          filled.length ? h('div', { class: 'ob2-sub', style: 'margin-top:8px' }, 'Filled in for you: ' + filled.join(' · ') + '. Change anything that is not right.') : null,
+        ].filter(Boolean)) : null;
+        const vbtn = h('button', { type: 'button', class: 'cp-btn' + (fmcsaRes ? ' ghost' : ''), style: 'width:100%;margin:0', onClick: async (ev) => { const _vb = ev.currentTarget; const _lab = _vb.textContent;
           const mc = String(f.mc || '').trim(), dot = String(f.dot || '').trim();
           if (!mc && !dot) { vmsg.className = 'cp-err'; vmsg.textContent = 'Enter your MC or DOT number first.'; return; }
-          ev.currentTarget.disabled = true; ev.currentTarget.textContent = 'Verifying with FMCSA\u2026';
-          try { let dd; try { dd = await fmcsaVerify({ mc: mc || null, dot: dot || null }); } catch (e1) { if (/not responding|taking too long|Could not reach/i.test((e1 && e1.message) || '')) { _vb.textContent = 'FMCSA slow \u2014 retrying\u2026'; await new Promise((r) => setTimeout(r, 1500)); dd = await fmcsaVerify({ mc: mc || null, dot: dot || null }); } else { throw e1; } } fmcsaRes = dd || {}; const cr = fmcsaRes.carrier || fmcsaRes.result || fmcsaRes; const nm = cr && (cr.legalName || cr.legal_name || cr.dbaName || cr.name); if (nm) f.company = nm; if (cr && cr.phone && !String(f.phone || '').trim()) f.phone = String(cr.phone); if (cr && cr.mcNumber) f.mc = String(cr.mcNumber).replace(/\D/g, ''); if (cr && cr.dotNumber) f.dot = String(cr.dotNumber);
+          _vb.disabled = true; _vb.textContent = 'Verifying with FMCSA…';
+          try { let dd; try { dd = await fmcsaVerify({ mc: mc || null, dot: dot || null }); } catch (e1) { if (/not responding|taking too long|Could not reach/i.test((e1 && e1.message) || '')) { _vb.textContent = 'FMCSA slow — retrying…'; await new Promise((r) => setTimeout(r, 1500)); dd = await fmcsaVerify({ mc: mc || null, dot: dot || null }); } else { throw e1; } } fmcsaRes = dd || {}; applyFmcsa(fmcsaRes);
             fmcsaRes.__screen = lbFmcsaScreen(fmcsaRes);
             fmcsaRes.__disq = !!fmcsaRes.__screen.block;
             if (fmcsaRes.__screen.block || fmcsaRes.__screen.flag) lbToast(fmcsaRes.__screen.msg, fmcsaRes.__screen.block ? 'urgent' : 'action', fmcsaRes.__screen.title);
             draw(); }
-          catch (e) { _vb.disabled = false; _vb.textContent = 'Verify with FMCSA'; vmsg.className = 'cp-err'; vmsg.textContent = (e && e.message) || 'FMCSA verification failed \u2014 you can still continue and upload your authority letter.'; }
-        } }, 'Verify with FMCSA');
-        body = h('div', null, [h('div', { class: 'cp-wiz-grid' }, [field('Company / carrier name', 'company', 'Acme Trucking LLC'), field('Your name', 'contact_name'), field('Phone', 'phone'), field('MC number', 'mc', '6, 7 or 8 digits'), field('DOT number', 'dot', 'e.g. 1234567')]), h('p', { class: 'cp-row-s', style: 'margin-top:8px' }, '\u2139\ufe0f Your MC can be 6, 7 or 8 digits \u2014 FMCSA issues 8-digit dockets to newer authorities and all of them are valid here. Enter it exactly as FMCSA shows it, without the \u201cMC\u201d prefix.'), h('p', { class: 'cp-row-s', style: 'margin-top:8px' }, 'Verify your authority live with FMCSA \u2014 instant, nothing to upload for THIS step. (Insurance, W-9 and other documents come later, at the Documents step.)'), vbtn, vmsg, resCard].filter(Boolean));
+          catch (e) { _vb.disabled = false; _vb.textContent = _lab; vmsg.className = 'cp-err'; vmsg.textContent = (e && e.message) || 'FMCSA verification failed — you can still continue and upload your authority letter.'; }
+        } }, fmcsaRes ? 'Check again' : 'Verify with FMCSA');
+        body = h('div', null, [
+          sec('shield', 'Your authority', 'One number is enough — we check it live with FMCSA. Nothing to upload here.', [
+            h('div', { class: 'ob2-two' }, [fl('MC number', 'mc', '6–8 digits', 'text', null, { inputmode: 'numeric' }), fl('USDOT number', 'dot', 'e.g. 1234567', 'text', null, { inputmode: 'numeric' })]),
+            h('div', { class: 'ob2-sub' }, 'MC can be 6, 7 or 8 digits — enter it exactly as FMCSA shows it, without the “MC” prefix.'),
+            vbtn, vmsg, resCard]),
+          sec('building', 'Company & contact', 'Who we are dispatching for, and who we call.', [
+            fl('Company / carrier name', 'company', 'Filled from FMCSA when you verify'),
+            fl('Your name', 'contact_name', 'First and last name', 'text', null, { autocomplete: 'name' }),
+            fl('Phone', 'phone', '(555) 123-4567', 'tel', 'Your dispatcher calls this number about loads.', { autocomplete: 'tel' })]),
+        ]);
       }
-      else if (st === 1) { const eq = h('div', { class: 'cp-eqgrid' }, EQUIP.map(e => { const on = (f.equipment_types || []).includes(e); const b = h('button', { class: 'cp-chip2' + (on ? ' on' : ''), onClick: () => { const s = new Set(f.equipment_types || []); if (s.has(e)) s.delete(e); else s.add(e); f.equipment_types = [...s]; b.classList.toggle('on'); } }, e); return b; })); body = h('div', { class: 'cp-wiz-grid' }, [field('Home base (city, ST)', 'home_base', 'Dallas, TX'), field('Search radius (miles)', 'radius_miles', '300', 'number'), field('Number of trucks', 'truck_count', '1'), h('div', { class: 'cp-fld' }, [h('span', { class: 'cp-row-t' }, 'Equipment types'), eq]), h('div', { class: 'cp-fld' }, [
-        h('span', { class: 'cp-row-t' }, 'Who drives?'),
-        h('div', { class: 'cp-row-s', style: 'margin-bottom:6px' }, 'An owner-operator drives their own truck. With a hired driver you are a fleet owner, and different loads suit you.'),
-        h('div', { style: 'display:flex;gap:7px;flex-wrap:wrap' }, [
-          ['owner', 'I drive'], ['employed', 'My drivers do'], ['both', 'Both'],
-        ].map(([v, lbl]) => { const b = h('button', { class: 'cp-chip2' + (f.owner_drives === v ? ' on' : ''), onClick: () => {
-            f.owner_drives = v;
-            b.parentNode.querySelectorAll('.cp-chip2').forEach((x) => x.classList.remove('on'));
-            b.classList.add('on');
-          } }, lbl); return b; })),
-      ]),
-      toggle('Haul hazmat', 'hazmat'), yesno('Available weekends', 'weekend_ok', 'Saturday pickups / Sunday deliveries')]); }
-      else if (st === 2) body = h('div', null, [h('p', { class: 'cp-row-s', style: 'margin-bottom:10px' }, 'We don\u2019t manage your factoring \u2014 we only need to know where money flows: after delivery we route your invoice/BOL paperwork to the right place, and your dispatch fee is collected the right way.'), (String(f.factoring_status || '') === 'interested' ? h('div', { class: 'cp-ann', style: 'margin-bottom:10px' }, [h('div', { class: 'cp-ann-t' }, 'We\u2019ll connect you \u2713'), h('div', { class: 'cp-ann-b' }, 'After you submit, our team reaches out with 2\u20133 recommended factoring partners \u2014 you sign with them directly. Until your factoring is live, add your bank below so settlements can reach you.')]) : null), h('div', { class: 'cp-wiz-grid' }, [selectField('Factoring', 'factoring_status', [['', '—'], ['yes', 'I use factoring'], ['no', 'No factoring \u2014 pay me direct'], ['interested', 'Recommend me a factoring partner']]), field(String(f.factoring_status || '') === 'interested' ? 'Pick a recommended factoring partner' : 'Factoring company', 'factoring_company', String(f.factoring_status || '') === 'interested' ? 'Tap to see our recommended list' : 'Your factoring company\u2019s name'), selectField('Preferred contact', 'contact_method', [['', '—'], ['phone', 'Phone'], ['sms', 'SMS'], ['whatsapp', 'WhatsApp'], ['email', 'Email']]), field('WhatsApp number', 'whatsapp'), h('div', { class: 'cp-fld', style: 'grid-column:1/-1' }, [h('span', { class: 'cp-row-t' }, 'Bank account for settlement payouts'), h('span', { class: 'cp-row-s' }, 'Encrypted & tokenized. Factoring carriers: optional but RECOMMENDED \u2014 direct-pay / quick-pay brokers and your dispatch fee can settle here while factored loads pay via your factor. No factoring: required. The account title MUST match your legal company name (sole proprietors: the owner\u2019s name on the W-9) \u2014 mismatched titles fail verification.')]), h('div', { class: 'cp-fld', style: 'grid-column:1/-1' }, [h('span', { class: 'cp-row-t' }, 'Who the IRS has on file'), h('span', { class: 'cp-row-s' }, 'On a W-9 this is Line 1, and for most owner-operators it is a person, not the company. If your LLC is single-member and files on your SSN, put YOUR name here and the LLC goes on Line 2. Getting this one line wrong is the most common reason a W-9 comes back.')]), field('Legal owner name \u2014 exactly as on your tax records', 'legal_owner_name', 'e.g. Rosa Linda Gonzalez'), field('Bank name', 'bank_name', 'e.g. Chase'), field('Account holder / title \u2014 must match your LEGAL company name', 'account_title', 'Exactly as on your W-9 / authority'), field('Account number', 'account_number'), field('Routing number (ABA)', 'routing_number', '9 digits')]),
-        (String(f.factoring_status || '') === 'yes' ? h('div', { style: 'margin-top:12px;border:1.5px solid rgba(139,92,246,.4);background:rgba(139,92,246,.07);border-radius:14px;padding:12px 14px' }, [
-          h('div', { class: 'cp-row-t', style: 'margin-bottom:2px' }, [icon('bank',15),' Your factor\u2019s REMIT-TO — exactly what brokers need to pay them']),
-          h('div', { class: 'cp-row-s', style: 'margin-bottom:8px;line-height:1.6' }, 'Copy these from your factoring company\u2019s NOA / remittance sheet. Once verified, every broker automatically sees THESE details (never your bank) on the pay panel of every load, with the NOA warning. Upload the NOA letter itself at the Documents step (type: Notice of assignment).'),
-          h('div', { class: 'cp-wiz-grid' }, [
-            field('Remit-to payee name *', 'fr_title', 'exactly as the factor wrote it'),
-            field('Factor\u2019s bank *', 'fr_bank', ''),
-            field('Factor account #', 'fr_account', ''),
-            field('Factor routing (ACH)', 'fr_routing', ''),
-            field('Factor remittance email', 'fr_email', 'payments@factor.com'),
-            field('Advance % they pay you', 'fr_advance', 'e.g. 95'),
-            field('Factor fee %', 'fr_fee', 'e.g. 3'),
-            field('Days the broker gets to pay the factor', 'fr_days', '30'),
-          ]),
-          (() => {
-            const fIn9 = h('input', { type: 'file', accept: '.pdf', style: 'font-size:.85rem' });
-            const st9 = h('span', { class: 'cp-row-s' }, f.noa_uploaded ? '✓ NOA letter attached' : '');
-            const up9 = h('button', { class: 'cp-btn cp-btn-sm ghost', onClick: async (ev9) => { const b9 = ev9.currentTarget;
-              const f9 = fIn9.files && fIn9.files[0]; if (!f9) { st9.textContent = 'Choose the factor\u2019s NOA PDF first.'; st9.style.color = 'var(--lbc-x-danger,#f87171)'; return; }
-              b9.disabled = true; b9.textContent = '🤖 Checking\u2026';
-              const pv9 = await lbCheckUpload(f9, 'noa');
-              if (pv9 === false) { b9.disabled = false; b9.textContent = 'Upload NOA'; st9.style.color = 'var(--lbc-x-ink3,#94a3b8)'; st9.textContent = 'Nothing submitted — attach the corrected NOA when ready.'; return; }
-              b9.textContent = 'Uploading\u2026';
-              try { const m9 = await uploadDocument(f9, 'noa'); await carrierUploadDocument({ type: 'noa', fileName: m9.fileName, filePath: m9.path, aiVerdict: pv9 }); f.noa_uploaded = true; f.noa_path = m9.path; st9.style.color = 'var(--lbc-x-ok,#4ade80)'; st9.textContent = '✓ NOA letter attached — LoadBoot verifies it against your remit-to'; b9.textContent = '✓ Uploaded'; }
-              catch (e9) { b9.disabled = false; b9.textContent = 'Upload NOA'; st9.style.color = 'var(--lbc-x-danger,#f87171)'; st9.textContent = (e9 && e9.message) || 'Upload failed.'; }
-            } }, 'Upload NOA');
-            return h('div', { style: 'margin-top:10px' }, [
-              h('div', { class: 'cp-row-t' }, [icon('docs',15),' The NOA letter itself (PDF from your factoring company)']),
-              h('div', { class: 'cp-row-s', style: 'margin:3px 0 6px' }, 'Your factor emails you this letter when you sign with them — attach it here (or later under Documents).'),
-              h('div', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' }, [fIn9, up9]), st9,
-            ]);
-          })(),
-          h('div', { style: 'margin-top:10px;background:rgba(34,197,94,.08);border:1px solid rgba(34,197,94,.3);border-radius:11px;padding:10px 13px' }, [
-            h('div', { style: 'font-weight:800;color:var(--lbc-x-ok,#4ade80)' }, '💡 Don\u2019t worry — nothing gets locked'),
-            h('div', { class: 'cp-row-s', style: 'margin-top:3px;line-height:1.65' }, 'Add your own bank below too (recommended): direct-pay / quick-pay brokers and fee settlements use it. Later you can switch ANY broker between factor and direct per-broker (Finance → 🏦 Factoring), and if you ever leave your factor, one release letter flips everything back. You stay in control.'),
-          ]),
-        ]) : null)]);
+      else if (st === 1) {
+        const isCustom = () => !!String(f.radius_miles || '') && RADII.indexOf(String(f.radius_miles)) < 0;
+        let custom = isCustom();
+        const radIn = inp('Search radius (miles)', 'radius_miles', 'Miles, e.g. 300', 'number', { inputmode: 'numeric', style: custom ? '' : 'display:none' });
+        const radChips = chips(RADII.map((r) => [r, r + ' mi']).concat([['other', 'Other']]), (v) => v === 'other' ? custom : (!custom && String(f.radius_miles || '') === v), (v) => { if (v === 'other') { custom = true; radIn.style.display = ''; try { radIn.focus(); } catch (_) {} } else { custom = false; radIn.style.display = 'none'; f.radius_miles = v; radIn.value = v; } });
+        const cnt = h('b', { class: 'ob2-count-n', 'aria-live': 'polite' });
+        const paint = () => { const n = Math.max(0, Number(f.truck_count) || 0); cnt.textContent = n || '—'; };
+        const step = (d9) => { const n = Math.max(0, Number(f.truck_count) || 0); f.truck_count = String(Math.max(1, n + d9)); paint(); };
+        const counter = h('div', { class: 'ob2-count' }, [h('button', { type: 'button', 'aria-label': 'One less', onClick: () => step(-1) }, '−'), cnt, h('button', { type: 'button', 'aria-label': 'One more', onClick: () => step(1) }, '+')]); paint();
+        const yn = (key, onYes) => chips([[true, 'Yes'], [false, 'No']], (v) => f[key] === v, (v) => { if (key === 'weekend_ok') f[key] = (f[key] === v ? null : v); else { const was = f[key]; f[key] = v; if (v && !was && onYes) onYes(); } });
+        body = h('div', null, [
+          sec('pin', 'Home base & reach', 'Where your truck starts, and how far you run from there.', [
+            fl('Home base (city, ST)', 'home_base', 'Dallas, TX'),
+            lbl('How far from home will you run?', null, h('div', null, [radChips, radIn]), 'We search loads inside this radius first.')]),
+          sec('truck', 'Your trucks', 'Brokers match and offer loads by equipment.', [
+            lbl('Number of trucks', 'truck_count', counter),
+            lbl('Equipment types', null, chips(EQUIP.map((e) => [e, e]), (v) => (f.equipment_types || []).indexOf(v) >= 0, (v) => { const s9 = new Set(f.equipment_types || []); if (s9.has(v)) s9.delete(v); else s9.add(v); f.equipment_types = [...s9]; }), 'Pick every type you run.')]),
+          sec('user', 'Who drives?', 'It decides which loads suit you, and whose licence we need.', [
+            choices([['owner', 'user', 'I drive', 'Owner-operator — you drive your own truck'], ['employed', 'users', 'My drivers do', 'Fleet owner — hired drivers run the trucks'], ['both', 'handshake', 'Both', 'You drive, and you have drivers too']], () => f.owner_drives, (v) => { f.owner_drives = v; })]),
+          sec('clock', 'Schedule & special freight', null, [
+            // bl_pref_0533 — a yes/no the carrier has not answered stays UNANSWERED (null); tapping the chosen answer again clears it
+            lbl('Available weekends?', null, yn('weekend_ok'), 'Saturday pickups / Sunday deliveries'),
+            lbl('Do you haul hazmat?', null, yn('hazmat', () => lbToast('You will need 3 documents at the Documents step: PHMSA Hazmat Registration · Driver CDL Hazmat (H) Endorsement · Hazmat Liability Insurance COI. Hazmat loads unlock after the Command Center approves all three.', 'action', 'Hazmat — 3 documents required')), 'Yes adds 3 documents: PHMSA registration, CDL (H) endorsement, hazmat COI.')]),
+        ]);
+      }
+      else if (st === 2) {
+        const fs = String(f.factoring_status || '');
+        body = h('div', null, [
+          sec('wallet', 'How do you get paid?', 'We don’t manage your factoring — we only need to know where money flows, so your paperwork and your dispatch fee go the right way.', [
+            choices([['yes', 'bank', 'I use factoring', 'Brokers pay my factoring company'], ['no', 'wallet', 'No factoring — pay me direct', 'Brokers pay my own bank account'], ['interested', 'star', 'Recommend me a factoring partner', 'We send you 2–3 trusted options']], () => String(f.factoring_status || ''), (v) => { f.factoring_status = v; draw(); }),
+            fs === 'interested' ? h('div', { class: 'cp-ann' }, [h('div', { class: 'cp-ann-t' }, 'We’ll connect you ✓'), h('div', { class: 'cp-ann-b' }, 'After you submit, our team reaches out with 2–3 recommended factoring partners — you sign with them directly. Until your factoring is live, add your bank below so settlements can reach you.')]) : null,
+            (fs === 'yes' || fs === 'interested') ? fl(fs === 'interested' ? 'Pick a recommended factoring partner' : 'Factoring company', 'factoring_company', fs === 'interested' ? 'Tap to see our recommended list' : 'Your factoring company’s name') : null]),
+          (fs === 'yes' ? h('div', { class: 'ob2-remit' }, [
+            h('div', { class: 'cp-row-t', style: 'margin-bottom:2px' }, [icon('bank',15),' Your factor’s REMIT-TO — exactly what brokers need to pay them']),
+            h('div', { class: 'cp-row-s', style: 'margin-bottom:8px;line-height:1.6' }, 'Copy these from your factoring company’s NOA / remittance sheet. Once verified, every broker automatically sees THESE details (never your bank) on the pay panel of every load, with the NOA warning.'),
+            fl('Remit-to payee name *', 'fr_title', 'exactly as the factor wrote it'),
+            fl('Factor’s bank *', 'fr_bank', ''),
+            fl('Factor account #', 'fr_account', '', 'text', null, { inputmode: 'numeric' }),
+            fl('Factor routing (ACH)', 'fr_routing', '', 'text', null, { inputmode: 'numeric' }),
+            fl('Factor remittance email', 'fr_email', 'payments@factor.com', 'email'),
+            fl('Advance % they pay you', 'fr_advance', 'e.g. 95', 'text', null, { inputmode: 'decimal' }),
+            fl('Factor fee %', 'fr_fee', 'e.g. 3', 'text', null, { inputmode: 'decimal' }),
+            fl('Days the broker gets to pay the factor', 'fr_days', '30', 'text', null, { inputmode: 'numeric' }),
+            (() => {
+              const fIn9 = h('input', { type: 'file', accept: '.pdf', style: 'font-size:.85rem' });
+              const st9 = h('span', { class: 'cp-row-s' }, f.noa_uploaded ? '✓ NOA letter attached' : '');
+              const up9 = h('button', { class: 'cp-btn cp-btn-sm ghost', onClick: async (ev9) => { const b9 = ev9.currentTarget;
+                const f9 = fIn9.files && fIn9.files[0]; if (!f9) { st9.textContent = 'Choose the factor’s NOA PDF first.'; st9.style.color = 'var(--lbc-x-danger,#f87171)'; return; }
+                b9.disabled = true; b9.textContent = '🤖 Checking…';
+                const pv9 = await lbCheckUpload(f9, 'noa');
+                if (pv9 === false) { b9.disabled = false; b9.textContent = 'Upload NOA'; st9.style.color = 'var(--lbc-x-ink3,#94a3b8)'; st9.textContent = 'Nothing submitted — attach the corrected NOA when ready.'; return; }
+                b9.textContent = 'Uploading…';
+                try { const m9 = await uploadDocument(f9, 'noa'); await carrierUploadDocument({ type: 'noa', fileName: m9.fileName, filePath: m9.path, aiVerdict: pv9 }); f.noa_uploaded = true; f.noa_path = m9.path; st9.style.color = 'var(--lbc-x-ok,#4ade80)'; st9.textContent = '✓ NOA letter attached — LoadBoot verifies it against your remit-to'; b9.textContent = '✓ Uploaded'; }
+                catch (e9) { b9.disabled = false; b9.textContent = 'Upload NOA'; st9.style.color = 'var(--lbc-x-danger,#f87171)'; st9.textContent = (e9 && e9.message) || 'Upload failed.'; }
+              } }, 'Upload NOA');
+              return h('div', { style: 'margin-top:10px' }, [
+                h('div', { class: 'cp-row-t' }, [icon('docs',15),' The NOA letter itself (PDF from your factoring company)']),
+                h('div', { class: 'cp-row-s', style: 'margin:3px 0 6px' }, 'Your factor emails you this letter when you sign with them — attach it here (or later under Documents).'),
+                h('div', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' }, [fIn9, up9]), st9,
+              ]);
+            })(),
+            h('div', { style: 'margin-top:10px;background:rgba(34,197,94,.08);border:1px solid rgba(34,197,94,.3);border-radius:11px;padding:10px 13px' }, [
+              h('div', { style: 'font-weight:800;color:var(--lbc-x-ok,#4ade80)' }, [icon('shield', 15), ' Don’t worry — nothing gets locked']),
+              h('div', { class: 'cp-row-s', style: 'margin-top:3px;line-height:1.65' }, 'Add your own bank below too (recommended): direct-pay / quick-pay brokers and fee settlements use it. Later you can switch ANY broker between factor and direct per-broker (Finance → Factoring), and if you ever leave your factor, one release letter flips everything back. You stay in control.'),
+            ]),
+          ]) : null),
+          sec('bank', fs === 'yes' ? 'Your own bank (recommended)' : 'Payout bank account', fs === 'yes' ? 'Optional with factoring — direct-pay and quick-pay brokers settle here.' : 'Encrypted & tokenized. Settlements are paid to this account.', [
+            fl('Bank name', 'bank_name', 'e.g. Chase'),
+            fl('Account holder / title', 'account_title', 'Exactly as on your W-9 / authority', 'text', 'Must match your LEGAL company name (sole proprietors: the owner’s name on the W-9) — a different title fails verification.'),
+            fl('Account number', 'account_number', '', 'text', null, { inputmode: 'numeric', autocomplete: 'off' }),
+            fl('Routing number (ABA)', 'routing_number', '9 digits', 'text', null, { inputmode: 'numeric', autocomplete: 'off' })]),
+          sec('idcard', 'Name on your tax records', 'This is Line 1 of your W-9. We ask once here and fill your W-9 with it.', [
+            fl('Legal owner name', 'legal_owner_name', 'e.g. Rosa Linda Gonzalez', 'text', 'For most owner-operators it is a person, not the company. Single-member LLC filing on your SSN: put YOUR name; the LLC goes on Line 2.')]),
+          sec('phone', 'How should we reach you?', 'Load offers and updates come this way.', [
+            chips([['phone', 'Phone call'], ['sms', 'SMS'], ['whatsapp', 'WhatsApp'], ['email', 'Email']], (v) => f.contact_method === v, (v) => { f.contact_method = (f.contact_method === v ? '' : v); }),
+            fl('WhatsApp number', 'whatsapp', '', 'tel')]),
+        ].filter(Boolean));
+      }
       else if (st === 3) body = prefsStep();
-      else if (st === 4) body = docStep();
+      else if (st === 4) body = h('div', { class: 'cp-card' }, [docStep()]);
       else body = reviewStep();
-      const back = st > 0 ? h('button', { class: 'cp-btn ghost cp-btn-sm', onClick: () => { st--; draw(); } }, '← Back') : h('span');
+      const back = st > 0 ? h('button', { type: 'button', class: 'cp-btn ghost', style: 'margin:0', onClick: () => { st--; draw(true); } }, '← Back') : null;
+      const nextLabel = (st === 0 && !fmcsaRes) ? 'Verify & continue' : 'Save & continue';
       const next = st < STEPS.length - 1
-        ? h('button', { class: 'cp-btn cp-btn-sm', onClick: async (ev) => { const _btn = ev.currentTarget; _btn.disabled = true; _btn.textContent = 'Saving…'; try { if (st === 0 && (!String(f.company || '').trim() || !String(f.contact_name || '').trim() || (!String(f.mc || '').trim() && !String(f.dot || '').trim()))) { throw new Error('Company name, your name, and MC or DOT number are required to continue.'); } if (st === 0 && !fmcsaRes && (String(f.dot || '').trim() || String(f.mc || '').trim())) {
+        ? h('button', { type: 'button', class: 'cp-btn', style: 'margin:0;flex:1', onClick: async (ev) => { const _btn = ev.currentTarget; _btn.disabled = true; _btn.textContent = 'Saving…'; try { if (st === 0 && !String(f.mc || '').trim() && !String(f.dot || '').trim()) { throw new Error('Enter your MC or DOT number to continue.'); } if (st === 0 && !fmcsaRes) {
             // Carrier skipped the Verify button — run the FMCSA screen silently before allowing continue.
-            _btn.textContent = 'Checking FMCSA\u2026';
-            try { const dd0 = await fmcsaVerify({ mc: String(f.mc || '').trim() || null, dot: String(f.dot || '').trim() || null }); fmcsaRes = dd0 || {}; fmcsaRes.__screen = lbFmcsaScreen(fmcsaRes); fmcsaRes.__disq = !!fmcsaRes.__screen.block; } catch (_) { /* FMCSA unreachable — recorded as a review flag below, not treated as a pass */ fmcsaRes = { __screen: lbFmcsaScreen(null), __disq: false }; }
+            _btn.textContent = 'Checking FMCSA…';
+            try { const dd0 = await fmcsaVerify({ mc: String(f.mc || '').trim() || null, dot: String(f.dot || '').trim() || null }); fmcsaRes = dd0 || {}; applyFmcsa(fmcsaRes); fmcsaRes.__screen = lbFmcsaScreen(fmcsaRes); fmcsaRes.__disq = !!fmcsaRes.__screen.block; } catch (_) { /* FMCSA unreachable — recorded as a review flag below, not treated as a pass */ fmcsaRes = { __screen: lbFmcsaScreen(null), __disq: false }; }
           }
-          if (st === 0 && fmcsaRes && fmcsaRes.__disq) { throw new Error((fmcsaRes.__screen && fmcsaRes.__screen.msg) || 'FMCSA shows this authority as INACTIVE or out of service \u2014 onboarding is blocked until your authority is active again.'); }
+          if (st === 0 && fmcsaRes && fmcsaRes.__disq) { throw new Error((fmcsaRes.__screen && fmcsaRes.__screen.msg) || 'FMCSA shows this authority as INACTIVE or out of service — onboarding is blocked until your authority is active again.'); }
+          if (st === 0 && (!String(f.company || '').trim() || !String(f.contact_name || '').trim())) { draw(); throw new Error('Company name and your name are required to continue.'); }
           if (st === 1) {
             const miss1 = [];
             if (!String(f.home_base || '').trim()) miss1.push('home base (city, ST)');
             if (!(f.equipment_types && f.equipment_types.length)) miss1.push('at least one equipment type');
             if (!String(f.truck_count || '').trim() || Number(f.truck_count) < 1) miss1.push('number of trucks');
-            if (miss1.length) throw new Error('Required before continuing: ' + miss1.join(' \u00b7 ') + '. These drive your load matching.');
+            if (miss1.length) throw new Error('Required before continuing: ' + miss1.join(' · ') + '. These drive your load matching.');
           } if (st === 2) await saveBankStep(); if (st === 3) await savePrefsStep();
           if (st === 4) { let _c = null; try { _c = await pocketCompliance(); } catch (_) {}
+            if (_c) _obComp = _c;
             const _rs = (_c && _c.requirements) || [];
             const _bad = _rs.filter((r) => r.mandatory && ['missing', 'expired', 'rejected'].indexOf(String(r.status || 'missing').toLowerCase()) >= 0).map((r) => r.name);
-            if (_bad.length) throw new Error('Required documents still missing: ' + _bad.join(' \u00b7 ') + '. Upload each one (\u201cIn review\u201d is enough) before continuing.');
+            if (_bad.length) throw new Error('Required documents still missing: ' + _bad.join(' · ') + '. Upload each one (“In review” is enough) before continuing.');
           }
-          await save(); st++; draw(); } catch (e) { _btn.disabled = false; _btn.textContent = 'Save & continue'; lbToast((e && e.message) || 'Could not save.', 'urgent', 'Cannot continue yet'); } } }, 'Save & continue')
-        : h('button', { class: 'cp-btn cp-btn-sm', onClick: async (ev) => { const _sb = ev.currentTarget; _sb.disabled = true; _sb.textContent = 'Submitting…'; try { await save(); await pocketSubmitOnboarding(); mount(host, doneCard()); lbToast('Onboarding submitted \u2014 our team is reviewing it now. You\u2019ll get a notification on approval.', 'success', 'Submitted \u2713'); } catch (e) { _sb.disabled = false; _sb.textContent = 'Submit for review'; lbToast((e && e.message) || 'Could not submit.', 'urgent', 'Submit failed'); } } }, 'Submit for review');
-      mount(host, [h('div', { class: 'cp-wiz-head' }, [h('h3', null, 'Step ' + (st + 1) + ' of ' + STEPS.length + ' — ' + STEPS[st]), h('span', { class: 'cp-row-s' }, pct + '%')]), h('div', { class: 'cp-wiz-bar' }, h('div', { class: 'cp-wiz-fill', style: 'width:' + pct + '%' })), h('div', { class: 'cp-wiz-body' }, body), h('div', { class: 'cp-wiz-actions' }, [back, next])]);
+          carryForward();
+          await save(); if (st === 1) await syncMatching(); st++; draw(true); } catch (e) { _btn.disabled = false; _btn.textContent = nextLabel; lbToast((e && e.message) || 'Could not save.', 'urgent', 'Cannot continue yet'); } } }, nextLabel)
+        : h('button', { type: 'button', class: 'cp-btn', style: 'margin:0;flex:1', onClick: async (ev) => { const _sb = ev.currentTarget; _sb.disabled = true; _sb.textContent = 'Submitting…'; try { await save(); await pocketSubmitOnboarding(); mount(host, doneCard()); lbToast('Onboarding submitted — our team is reviewing it now. You’ll get a notification on approval.', 'success', 'Submitted ✓'); } catch (e) { _sb.disabled = false; _sb.textContent = 'Submit for review'; lbToast((e && e.message) || 'Could not submit.', 'urgent', 'Submit failed'); } } }, [icon('send', 16), ' Submit for review']);
+      const hero = h('div', { class: 'ob2-hero' }, [
+        h('div', { class: 'ob2-hero-top' }, [h('span', { class: 'ob2-step' }, 'STEP ' + (st + 1) + ' OF ' + STEPS.length), h('span', { class: 'ob2-pct' }, pct + '% complete')]),
+        h('h3', null, STEPS[st]), h('p', null, STEP_SUB[st]),
+        h('div', { class: 'ob2-rail' }, STEPS.reduce((acc, nm, i) => { if (i) acc.push(h('span', { class: 'ob2-line' + (i <= st ? ' on' : '') })); acc.push(h('button', { type: 'button', class: 'ob2-dot' + (i < st ? ' done' : i === st ? ' cur' : ''), disabled: i < st ? null : 'disabled', 'aria-label': 'Step ' + (i + 1) + ': ' + nm, 'aria-current': i === st ? 'step' : null, onClick: () => { st = i; draw(true); } }, icon(i < st ? 'check' : STEP_ICON[i], 15))); return acc; }, [])),
+      ]);
+      mount(host, [hero, h('div', { class: 'ob2-body' }, body), h('div', { class: 'ob2-actions' }, [back, next].filter(Boolean)), h('div', { class: 'ob2-foot' }, [icon('lock', 12), ' Saved as you go — you can leave and come back any time.'])]);
+      if (top) { try { content.scrollTop = 0; window.scrollTo(0, 0); } catch (_) {} } else { try { content.scrollTop = _sc; window.scrollTo(0, _wy); } catch (_) {} }
     }
     mount(content, host); draw();
   }

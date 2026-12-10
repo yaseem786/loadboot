@@ -150,7 +150,7 @@ function DriverForm({ d, close }: { d: any | null; close: () => void }) {
   };
 
   return (
-    <Sheet title={d ? 'Edit driver' : 'Add driver'} onClose={close}>
+    <Sheet title={d && d.id ? 'Edit driver' : 'Add driver'} onClose={close}>
       <RowS style={{ marginBottom: 8, fontSize: 12.8, lineHeight: 19.84, color: x('ink3', '#94a3b8') }}>Fields marked * are required.</RowS>
       {draft.restored ? <DraftBanner minutes={draft.restored} onFresh={() => { draft.clear(); openDriverForm(d); }} /> : null}
       <Sec icon="user" title="The driver" sub={'The name is what the broker packet and the hours clock are matched on.'}>
@@ -510,7 +510,7 @@ function TruckForm({ t, close }: { t: any | null; close: () => void }) {
   const covered = ((coi && coi.covered_vins) || []).map((r) => r.vin).filter(Boolean);
 
   return (
-    <Sheet title={t ? 'Edit truck' : 'Add truck'} onClose={close}>
+    <Sheet title={t && t.id ? 'Edit truck' : 'Add truck'} onClose={close}>
       <View>
         <RowS style={{ marginBottom: 8, fontSize: 12.8, lineHeight: 19.84, color: x('ink3', '#94a3b8') }}>
           Fields marked * are required: they are what load boards like DAT and Truckstop ask before a truck can be posted, plus what LoadBoot needs to match loads and check your insurance. Fields marked (optional) help you match more loads. The required fields change with the equipment you pick.

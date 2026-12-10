@@ -6,6 +6,7 @@ const REF = 'snslhvmkjusozgjelghi';
 // reuse the canned data block from web.mjs
 const block = src.slice(src.indexOf('const b64'), src.indexOf('const mode'));
 const { RPC, user, session, DOCS_REQS, DOCS_ROWS, ONB_PROFILE, ONB_PREFS, ONB_FMCSA, ACCT, SETT, RATE, REIN, DISP, DISPW, PROF, PROFN, FMCSA_ROWS, MKT, SUP, SAFE, ALERTS, DRV } = await (new Function(block.replace(/const (RPC|user|session|b64|now|jwt|soon|day|DOCS_REQS|DOCS_ROWS|ONB_PROFILE|ONB_PREFS|ONB_FMCSA|ACCT|SETT|RATE|REIN|DISP_READY|DISP_PROGRAM|DISPW|DISP|PROFN|PROF|FMCSA_ROWS|MKT|SUP|SAFE|ALERTS|DRV)\b/g, 'var $1') + '; return { RPC, user, session, DOCS_REQS, DOCS_ROWS, ONB_PROFILE, ONB_PREFS, ONB_FMCSA, ACCT, SETT, RATE, REIN, DISP, DISPW, PROF, PROFN, FMCSA_ROWS, MKT, SUP, SAFE, ALERTS, DRV };'))();
+const SENT = []; // every RPC the walk made: [name, body]
 const mode = process.argv[2] || 'auth'; const theme = process.argv[3] || 'off';
 if (mode === 'acct') Object.assign(RPC, ACCT);
 // SMS opt-in sheet (sms-optin.js): smserr = the server refuses the yes (number replied STOP)
@@ -17,6 +18,7 @@ if (mode === 'prof') Object.assign(RPC, PROF);
 if (mode === 'profn') Object.assign(RPC, PROFN);
 if (mode === 'fleet') { RPC.cc_pocket_trucks = []; RPC.cc_pocket_drivers = []; }
 if (mode === 'docs' || mode === 'scan') { RPC.cc_pocket_compliance = DOCS_REQS; RPC.cc_pocket_get_profile = { company: 'TRUCKING ENTERPRISE INC', legal_owner_name: 'Sam Carter' }; RPC.cc_carrier_agreement_signature = null; } // no fleet yet: the Post button shows the "add your truck and driver first" gate
+if (mode === 'onb' && process.env.NEW) { Object.keys(ONB_PROFILE).forEach((k) => delete ONB_PROFILE[k]); ONB_PROFILE.contact_name = 'Sam Carter'; Object.keys(ONB_PREFS).forEach((k) => delete ONB_PREFS[k]); RPC.cc_pocket_trucks = []; RPC.cc_pocket_drivers = []; }
 if (mode === 'onb') { RPC.cc_pocket_overview = { ...RPC.cc_pocket_overview, onboarding_stage: 'pending' }; RPC.cc_carrier_dashboard = { ...RPC.cc_carrier_dashboard, account: { onboarding_complete: false, onboarding_stage: 'pending' } }; RPC.cc_pocket_compliance = DOCS_REQS; RPC.cc_pocket_get_profile = ONB_PROFILE; RPC.cc_get_dispatch_prefs = ONB_PREFS; }
 // Premium pass (7 Dec 2026): prem = a brand-new carrier (0 trucks, 0 drivers, nothing verified), premb = an established one.
 const STRONG = [['lanes', 15], ['home_base', 15], ['equipment', 15], ['rate_floor', 10], ['home_time', 10], ['load_size', 10], ['facility', 10], ['weekends', 5], ['boards', 10]];
@@ -101,6 +103,7 @@ await page.route('**/*', async (route) => {
     if (u.pathname.startsWith('/auth/v1/factors') && route.request().method() === 'POST') return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify({ id: 'f-1', type: 'totp', totp: { qr_code: 'data:image/svg+xml;utf-8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="white"/><rect x="1" y="1" width="3" height="3"/><rect x="6" y="1" width="3" height="3"/><rect x="1" y="6" width="3" height="3"/><rect x="5" y="5" width="1" height="1"/><rect x="7" y="7" width="2" height="2"/></svg>', secret: 'G6W2KSLU53LPKZCVOA7XU5GXQA2LMHYC', uri: 'otpauth://totp/LoadBoot:sam%40newroad.com?secret=G6W2KSLU53LPKZCVOA7XU5GXQA2LMHYC&issuer=LoadBoot' } }) });
     if (u.pathname.startsWith('/auth/v1/factors')) return route.fulfill({ headers: cors, contentType: 'application/json', body: '[]' });
     const m = u.pathname.match(/\/rest\/v1\/rpc\/(.+)$/);
+    if (m) SENT.push([m[1], route.request().postData()]);
     if (m && process.env.RPCLOG && /update_my_carrier_profile|cc_set_my_business|cc_carrier_request_reverify|cc_driver_(update|doc)/.test(m[1])) console.log('RPC', m[1], route.request().postData());
     if (m && process.env.SLOW) await new Promise((r) => setTimeout(r, 300 + Math.random() * 1200)); // a phone network, not localhost
     // Alerts: the mark-read calls change the canned list, so the re-read after a swipe / "Mark all read" shows them read
@@ -650,34 +653,53 @@ if (/^confirm/.test(mode)) {
   await page.getByText('Save changes', { exact: true }).click(); await page.waitForTimeout(700);
   await page.screenshot({ path: out('acct-prof') });
 } else if (mode === 'onb') {
-  // Onboarding (web twin: steps10.mjs): every step walked with Save & continue, the FMCSA result, factoring "interested", the done card
+  // Onboarding v2 (web twin: steps10.mjs). NEW=1 = a brand-new carrier (only the name on file): MC typed, FMCSA fills the
+  // company / phone / home base / trucks; then every step walked with Save & continue, two refused continues, the
+  // review with the pre-filled Add truck / Add driver forms, and the done card.
   const tall = async (n, h = 3200) => { await page.setViewportSize({ width: 360, height: h }); await page.waitForTimeout(900); await page.screenshot({ path: out(n) }); await page.setViewportSize({ width: 360, height: 780 }); await page.waitForTimeout(300); };
   page.on('dialog', (d) => d.accept());
   const close = page.getByLabel('Close').first(); if (await close.count()) { await close.click().catch(() => {}); }
-  const go = async () => { await page.getByText('Save & continue', { exact: true }).click(); await page.waitForTimeout(2500); };
+  const go = async () => { await page.getByText(/^(Save|Verify) & continue$/).click(); await page.waitForTimeout(2500); };
   await page.screenshot({ path: out('onb-dash') });
-  await page.getByText('Fix now →', { exact: true }).first().click(); await page.waitForTimeout(3500); // lands on the Documents step (the web's lb:onb:jump = 4)
-  await page.screenshot({ path: out('onb-jump') });
-  for (let i = 0; i < 4; i++) { await page.getByText('Back', { exact: true }).click(); await page.waitForTimeout(700); }
-  await tall('onb-0', 1600);
+  if (process.env.DASHONLY) { console.log((await page.locator('body').innerText()).slice(0, 1500)); await browser.close(); process.exit(0); }
+  if (process.env.NEW) { await page.getByText('Resume onboarding →', { exact: true }).first().click(); await page.waitForTimeout(3500); }
+  else {
+    await page.getByText('Fix now →', { exact: true }).first().click(); await page.waitForTimeout(3500); // lands on the Documents step (the web's lb:onb:jump = 4)
+    await page.screenshot({ path: out('onb-jump') });
+    for (let i = 0; i < 4; i++) { await page.getByText('Back', { exact: true }).click(); await page.waitForTimeout(700); }
+  }
+  if (process.env.NEW) { await page.getByLabel('MC number').fill('1234567'); }
+  await tall('onb-0', 1500);
   await page.getByText('Verify with FMCSA', { exact: true }).click(); await page.waitForTimeout(2000);
-  await tall('onb-0v', 1800);
-  await go(); await tall('onb-1', 1800);
+  await tall('onb-0v', 1700);
+  await go(); await tall('onb-1', 1900);
+  if (process.env.NEW) {
+    await go(); await page.screenshot({ path: out('onb-1-refused') }); // no equipment yet → the toast
+    await page.getByText('Dry Van', { exact: true }).click(); await page.getByText('500 mi', { exact: true }).click(); await page.getByText('I drive', { exact: true }).click(); await page.waitForTimeout(400);
+    await tall('onb-1b', 1900);
+  }
   await go(); await tall('onb-2', 3600);
-  await page.getByLabel('Factoring', { exact: true }).click(); await page.waitForTimeout(600);
   await page.getByText('Recommend me a factoring partner', { exact: true }).click(); await page.waitForTimeout(600);
-  await page.getByPlaceholder('Tap to see our recommended list').click(); await page.waitForTimeout(500);
   await tall('onb-2i', 2400);
-  await page.getByLabel('Factoring', { exact: true }).click(); await page.waitForTimeout(600);
   await page.getByText('I use factoring', { exact: true }).click(); await page.waitForTimeout(600);
+  if (process.env.NEW) await page.getByLabel('Factoring company').fill('OTR Capital');
   await go(); await page.screenshot({ path: out('onb-2-refused') }); // remit-to missing → the toast
   await page.getByPlaceholder('exactly as the factor wrote it').fill('OTR Capital LLC');
   await page.getByLabel('Factor’s bank *').fill('JPMorgan Chase');
-  await go(); await tall('onb-3', 1800);
+  await tall('onb-2f', 3600);
+  await go(); await tall('onb-3', 1900);
+  if (process.env.NEW) { await page.getByText('$2.25', { exact: true }).click(); await page.getByText('Texas', { exact: true }).click(); await page.getByText('Southeast', { exact: true }).click(); await page.waitForTimeout(400); await tall('onb-3b', 1900); }
   await go(); await tall('onb-4', 7000);
   await go(); await page.screenshot({ path: out('onb-4-refused') }); // required documents still missing → the toast
   RPC.cc_pocket_compliance = { ...DOCS_REQS, requirements: DOCS_REQS.requirements.map((r) => ({ ...r, status: r.mandatory ? 'pending' : r.status })) };
-  await go(); await tall('onb-5', 1800);
+  await go(); await tall('onb-5', 2100);
+  console.log('saved:', JSON.stringify(SENT.filter((c) => /update_my_carrier_profile|cc_prefs_save_section|cc_set_dispatch_prefs/.test(c[0])).slice(-8)).slice(0, 3000));
+  if (process.env.NEW) {
+    await page.getByText('Add truck', { exact: true }).first().click(); await page.waitForTimeout(1500); await tall('onb-5-truck', 2600);
+    await page.getByLabel('Close').last().click(); await page.waitForTimeout(600);
+    await page.getByText('Add driver', { exact: true }).first().click(); await page.waitForTimeout(1500); await tall('onb-5-driver', 1400);
+    await page.getByLabel('Close').last().click(); await page.waitForTimeout(600);
+  }
   await page.getByText('Submit for review', { exact: true }).click(); await page.waitForTimeout(2000);
   await tall('onb-done', 1200);
 } else if (mode === 'fleetpage') {
