@@ -7,10 +7,14 @@
 // Different on purpose: the box follows the app's light/dark theme (the web desk always asks for its dark one).
 import * as Linking from 'expo-linking';
 import { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { AppState, Pressable, ScrollView, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
+import { Image } from 'expo-image';
+import { AppState, Modal, Pressable, ScrollView, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
+import { Glyph } from '@/components/glyph';
 import { rpc } from '@/lib/carrier';
+import { pickDoc, snapDoc, type Picked } from '@/lib/documents';
+import { ATT_MAX, mmss, pickThreadPhotos, threadMediaUrl, uploadThreadFile, type Att } from '@/lib/thread-media';
 import { keepLocal, peekLocal } from '@/lib/rcache';
 import { useCp, w } from '@/theme/cp';
 
@@ -19,7 +23,7 @@ const ROLE_COLOR: Record<string, string> = { dispatcher: '#0883F7', carrier: '#0
 const TZ = 'America/New_York';
 const TZL = 'ET';
 
-type Msg = { id: string; role: string; body: string; at?: string; by?: string; mine?: boolean | null; reply_to?: { id: string; by?: string; body?: string; role?: string } | null; _state?: 'sending' | 'failed'; _err?: string | null; _replyId?: string | null };
+type Msg = { id: string; role: string; body: string; attachments?: Att[] | null; _files?: Picked[] | null; _paths?: { path: string; name: string }[] | null; at?: string; by?: string; mine?: boolean | null; reply_to?: { id: string; by?: string; body?: string; role?: string } | null; _state?: 'sending' | 'failed'; _err?: string | null; _replyId?: string | null };
 
 function fmt(d: Date, opts: Intl.DateTimeFormatOptions) {
   try {
@@ -85,6 +89,10 @@ export function ThreadChat({ assignmentId, height = 380, fill, quick, placeholde
   const [first, setFirst] = useState<'loading' | 'ok' | string>('loading');
   const [text, setText] = useState(() => String(peekLocal(dkey) || ''));
   const [reply, setReply] = useState<Msg | null>(null);
+  const [staged, setStaged] = useState<Picked[]>([]); // photos / a PDF waiting to be sent with the next message
+  const [menu, setMenu] = useState(false); // the attach choices (Photos / Camera / PDF)
+  const [view, setView] = useState<string | null>(null); // a photo opened full screen
+  const [attErr, setAttErr] = useState('');
   const [jump, setJump] = useState(false);
   const [flash, setFlash] = useState<string | null>(null);
 
@@ -150,7 +158,14 @@ export function ThreadChat({ assignmentId, height = 380, fill, quick, placeholde
 
   const deliver = async (m: Msg) => {
     try {
+      // upload first (once - a Retry reuses the paths), then the message names the files
+      if (m._files && !m._paths) {
+        const ps: { path: string; name: string }[] = [];
+        for (const f of m._files) ps.push({ path: await uploadThreadFile(assignmentId, f), name: f.name || '' });
+        m._paths = ps;
+      }
       const p: Record<string, unknown> = { p_assignment: assignmentId, p_body: m.body };
+      if (m._paths) p.p_attachments = m._paths;
       if (m._replyId) p.p_reply_to = m._replyId;
       const r = await rpc<any>('dispatcher_thread_send', p).catch((e: any) => {
         // bl_disp_0572: the conduct guard refused the insert — log the attempt for staff review (the server re-checks)
@@ -170,13 +185,28 @@ export function ThreadChat({ assignmentId, height = 380, fill, quick, placeholde
   };
   const send = () => {
     const body = text.replace(/\s+$/, '');
-    if (!body.trim() || body.length > MAX || readOnly) return;
-    const m: Msg = { id: 'tmp-' + Date.now(), role: role || 'carrier', body, at: new Date().toISOString(), mine: true, _state: 'sending', _replyId: reply ? reply.id : null, reply_to: reply ? { id: reply.id, by: sender(reply), body: reply.body, role: reply.role } : null };
+    if ((!body.trim() && !staged.length) || body.length > MAX || readOnly) return;
+    const files = staged;
+    const m: Msg = { id: 'tmp-' + Date.now(), role: role || 'carrier', body, _files: files.length ? files : null, attachments: files.length ? files.map((f) => ({ kind: /^image\//.test(f.type) ? 'image' : 'file', _uri: f.uri, name: f.name, size: f.size }) as Att) : null, at: new Date().toISOString(), mine: true, _state: 'sending', _replyId: reply ? reply.id : null, reply_to: reply ? { id: reply.id, by: sender(reply), body: reply.body, role: reply.role } : null };
     setPending((ps) => [...ps, m]);
+    setStaged([]);
+    setMenu(false);
     setDraft('');
     setReply(null);
     near.current = true;
     deliver(m);
+  };
+  const add = async (how: 'photos' | 'camera' | 'pdf') => {
+    setMenu(false);
+    setAttErr('');
+    try {
+      const room = ATT_MAX - staged.length;
+      if (room <= 0) return setAttErr('At most ' + ATT_MAX + ' files in one message.');
+      const got = how === 'photos' ? await pickThreadPhotos(room) : [how === 'camera' ? await snapDoc() : await pickDoc(['pdf'])].filter(Boolean) as Picked[];
+      if (got.length) setStaged((st) => [...st, ...got].slice(0, ATT_MAX));
+    } catch (e: any) {
+      setAttErr((e && e.message) || 'Could not add the file.');
+    }
   };
   const retry = (m: Msg) => {
     m._state = 'sending';
@@ -265,7 +295,8 @@ export function ThreadChat({ assignmentId, height = 380, fill, quick, placeholde
               <Text numberOfLines={3} style={{ fontFamily: w[400], fontSize: 12.5, lineHeight: 17, color: ink }}>{snippet(q.body, 160)}</Text>
             </Pressable>
           ) : null}
-          <Text style={{ fontFamily: w[400], fontSize: 14, lineHeight: 20.3, color: ink }}>{rich(m.body, ink)}</Text>
+          {m.attachments && m.attachments.length ? <Atts list={m.attachments} ink={ink} mine={mine} onView={setView} /> : null}
+          {m.body ? <Text style={{ fontFamily: w[400], fontSize: 14, lineHeight: 20.3, color: ink }}>{rich(m.body, ink)}</Text> : null}
           <Text style={{ alignSelf: 'flex-end', fontFamily: w[400], fontSize: 10.5, color: ink, opacity: 0.72, marginTop: 2 }}>{time + (cont ? '' : ' ' + TZL) + tick}</Text>
         </View>
         {canReply ? (
@@ -286,7 +317,7 @@ export function ThreadChat({ assignmentId, height = 380, fill, quick, placeholde
   });
 
   const n = text.length;
-  const canSend = !!text.trim() && n <= MAX && !readOnly;
+  const canSend = (!!text.trim() || staged.length > 0) && n <= MAX && !readOnly;
   const dots: [string, string][] = [['dispatcher', who.dispatcher || 'Dispatcher'], ['carrier', who.carrier || 'Carrier'], ['staff', 'LoadBoot']];
 
   return (
@@ -352,7 +383,35 @@ export function ThreadChat({ assignmentId, height = 380, fill, quick, placeholde
               </Pressable>
             </View>
           ) : null}
+          {staged.length || attErr ? (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, paddingTop: 10, paddingHorizontal: 12, backgroundColor: c.inBg }}>
+              {staged.map((f, i) => (
+                <View key={f.uri + i} style={{ width: 62, height: 62, borderRadius: 12, overflow: 'hidden', borderWidth: 1, borderColor: c.line, backgroundColor: c.bg, alignItems: 'center', justifyContent: 'center' }}>
+                  {/^image\//.test(f.type) ? <Image source={{ uri: f.uri }} style={{ width: 62, height: 62 }} contentFit="cover" /> : <Text style={{ fontFamily: w[800], fontSize: 11, color: c.inInk }}>PDF</Text>}
+                  <Pressable accessibilityRole="button" accessibilityLabel="Remove" hitSlop={6} onPress={() => setStaged((st) => st.filter((x) => x !== f))} style={{ position: 'absolute', top: 2, right: 2, width: 20, height: 20, borderRadius: 10, backgroundColor: 'rgba(0,0,0,0.65)', alignItems: 'center', justifyContent: 'center' }}>
+                    <Glyph name="x" size={11} color="#fff" sw={2.6} />
+                  </Pressable>
+                </View>
+              ))}
+              {attErr ? <Text style={{ flex: 1, fontFamily: w[700], fontSize: 12, color: '#dc2626' }}>{attErr}</Text> : null}
+            </View>
+          ) : null}
+          {menu ? (
+            <View style={{ flexDirection: 'row', gap: 8, paddingTop: 10, paddingHorizontal: 12, backgroundColor: c.inBg }}>
+              {([['photos', 'Photos', '#7C3AED'], ['camera', 'Camera', '#FC5305'], ['pdf', 'PDF file', '#0883F7']] as const).map(([k, label, tint]) => (
+                <Pressable key={k} accessibilityRole="button" onPress={() => add(k)} style={({ pressed }) => ({ flex: 1, alignItems: 'center', gap: 5, paddingVertical: 10, borderRadius: 14, borderWidth: 1, borderColor: pressed ? tint : c.line, backgroundColor: c.bg })}>
+                  <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: tint, alignItems: 'center', justifyContent: 'center' }}>
+                    <Glyph name={k === 'pdf' ? 'doc' : k === 'camera' ? 'expand' : 'grid'} size={17} color="#fff" sw={2} />
+                  </View>
+                  <Text style={{ fontFamily: w[700], fontSize: 12, color: c.inInk }}>{label}</Text>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
           <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingVertical: 8, paddingHorizontal: 10, borderTopWidth: reply || (quick && quick.length && !text) ? 0 : 1, borderTopColor: c.line, backgroundColor: c.inBg }}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Attach a photo or a PDF" hitSlop={4} onPress={() => setMenu((v) => !v)} style={({ pressed }) => ({ width: 40, height: 46, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1, transform: [{ rotate: menu ? '45deg' : '0deg' }] })}>
+              <Text style={{ fontFamily: w[400], fontSize: 30, lineHeight: 32, color: menu ? '#0883F7' : c.mut }}>+</Text>
+            </Pressable>
             <TextInput
               ref={input}
               multiline
@@ -378,6 +437,59 @@ export function ThreadChat({ assignmentId, height = 380, fill, quick, placeholde
           ) : null}
         </>
       )}
+      {/* a photo, full screen. The holder is always mounted (iOS: never mount a Modal as a conditional child) */}
+      <View collapsable={false}>
+        <Modal visible={!!view} transparent animationType="fade" statusBarTranslucent onRequestClose={() => setView(null)}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Close photo" onPress={() => setView(null)} style={{ flex: 1, backgroundColor: 'rgba(3,8,18,0.95)', alignItems: 'center', justifyContent: 'center' }}>
+            {view ? <Image source={{ uri: view }} style={{ width: '100%', height: '86%' }} contentFit="contain" /> : null}
+            <View style={{ position: 'absolute', top: 52, right: 16, width: 42, height: 42, borderRadius: 21, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' }}>
+              <Glyph name="x" size={20} color="#fff" sw={2.2} />
+            </View>
+          </Pressable>
+        </Modal>
+      </View>
+    </View>
+  );
+}
+
+/** one message's photos (grid, tap = full view), voice notes and files (tap = open) */
+function Atts({ list, ink, mine, onView }: { list: Att[]; ink: string; mine: boolean; onView: (u: string) => void }) {
+  const [urls, setUrls] = useState<Record<string, string>>({});
+  const need = list.filter((a) => a.path && !a._uri).map((a) => a.path as string).join('|');
+  useEffect(() => {
+    let on = true;
+    need.split('|').filter(Boolean).forEach((p) => threadMediaUrl(p).then((u) => on && setUrls((o) => ({ ...o, [p]: u }))).catch(() => {}));
+    return () => { on = false; };
+  }, [need]);
+  const src = (a: Att) => a._uri || (a.path ? urls[a.path] : undefined);
+  const imgs = list.filter((a) => a.kind === 'image');
+  const rest = list.filter((a) => a.kind !== 'image');
+  const one = imgs.length === 1;
+  return (
+    <View style={{ marginHorizontal: -4, marginBottom: 5, gap: 5 }}>
+      {imgs.length ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
+          {imgs.map((a, i) => {
+            const u = src(a);
+            return (
+              <Pressable key={(a.path || a._uri || '') + i} accessibilityRole="imagebutton" accessibilityLabel="Open photo" disabled={!u} onPress={() => u && onView(u)} style={{ width: one ? 220 : 112, height: one ? 180 : 112, borderRadius: 10, overflow: 'hidden', backgroundColor: 'rgba(148,163,184,0.25)' }}>
+                {u ? <Image source={{ uri: u }} style={{ width: '100%', height: '100%' }} contentFit="cover" transition={150} /> : null}
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : null}
+      {rest.map((a, i) => (
+        <Pressable key={(a.path || '') + i} accessibilityRole="button" onPress={() => { const u = src(a); if (u) Linking.openURL(u); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: 8, paddingHorizontal: 10, borderRadius: 10, backgroundColor: mine ? 'rgba(255,255,255,0.2)' : 'rgba(148,163,184,0.2)', minWidth: 190 }}>
+          <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: mine ? 'rgba(255,255,255,0.25)' : '#0883F7', alignItems: 'center', justifyContent: 'center' }}>
+            <Glyph name={a.kind === 'audio' ? 'phone' : 'doc'} size={16} color="#fff" sw={2} />
+          </View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text numberOfLines={1} style={{ fontFamily: w[700], fontSize: 13, color: ink }}>{a.kind === 'audio' ? 'Voice message' : a.name || 'Document'}</Text>
+            <Text style={{ fontFamily: w[400], fontSize: 11, color: ink, opacity: 0.75 }}>{a.kind === 'audio' ? mmss(a.dur) + ' · tap to play' : 'PDF · tap to open'}</Text>
+          </View>
+        </Pressable>
+      ))}
     </View>
   );
 }

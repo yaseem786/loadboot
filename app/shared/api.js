@@ -608,6 +608,7 @@ export const dispatcherThreadSend = (assignment, body, opts) => {
   const p = { p_assignment: assignment, p_body: body };
   if (opts && opts.replyTo) p.p_reply_to = opts.replyTo;
   if (opts && opts.dept) p.p_dept = opts.dept;
+  if (opts && opts.attachments && opts.attachments.length) p.p_attachments = opts.attachments;   // bl_thread_0646: photos, files, voice notes
   // bl_disp_0572: the conduct guard refuses the insert (nothing is sent); log the attempt for staff review —
   // the server re-checks the text itself, so this can only record what the guard really blocked.
   return rpc('dispatcher_thread_send', p).catch((e) => {
