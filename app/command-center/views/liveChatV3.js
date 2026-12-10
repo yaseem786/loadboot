@@ -31,7 +31,7 @@ import { humanizeError, toast } from '../../shared/errors.js';
 import { richText, parseDirectives, escapeHtml, safePageHref } from '../../shared/ui/chatText.js';
 import { ico, icoHtml, ensureIcons } from '../../shared/ui/lucide.js';
 
-const CSS_HREF = '/app/command-center/livechat-v3.css?v=20260927';   // bl_perf_0458: absolute — import.meta.url moves once the CC is bundled
+const CSS_HREF = '/app/command-center/livechat-v3.css?v=20261210';   // bl_perf_0458: absolute — import.meta.url moves once the CC is bundled
 const LIST_MS = 5000, CONV_MS = 2500, BEAT_MS = 45000, TYPE_MS = 3000;
 const PORTAL = 'https://loadboot.com/app/';
 
@@ -200,7 +200,8 @@ export function renderLiveChatV3(host) {
     activeId: null, rows: [], stats: null, presence: null, canned: [], conv: null,
     seenIds: new Set(), lastDay: '', needsHuman: new Set(), lastMsgAt: {}, alerted: false,
     lastTyping: 0, misses: 0, sel: new Set(), menu: null, view: 'q',
-    brain: null, brainAt: 0, brainFor: null, assistPoll: 0,   // bl_brain_0474: the Ops Brain on the open chat
+    brain: null, brainAt: 0, brainFor: null, assistPoll: 0,
+    listSig: '', convSig: '', lastSide: '', lastAt: 0, lastEl: null, headTick: null, pendingN: 0,   // 10 Dec 2026 redesign: repaint only on change, group bubbles, optimistic send   // bl_brain_0474: the Ops Brain on the open chat
   };
   const timers = []; let listTickers = []; let drawerRef = null;
 
@@ -235,7 +236,8 @@ export function renderLiveChatV3(host) {
   const playbar = el('div', { class: 'lcv-playbar' });
   const msgsEl = el('div', { class: 'lcv-msgs' });
   const typingEl = el('div', { class: 'lcv-typing', style: 'display:none' }, [el('i'), el('i'), el('i'), el('span', null, 'Visitor is typing…')]);
-  const aiNote = el('div', { class: 'lcv-note-ai', style: 'display:none', html: icoHtml('bot') + ' The AI is still answering here — sending a reply takes over automatically.' });
+  const aiNote = el('span', { class: 'lcv-note-ai', style: 'display:none', title: 'The AI is still answering here — sending a reply takes over automatically.', html: icoHtml('bot') + ' AI is answering here. Your reply takes over.' });
+  const newPill = el('button', { class: 'lcv-newpill', onclick: () => toBottom(true) }, [ico('chevron-down'), 'New messages']);
   const closedNote = el('div', { class: 'lcv-note-closed', style: 'display:none' }, 'This conversation is closed — reopen to reply.');
   const cannedPop = el('div', { class: 'lcv-macro', style: 'display:none' });
   const input = el('textarea', { class: 'lcv-ta', rows: '1', placeholder: 'Reply… ( / saved replies )' });
@@ -243,7 +245,7 @@ export function renderLiveChatV3(host) {
   const linkMenu = el('div', { class: 'lcv-menu lcv-menu-up' });
   const aiCard = el('div', { class: 'lcv-aicard', style: 'display:none' });   // bl_brain_0474: AI suggested reply (staff only)
   const composer = el('div', { class: 'lcv-comp' }, [
-    aiCard, cannedPop, aiNote, closedNote,
+    aiCard, cannedPop, closedNote,
     el('div', { class: 'lcv-cbox' }, [
       input,
       el('div', { class: 'lcv-ctools' }, [
@@ -252,11 +254,13 @@ export function renderLiveChatV3(host) {
         sendBtn,
       ]),
     ]),
-    el('div', { class: 'lcv-chint', html: '<span><kbd>Enter</kbd> send</span><span><kbd>Shift</kbd>+<kbd>Enter</kbd> newline</span><span><kbd>/</kbd> saved replies</span><span><kbd>J</kbd>/<kbd>K</kbd> next chat</span><span><kbd>E</kbd> resolve</span><span><kbd>?</kbd> all shortcuts</span>' }),
+    el('div', { class: 'lcv-chint' }, [aiNote,
+      el('span', { class: 'lcv-kh', html: '<kbd>Enter</kbd> send' }), el('span', { class: 'lcv-kh x', html: '<kbd>Shift</kbd> <kbd>Enter</kbd> new line' }),
+      el('span', { class: 'lcv-kh', html: '<kbd>/</kbd> saved replies' }), el('span', { class: 'lcv-kh x', html: '<kbd>?</kbd> shortcuts' })]),
   ]);
   const convEmpty = el('div', { class: 'lcv-empty' }, [el('div', { class: 'lcv-empty-ico' }, ico('message-square')), el('b', null, 'Pick a conversation'),
-    el('p', null, 'Needs-you sorts first, longest wait on top. Everything else the AI is holding.')]);
-  const convLive = el('div', { class: 'lcv-conv-live', style: 'display:none' }, [convHead, playbar, msgsEl, typingEl, composer]);
+    el('p', null, 'People waiting on you are at the top of the queue, longest wait first. The AI is holding the rest.')]);
+  const convLive = el('div', { class: 'lcv-conv-live', style: 'display:none' }, [convHead, playbar, el('div', { class: 'lcv-msgwrap' }, [msgsEl, newPill]), typingEl, composer]);
   const convPane = el('div', { class: 'lcv-pane lcv-convpane' }, [convEmpty, convLive]);
 
   const ctxHost = el('div', { class: 'lcv-pane lcv-ctxpane' });
@@ -268,15 +272,36 @@ export function renderLiveChatV3(host) {
 
   const linkbar = el('div', { class: 'lcv-linkbar' });
   const overlay = el('div', { class: 'lcv-ovl', onclick: (e) => { if (e.target === overlay) closeOverlay(); } });
-  const root = el('div', { class: 'lcv-root', dataset: { v: 'q' } }, [top, el('div', { class: 'lcv-console' }, [qpane, convPane, ctxHost]), mnav, linkbar, overlay]);
+  const root = el('div', { class: 'lcv-root', dataset: { v: 'q' } }, [top, el('div', { class: 'lcv-console' }, [qpane, convPane, ctxHost]), linkbar, overlay]);
   mount(host, root);
 
+  // The console owns everything under the CC top bar (and above the phone tab bar). Measured, not guessed,
+  // so the reply box sits on the bottom edge at every width.
+  const fit = () => {
+    if (!root.isConnected) return;
+    const topY = root.getBoundingClientRect().top + window.scrollY;
+    const tb = document.querySelector('.cc-tabbar');
+    const tbh = tb && getComputedStyle(tb).display !== 'none' ? tb.offsetHeight : 0;
+    root.style.height = Math.max(420, window.innerHeight - topY - tbh) + 'px';
+  };
+  fit(); requestAnimationFrame(fit);
+  window.addEventListener('resize', fit);
+  let stick = true;
+  msgsEl.addEventListener('scroll', () => { stick = atBottom(); if (stick) newPill.classList.remove('show'); }, { passive: true });
+  const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => { if (stick) msgsEl.scrollTop = msgsEl.scrollHeight; }) : null;
+  if (ro) ro.observe(msgsEl);
+  function atBottom() { return msgsEl.scrollHeight - msgsEl.scrollTop - msgsEl.clientHeight < 90; }
+  function toBottom(smooth) {
+    newPill.classList.remove('show'); stick = true;
+    try { msgsEl.scrollTo({ top: msgsEl.scrollHeight, behavior: smooth ? 'smooth' : 'auto' }); } catch (e) { msgsEl.scrollTop = msgsEl.scrollHeight; }
+  }
+
   /* ----------------------------------------------------------- lifecycle */
-  paintFilters(); loadPresence(); loadStats(); loadList(); loadCanned(); loadMisses();
+  paintTabs(); paintFilters(); loadPresence(); loadStats(); loadList(); loadCanned(); loadMisses();
   timers.push(setInterval(() => { loadStats(); loadList(true); }, LIST_MS));
   timers.push(setInterval(() => { if (S.activeId) loadConv(S.activeId, true); }, CONV_MS));
   timers.push(setInterval(heartbeat, BEAT_MS));
-  timers.push(setInterval(() => { for (let i = 0; i < listTickers.length; i++) { try { listTickers[i](); } catch (e) { /* noop */ } } }, 1000));
+  timers.push(setInterval(() => { for (let i = 0; i < listTickers.length; i++) { try { listTickers[i](); } catch (e) { /* noop */ } } if (S.headTick) { try { S.headTick(); } catch (e) { /* noop */ } } }, 1000));
   heartbeat();
 
   const onVis = () => { if (document.visibilityState === 'visible') { heartbeat(); loadStats(); loadList(true); if (S.activeId) loadConv(S.activeId, true); } };
@@ -296,6 +321,7 @@ export function renderLiveChatV3(host) {
     if (e.key === 'Escape') {
       if (overlay.classList.contains('open')) { closeOverlay(); return; }
       if (drawerRef && drawerRef.close) { drawerRef.close(); drawerRef = null; return; }
+      if (S.view === 'd') { view('c'); return; }
       closeMenus(); cannedPop.style.display = 'none'; return;
     }
     const t = e.target || {}; const tg = (t.tagName || '').toLowerCase();
@@ -318,6 +344,7 @@ export function renderLiveChatV3(host) {
     document.removeEventListener('keydown', onKey);
     document.removeEventListener('click', onDocClick);
     document.removeEventListener('mouseover', onOver);
+    window.removeEventListener('resize', fit); if (ro) ro.disconnect();
     document.title = document.title.replace(/^\(\d+\) /, '');
   });
   obs.observe(document.body, { childList: true, subtree: true });
@@ -390,11 +417,11 @@ export function renderLiveChatV3(host) {
     const med = s.median_first_reply_secs_7d, ans = s.handoffs_answered_15m_pct_7d, csat = s.csat_avg_30d, ai = s.ai_share_7d;
     mount(metricHost, [
       m('Waiting', String(nh), nh > 0 ? 'alert' : 'good', (s.unanswered_handoffs || 0) + ' never answered'),
-      m('1st reply', med == null ? '—' : mmss(Number(med)), med == null ? '' : med > 900 ? 'alert' : med > 300 ? 'warn' : 'good', 'Median first staff reply, last 7 days'),
-      m('<15 min', ans == null ? '—' : Math.round(ans) + '%', ans == null ? '' : ans < 80 ? 'alert' : ans < 95 ? 'warn' : 'good', (s.handoffs_7d || 0) + ' handoffs · 7d'),
-      m('AI solved', ai == null ? '—' : Math.round(ai) + '%', '', (s.convs_7d || 0) + ' chats · 7d'),
+      m('1st reply', med == null ? '—' : mmss(Number(med)), 'first ' + (med == null ? '' : med > 900 ? 'bad' : med > 300 ? 'warn' : 'good'), 'Median first staff reply, last 7 days'),
+      m('<15 min', ans == null ? '—' : Math.round(ans) + '%', 'sla15 ' + (ans == null ? '' : ans < 80 ? 'bad' : ans < 95 ? 'warn' : 'good'), (s.handoffs_7d || 0) + ' handoffs · 7d'),
+      m('AI solved', ai == null ? '—' : Math.round(ai) + '%', 'ai', (s.convs_7d || 0) + ' chats · 7d'),
       whoMetric(s),
-      m('CSAT 30d', csat == null ? '—' : String(Math.round(csat * 10) / 10), csat == null ? '' : csat < 4 ? 'warn' : 'good', (s.csat_n_30d || 0) + ' ratings'),
+      m('CSAT', csat == null ? '—' : String(Math.round(csat * 10) / 10), 'csat ' + (csat == null ? '' : csat < 4 ? 'warn' : 'good'), (s.csat_n_30d || 0) + ' ratings'),
     ]);
   }
 
@@ -443,6 +470,10 @@ export function renderLiveChatV3(host) {
     const was = serverStatus(); S.tab = k; paintTabs();
     if (serverStatus() !== was) loadList(); else paintList(S.rows);
   }
+  function errBox(title, detail, retry) {
+    return el('div', { class: 'lcv-err', role: 'alert' }, [ico('triangle-alert'), el('b', null, title), el('p', null, detail),
+      el('button', { class: 'lcv-btn sm', onclick: retry }, [ico('refresh-cw'), 'Try again'])]);
+  }
   function skeleton(n) {
     const out = []; for (let i = 0; i < n; i++) out.push(el('div', { class: 'lcv-sk' }, [el('span', { class: 'lcv-sk-a' }), el('span', { class: 'lcv-sk-b' }), el('span', { class: 'lcv-sk-c' })]));
     return out;
@@ -451,10 +482,14 @@ export function renderLiveChatV3(host) {
     if (!silent) mount(rowsHost, skeleton(6));
     let rows;
     try { rows = await ccLcList(serverStatus(), S.search || null); }
-    catch (e) { if (!silent) mount(rowsHost, el('div', { class: 'lb-state lb-error' }, humanizeError(e))); return; }
-    if (!rows || rows.error) { if (!silent) mount(rowsHost, el('div', { class: 'lb-state lb-error' }, (rows && rows.error) || 'Failed to load')); return; }
+    catch (e) { if (!silent) mount(rowsHost, errBox('Could not load the queue', humanizeError(e), () => loadList())); return; }
+    if (!rows || rows.error) { if (!silent) mount(rowsHost, errBox('Could not load the queue', (rows && rows.error) || 'Failed to load', () => loadList())); return; }
     S.rows = rows;
     if (serverStatus() === 'open') alerts(rows);
+    // The 5 s refresh repaints only when something a row shows has changed, so hover, selection and scroll stay put.
+    const sig = serverStatus() + '|' + rows.map(c => [c.id, c.status, c.mode, c.bot_paused ? 1 : 0, c.staff_unread || 0, c.last_msg_at, c.first_staff_reply_at ? 1 : 0, c.assigned_email || '', c.visitor_online ? 1 : 0, c.csat == null ? '' : c.csat, c._pulse ? 1 : 0].join(',')).join(';');
+    if (silent && sig === S.listSig && rowsHost.querySelector('.lcv-row')) return;
+    S.listSig = sig;
     paintTabs(); paintList(rows);
   }
   // Alerts fire on TRANSITIONS only — the same rule v2 used.
@@ -501,22 +536,22 @@ export function renderLiveChatV3(host) {
       const intent = rowIntent(c);
       const tags = [
         tag(R.lbl, 't-role', R.ic),
-        st === 'ai' ? tag('AI answering', 't-ai', 'bot', 'The AI is handling this chat — send a reply to take over') : null,   // bl_brain_0479
-        tag(INTENT_LBL[intent], 't-int', null, 'Topic guessed from their words — not stored'),
         FRUSTRATED.test(c.last_msg || '') ? tag('Frustrated', 't-sent', 'frown', 'Wording suggests frustration') : null,
+        st === 'ai' ? tag('AI answering', 't-ai', 'bot', 'The AI is handling this chat — send a reply to take over') : null,   // bl_brain_0479
         c.assigned_email ? tag(c.assigned_me ? 'Mine' : String(c.assigned_email).split('@')[0], c.assigned_me ? 't-mine' : 't-role', 'user-round') : null,
         (!c.user_id && c.email) ? tag('Lead', 't-lead', 'target') : null,
         c.lang && c.lang !== 'en' ? tag(String(c.lang).toUpperCase(), 't-lang') : null,
         c.csat != null ? tag(String(c.csat), 't-lang', 'star') : null,
+        tag(INTENT_LBL[intent], 't-int', null, 'Topic guessed from their words — not stored'),
       ].filter(Boolean);
       const sel = el('span', { class: 'lcv-sel' + (S.sel.has(c.id) ? ' on' : ''), onclick: (e) => { e.stopPropagation(); S.sel.has(c.id) ? S.sel.delete(c.id) : S.sel.add(c.id); paintList(S.rows); } }, ico('check'));
-      const row = el('div', { class: 'lcv-row' + (c.id === S.activeId ? ' on' : '') + (c._pulse ? ' pulse' : ''), dataset: { id: c.id }, onclick: () => select(c.id) }, [
+      const row = el('div', { class: 'lcv-row' + (st === 'wa' ? ' wa' : '') + (c.id === S.activeId ? ' on' : '') + (c._pulse ? ' pulse' : ''), dataset: { id: c.id }, onclick: () => select(c.id) }, [
         sel,
         el('div', { class: 'lcv-av', style: 'background:' + R.c }, [initials(label(c)), c.visitor_online ? el('span', { class: 'lcv-ondot', title: 'On the page right now' }) : null]),
         el('div', { class: 'lcv-rbody' }, [
           el('div', { class: 'lcv-r1' }, [el('b', null, label(c)), el('span', null, c.company || (c.origin === 'website' ? (c.page || 'website') : c.origin || '')), timer]),
-          el('div', { class: 'lcv-r2' }, tags),
           el('div', { class: 'lcv-r3' }, splitSys(c.last_msg || '').rest || '—'),
+          el('div', { class: 'lcv-r2' }, tags),
         ]),
         Number(c.staff_unread || 0) > 0 ? el('span', { class: 'lcv-unread' }, String(c.staff_unread)) : null,
       ]);
@@ -536,22 +571,27 @@ export function renderLiveChatV3(host) {
 
   /* -------------------------------------------------------- conversation */
   function select(id, silentHash) {
-    S.activeId = id; S.seenIds = new Set(); S.lastDay = ''; S.conv = null;
-    mount(msgsEl, ''); paintList(S.rows);
+    S.activeId = id; S.seenIds = new Set(); S.lastDay = ''; S.conv = null; S.convSig = ''; S.headTick = null;
+    mount(msgsEl, ''); paintList(S.rows); newPill.classList.remove('show');
+    if (S.view === 'd') view('c');
     if (!silentHash) { try { history.replaceState(null, '', chatLink(id)); } catch (e) { /* ignore */ } }
     if (window.matchMedia('(max-width:820px)').matches) view('c');
     loadConv(id);
   }
   async function loadConv(id, silent) {
-    if (!silent) { convEmpty.style.display = 'none'; convLive.style.display = ''; mount(msgsEl, el('div', { class: 'lb-state lb-loading' }, 'Loading conversation…')); }
+    if (!silent) { convEmpty.style.display = 'none'; convLive.style.display = ''; mount(convHead, ''); mount(msgsEl, el('div', { class: 'lcv-cskel', 'aria-label': 'Loading conversation' }, [el('span'), el('span'), el('span'), el('span')])); }
     let c; try { c = await ccLcGet(id); }
-    catch (e) { if (!silent) mount(msgsEl, el('div', { class: 'lb-state lb-error' }, humanizeError(e))); return; }
-    if (!c || c.error) { if (!silent) mount(msgsEl, el('div', { class: 'lb-state lb-error' }, (c && c.error) || 'Not found')); return; }
+    catch (e) { if (!silent && id === S.activeId) mount(msgsEl, errBox('Could not open this conversation', humanizeError(e), () => loadConv(id))); return; }
+    if (!c || c.error) { if (!silent && id === S.activeId) mount(msgsEl, errBox('Could not open this conversation', (c && c.error) || 'Not found', () => loadConv(id))); return; }
     if (id !== S.activeId) return;
     S.conv = c;
     convEmpty.style.display = 'none'; convLive.style.display = '';
     if (!silent) mount(msgsEl, '');
-    paintHead(c); paintPlaybar(c); paintMessages(c, !silent); paintComposer(c); paintContext(c);
+    // The 2.5 s refresh only rebuilds the header, playbook and details when the conversation itself changed -
+    // an open menu, a hovered button or the details scroll position are no longer reset under the agent.
+    const sig = JSON.stringify(Object.assign({}, c, { messages: (c.messages || []).length, waiting_secs: null, visitor_typing: null }));
+    if (!silent || sig !== S.convSig) { S.convSig = sig; paintHead(c); paintPlaybar(c); paintComposer(c); paintContext(c); }
+    paintMessages(c, !silent);
     typingEl.style.display = c.visitor_typing ? '' : 'none';
     loadBrain(c, !silent);
   }
@@ -587,6 +627,7 @@ export function renderLiveChatV3(host) {
     if (!open || (!b.assist_on && !b.assist && !b.escalation)) { aiCard.style.display = 'none'; return; }
     aiCard.style.display = '';
     const a = b.assist, esc = b.escalation;
+    aiCard.classList.remove('idle');
     const engine = el('span', { class: 'lcv-aieng ' + (b.engine === 'claude' ? 'on' : ''), title: b.engine === 'claude' ? 'Visitors get Claude here; Gemini only on cap / error / timeout' : 'Visitors get Gemini (lc-brain); switch Claude on in CC → AI Brain' },
       b.engine === 'claude' ? 'Claude answers visitors' : 'Gemini answers visitors');
     const head = el('div', { class: 'lcv-aihead' }, [ico('sparkles'), el('b', null, 'AI suggested reply'), el('s', null, 'staff only'), engine,
@@ -614,8 +655,8 @@ export function renderLiveChatV3(host) {
       kids.push(el('div', { class: 'lcv-airow' }, [useBtn(esc.suggested_reply), el('button', { class: 'lcv-btn sm', onclick: () => copy(esc.suggested_reply) }, [ico('copy'), 'Copy']),
         b.assist_on ? redo('Fresh draft') : null, el('span', { class: 'lcv-aimeta' }, 'written by the AI when it handed off · ' + ago(esc.at))].filter(Boolean)));
     } else if (b.assist_on) {
-      kids.push(el('div', { class: 'lcv-airow' }, [el('button', { class: 'lcv-btn sm pri', onclick: () => askAssist(c) }, [ico('sparkles'), 'Suggest a reply']),
-        el('span', { class: 'lcv-aimeta' }, 'Reads this chat, the account file and the knowledge base. Costs a few cents. You still press Send.')]));
+      aiCard.classList.add('idle');
+      head.appendChild(el('button', { class: 'lcv-btn sm', title: 'Reads this chat, the account file and the knowledge base. Costs a few cents. You still press Send.', onclick: () => askAssist(c) }, [ico('sparkles'), 'Suggest a reply']));
     }
     mount(aiCard, kids);
   }
@@ -664,60 +705,68 @@ export function renderLiveChatV3(host) {
     try { const r = await ccLcAssign(c.id, true); if (r && r.error) throw new Error(r.error); toast('You are on it — the AI is paused here'); loadConv(c.id, true); loadList(true); }
     catch (e) { toast(humanizeError(e), 'error'); }
   }
-  function paintHead(c) {
-    const R = roleOf(c), v = verified(c), st = stateOf(c), a = c.account || {};
-    const org = a.org_id || null;
-    const taken = c.assigned_me && c.bot_paused;
-    const acts = [];
+  // Take over / Hand back / Resolve. Rendered in the header, and again (cls 'lcv-pb-main') at the start of the
+  // action row on phones, where the header has no room for them.
+  function mainActs(c, cls) {
+    const st = stateOf(c), taken = c.assigned_me && c.bot_paused, acts = [], k = cls ? ' ' + cls : ' lcv-hd-main';
     if (st !== 'closed') {
-      if (!taken) acts.push(el('button', { class: 'lcv-btn pri', onclick: () => takeOver(c) }, [ico('hand'), c.bot_paused ? 'Join' : 'Take over from AI']));
-      if (c.bot_paused) acts.push(el('button', { class: 'lcv-btn', title: 'The AI answers again from the next visitor message', onclick: async (ev) => {
+      if (!taken) acts.push(el('button', { class: 'lcv-btn pri' + k, title: c.bot_paused ? 'Join this conversation (T)' : 'Take over from the AI (T)', onclick: () => takeOver(c) }, [ico('hand'), c.bot_paused ? 'Join' : 'Take over']));
+      if (c.bot_paused) acts.push(el('button', { class: 'lcv-btn' + k, title: 'The AI answers again from the next visitor message', onclick: async (ev) => {
         ev.currentTarget.disabled = true;
         try { const r = await ccLcBotResume(c.id); if (r && r.error) throw new Error(r.error); toast('Handed back to the AI'); loadConv(c.id, true); loadList(true); }
         catch (e) { toast(humanizeError(e), 'error'); }
       } }, [ico('bot'), 'Hand back to AI']));
     }
-    acts.push(el('button', { class: 'lcv-btn icon', title: 'Riley calls this person back', onclick: () => openCallback(c) }, ico('phone')));
     acts.push(st === 'closed'
-      ? el('button', { class: 'lcv-btn', onclick: () => setStatus(c, 'open') }, [ico('refresh-cw'), 'Reopen'])
-      : el('button', { class: 'lcv-btn', onclick: () => resolveDialog(c) }, [ico('check'), 'Resolve']));
+      ? el('button', { class: 'lcv-btn' + k, title: 'Reopen', onclick: () => setStatus(c, 'open') }, [ico('refresh-cw'), 'Reopen'])
+      : el('button', { class: 'lcv-btn' + k, title: 'Resolve (E)', onclick: () => resolveDialog(c) }, [ico('check'), 'Resolve']));
+    return acts;
+  }
+  function paintHead(c) {
+    const R = roleOf(c), v = verified(c), st = stateOf(c), a = c.account || {};
+    const org = a.org_id || null;
+    const acts = mainActs(c, '');
+    acts.push(el('button', { class: 'lcv-btn icon lcv-dbtn', title: 'Account details', onclick: () => view(S.view === 'd' ? 'c' : 'd') }, ico('id-card')));
     const more = el('div', { class: 'lcv-menu' }, [
       el('button', { onclick: () => { copy(location.origin + location.pathname + chatLink(c.id)); closeMenus(); } }, [ico('link'), 'Copy link to this chat', el('small', null, chatLink(c.id))]),
       el('button', { onclick: () => { closeMenus(); openTraining(); } }, [ico('brain'), 'Train the AI', el('small', null, S.misses ? S.misses + ' misses' : '')]),
-      el('button', { onclick: () => { closeMenus(); openCalls(); } }, [ico('phone'), 'Recent calls']),
+      el('button', { onclick: () => { closeMenus(); openCallback(c); } }, [ico('phone'), 'Call this person back']),
+      el('button', { onclick: () => { closeMenus(); openCalls(); } }, [ico('history'), 'Recent calls']),
       el('button', { onclick: () => { closeMenus(); location.hash = '#/live-chat?v=2'; } }, [ico('history'), 'Open in the old console', el('small', null, 'v2')]),
       el('button', { onclick: () => { closeMenus(); openSheet(); } }, [ico('keyboard'), 'Shortcuts', el('small', null, '?')]),
     ]);
     more.dataset.menu = 'more';
     acts.push(el('div', { class: 'lcv-dd' }, [el('button', { class: 'lcv-btn icon', onclick: (e) => { e.stopPropagation(); toggleMenu('more'); } }, ico('ellipsis')), more]));
 
-    const sub = [el('span', null, c.company || (c.origin === 'website' ? 'Website visitor' : (c.origin || 'chat')))];
+    // Most urgent first: the line is cut on the right when the pane is narrow.
+    const sub = [];
+    S.headTick = null;
+    if (st === 'wa' && c.waiting_secs != null) {
+      const w = el('span', { class: 'lcv-waitt' }); const base = Date.now() - Number(c.waiting_secs) * 1000;
+      S.headTick = () => { w.textContent = 'waiting ' + mmss(Math.floor((Date.now() - base) / 1000)); };
+      S.headTick(); sub.push(w);
+    }
+    sub.push(el('span', null, c.company || (c.origin === 'website' ? 'Website visitor' : (c.origin || 'chat'))));
+    sub.push(el('span', { class: 'lcv-vtxt ' + v.cls }, v.txt));
     if (c.mc) sub.push(org ? ent(c.mc, '#/carrier?id=' + org) : el('span', { class: 'lcv-ent static' }, c.mc));
-    if (c.dot) sub.push(ent(c.dot + ' · SAFER', 'https://safer.fmcsa.dot.gov/query.asp?query_type=queryCarrierSnapshot&query_param=USDOT&query_string=' + encodeURIComponent(String(c.dot).replace(/\D/g, '')), 'staff'));
-    sub.push(ent('#' + c.id, chatLink(c.id), 'staff', () => copy(location.origin + location.pathname + chatLink(c.id))));
-    sub.push(el('span', null, (c.messages || []).length + ' msgs'));
-    if (st === 'wa' && c.waiting_secs != null) sub.push(el('span', { class: 'lcv-waitt' }, 'waiting ' + mmss(Number(c.waiting_secs))));
     if (c.visitor_online) sub.push(el('span', { class: 'lcv-onpage' }, [el('span', { class: 'lcv-ldot' }), ' on ' + (c.page || 'the page')]));   // 10 Dec 2026: c.page comes from the visitor (lc_start p_page) - text node, never html
     else if (c.page) sub.push(el('span', null, 'last on ' + c.page));
 
-    const ask = firstAsk(c);
     mount(convHead, [
       el('button', { class: 'lcv-btn sm lcv-back', title: 'Back to queue', onclick: () => view('q') }, ico('chevron-left')),
       el('div', { class: 'lcv-av lg', style: 'background:' + R.c }, [initials(label(c)), c.visitor_online ? el('span', { class: 'lcv-ondot' }) : null]),
       el('div', { class: 'lcv-cwho' }, [
-        el('h2', null, [label(c), el('span', { class: 'lcv-vpill ' + v.cls }, v.txt), tag(R.lbl, 't-role', R.ic),
-          el('span', { class: 'lcv-state ' + STATE[st][1] }, STATE[st][0]),
+        el('h2', null, [el('span', { class: 'lcv-nm' }, label(c)), el('span', { class: 'lcv-state ' + STATE[st][1] }, STATE[st][0]),
           c.bot_paused && c.bot_paused_by_name ? tag(c.bot_paused_by_name, 't-mine', 'user-round', 'Human in charge') : null,
           c.lang === 'es' ? tag('ES', 't-lang') : null].filter(Boolean)),
         el('div', { class: 'lcv-sub' }, sub.reduce((acc, n, i) => { if (i) acc.push(el('i', null, '·')); acc.push(n); return acc; }, [])),
-        ask ? el('div', { class: 'lcv-why', html: icoHtml('target') + ' <span><b>First asked:</b> ' + richText(ask) + '</span><em>' + INTENT_LBL[convIntent(c)] + '</em>' }) : null,
       ].filter(Boolean)),
       el('div', { class: 'lcv-cacts' }, acts),
     ]);
   }
   function paintPlaybar(c) {
     const R = roleOf(c);
-    mount(playbar, [el('span', { class: 'lcv-lbl' }, R.lbl + ' playbook')].concat(playbook(c).map(p => actionBtn(c, p, 'sm'))));
+    mount(playbar, mainActs(c, 'sm lcv-pb-main').concat([el('span', { class: 'lcv-lbl' }, R.lbl + ' playbook')], playbook(c).map(p => actionBtn(c, p, 'sm'))));
   }
   function actionBtn(c, p, cls) {
     if (p.k === 'call') return el('button', { class: 'lcv-btn ' + (cls || ''), dataset: { href: 'Riley callback (cc_retell_callback)', kind: 'call' }, onclick: () => openCallback(c) }, [ico(p.ic), p.t]);
@@ -726,18 +775,27 @@ export function renderLiveChatV3(host) {
   }
   function paintMessages(c, force) {
     const list = c.messages || [];
-    if (force) { S.seenIds = new Set(); S.lastDay = ''; mount(msgsEl, ''); }
-    const nearBottom = msgsEl.scrollHeight - msgsEl.scrollTop - msgsEl.clientHeight < 90;
-    let added = 0;
+    if (force) { S.seenIds = new Set(); S.lastDay = ''; S.lastSide = ''; S.lastAt = 0; S.lastEl = null; mount(msgsEl, ''); }
+    const nearBottom = atBottom();
+    let added = 0, fromThem = 0;
     list.forEach(m => {
       const key = m.id != null ? String(m.id) : (m.at + '|' + m.sender + '|' + String(m.body).slice(0, 24));
       if (S.seenIds.has(key)) return;
       S.seenIds.add(key);
       const dk = dayKey(m.at);
-      if (dk && dk !== S.lastDay) { S.lastDay = dk; msgsEl.appendChild(el('div', { class: 'lcv-day' }, el('span', null, dayLabel(m.at)))); }
-      msgsEl.appendChild(bubble(m, c)); added++;
+      if (dk && dk !== S.lastDay) { S.lastDay = dk; S.lastSide = ''; msgsEl.appendChild(el('div', { class: 'lcv-day' }, el('span', null, dayLabel(m.at)))); }
+      const node = bubble(m, c);
+      // Consecutive messages from the same side inside 3 minutes read as one group: one avatar, one time stamp.
+      const side = node.dataset.side || '', at = ts(m.at) || 0, who = side + '|' + (m.staff_name || '');
+      if (side && who === S.lastSide && at - S.lastAt < 180000 && S.lastEl && S.lastEl.isConnected) { S.lastEl.classList.add('grp'); node.classList.add('cont'); }
+      S.lastSide = side ? who : ''; S.lastAt = at; S.lastEl = side ? node : null;
+      if (!force && added > 4) node.style.animation = 'none';
+      msgsEl.insertBefore(node, msgsEl.querySelector('.lcv-msg.pending, .lcv-msg.failed')); added++;
+      if (m.sender !== 'staff') fromThem++;
     });
-    if (added && (nearBottom || force)) msgsEl.scrollTop = msgsEl.scrollHeight;
+    if (force) msgsEl.querySelectorAll('.lcv-msg').forEach(n => { n.style.animation = 'none'; });
+    if (added && (nearBottom || force)) toBottom(!force);
+    else if (fromThem && !force) newPill.classList.add('show');
   }
   function bubble(m, c) {
     const sys = splitSys(m.body); const d = parseDirectives(sys.rest);
@@ -750,7 +808,7 @@ export function renderLiveChatV3(host) {
       el('button', { onclick: () => copy(d.text) }, [ico('copy'), 'Copy']),
       side === 'v' ? el('button', { title: 'Teach the AI this question', onclick: () => openTeach(d.text) }, [ico('brain'), 'Teach AI']) : null,
     ].filter(Boolean));
-    return el('div', { class: 'lcv-msg ' + side }, [
+    return el('div', { class: 'lcv-msg ' + side, dataset: { side } }, [
       acts,
       el('div', { class: 'lcv-mav', style: 'background:' + (side === 'v' ? R.c : side === 'b' ? '#7c3aed' : '#0883F7') }, side === 'v' ? initials(label(c)) : side === 'b' ? 'AI' : initials(who)),
       el('div', null, [
@@ -765,26 +823,41 @@ export function renderLiveChatV3(host) {
   function paintComposer(c) {
     const open = c.status === 'open';
     aiNote.style.display = (open && !c.bot_paused) ? '' : 'none';
+    input.setAttribute('aria-label', 'Reply to ' + label(c));
     closedNote.style.display = open ? 'none' : '';
     input.disabled = !open; sendBtn.disabled = !open;
-    input.placeholder = open ? 'Reply to ' + label(c).split(' ')[0] + '…   /  saved replies' : 'This conversation is closed.';
+    input.placeholder = open ? 'Reply to ' + label(c).split(' ')[0] + '…' : 'This conversation is closed.';
     mount(linkMenu, [el('div', { class: 'lcv-mh' }, 'Insert a portal link — lands on the exact screen')].concat(
       Object.keys(CUSTOMER_LINKS).map(k => el('button', { onclick: () => { insertLink(CUSTOMER_LINKS[k].u, CUSTOMER_LINKS[k].t); closeMenus(); } },
         [ico('external-link'), CUSTOMER_LINKS[k].t, el('small', null, CUSTOMER_LINKS[k].u.replace('https://loadboot.com', ''))]))));
     linkMenu.dataset.menu = 'links';
   }
   function autoGrow() { input.style.height = 'auto'; input.style.height = Math.min(140, input.scrollHeight) + 'px'; }
-  async function send() {
+  // The reply shows in the timeline the moment Enter is pressed ("Sending…"). When the server confirms it, the
+  // real message replaces it; when it does not, the bubble stays, marked "Not sent", with Send again and Edit -
+  // the words are never lost and never sent twice without the agent asking.
+  async function send(retryBody, retryNode) {
     const c = S.conv; if (!c) return;
-    const body = input.value.trim(); if (!body || c.status !== 'open') return;
-    const keep = input.value; input.value = ''; autoGrow(); cannedPop.style.display = 'none'; sendBtn.disabled = true;
+    const body = typeof retryBody === 'string' ? retryBody : input.value.trim(); if (!body || c.status !== 'open') return;
+    if (retryNode) retryNode.remove(); else { input.value = ''; autoGrow(); cannedPop.style.display = 'none'; }
+    const meta = el('div', { class: 'lcv-meta' }, 'Sending…');
+    const node = el('div', { class: 'lcv-msg s pending' }, [el('div', { class: 'lcv-mav', style: 'background:#0883F7' }, ico('send')), el('div', null, [el('div', { class: 'lcv-bub', html: richText(body) }), meta])]);
+    msgsEl.appendChild(node); toBottom(true); S.pendingN++;
+    const id = c.id;
     try {
-      const r = await ccLcReply(c.id, body); if (r && r.error) throw new Error(r.error);
-      await loadConv(c.id, true); msgsEl.scrollTop = msgsEl.scrollHeight; loadList(true);
-    } catch (e) { input.value = keep; autoGrow(); toast(humanizeError(e), 'error'); }
-    sendBtn.disabled = c.status !== 'open';
+      const r = await ccLcReply(id, body); if (r && r.error) throw new Error(r.error);
+      if (S.activeId === id) { await loadConv(id, true); node.remove(); toBottom(false); } else node.remove();
+      loadList(true);
+    } catch (e) {
+      node.classList.remove('pending'); node.classList.add('failed');
+      mount(meta, [ico('triangle-alert'), 'Not sent. ' + humanizeError(e) + ' ',
+        el('button', { class: 'lcv-retry', onclick: () => send(body, node) }, 'Send again'),
+        el('button', { class: 'lcv-retry', onclick: () => { node.remove(); input.value = body; autoGrow(); input.focus(); } }, 'Edit')]);
+      toast('Reply not sent', 'error');
+    }
+    S.pendingN = Math.max(0, S.pendingN - 1);
   }
-  sendBtn.addEventListener('click', send);
+  sendBtn.addEventListener('click', () => send());
   input.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); return; }
     if (e.key === 'Escape') cannedPop.style.display = 'none';
@@ -853,6 +926,8 @@ export function renderLiveChatV3(host) {
     const R = roleOf(c), a = c.account, org = a && a.org_id;
     const kids = [];
     kids.push(el('div', { class: 'lcv-dhead' }, [el('button', { class: 'lcv-btn sm lcv-back', onclick: () => view('c') }, ico('chevron-left')), el('b', null, 'Details'), ent('#' + c.id, chatLink(c.id), 'staff', () => copy(location.origin + location.pathname + chatLink(c.id)))]));
+    const ask = firstAsk(c);
+    if (ask) kids.push(el('div', { class: 'lcv-why', html: icoHtml('target') + '<span><b>First asked</b> <em>' + INTENT_LBL[convIntent(c)] + '</em><br>' + richText(ask) + '</span>' }));
     if (a) {
       kids.push(el('div', { class: 'lcv-ctxhead' }, [ring(Number(a.verified || 0), Number(a.total || 0)),
         el('div', null, [el('b', null, a.org_name || label(c)), el('div', { class: 'lcv-sub2' }, (a.org_status || 'status unknown') + (a.payment_status ? ' · payment ' + a.payment_status : ''))])]));
@@ -879,6 +954,7 @@ export function renderLiveChatV3(host) {
       onclick: () => { if (l[1] === 'calls') openCalls(); else go(l[1], 'staff'); } }, [ico(l[2]), l[0], el('s', null, l[1] === 'calls' ? 'drawer' : l[1])]))));
     kids.push(card('Identity', 'user-round', [
       kv('Role', R.lbl), (c.mc || c.dot) ? kv('MC / DOT', (c.mc || '—') + ' / ' + (c.dot || '—')) : null,
+      c.dot ? el('div', { class: 'lcv-kv' }, [el('u', null, 'FMCSA'), el('a', { href: 'https://safer.fmcsa.dot.gov/query.asp?query_type=queryCarrierSnapshot&query_param=USDOT&query_string=' + encodeURIComponent(String(c.dot).replace(/\D/g, '')), target: '_blank', rel: 'noopener noreferrer' }, 'Open SAFER snapshot')]) : null,
       c.email ? el('div', { class: 'lcv-kv' }, [el('u', null, 'Email'), el('a', { href: 'mailto:' + c.email }, c.email)]) : kv('Email', null),
       kv('Signed in', c.user_id ? 'Yes' : 'No — anonymous'), kv('Company', c.company), kv('Profile', c.profile_status),
       c.page ? el('div', { class: 'lcv-kv' }, [el('u', null, 'On page'), el('a', { href: safePageHref(c.page), target: '_blank', rel: 'noopener noreferrer' }, String(c.page).slice(0, 40))]) : null,
@@ -920,6 +996,7 @@ export function renderLiveChatV3(host) {
     S.view = v; root.dataset.v = v;
     [mnavQ, mnavC, mnavD].forEach((b, i) => b.classList.toggle('on', 'qcd'[i] === v));
     if (v === 'c') msgsEl.scrollTop = msgsEl.scrollHeight;
+    if (v === 'q' && window.matchMedia('(max-width:820px)').matches) { try { history.replaceState(null, '', '#/live-chat'); } catch (e) { /* ignore */ } }
   }
   function toggleAlerts() {
     if (drawer.classList.contains('open')) { drawer.classList.remove('open'); return; }
