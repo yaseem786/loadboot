@@ -17,6 +17,13 @@ export function escapeHtml(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ESC[c]);
 }
 
+// The page a visitor was on is sent by the visitor's browser (lc_start p_page), so it is untrusted. As a link it may
+// only ever be a path on this site: anything else (javascript:, data:, another host) opens nothing. 10 Dec 2026.
+export function safePageHref(page) {
+  const p = String(page == null ? '' : page).trim();
+  return /^\/(?!\/)[A-Za-z0-9\/_.\-~%?=&#+]*$/.test(p) ? p : '#';
+}
+
 export function richText(s) {
   let out = escapeHtml(s);
   out = out.replace(ALLOWED, (_m, slash, tag) => '<' + slash + tag.toLowerCase() + '>');
@@ -55,4 +62,4 @@ export function parseDirectives(body) {
   return { text: text.trim(), chips, askedFor, callback, note, desk };
 }
 
-export default { richText, escapeHtml, parseDirectives };
+export default { richText, escapeHtml, parseDirectives, safePageHref };

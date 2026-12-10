@@ -25,7 +25,7 @@ import { ccLcList, ccLcGet, ccLcReply, ccLcSetStatus, ccLcStats, ccLcMisses, ccL
          ccRetellCallback, ccLcCalls, ccLcPresenceGet, ccLcPresenceSet,
          ccLcHeartbeat, ccLcTyping, ccLcBotResume } from '../../shared/api.js';
 import { humanizeError, toast } from '../../shared/errors.js';
-import { richText, parseDirectives } from '../../shared/ui/chatText.js';
+import { richText, parseDirectives, safePageHref } from '../../shared/ui/chatText.js';
 import { renderLiveChatV3 } from './liveChatV3.js';
 
 const ORIGIN_ICON = { website: '🌐', carrier: '🚚', partner: '🏢', agent: '🤝' };
@@ -783,7 +783,7 @@ export function renderLiveChat(host) {
       c.email ? el('div', { class: 'lcx-kv' }, [el('span', null, 'Email'), el('a', { href: 'mailto:' + c.email }, c.email)]) : kv('Email', null),
       kv('Role', c.visitor_role || c.role),
       c.page ? el('div', { class: 'lcx-kv' }, [el('span', null, 'On page'),
-        el('a', { href: c.page, target: '_blank', rel: 'noopener noreferrer' }, String(c.page).slice(0, 42))]) : null,
+        el('a', { href: safePageHref(c.page), target: '_blank', rel: 'noopener noreferrer' }, String(c.page).slice(0, 42))]) : null,
       kv('Signed in', c.user_id ? 'Yes' : 'No — anonymous visitor'),
       kv('Company', c.company),
       (c.mc || c.dot) ? kv('MC / DOT', (c.mc || '—') + ' / ' + (c.dot || '—')) : null,
