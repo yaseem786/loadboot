@@ -11,7 +11,7 @@ import { CpBtn, Icon } from '@/components/cp';
 import { useAuth } from '@/lib/auth';
 import { CC_LIST } from '@/lib/dial-codes';
 import { ENV } from '@/lib/env';
-import { lastRole, rememberRole, type Role } from '@/lib/portal';
+import { lastRole, rememberPortal, rememberRole, type Role } from '@/lib/portal';
 import { useCp, w } from '@/theme/cp';
 
 type InputRef = React.ComponentRef<typeof TextInput>;
@@ -132,6 +132,7 @@ export default function Auth() {
     setChosen(true);
     setHint(k);
     rememberRole(k);
+    rememberPortal('carrier'); // a carrier sign-in after a partner one must open the carrier portal
     setMode(false);
     setTimeout(() => emailRef.current?.focus(), 50);
   }

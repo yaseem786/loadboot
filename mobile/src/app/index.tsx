@@ -18,6 +18,7 @@ import { Tour, TourTarget } from '@/components/tour';
 import { TrainingBanner, useDemoState } from '@/components/training-banner';
 import { useAuth } from '@/lib/auth';
 import { deepLinkOf, openDeepLink } from '@/lib/deep';
+import { lastPortal } from '@/lib/portal';
 import { onPushTap, registerPush } from '@/lib/push';
 import { startPushHealth } from '@/lib/pushHealth';
 import { startTicketOutbox } from '@/lib/support';
@@ -40,9 +41,20 @@ import Loads from '@/screens/loads';
 import Today from '@/screens/today';
 import { DriverDocs, DriverEarnings, DriverFleet, DriverMe } from '@/screens/driver';
 import Trips from '@/screens/trips';
+import { PartnerPortal } from '@/screens/partner/portal';
 import { useCp, w } from '@/theme/cp';
 
 export default function Portal() {
+  // Which portal this sign-in belongs to: the one picked on the first page (web: lb_last_portal); a brand-new
+  // partner account that arrives through its confirmation link is read from its sign-up details instead.
+  const { session } = useAuth();
+  const [portal, setPortal] = useState<'carrier' | 'partner' | 'agent' | null | undefined>(undefined);
+  useEffect(() => {
+    lastPortal().then(setPortal);
+  }, []);
+  if (portal === undefined) return null;
+  const kind = String((session?.user.user_metadata as { partner_kind?: string } | undefined)?.partner_kind || '');
+  if (portal === 'partner' || (portal === null && /^(broker|shipper|facility)$/.test(kind))) return <PartnerPortal />;
   return (
     <CarrierProvider>
       <Gate />

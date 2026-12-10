@@ -70,6 +70,7 @@ function Routes({ fontsReady }: { fontsReady: boolean }) {
       <Stack.Protected guard={!session}>
         <Stack.Screen name="launch" />
         <Stack.Screen name="auth" />
+        <Stack.Screen name="partner-auth" />
       </Stack.Protected>
       {/* the reset link (loadboot://reset#…) opens here whoever is signed in; it is never guarded */}
       <Stack.Screen name="reset" />

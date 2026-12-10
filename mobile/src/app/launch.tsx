@@ -103,6 +103,7 @@ export default function Launch() {
       if (!alive) return;
       setReady(true);
       if (p === 'carrier') router.push('/auth');
+      else if (p === 'partner') router.push('/partner-auth');
     });
     return () => {
       alive = false;
@@ -110,9 +111,9 @@ export default function Launch() {
   }, []);
 
   function open(p: Portal) {
-    if (p !== 'carrier') return notYet(p === 'partner' ? 'Partner Portal' : 'Agent Portal');
+    if (p === 'agent') return notYet('Agent Portal');
     rememberPortal(p);
-    router.push('/auth');
+    router.push(p === 'partner' ? '/partner-auth' : '/auth');
   }
 
   return (
