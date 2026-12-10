@@ -297,7 +297,8 @@
         var isDot = v.length >= 7;
         var r = await fetch(c.cfg.url + '/functions/v1/fmcsa-verify', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', apikey: c.cfg.anon, Authorization: 'Bearer ' + c.cfg.anon },
+          // FMCSA answers 403 to servers outside the US; pin the function to a US region (10 Dec 2026)
+          headers: { 'Content-Type': 'application/json', apikey: c.cfg.anon, Authorization: 'Bearer ' + c.cfg.anon, 'x-region': 'us-east-1' },
           body: JSON.stringify(isDot ? { dot: v, mc: null, carrier_org: null } : { mc: v, dot: null, carrier_org: null })
         });
         var d = await r.json();

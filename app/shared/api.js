@@ -1488,7 +1488,8 @@ export const sendEmail = async (o = {}) => {
 export const fmcsaVerify = async (o = {}) => {
   const { getClient } = await import('./supabaseClient.js');
   const sb = await getClient();
-  const _invoke = sb.functions.invoke('fmcsa-verify', { body: { carrier_org: o.carrierOrg ?? null, dot: o.dot ?? null, mc: o.mc ?? null } });
+  // FMCSA (QCMobile, L&I and SAFER) answers 403 to servers outside the US. Supabase runs a function in the region nearest the caller, so a lookup made from Pakistan or Europe came back 'authority unknown' (10 Dec 2026). Pin it to a US region.
+  const _invoke = sb.functions.invoke('fmcsa-verify', { headers: { 'x-region': 'us-east-1' }, body: { carrier_org: o.carrierOrg ?? null, dot: o.dot ?? null, mc: o.mc ?? null } });
   // 25s, not 15s. The edge function chains socrata/qcmobile -> SAFER lookup -> L&I -> SAFER
   // authority; its worst case when a source HANGS is ~15.3s (v34, after parallelising the first
   // two and dropping the L&I retry-on-timeout). At 15s the browser gave up first and showed
