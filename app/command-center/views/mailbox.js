@@ -374,7 +374,8 @@ function createMailbox(host) {
     if (!root.isConnected) return;
     if (MOBILE()) { root.style.height = ''; return; }
     const top = root.getBoundingClientRect().top + window.scrollY;
-    root.style.height = Math.max(420, window.innerHeight - top) + 'px';
+    const h = Math.max(420, window.innerHeight - top) + 'px';
+    if (root.style.height !== h) root.style.height = h;
   };
   requestAnimationFrame(fit);
   window.addEventListener('resize', fit);
@@ -388,6 +389,7 @@ function createMailbox(host) {
 
   // Refresh counts while the mailbox is visible. Keep the current selection and
   // scrollable pages stable, and refresh both the counts and list on return.
+  const fitTick = setInterval(fit, 1000);   // something above the mailbox (a banner, the splash) can change height after load
   const ping = setInterval(() => { if (root.isConnected && S.thread && document.visibilityState === 'visible') pingViewing(S.thread); }, 30000);
   async function pingViewing(key) {
     let r; try { r = await mailViewing(key); } catch (_) { return; }
@@ -404,7 +406,7 @@ function createMailbox(host) {
   document.addEventListener('visibilitychange', refreshVisible);
 
   function destroy() {
-    clearInterval(poll); clearInterval(ping);
+    clearInterval(poll); clearInterval(ping); clearInterval(fitTick);
     window.removeEventListener('resize', fit);
     window.removeEventListener('scroll', onScroll);
     document.removeEventListener('keydown', onKey);

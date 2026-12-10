@@ -282,7 +282,8 @@ export function renderLiveChatV3(host) {
     const topY = root.getBoundingClientRect().top + window.scrollY;
     const tb = document.querySelector('.cc-tabbar');
     const tbh = tb && getComputedStyle(tb).display !== 'none' ? tb.offsetHeight : 0;
-    root.style.height = Math.max(420, window.innerHeight - topY - tbh) + 'px';
+    const h = Math.max(420, window.innerHeight - topY - tbh) + 'px';
+    if (root.style.height !== h) root.style.height = h;   // also re-checked once a second: a banner or the splash above can change height after load
   };
   fit(); requestAnimationFrame(fit);
   window.addEventListener('resize', fit);
@@ -301,7 +302,7 @@ export function renderLiveChatV3(host) {
   timers.push(setInterval(() => { loadStats(); loadList(true); }, LIST_MS));
   timers.push(setInterval(() => { if (S.activeId) loadConv(S.activeId, true); }, CONV_MS));
   timers.push(setInterval(heartbeat, BEAT_MS));
-  timers.push(setInterval(() => { for (let i = 0; i < listTickers.length; i++) { try { listTickers[i](); } catch (e) { /* noop */ } } if (S.headTick) { try { S.headTick(); } catch (e) { /* noop */ } } }, 1000));
+  timers.push(setInterval(() => { for (let i = 0; i < listTickers.length; i++) { try { listTickers[i](); } catch (e) { /* noop */ } } if (S.headTick) { try { S.headTick(); } catch (e) { /* noop */ } } fit(); }, 1000));
   heartbeat();
 
   const onVis = () => { if (document.visibilityState === 'visible') { heartbeat(); loadStats(); loadList(true); if (S.activeId) loadConv(S.activeId, true); } };
