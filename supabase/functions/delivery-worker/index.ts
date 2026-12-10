@@ -53,6 +53,13 @@
 //   downloaded from the private mail-attachments bucket with the service role and sent to Resend as base64.
 //   A file that cannot be read fails the delivery — the email never goes without its attachment.
 //   Rows with no meta.attachments take exactly the old path.
+// v26 (2026-12-10, bl_mail_0642 follow-up): three guards against the faults the 10 Dec audit found.
+//   • Pace: at least 250 ms between Resend calls in a run (Resend allows 10 requests a second for the whole account,
+//     and a cron run can overlap a kicked run). A 429 waits a second and tries once more before it counts as a failure.
+//   • Idempotency-Key "lb:<delivery id>": if a run dies after Resend accepted the email but before the row was marked,
+//     the requeued row gets Resend's original answer back and the email is not sent twice (keys live 24 h).
+//   • Time budget: after 100 s the run stops sending and hands the rows it did not reach straight back to the queue,
+//     instead of being killed at the gateway limit with rows left in 'claimed'. Each Resend call has a 20 s timeout.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { encodeBase64 } from "jsr:@std/encoding@1/base64";
 import { renderCallBand, renderShell, type ShellCtx } from "../_shared/email-shell.ts";
@@ -185,8 +192,17 @@ Deno.serve(async (_req) => {
   const senderFor = (d: Parameters<typeof categoryOf>[0]): { from: string; replyTo: string | null } =>
     domainVerified ? IDENTITIES[categoryOf(d)] : { from: RESEND_FROM, replyTo: null };
 
-  let sent = 0, failed = 0, suppressed = 0;
+  let sent = 0, failed = 0, suppressed = 0, deferred = 0;
+  const RUN_START = Date.now(), RUN_BUDGET_MS = 100_000, MIN_GAP_MS = 250;
+  let lastSendAt = 0;
+  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
   for (const d of claimed ?? []) {
+    // v26: out of time — give the row back now rather than leave it 'claimed' for the 15-minute reaper.
+    if (Date.now() - RUN_START > RUN_BUDGET_MS) {
+      await sb.rpc("cc_delivery_worker_mark", { p_id: d.id, p_status: "failed", p_reason: "Deferred: this run ran out of time before reaching this email", p_provider: "resend", p_dedupe: null });
+      deferred++;
+      continue;
+    }
     const subject = (d.meta && d.meta.subject) ? String(d.meta.subject) : "LoadBoot";
     // Marketing gets "Unsubscribe"; optional operational mail gets "Manage email preferences" (v19);
     // essential mail gets nothing and must remain deliverable.
@@ -291,11 +307,21 @@ Deno.serve(async (_req) => {
         }
         payload.attachments = files;
       }
-      const res = await fetch("https://api.resend.com/emails", {
-        method: "POST",
-        headers: { "Authorization": `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
+      // v26: paced, idempotent, time-limited. The key is the delivery id, so every attempt for this row shares it.
+      const body = JSON.stringify(payload);
+      const post = async () => {
+        const gap = lastSendAt + MIN_GAP_MS - Date.now();
+        if (gap > 0) await sleep(gap);
+        lastSendAt = Date.now();
+        return await fetch("https://api.resend.com/emails", {
+          method: "POST",
+          headers: { "Authorization": `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json", "Idempotency-Key": `lb:${d.id}` },
+          body,
+          signal: AbortSignal.timeout(20_000),
+        });
+      };
+      let res = await post();
+      if (res.status === 429) { await res.body?.cancel().catch(() => {}); await sleep(1100); res = await post(); }
       const out = await res.json().catch(() => ({}));
       if (res.ok) { await sb.rpc("cc_delivery_worker_mark", { p_id: d.id, p_status: "sent", p_reason: null, p_provider: "resend", p_dedupe: `send:${d.id}` }); sent++; }
       else { await sb.rpc("cc_delivery_worker_mark", { p_id: d.id, p_status: "failed", p_reason: `HTTP ${res.status}: ${JSON.stringify(out).slice(0, 200)}`, p_provider: "resend", p_dedupe: null }); failed++; }
@@ -304,6 +330,6 @@ Deno.serve(async (_req) => {
       failed++;
     }
   }
-  return Response.json({ ok: true, claimed: (claimed ?? []).length, sent, failed, suppressed }, { status: 200 });
+  return Response.json({ ok: true, claimed: (claimed ?? []).length, sent, failed, suppressed, deferred }, { status: 200 });
 });
 
