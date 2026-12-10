@@ -248,8 +248,8 @@ function Desk({ pulling, onPull }: { round: number; pulling: boolean; onPull: ()
     <View accessibilityRole="list" style={{ flexDirection: 'row', gap: 5, marginTop: 18 }}>
       {steps.map((s) => (
         <View key={s[0]} accessibilityRole="none" style={{ flex: 1, paddingTop: 10 }}>
-          <View style={{ height: 4, borderRadius: 4, marginBottom: 8, backgroundColor: s[1] ? '#34d399' : s[2] ? '#0883F7' : x('panel', 'rgba(255,255,255,0.1)'), boxShadow: s[2] && !s[1] ? '0px 0px 0px 3px rgba(8,131,247,0.25)' : undefined }} />
-          <Text style={{ fontFamily: s[1] || s[2] ? w[700] : w[400], fontSize: 9.3, lineHeight: 12, letterSpacing: -0.1, textAlign: 'center', color: s[1] || s[2] ? x('ink', '#eaf1fb') : ink3 }}>{s[0]}</Text>
+          <View style={{ height: 4, borderRadius: 4, marginBottom: 8, backgroundColor: s[1] ? '#34d399' : s[2] ? '#0883F7' : a ? 'rgba(255,255,255,0.14)' : x('panel', 'rgba(255,255,255,0.1)'), boxShadow: s[2] && !s[1] ? '0px 0px 0px 3px rgba(8,131,247,0.25)' : undefined }} />
+          <Text style={{ fontFamily: s[1] || s[2] ? w[700] : w[400], fontSize: 9.3, lineHeight: 12, letterSpacing: -0.1, textAlign: 'center', color: s[1] || s[2] ? (a ? '#EAF1FB' : x('ink', '#eaf1fb')) : a ? '#8EA2C3' : ink3 }}>{s[0]}</Text>
         </View>
       ))}
     </View>
@@ -260,18 +260,18 @@ function Desk({ pulling, onPull }: { round: number; pulling: boolean; onPull: ()
   const waDigits = String(waNum).replace(/[^\d]/g, '');
   const unread: number = (d.thread && d.thread.unread) || 0;
   const open = (url: string) => Linking.openURL(url).catch(() => {});
-  /** one round action under the dispatcher's name: WhatsApp, call, message, e-mail */
-  const quick = (ic: string, label: string, tint: string, onPress: () => void, o?: { locked?: boolean; badge?: number }) => (
-    <Pressable key={label} accessibilityRole="button" accessibilityLabel={label + (o?.locked ? ' (locked)' : '')} onPress={onPress} style={({ pressed }) => ({ flex: 1, alignItems: 'center', gap: 6, opacity: pressed ? 0.7 : 1 })}>
-      <View style={{ width: 50, height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center', backgroundColor: o?.locked ? x('panel', 'rgba(255,255,255,0.07)') : tint, borderWidth: o?.locked ? 1 : 0, borderColor: line, boxShadow: o?.locked ? undefined : '0px 10px 18px -10px ' + tint }}>
-        <Glyph name={o?.locked ? 'lock' : ic} size={21} color={o?.locked ? ink3 : '#fff'} sw={2} fill={0.25} />
+  /** one action under the dispatcher's name — a glass button on the navy card */
+  const act = (ic: string, label: string, tint: string, onPress: () => void, o?: { locked?: boolean; badge?: number }) => (
+    <Pressable key={label} accessibilityRole="button" accessibilityLabel={label + (o?.locked ? ' (locked)' : '')} onPress={onPress} style={({ pressed }) => ({ flex: 1, alignItems: 'center', gap: 7, paddingTop: 11, paddingBottom: 9, borderRadius: 18, borderWidth: 1, borderColor: 'rgba(255,255,255,0.13)', backgroundColor: pressed ? 'rgba(255,255,255,0.18)' : 'rgba(255,255,255,0.08)' })}>
+      <View style={{ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: o?.locked ? 'rgba(255,255,255,0.1)' : tint, boxShadow: o?.locked ? undefined : '0px 8px 16px -8px ' + tint }}>
+        <Glyph name={o?.locked ? 'lock' : ic} size={18} color={o?.locked ? '#9DB4D9' : '#fff'} sw={2} fill={0.25} />
         {o?.badge ? (
-          <View style={{ position: 'absolute', top: -3, right: -3, minWidth: 19, height: 19, borderRadius: 10, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center', backgroundColor: '#EF4444', borderWidth: 2, borderColor: dark ? '#132a4d' : '#fff' }}>
+          <View style={{ position: 'absolute', top: -5, right: -7, minWidth: 19, height: 19, borderRadius: 10, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center', backgroundColor: '#EF4444', borderWidth: 2, borderColor: '#0C2B63' }}>
             <Text style={{ fontFamily: w[800], fontSize: 10, color: '#fff' }}>{String(o.badge)}</Text>
           </View>
         ) : null}
       </View>
-      <Text numberOfLines={1} style={{ fontFamily: w[700], fontSize: 11.5, color: o?.locked ? ink3 : ink }}>{label}</Text>
+      <Text numberOfLines={1} style={{ fontFamily: w[700], fontSize: 11.5, color: o?.locked ? '#9DB4D9' : '#FFFFFF' }}>{label}</Text>
     </Pressable>
   );
   const lockedTip = () => toast("Unlocks after LoadBoot's compliance check — WhatsApp and Message work now.");
@@ -282,41 +282,7 @@ function Desk({ pulling, onPull }: { round: number; pulling: boolean; onPull: ()
 
   let heroBody: ReactNode;
   if (a) {
-    const badges = [
-      dp.skills_test_passed ? pill('Skills test passed' + (dp.skills_test_pct ? ' · ' + dp.skills_test_pct + '%' : ''), 'ok') : null,
-      dp.id_verified ? pill('ID verified', 'ok') : null,
-      pill('LoadBoot-supervised', 'blue'), // owner call 22 Sep: trial vs permanent is never shown to the carrier
-      dp.us_hours ? pill('US hours') : null,
-      dp.years_exp ? pill(dp.years_exp + ' yrs US freight') : null,
-      dp.english_level ? pill('English · ' + dp.english_level) : null,
-    ].filter(Boolean);
-    heroBody = (
-      <>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10, flexWrap: 'wrap' }}>
-          {eyebrow('Your dedicated dispatcher')}
-          {a.status === 'paused' ? pill('Paused by you', 'warn') : pill('Active', 'ok')}
-        </View>
-        <View style={{ flexDirection: 'row', gap: 16, alignItems: 'center' }}>
-          <View accessibilityElementsHidden style={{ width: 52, height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', boxShadow: '0px 10px 24px -10px rgba(8,131,247,0.8)' }}>
-            <Grad colors={['#0883F7', '#FC5305']} angle={135} />
-            <Text style={{ fontFamily: w[800], fontSize: 17.6, color: '#fff' }}>{initials(dp.name)}</Text>
-          </View>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            {h1(dp.name || 'Your LoadBoot dispatcher', 2)}
-            {sub(['LoadBoot dispatcher', dp.city || dp.country ? ' · ' + [dp.city, dp.country].filter(Boolean).join(', ') : '', a.assigned_at ? ' · with you since ' + day(a.assigned_at) : ''].join(''))}
-          </View>
-        </View>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 12, marginHorizontal: -16 }} contentContainerStyle={{ gap: 6, paddingHorizontal: 16 }}>
-          {badges}
-        </ScrollView>
-        <View style={{ flexDirection: 'row', marginTop: 16, paddingTop: 14, borderTopWidth: 1, borderTopColor: line }}>
-          {quick('chat', 'WhatsApp', '#16A34A', () => (waDigits ? open('https://wa.me/' + waDigits + '?text=' + encodeURIComponent('Hi LoadBoot dispatch — ')) : toast('WhatsApp number not set yet.')))}
-          {quick('phone', 'Call', '#0883F7', () => (released && c.phone ? open('tel:' + c.phone) : lockedTip()), { locked: !(released && c.phone) })}
-          {quick('send', 'Message', '#FC5305', () => setSeg('chat'), { badge: unread })}
-          {quick('mail', 'E-mail', '#7C3AED', () => (released && c.email ? open('mailto:' + c.email) : lockedTip()), { locked: !(released && c.email) })}
-        </View>
-      </>
-    );
+    heroBody = null; // the assigned desk draws its own card (heroCard, below)
   } else if (approved) {
     const left = sla.business_days_left;
     const overdue = !!sla.overdue;
@@ -392,7 +358,7 @@ function Desk({ pulling, onPull }: { round: number; pulling: boolean; onPull: ()
         </Svg>
       </View>
       {heroBody}
-      {a && steps.every((st) => st[1]) ? null : stepper}
+      {stepper}
     </View>
     </TourTarget>
   );
@@ -818,17 +784,22 @@ function Desk({ pulling, onPull }: { round: number; pulling: boolean; onPull: ()
   // ---------- 10 Dec 2026: the assigned desk is five short pages behind one bar, not one 5,000-px scroll ----------
   const cardBg = dark ? 'rgba(255,255,255,0.045)' : '#FFFFFF';
   /** one tile of "what is happening": a number, what it is, and the page it opens */
-  const jump = (ic: string, tint: string, value: string, label: string, hint: string, onPress: () => void, alert?: boolean) => (
-    <Pressable key={label} accessibilityRole="link" accessibilityLabel={label + ': ' + value + '. ' + hint} onPress={onPress} style={({ pressed }) => ({ flexBasis: '46%', flexGrow: 1, minWidth: 0, padding: 13, borderRadius: 18, borderWidth: 1, borderColor: alert ? 'rgba(252,83,5,0.5)' : line, backgroundColor: cardBg, boxShadow: a0.shadow, opacity: pressed ? 0.8 : 1 })}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <View style={{ width: 34, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: tint + '22' }}>
-          <Glyph name={ic} size={17} color={tint} sw={2} fill={0.2} />
+  const jump = (ic: string, tint: string, value: string, label: string, hint: string, onPress: () => void, o?: { alert?: boolean; pct?: number }) => (
+    <Pressable key={label} accessibilityRole="link" accessibilityLabel={label + ': ' + value + '. ' + hint} onPress={onPress} style={({ pressed }) => ({ flexBasis: '46%', flexGrow: 1, minWidth: 0, padding: 13, borderRadius: 20, borderWidth: 1, borderColor: o?.alert ? 'rgba(252,83,5,0.55)' : line, backgroundColor: cardBg, boxShadow: a0.shadow, overflow: 'hidden', transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+      {o?.alert ? <Grad colors={['rgba(252,83,5,0.13)', 'rgba(252,83,5,0)']} angle={160} /> : null}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
+        <View style={{ width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: tint + '22' }}>
+          <Glyph name={ic} size={18} color={tint} sw={2} fill={0.2} />
         </View>
-        <Glyph name="chevron" size={15} color={ink3} sw={2.2} />
+        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={{ flex: 1, fontFamily: w[700], fontSize: 12.5, color: ink2 }}>{label}</Text>
       </View>
-      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ marginTop: 10, fontFamily: w[800], fontSize: 21, lineHeight: 26, letterSpacing: -0.4, color: a0.ink }}>{value}</Text>
-      <Text numberOfLines={1} style={{ fontFamily: w[700], fontSize: 12.5, lineHeight: 17, color: a0.ink }}>{label}</Text>
-      <Text numberOfLines={1} style={{ marginTop: 1, fontFamily: w[400], fontSize: 11.2, lineHeight: 15, color: alert ? x('warn', '#C2410C') : ink3 }}>{hint}</Text>
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ marginTop: 11, fontFamily: w[800], fontSize: 22, lineHeight: 27, letterSpacing: -0.5, color: a0.ink }}>{value}</Text>
+      {o?.pct != null ? (
+        <View style={{ marginTop: 6, height: 5, borderRadius: 3, backgroundColor: dark ? 'rgba(255,255,255,0.1)' : '#E4EBF4', overflow: 'hidden' }}>
+          <View style={{ width: `${o.pct}%`, height: 5, borderRadius: 3, backgroundColor: tint }} />
+        </View>
+      ) : null}
+      <Text numberOfLines={1} style={{ marginTop: o?.pct != null ? 6 : 2, fontFamily: w[500], fontSize: 11.3, lineHeight: 15, color: o?.alert ? x('warn', '#C2410C') : ink3 }}>{hint}</Text>
     </Pressable>
   );
   const head = (t: string, right?: string) => (
@@ -837,6 +808,87 @@ function Desk({ pulling, onPull }: { round: number; pulling: boolean; onPull: ()
       {right ? <Text style={{ fontFamily: w[600], fontSize: 11.5, color: ink3 }}>{right}</Text> : null}
     </View>
   );
+
+  // ---------- the assigned dispatcher's card: who they are, proof, three numbers, four ways to reach them ----------
+  const chips: [string, boolean][] = a
+    ? ([
+        dp.skills_test_passed ? ['Skills test ' + (dp.skills_test_pct ? dp.skills_test_pct + '%' : 'passed'), true] : null,
+        dp.id_verified ? ['ID verified', true] : null,
+        ['LoadBoot-supervised', true], // owner call 22 Sep: trial vs permanent is never shown to the carrier
+        dp.us_hours ? ['US hours', false] : null,
+        dp.years_exp ? [dp.years_exp + ' yrs US freight', false] : null,
+        dp.english_level ? ['English · ' + dp.english_level, false] : null,
+      ].filter(Boolean) as [string, boolean][])
+    : [];
+  const num = (value: string, label: string, onPress: () => void, first?: boolean) => (
+    <Pressable key={label} accessibilityRole="link" accessibilityLabel={label + ': ' + value} onPress={onPress} style={({ pressed }) => ({ flex: 1, minWidth: 0, alignItems: 'center', paddingVertical: 11, borderLeftWidth: first ? 0 : 1, borderLeftColor: 'rgba(255,255,255,0.12)', backgroundColor: pressed ? 'rgba(255,255,255,0.08)' : 'transparent' })}>
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: w[800], fontSize: 19, lineHeight: 24, letterSpacing: -0.4, color: '#FFFFFF' }}>{value}</Text>
+      <Text numberOfLines={1} style={{ marginTop: 1, fontFamily: w[600], fontSize: 10.5, lineHeight: 14, color: '#9DB4D9' }}>{label}</Text>
+    </Pressable>
+  );
+  const paused0 = !!(a && a.status === 'paused');
+  const heroCard = a ? (
+    <TourTarget id="disp-hero">
+      <View style={{ marginTop: 13, borderRadius: 26, padding: 16, overflow: 'hidden', boxShadow: '0px 22px 40px -22px rgba(8,40,110,0.75)' }}>
+        <Grad colors={['#07162F', '#0B2A62', '#1257C9']} angle={150} stops={[0, 0.58, 1]} />
+        <View pointerEvents="none" style={{ position: 'absolute', top: -150, right: -130, width: 380, height: 380 }}>
+          <Svg width={380} height={380}>
+            <Defs>
+              <RadialGradient id="ddglow2" cx="50%" cy="50%" rx="50%" ry="50%">
+                <Stop offset="0" stopColor="#5AB0FF" stopOpacity={0.45} />
+                <Stop offset="1" stopColor="#5AB0FF" stopOpacity={0} />
+              </RadialGradient>
+            </Defs>
+            <Rect width={380} height={380} fill="url(#ddglow2)" />
+          </Svg>
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <Text style={{ fontFamily: w[800], fontSize: 10.5, letterSpacing: 1.5, textTransform: 'uppercase', color: '#8EC5FF' }}>Your dedicated dispatcher</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 4, paddingHorizontal: 9, borderRadius: 999, backgroundColor: paused0 ? 'rgba(245,158,11,0.18)' : 'rgba(52,211,153,0.16)' }}>
+            <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: paused0 ? '#FBBF24' : '#34D399' }} />
+            <Text style={{ fontFamily: w[800], fontSize: 10.5, letterSpacing: 0.5, color: paused0 ? '#FDE68A' : '#A7F3D0' }}>{paused0 ? 'PAUSED BY YOU' : 'ACTIVE'}</Text>
+          </View>
+        </View>
+        <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center', marginTop: 14 }}>
+          <View accessibilityElementsHidden style={{ width: 64, height: 64, borderRadius: 32, padding: 3, backgroundColor: 'rgba(255,255,255,0.18)' }}>
+            <View style={{ flex: 1, borderRadius: 30, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+              <Grad colors={['#0883F7', '#FC5305']} angle={135} />
+              <Text style={{ fontFamily: w[800], fontSize: 20, color: '#fff' }}>{initials(dp.name)}</Text>
+            </View>
+            <View style={{ position: 'absolute', right: 1, bottom: 1, width: 16, height: 16, borderRadius: 8, borderWidth: 3, borderColor: '#0B2A62', backgroundColor: paused0 ? '#FBBF24' : '#34D399' }} />
+          </View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: w[800], fontSize: 22, lineHeight: 27, letterSpacing: -0.4, color: '#FFFFFF' }}>{dp.name || 'Your LoadBoot dispatcher'}</Text>
+              {dp.id_verified ? <Glyph name="shield" size={17} color="#6EE7B7" sw={2} fill={0.3} /> : null}
+            </View>
+            <Text numberOfLines={1} style={{ marginTop: 2, fontFamily: w[500], fontSize: 13, lineHeight: 18, color: '#C4D4EE' }}>LoadBoot dispatcher</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ fontFamily: w[400], fontSize: 12, lineHeight: 17, color: '#9DB4D9' }}>{[[dp.city, dp.country].filter(Boolean).join(', '), a.assigned_at ? 'since ' + when(a.assigned_at, { month: 'short', day: 'numeric' }) : ''].filter(Boolean).join(' · ')}</Text>
+          </View>
+        </View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 14 }}>
+          {chips.map(([t, ok]) => (
+            <View key={t} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 4, paddingHorizontal: 8, borderRadius: 999, backgroundColor: ok ? 'rgba(52,211,153,0.14)' : 'rgba(255,255,255,0.09)' }}>
+              {ok ? <Glyph name="check" size={11} color="#6EE7B7" sw={2.6} /> : null}
+              <Text style={{ fontFamily: w[700], fontSize: 10.8, color: ok ? '#BBF7D0' : '#DCE8FB' }}>{t}</Text>
+            </View>
+          ))}
+        </View>
+        <View style={{ flexDirection: 'row', marginTop: 14, borderRadius: 18, borderWidth: 1, borderColor: 'rgba(255,255,255,0.13)', backgroundColor: 'rgba(3,12,30,0.32)', overflow: 'hidden' }}>
+          {num(String(perf ? perf.loads_total || 0 : 0), 'Loads booked', () => go('trips'), true)}
+          {num(money(perf && perf.gross_month), 'Gross this month', () => go('finance'))}
+          {num(perf && perf.avg_rpm ? '$' + Number(perf.avg_rpm).toFixed(2) : '—', 'Avg rate / mi', () => go('loads'))}
+        </View>
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+          {act('chat', 'WhatsApp', '#16A34A', () => (waDigits ? open('https://wa.me/' + waDigits + '?text=' + encodeURIComponent('Hi LoadBoot dispatch — ')) : toast('WhatsApp number not set yet.')))}
+          {act('phone', 'Call', '#0883F7', () => (released && c.phone ? open('tel:' + c.phone) : lockedTip()), { locked: !(released && c.phone) })}
+          {act('send', 'Message', '#FC5305', () => setSeg('chat'), { badge: unread })}
+          {act('mail', 'E-mail', '#7C3AED', () => (released && c.email ? open('mailto:' + c.email) : lockedTip()), { locked: !(released && c.email) })}
+        </View>
+        {steps.every((st) => st[1]) ? null : stepper}
+      </View>
+    </TourTarget>
+  ) : null;
 
   if (!a)
     return (
@@ -850,45 +902,47 @@ function Desk({ pulling, onPull }: { round: number; pulling: boolean; onPull: ()
       </ScrollView>
     );
 
-  const segs: ['home' | 'chat' | 'setup' | 'calls' | 'info', string, number][] = [
-    ['home', 'Overview', 0],
-    ['chat', 'Messages', unread],
-    ['setup', 'Setup', hard.length],
-    ['calls', 'Calls', 0],
-    ['info', 'Contact & safety', 0],
+  const segs: ['home' | 'chat' | 'setup' | 'calls' | 'info', string, string, number][] = [
+    ['home', 'Overview', 'grid', 0],
+    ['chat', 'Messages', 'chat', unread],
+    ['setup', 'Setup', 'clipboard', hard.length],
+    ['calls', 'Calls', 'phone', 0],
+    ['info', 'Safety', 'shield', 0],
   ];
   const bar = (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 12, marginHorizontal: -14 }} contentContainerStyle={{ gap: 7, paddingHorizontal: 14 }}>
-      {segs.map(([k, label, n]) => {
+    <View accessibilityRole="tablist" style={{ flexDirection: 'row', marginTop: 12, padding: 4, borderRadius: 20, borderWidth: 1, borderColor: line, backgroundColor: cardBg, boxShadow: a0.shadow }}>
+      {segs.map(([k, label, ic, n]) => {
         const on = seg === k;
         return (
-          <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => setSeg(k)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 38, paddingHorizontal: 15, borderRadius: 19, borderWidth: 1, borderColor: on ? '#0883F7' : line, backgroundColor: on ? '#0883F7' : cardBg }}>
-            <Text style={{ fontFamily: w[800], fontSize: 13, color: on ? '#fff' : ink2 }}>{label}</Text>
-            {n ? (
-              <View style={{ minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? '#fff' : k === 'setup' ? '#FC5305' : '#EF4444' }}>
-                <Text style={{ fontFamily: w[800], fontSize: 10, color: on ? '#0883F7' : '#fff' }}>{String(n)}</Text>
-              </View>
-            ) : null}
+          <Pressable key={k} accessibilityRole="tab" accessibilityLabel={label + (n ? ', ' + n + ' new' : '')} accessibilityState={{ selected: on }} onPress={() => setSeg(k)} style={{ flex: 1, alignItems: 'center', gap: 3, paddingVertical: 8, borderRadius: 16, overflow: 'hidden' }}>
+            {on ? <Grad colors={['#0883F7', '#1257C9']} angle={135} /> : null}
+            <View>
+              <Glyph name={ic} size={18} color={on ? '#fff' : ink3} sw={2} fill={on ? 0.3 : 0} />
+              {n ? (
+                <View style={{ position: 'absolute', top: -5, right: -11, minWidth: 16, height: 16, borderRadius: 8, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: k === 'setup' ? '#FC5305' : '#EF4444' }}>
+                  <Text style={{ fontFamily: w[800], fontSize: 9.5, color: '#fff' }}>{String(n)}</Text>
+                </View>
+              ) : null}
+            </View>
+            <Text numberOfLines={1} style={{ fontFamily: on ? w[800] : w[600], fontSize: 10.8, color: on ? '#fff' : ink2 }}>{label}</Text>
           </Pressable>
         );
       })}
-    </ScrollView>
+    </View>
   );
   const gate2 = d.availability_gate;
   const posted = !!(gate2 && gate2.fresh);
   const home = (
     <>
       {blockers}
-      {head(fname + ' is working for you', 'tap a tile to open it')}
+      {head('Your desk today', 'tap to open')}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-        {jump('truck', '#0883F7', String(perf ? perf.loads_total || 0 : 0), 'Loads booked', perf && perf.loads_delivered ? perf.loads_delivered + ' delivered · My Loads' : 'opens My Loads', () => go('trips'))}
-        {jump('wallet', '#16A34A', money(perf && perf.gross_month), 'Gross this month', 'before the 5% fee · Finance', () => go('finance'))}
-        {jump('cal', posted ? '#16A34A' : '#FC5305', posted ? 'Posted' : 'Not posted', 'Truck availability', posted ? 'fresh · tap to update' : gate2 && gate2.last_label ? 'last posted ' + gate2.last_label : 'post so loads can be hunted', () => nav('availability'), !posted)}
-        {jump('bolt', '#F59E0B', perf && perf.avg_rpm ? '$' + Number(perf.avg_rpm).toFixed(2) + '/mi' : '—', 'Average rate', 'see offers · Load Board', () => go('loads'))}
-        {jump('chat', '#FC5305', unread ? unread + ' new' : perf && perf.reply_minutes_median != null ? Math.round(perf.reply_minutes_median) + ' min' : '—', unread ? 'Unread messages' : 'Reply time', unread ? 'open the shared thread' : 'median · open messages', () => setSeg('chat'), !!unread)}
-        {jump('phone', '#7C3AED', String(calls ? calls.count_30d || 0 : 0), 'Calls · 30 days', calls ? (calls.minutes_30d || 0) + ' min on the line · log' : 'open the call log', () => setSeg('calls'))}
-        {jump('clipboard', '#0883F7', readyPct + '%', 'Setup ready', readyDone + ' of ' + ready.length + ' done · open list', () => setSeg('setup'), hard.length > 0)}
-        {jump('doc', '#0EA5E9', 'Documents', 'Broker packet', 'insurance, authority, W-9', () => go('documents'))}
+        {jump('cal', posted ? '#16A34A' : '#FC5305', posted ? 'Posted' : 'Not posted', 'Availability', posted ? 'fresh · tap to update' : gate2 && gate2.last_label ? 'last posted ' + gate2.last_label : 'post so loads can be hunted', () => nav('availability'), { alert: !posted })}
+        {jump('chat', '#FC5305', unread ? unread + ' new' : perf && perf.reply_minutes_median != null ? Math.round(perf.reply_minutes_median) + ' min' : '—', unread ? 'Messages' : 'Reply time', unread ? 'open the shared thread' : 'median · open messages', () => setSeg('chat'), { alert: !!unread })}
+        {jump('clipboard', '#0883F7', readyPct + '%', 'Setup', readyDone + ' of ' + ready.length + ' done', () => setSeg('setup'), { pct: readyPct })}
+        {jump('phone', '#7C3AED', String(calls ? calls.count_30d || 0 : 0), 'Calls · 30 d', calls ? (calls.minutes_30d || 0) + ' min on the line' : 'open the call log', () => setSeg('calls'))}
+        {jump('bolt', '#F59E0B', 'Offers', 'Load Board', 'loads for your trucks', () => go('loads'))}
+        {jump('doc', '#0EA5E9', 'Packet', 'Documents', 'insurance · W-9', () => go('documents'))}
       </View>
       {manage}
     </>
@@ -900,7 +954,7 @@ function Desk({ pulling, onPull }: { round: number; pulling: boolean; onPull: ()
   );
   return (
     <ScrollView keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={pulling} onRefresh={onPull} />} contentContainerStyle={{ paddingTop: 3, paddingHorizontal: 14, paddingBottom: 110 }}>
-      {hero}
+      {heroCard}
       {bar}
       {seg === 'home' ? home : null}
       {seg === 'chat' ? thread : null}
