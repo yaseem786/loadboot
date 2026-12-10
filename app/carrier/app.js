@@ -9307,6 +9307,14 @@ function tripStepper(status) {
         title: 'Not allowed to operate',
         msg: 'FMCSA lists this USDOT as not allowed to operate. Onboarding is blocked until that clears.' };
     }
+    // An INACTIVE USDOT cannot haul interstate freight. Before 10 Dec 2026 this screen never looked at
+    // registrationStatus, so a census/SAFER "inactive" USDOT walked through when L&I gave no answer.
+    // allowedToOperate 'Y' is FMCSA's own live yes and wins over a lagging census row.
+    if (cr.registrationStatus === 'inactive' && cr.allowedToOperate !== 'Y') {
+      return { block: true, code: 'usdot_inactive', flag: true,
+        title: 'USDOT number is inactive',
+        msg: 'FMCSA shows USDOT ' + (cr.dotNumber || 'this number') + (cr.legalName ? ' (' + cr.legalName + ')' : '') + ' as INACTIVE. An inactive USDOT cannot run interstate freight, so onboarding is blocked. If you have just reactivated it with an MCS-150 update, FMCSA can take a few days to show it — try again then, or enter the USDOT you operate under now.' };
+    }
     if (cr.authority === 'inactive' && cr.authorityVerified === true) {
       return { block: true, code: 'authority_inactive', flag: true,
         title: 'Operating authority is not active',

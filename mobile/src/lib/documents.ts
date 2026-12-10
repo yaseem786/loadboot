@@ -367,6 +367,15 @@ export function fmcsaScreen(res: any): FmcsaScreen {
     };
   if (cr.outOfService === true) return { block: true, code: 'out_of_service', flag: true, title: 'Out of service', msg: 'FMCSA shows this USDOT under an out-of-service order' + (cr.oosDate ? ' dated ' + cr.oosDate : '') + '. We cannot onboard while that stands — resolve it with FMCSA first.' };
   if (cr.allowedToOperate === 'N') return { block: true, code: 'not_allowed', flag: true, title: 'Not allowed to operate', msg: 'FMCSA lists this USDOT as not allowed to operate. Onboarding is blocked until that clears.' };
+  // inactive USDOT — same rule and words as the web lbFmcsaScreen (10 Dec 2026)
+  if (cr.registrationStatus === 'inactive' && cr.allowedToOperate !== 'Y')
+    return {
+      block: true,
+      code: 'usdot_inactive',
+      flag: true,
+      title: 'USDOT number is inactive',
+      msg: 'FMCSA shows USDOT ' + (cr.dotNumber || 'this number') + (cr.legalName ? ' (' + cr.legalName + ')' : '') + ' as INACTIVE. An inactive USDOT cannot run interstate freight, so onboarding is blocked. If you have just reactivated it with an MCS-150 update, FMCSA can take a few days to show it — try again then, or enter the USDOT you operate under now.',
+    };
   if (cr.authority === 'inactive' && cr.authorityVerified === true) return { block: true, code: 'authority_inactive', flag: true, title: 'Operating authority is not active', msg: 'FMCSA Licensing & Insurance shows no active motor carrier authority on this USDOT. Onboarding is blocked until FMCSA shows it active again.' };
   if (cr.brokerAuthority === true && cr.carrierAuthority === true) return { block: false, code: 'dual_authority', flag: true, title: 'Carrier and broker authority', msg: 'You hold both motor carrier and broker authority. That is fine — you are onboarding as a carrier, and loads we dispatch to you must be run on your own authority, not re-brokered.' };
   if (cr.authorityVerified !== true || cr.authority === 'unknown') return { block: false, code: 'authority_unverified', flag: true, title: 'Authority could not be confirmed', msg: 'FMCSA has not published authority records for this number yet — normal for a docket granted in the last few weeks. You can continue; our compliance team confirms it from your authority letter before you book.' };
