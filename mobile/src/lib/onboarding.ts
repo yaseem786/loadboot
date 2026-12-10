@@ -97,12 +97,13 @@ export async function saveBank(f: Prof, say: Say) {
   }
   if (!factoring && !someBank) throw new Error('Add your bank account for payouts (or select factoring above).');
   if (!allBank) throw new Error('Please complete all bank fields.');
-  if (!/^\d{9}$/.test(f.routing_number.trim())) throw new Error('Routing number must be 9 digits.');
+  const aba = f.routing_number.replace(/[\s-]/g, ''); // a typed "110 000 000" or "110-000-000" is still 9 digits
+  if (!/^\d{9}$/.test(aba)) throw new Error('Routing number must be 9 digits (you typed ' + aba.replace(/\D/g, '').length + ').');
   if (!f.legal_owner_name.trim()) throw new Error('Add the legal owner name — the person or entity the IRS has on file. On your W-9 that is Line 1, and it is usually the owner rather than the company. We ask now so your W-9 is not rejected later.');
   try {
     await rpc('cc_set_legal_owner', { p_name: f.legal_owner_name.trim() });
   } catch {}
-  await rpc('cc_set_my_payment_profile', { p: { bank_name: f.bank_name.trim(), account_title: f.account_title.trim(), account_number: f.account_number.trim(), routing_number: f.routing_number.trim(), payment_method: 'ach' } });
+  await rpc('cc_set_my_payment_profile', { p: { bank_name: f.bank_name.trim(), account_title: f.account_title.trim(), account_number: f.account_number.trim(), routing_number: aba, payment_method: 'ach' } });
   say('Bank account added — one more document is now required: Bank Verification (voided check or bank letter). It has been added to your Documents checklist.', 'action', 'Bank verification required');
 }
 
