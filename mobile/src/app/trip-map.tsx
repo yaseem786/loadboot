@@ -13,7 +13,8 @@ import { ActivityIndicator, Alert, Animated, AppState, Easing, Linking, Platform
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { isTraining } from '@/components/training-banner';
-import { Badge, Button, T } from '@/components/ui';
+import { Glyph } from '@/components/glyph';
+import { T } from '@/components/ui';
 import { ENV } from '@/lib/env';
 import { askTrip, type TripIntent } from '@/lib/trip-intent';
 import { arriveNow, beginTrip, endTrip, getActive, gpsRunning, leavePickup, leaveStop, markDelivered, nextStop, onSimNote, simPosition, simRunning, startGps, startSim, stopSim, subscribe, syncWith, type Active, type Phase } from '@/lib/trip-task';
@@ -39,7 +40,7 @@ import {
   type XStop,
 } from '@/lib/trips';
 import { NavBox, useTurnNav, useVoice } from '@/screens/trips/nav';
-import { Coach, Flash, Journey, NavRow, ProofRow, PushAsk, Stats, WarnGate, money, puIn, type Gate, type Toast } from '@/screens/trips/map-parts';
+import { ActBtn, AutoRow, Coach, Flash, Hero, Journey, LIFT, NavRow, Notice, ProofRow, PushAsk, RouteCard, SoftBtn, Stats, WarnGate, money, puIn, type Gate, type Toast } from '@/screens/trips/map-parts';
 import { brand, font, radius, space, useTheme } from '@/theme/tokens';
 
 const STYLE = {
@@ -55,7 +56,7 @@ const SAT = {
 // day → dark → satellite → day; the button shows what the next tap gives (trip-map.js MODE_ICON / MODE_NEXT)
 type Look = 'day' | 'dark' | 'sat';
 const LOOK_NEXT: Record<Look, Look> = { day: 'dark', dark: 'sat', sat: 'day' };
-const LOOK_ICON: Record<Look, string> = { day: '🌙', dark: '🛰️', sat: '☀️' };
+const LOOK_ICON: Record<Look, string> = { day: 'moon', dark: 'globe', sat: 'sun' };
 const LOOK_KEY = 'lb:mapstyle';
 const USA: [number, number, number, number] = [-124.8, 24.5, -66.9, 49.4];
 
@@ -68,6 +69,12 @@ const arriveAt = (at: number, now: number) => {
   const d = new Date(at);
   const time = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   return d.toDateString() === new Date(now).toDateString() ? time : `${d.toLocaleDateString([], { weekday: 'short' })} ${time}`;
+};
+
+/** " · Thu 11:17 AM" for a stop's planned time; "" when there is none */
+const when = (iso: string | null | undefined) => {
+  const d = iso ? new Date(iso) : null;
+  return d && !Number.isNaN(d.getTime()) ? ` · ${d.toLocaleDateString([], { weekday: 'short' })} ${d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : '';
 };
 
 /** degrees from north, going from a to b */
@@ -183,7 +190,7 @@ function RoundBtn({ label, onPress, active }: { label: string; onPress: () => vo
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
-      style={[styles.roundBtn, { backgroundColor: active ? c.accentStrong : c.surface, borderColor: active ? c.accentStrong : c.border2 }]}>
+      style={[styles.roundBtn, { backgroundColor: active ? c.accentStrong : c.surface }]}>
       <Text style={{ fontFamily: font.bold, fontSize: 14, color: active ? c.onAccent : c.text }}>{label}</Text>
     </Pressable>
   );
@@ -436,7 +443,9 @@ export default function TripMap() {
     };
   }, [immerse]);
 
-  const pad = useMemo(() => ({ top: insets.top + 80, bottom: 330, left: 50, right: 50 }), [insets.top]);
+  // the sheet covers the lower 56% of the screen at most: the trip is framed in what is left above it
+  const sheetMax = Math.round(win.height * 0.56);
+  const pad = useMemo(() => ({ top: insets.top + 110, bottom: sheetMax + 24, left: 70, right: 100 }), [insets.top, sheetMax]);
 
   const frame = useCallback(() => {
     const pts = [A, B, ...(xStops ?? []).map((x) => x.at), ...(route?.line ?? [])].filter(Boolean) as LngLat[];
@@ -615,26 +624,26 @@ export default function TripMap() {
     // heading to an extra stop: its own appointment time, or FCFS when it has a window (trip-map.js paint)
     appt: xStop && xStop.sched === 'Appointment' ? xStop.time || 'appt' : xStop && xStop.window ? 'FCFS' : trip?.pickup_mode === 'fcfs' ? 'FCFS' : apptAt && !Number.isNaN(new Date(apptAt).getTime()) ? new Date(apptAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '—',
   };
-  // The line under the badge and the one button with its line beneath: the web map's words (trip-map.js paint), in miles.
-  const eta = driving && nav.view ? `${fmtMins(nav.view.min)} · ${fmtMiles(nav.view.left)} · ${arriveAt(now + nav.view.min * 60000, now)}` : '';
   const left = toGo != null ? fmtMiles(toGo) : '';
-  const headLine = !trip
-    ? ''
+  // the top of the sheet: a state line, one big number, and what it means
+  const eyebrow = xStop ? (atStop ? 'CHECKED IN' : `TO STOP ${xN}/${xOf}`) : phase === 'at_pickup' || phase === 'at_delivery' ? 'CHECKED IN' : phase ? PHASE[phase].badge : (st?.label ?? '').toUpperCase();
+  const tone0 = xStop ? 'warn' : phase ? PHASE[phase].tone : st?.tone;
+  const heroTone: 'info' | 'warn' | 'ok' = tone0 === 'ok' ? 'ok' : tone0 === 'warn' ? 'warn' : 'info';
+  const hero: { big: string; sub: string } = !trip
+    ? { big: '', sub: '' }
     : delivered9
-      ? '✅ Delivered'
+      ? { big: 'Delivered', sub: 'Upload the POD to get paid' }
       : !isLive(trip)
-        ? route ? `${fmtMiles(route.km * 1000)} · ${fmtMins(route.min)}` : ''
+        ? { big: route ? fmtMins(route.min) : (st?.label ?? ''), sub: route ? fmtMiles(route.km * 1000) : '' }
         : atStop
-          ? `📦 At stop ${xN}/${xOf} · detention clock running`
-          : xStop
-            ? eta ? `🚛 ${eta} · stop ${xN}/${xOf}` : `🚛 To stop ${xN}/${xOf}${left ? ` · ${left}` : ''}`
-            : phase === 'at_pickup'
-              ? '📦 At pickup · detention clock running'
-              : phase === 'at_delivery'
-                ? '🏁 At delivery'
-                : heading === 'delivery'
-                  ? eta ? `🚛 ${eta}` : `🚛 On the road${left ? ` · ${left} to B` : ''}${trip.rate != null ? ` · ${money(trip.rate)}` : ''}`
-                  : eta ? `🚛 ${eta}` : `🚛 To pickup${left ? ` · ${left}` : ''}${puIn(trip, now)}`;
+          ? { big: `At stop ${xN} of ${xOf}`, sub: 'Detention clock running' }
+          : phase === 'at_pickup'
+            ? { big: 'At pickup', sub: 'Detention clock running' }
+            : phase === 'at_delivery'
+              ? { big: 'At delivery', sub: 'Unload, then mark delivered' }
+              : driving && nav.view
+                ? { big: fmtMins(nav.view.min), sub: `${fmtMiles(nav.view.left)} · arrive ${arriveAt(now + nav.view.min * 60000, now)}` }
+                : { big: left || (route ? fmtMiles(route.km * 1000) : '—'), sub: xStop ? `to stop ${xN} of ${xOf}` : heading === 'pickup' ? `to pickup${puIn(trip, now)}` : 'to delivery' };
   const auto = `📍  Auto check-in at 800 m`;
   // the server refuses a departure inside 800 m (or without a position): there the leave buttons could only fail
   const inside = toGo == null || toGo <= RADIUS_M;
@@ -744,7 +753,11 @@ export default function TripMap() {
       <View style={[styles.top, { top: insets.top + space.sm }]}>
         <RoundBtn label="‹ Back" onPress={() => router.back()} />
         <View style={{ flexDirection: 'row', gap: space.sm }}>
-          {trip ? <RoundBtn label="📄" onPress={() => leave('docs')} /> : null}
+          {trip ? (
+            <Pressable accessibilityRole="button" accessibilityLabel="Trip documents" onPress={() => leave('docs')} style={[styles.roundBtn, { width: 44, paddingHorizontal: 0, backgroundColor: c.surface }]}>
+              <Glyph name="doc" size={21} color={c.text} sw={1.8} />
+            </Pressable>
+          ) : null}
           <RoundBtn label="Whole trip" onPress={showAll} />
           {me ? <RoundBtn label="Me" active={following} onPress={() => setFollow(true)} /> : null}
         </View>
@@ -754,15 +767,15 @@ export default function TripMap() {
       {trip && chrome ? (
         <View style={[styles.side, { top: insets.top + space.sm + 52 + (driving && nav.view ? navH + 8 : 0) }]}>
           <Pressable accessibilityRole="button" accessibilityLabel="Report an emergency" onPress={() => leave('emergency')} style={[styles.haz, { backgroundColor: c.surface }]}>
-            <Text style={{ fontSize: 20 }}>⚠️</Text>
+            <Glyph name="alert" size={24} color="#D97706" sw={1.9} />
           </Pressable>
           {driving ? (
-            <Pressable accessibilityRole="button" accessibilityLabel={voice ? 'Turn voice directions off' : 'Turn voice directions on'} onPress={flipVoice} style={[styles.haz, { backgroundColor: c.surface, borderColor: c.border2 }]}>
-              <Text style={{ fontSize: 20 }}>{voice ? '🔊' : '🔇'}</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel={voice ? 'Turn voice directions off' : 'Turn voice directions on'} onPress={flipVoice} style={[styles.haz, { backgroundColor: c.surface }]}>
+              <Glyph name={voice ? 'volume' : 'mute'} size={23} color={c.text} sw={1.8} />
             </Pressable>
           ) : null}
-          <Pressable accessibilityRole="button" accessibilityLabel="Change the map look" onPress={nextLook} style={[styles.haz, { backgroundColor: c.surface, borderColor: c.border2 }]}>
-            <Text style={{ fontSize: 20 }}>{LOOK_ICON[mapLook]}</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="Change the map look" onPress={nextLook} style={[styles.haz, { backgroundColor: c.surface }]}>
+            <Glyph name={LOOK_ICON[mapLook]} size={23} color={c.text} sw={1.8} />
           </Pressable>
         </View>
       ) : null}
@@ -773,71 +786,78 @@ export default function TripMap() {
         </Pressable>
       ) : null}
 
-      {/* never taller than the screen under the Back row: on a small phone the rest scrolls (the header used to slide off the top) */}
-      <View style={[styles.sheet, { backgroundColor: c.surface, borderColor: c.border, paddingBottom: insets.bottom + space.lg, maxHeight: win.height - insets.top - 64 }]}>
-        <ScrollView bounces={false} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: space.md }}>
+      {/* the sheet leaves the map in sight: at most 56% of the screen, the rest scrolls */}
+      <View style={[styles.sheet, { backgroundColor: c.surface, paddingBottom: insets.bottom + space.lg, maxHeight: sheetMax }]}>
+        <View style={[styles.grab, { backgroundColor: c.border2 }]} />
+        <ScrollView bounces={false} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 14 }}>
         {missing ? (
           <T tone="danger">This trip could not be opened. Go back and pull the list again.</T>
         ) : !trip || !st ? (
           <T tone="muted">Opening the trip…</T>
+        ) : collapsed ? (
+          // folded: the time left in large type, the distance and arrival under it, Details and a red Exit (trip-map.js miniRow)
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Open trip details" onPress={() => { reveal(); setCollapsed(false); }} style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: font.extrabold, fontSize: 24, lineHeight: 30, letterSpacing: -0.5, color: c.text }}>
+                  {hero.big}
+                </Text>
+                <Text numberOfLines={1} style={{ fontFamily: font.semibold, fontSize: 13, color: c.text2 }}>
+                  {hero.sub || 'Tap for trip details'}
+                </Text>
+              </View>
+              <View style={[styles.mini, { backgroundColor: c.surface2 }]}>
+                <Text style={{ fontFamily: font.extrabold, fontSize: 13.6, color: c.text }}>Details</Text>
+              </View>
+            </Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel="Close the trip map" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} style={[styles.mini, { backgroundColor: '#dc2626', paddingHorizontal: 20 }]}>
+              <Text style={{ fontFamily: font.extrabold, fontSize: 14.7, color: '#FFFFFF' }}>Exit</Text>
+            </Pressable>
+          </View>
         ) : (
           <>
-            {collapsed ? (
-              // folded: the time left in large green, the distance and arrival under it, Details and a red Exit (trip-map.js miniRow)
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                <Pressable accessibilityRole="button" accessibilityLabel="Open trip details" onPress={() => { reveal(); setCollapsed(false); }} style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text numberOfLines={1} style={{ fontFamily: font.extrabold, fontSize: 21.6, lineHeight: 26, color: c.okText }}>
-                      {driving && nav.view ? fmtMins(nav.view.min) : headLine}
-                    </Text>
-                    <Text numberOfLines={1} style={{ fontFamily: font.bold, fontSize: 13.1, color: c.text3 }}>
-                      {driving && nav.view ? `${fmtMiles(nav.view.left)} · arrive ${arriveAt(now + nav.view.min * 60000, now)}` : 'tap to open trip details'}
-                    </Text>
-                  </View>
-                  <View style={[styles.mini, { borderWidth: 1, borderColor: c.border2, backgroundColor: c.surface2 }]}>
-                    <Text style={{ fontFamily: font.extrabold, fontSize: 13.6, color: c.text }}>▴ Details</Text>
-                  </View>
-                </Pressable>
-                <Pressable accessibilityRole="button" accessibilityLabel="Close the trip map" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} style={[styles.mini, { backgroundColor: '#dc2626', paddingHorizontal: 20 }]}>
-                  <Text style={{ fontFamily: font.extrabold, fontSize: 14.7, color: '#FFFFFF' }}>Exit</Text>
-                </Pressable>
-              </View>
-            ) : (
-              <>
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm }}>
-                {xStop ? <Badge label={atStop ? `AT STOP ${xN}/${xOf}` : `TO STOP ${xN}/${xOf}`} tone="warn" /> : phase ? <Badge label={PHASE[phase].badge} tone={PHASE[phase].tone} /> : <Badge label={st.label.toUpperCase()} tone={st.tone} />}
-                <View style={{ flex: 1 }} />
-                {trip.rate != null ? <Text style={{ fontFamily: font.extrabold, fontSize: 16.8, color: brand.orange }}>{money(trip.rate)}</Text> : null}
-                <Pressable accessibilityRole="button" hitSlop={10} onPress={() => { reveal(); setCollapsed(true); }} style={[styles.fold, { borderColor: c.border2 }]}>
-                  <Text style={{ fontFamily: font.bold, fontSize: 13, color: c.text }}>⛶  Full map</Text>
-                </Pressable>
-              </View>
-              {/* route length, drive time and the pickup countdown on a line of their own: beside the badge and the rate they were cut off */}
-              {headLine ? (
-                <T v="small" tone="muted" numberOfLines={1}>
-                  {headLine}
-                </T>
-              ) : null}
-              </>
-            )}
-            {collapsed ? null : (
-              <>
+            <Hero eyebrow={eyebrow} tone={heroTone} big={hero.big} sub={hero.sub} rate={trip.rate != null ? money(trip.rate) : null} onFold={() => { reveal(); setCollapsed(true); }} />
             <Journey at={delivered9 ? 4 : phase ? (phase === 'to_pickup' || phase === 'at_pickup' ? 1 : phase === 'to_delivery' ? 2 : 3) : trip.status === 'in_transit' ? 2 : trip.status === 'dispatched' ? 1 : 0} />
+
+            {mine && phase ? (
+              <>
+                {act ? act.off ? <AutoRow title={act.title} /> : <ActBtn title={act.title} loading={busy} onPress={act.run ?? (() => {})} /> : null}
+                {act ? <Text style={[styles.note, { color: c.text2 }]}>{act.stat}</Text> : null}
+                {mine.note ? <Text style={[styles.note, { color: mine.bad ? c.dangerText : c.text3 }]}>{mine.log[0] ?? mine.note}</Text> : null}
+                {phase !== 'done' && always === false ? (
+                  <Notice text="Location is set to “While Using”. If you swipe LoadBoot away, check-in stops. Set Location to “Always” for LoadBoot so the phone can wake it again." cta="Open Settings" onPress={() => Linking.openSettings().catch(() => {})} />
+                ) : null}
+                {phase !== 'done' && !mine.left && !running && !sim ? <Notice text="Tracking is off on this phone, so check-in cannot happen." cta="Turn tracking back on" loading={busy} onPress={() => guard(startGps)} /> : null}
+                {sim ? (
+                  <SoftBtn title="Stop test drive" onPress={() => { stopSim(); flash('Simulation stopped'); }} />
+                ) : canSim && phase !== 'done' && !mine.left ? (
+                  <SoftBtn title="Start test drive" disabled={busy} onPress={simGo} />
+                ) : null}
+              </>
+            ) : isLive(trip) && !noPins && xStops == null ? (
+              <Text style={[styles.note, { color: c.text3 }]}>Checking this load…</Text>
+            ) : isLive(trip) && !noPins ? (
+              <>
+                <ActBtn title={trip.status !== 'planned' ? 'Start tracking this trip' : me ? 'I am on my way' : 'Waiting for GPS…'} loading={busy} disabled={trip.status === 'planned' && !me} onPress={() => start(false)} />
+                <Text style={[styles.note, { color: c.text2 }]}>
+                  {trip.status === 'planned' && !me ? 'The trip cannot start without location — enable GPS to begin. ' : ''}
+                  Starting shares your location with your dispatcher and the broker until you leave the delivery, even with the app closed. Check-in at A and B{xStops?.length ? ' and at each extra stop (purple)' : ''} then happens by itself.
+                </Text>
+                {canSim ? <SoftBtn title={ENV.isProduction ? 'Start test drive' : 'Test drive (staging only)'} disabled={busy} onPress={() => start(true)} /> : null}
+                {canSim && ENV.isProduction ? <Text style={[styles.note, { color: c.text3 }]}>Training account — the simulator drives the whole trip for you: auto check-in, dock time, departure, delivery.</Text> : null}
+              </>
+            ) : null}
+            {delivered9 ? (
+              <>
+                <ActBtn title="Upload POD" onPress={() => leave('pod')} />
+                <Text style={[styles.note, { color: c.text2 }]}>Trip complete. Upload the signed BOL/POD to get paid.</Text>
+              </>
+            ) : null}
+            {err ? <Text style={[styles.note, { color: c.dangerText }]}>{err}</Text> : null}
+
+            <RouteCard from={trip.origin || 'Pickup not set'} fromSub={`Pickup${trip.pickup_mode === 'fcfs' ? ' · FCFS' : when(trip.scheduled_pickup)}`} to={trip.destination || 'Delivery not set'} toSub={`Delivery${when(trip.scheduled_delivery)}`} stops={xStops?.length ?? 0} />
             {isLive(trip) ? <Stats speed={stats.speed} dist={stats.dist} appt={stats.appt} /> : null}
-            {isLive(trip) ? <Coach /> : null}
-            <View style={styles.row}>
-              <Pin letter="A" color={brand.blue} />
-              <T v="bodyBold" style={{ flex: 1 }} numberOfLines={2}>
-                {trip.origin || 'Pickup not set'}
-              </T>
-            </View>
-            <View style={styles.row}>
-              <Pin letter="B" color={brand.orange} />
-              <T v="bodyBold" style={{ flex: 1 }} numberOfLines={2}>
-                {trip.destination || 'Delivery not set'}
-              </T>
-            </View>
-            <T v="small" tone={finding ? 'muted' : gps === 'denied' || (noPins && !delivered9) ? 'danger' : 'muted'}>
+            <Text style={[styles.note, { fontSize: 12, color: finding ? c.text3 : gps === 'denied' || (noPins && !delivered9) ? c.dangerText : c.text3 }]}>
               {finding
                 ? 'Finding the pickup and delivery on the map…'
                 : noPins && !delivered9
@@ -849,76 +869,11 @@ export default function TripMap() {
                     : toGo != null
                       ? `${fmtMiles(toGo)} in a straight line to ${xStop ? `stop ${xN} (S${xN})` : heading === 'pickup' ? 'pickup (A)' : 'delivery (B)'}${sim ? ' · test drive' : me.acc != null ? ` · GPS ±${Math.round(me.acc)} m` : ''}`
                       : `Your location is on the map${me.acc != null ? ` · GPS ±${Math.round(me.acc)} m` : ''}`}
-            </T>
-
-            {mine && phase ? (
-              <>
-                {phase !== 'done' ? <PushAsk /> : null}
-                {phase !== 'done' && always === false ? (
-                  <>
-                    <T v="small" tone="danger">
-                      Location is set to “While Using”. If you swipe LoadBoot away, check-in stops. Set Location to “Always” for LoadBoot so the phone can wake it again.
-                    </T>
-                    <Button title="Open Settings" kind="secondary" onPress={() => Linking.openSettings().catch(() => {})} />
-                  </>
-                ) : null}
-                {act ? <Button title={act.title} kind="action" loading={busy} disabled={act.off} onPress={act.run ?? (() => {})} /> : null}
-                {act ? <T v="small">{act.stat}</T> : null}
-                {mine.note ? (
-                  <T v="small" tone={mine.bad ? 'danger' : 'muted'}>
-                    {mine.log[0] ?? mine.note}
-                  </T>
-                ) : null}
-                {phase !== 'done' && !mine.left && !running && !sim ? (
-                  <>
-                    <T v="small" tone="danger">
-                      Tracking is off on this phone, so check-in cannot happen.
-                    </T>
-                    <Button title="Turn tracking back on" loading={busy} onPress={() => guard(startGps)} />
-                  </>
-                ) : null}
-                {sim ? (
-                  <Button title="Stop test drive" kind="secondary" onPress={() => { stopSim(); flash('Simulation stopped'); }} />
-                ) : canSim && phase !== 'done' && !mine.left ? (
-                  <Button title="🧪  Start test drive" kind="secondary" disabled={busy} onPress={simGo} />
-                ) : null}
-              </>
-            ) : isLive(trip) && !noPins && xStops == null ? (
-              <T v="small" tone="muted">
-                Checking this load…
-              </T>
-            ) : isLive(trip) && !noPins ? (
-              <>
-                <T v="small" tone="muted">
-                  Starting shares your location with your dispatcher and the broker until you leave the delivery, even with the app closed. Check-in at A and B{xStops?.length ? ' and at each extra stop (purple)' : ''} then happens by itself.
-                </T>
-                {trip.status !== 'planned' ? (
-                  <Button title="Start tracking this trip" kind="action" loading={busy} onPress={() => start(false)} />
-                ) : (
-                  <>
-                    <Button title={me ? '🚛  I am on my way' : '📡  Waiting for GPS…'} kind="action" loading={busy} disabled={!me} onPress={() => start(false)} />
-                    <T v="small">{me ? 'Tap to let dispatch and the broker know you are rolling toward A.' : 'The trip cannot start without location — enable GPS to begin.'}</T>
-                  </>
-                )}
-                {canSim ? <Button title={ENV.isProduction ? '🧪  Start test drive' : 'Test drive (staging only)'} kind="secondary" disabled={busy} onPress={() => start(true)} /> : null}
-                {canSim && ENV.isProduction ? <T v="small">Training account — the simulator drives the whole trip for you: auto check-in, dock time, departure, delivery.</T> : null}
-              </>
-            ) : null}
-            {isLive(trip) && !delivered9 && heading ? <NavRow to={target} text={xStop ? xStop.address : heading === 'pickup' ? trip.origin : trip.destination} /> : null}
+            </Text>
             {mine && (phase === 'at_pickup' || phase === 'at_delivery' || atStop) ? <ProofRow trip={trip.id} pod={phase === 'at_delivery' || phase === 'to_delivery'} flash={flash} /> : null}
-            {delivered9 ? (
-              <>
-                <Button title="📄  Upload POD" kind="action" onPress={() => leave('pod')} />
-                <T v="small">Trip complete. Tap Upload POD to send the signed BOL/POD and get paid.</T>
-              </>
-            ) : null}
-            {err ? (
-              <T v="small" tone="danger">
-                {err}
-              </T>
-            ) : null}
-              </>
-            )}
+            {isLive(trip) && !delivered9 && heading ? <NavRow to={target} text={xStop ? xStop.address : heading === 'pickup' ? trip.origin : trip.destination} /> : null}
+            {isLive(trip) ? <Coach /> : null}
+            {mine && phase && phase !== 'done' ? <PushAsk /> : null}
           </>
         )}
         </ScrollView>
@@ -942,11 +897,12 @@ export default function TripMap() {
 const styles = StyleSheet.create({
   loading: { alignItems: 'center', justifyContent: 'center', gap: space.md, paddingBottom: 200 },
   top: { position: 'absolute', left: space.md, right: space.md, flexDirection: 'row', justifyContent: 'space-between' },
-  roundBtn: { minHeight: 44, paddingHorizontal: space.lg, borderRadius: radius.pill, borderWidth: 1, alignItems: 'center', justifyContent: 'center', elevation: 3 },
-  sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, borderWidth: 1, padding: space.lg },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  roundBtn: { minHeight: 44, paddingHorizontal: space.lg, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', elevation: 4, boxShadow: LIFT },
+  sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: 20, paddingTop: 10, elevation: 16, boxShadow: '0px -10px 30px rgba(16,34,59,0.18)' },
+  grab: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, marginBottom: 14 },
+  note: { fontFamily: font.medium, fontSize: 13, lineHeight: 19 },
   side: { position: 'absolute', right: space.md, gap: space.sm },
-  haz: { width: 48, height: 48, borderRadius: 24, borderWidth: 1, borderColor: 'rgba(251,191,36,0.6)', alignItems: 'center', justifyContent: 'center', elevation: 3 },
+  haz: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', elevation: 4, boxShadow: LIFT },
   rec: { position: 'absolute', left: space.md, minHeight: 46, paddingHorizontal: 18, borderRadius: radius.pill, backgroundColor: brand.blue, alignItems: 'center', justifyContent: 'center', elevation: 6 },
   truckBox: { width: 90, height: 90, alignItems: 'center', justifyContent: 'center' },
   pulse: { position: 'absolute', width: 46, height: 46, borderRadius: 23, backgroundColor: brand.orange },
@@ -954,7 +910,6 @@ const styles = StyleSheet.create({
   truck: { width: 46, height: 46, borderRadius: 23, backgroundColor: brand.orange, alignItems: 'center', justifyContent: 'center', elevation: 6, boxShadow: '0px 6px 16px rgba(0,0,0,0.6)' },
   mini: { minHeight: 44, paddingHorizontal: 16, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   bubble: { backgroundColor: '#10223B', borderWidth: 1, borderColor: 'rgba(255,255,255,0.3)', paddingVertical: 7, paddingHorizontal: 12, borderRadius: 12, boxShadow: '0px 4px 14px rgba(0,0,0,0.45)' },
-  fold: { minHeight: 36, paddingHorizontal: space.md, borderRadius: radius.pill, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   pin: { width: 30, height: 30, borderRadius: 15, margin: 5, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#FFFFFF' },
   pinText: { color: '#FFFFFF', fontFamily: font.extrabold, fontSize: 14 },
 });
