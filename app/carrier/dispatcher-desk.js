@@ -8,7 +8,7 @@
 //   carrier_dispatcher_pause(), dispatcher_thread_list/send/mark_read (all existing + 0408).
 import { carrierDispatcherDesk, carrierDispatcherChangeRequest, carrierDispatcherPause,
   carrierReportDispatcher } from '../shared/api.js';
-import { threadChat } from '../shared/thread-chat.js';   // bl_ui_0502
+import { threadChat, chatFullScreen, chatFullScreenButton } from '../shared/thread-chat.js';   // bl_ui_0502
 import { el, mount } from '../shared/ui/dom.js';
 import { icon } from '../shared/ui/icons.js';
 import { glyph } from './glyphs.js';   // the native app's icons - the assigned desk is drawn the same as mobile/src/screens/dispatcher.tsx
@@ -124,7 +124,7 @@ const CSS = `
 @supports not (container-type:inline-size){@media (max-width:760px){.dd-grid2,.dd-cols{grid-template-columns:1fr}.dd-thread{height:260px}.dd-actions{grid-template-columns:1fr}.dd-steps{grid-template-columns:repeat(5,minmax(0,1fr))}.dd-step{font-size:.62rem}.dd-hero{padding:18px 16px}.dd-h1{font-size:1.25rem}.dd-count b{font-size:2.1rem}.dd-stats{grid-template-columns:1fr 1fr}.dd-blist{grid-template-columns:1fr}.dd-btnrow{flex-direction:column;align-items:stretch}.dd-btnrow>div{display:grid!important;grid-template-columns:1fr 1fr;gap:8px}.dd-btnrow .dd-cta{width:100%;justify-content:center}.dd-person{flex-direction:row}.dd-avatar{width:52px;height:52px;border-radius:16px;font-size:1.1rem}.dd-act .v{font-size:.78rem}.dd-row .l b{font-size:.86rem}.dd-faq p{margin-left:0}}}
 /* ---- 10 Dec 2026: the assigned desk, same as the native app (mobile/src/screens/dispatcher.tsx): navy card, five tabs, desk tiles ---- */
 .dd-wrap{--dx-card:#fff;--dx-page:#F5F7FA}
-[data-lbtheme="dark"] .dd-wrap,[data-lbtheme="dark"] .dx-full{--dx-card:rgba(255,255,255,.045);--dx-page:#0D1C34}
+[data-lbtheme="dark"] .dd-wrap{--dx-card:rgba(255,255,255,.045);--dx-page:#0D1C34}
 .dx-hero{position:relative;overflow:hidden;border-radius:26px;padding:16px;background:linear-gradient(150deg,#07162F 0%,#0B2A62 58%,#1257C9 100%);box-shadow:0 22px 40px -22px rgba(8,40,110,.75);color:#fff}
 .dx-hero:before{content:"";position:absolute;top:-150px;right:-130px;width:380px;height:380px;border-radius:50%;background:radial-gradient(circle,rgba(90,176,255,.45),rgba(90,176,255,0) 70%);pointer-events:none}
 .dx-hero>*{position:relative}
@@ -177,24 +177,6 @@ const CSS = `
 .dx-tile .p{margin-top:6px;height:5px;border-radius:3px;background:rgba(148,163,184,.25);overflow:hidden}.dx-tile .p i{display:block;height:5px;border-radius:3px}
 .dx-tile .s{margin-top:2px;font-weight:500;font-size:11.3px;line-height:15px;color:var(--lbc-x-ink3,#8ea2c3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dx-tile .p+.s{margin-top:6px}.dx-tile.al .s{color:var(--lbc-x-warn,#C2410C)}
-/* the shared thread, full screen */
-.dx-fsbtn{display:inline-flex;align-items:center;gap:7px;padding:8px 13px;border-radius:999px;border:0;cursor:pointer;font:inherit;font-weight:800;font-size:12.5px;color:#fff;background:linear-gradient(135deg,#0883F7,#1257C9);box-shadow:0 10px 20px -12px rgba(8,131,247,.9)}
-.dx-fsbtn:active{transform:scale(.97)}
-.dx-full{position:fixed;left:0;top:0;width:100%;height:100dvh;z-index:2147483000;display:flex;flex-direction:column;background:var(--dx-page,#F5F7FA)}
-.dx-fhead{display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 12px 10px;background:linear-gradient(150deg,#07162F,#0B2A62 58%,#1257C9);color:#fff}
-.dx-fhead .a{display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:50%;background:linear-gradient(135deg,#0883F7,#FC5305);font-weight:800;font-size:14px}
-.dx-fhead .n{flex:1;min-width:0}.dx-fhead .n b{display:block;font-weight:800;font-size:15.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dx-fhead .n span{display:flex;align-items:center;gap:5px;font-size:11.5px;color:#C4D4EE}.dx-fhead .n i{width:7px;height:7px;border-radius:50%;background:#34D399}
-.dx-fhead button,.dx-fhead a{display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:50%;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.1);color:#fff;cursor:pointer}
-.dx-full .tc{flex:1;min-height:0;display:flex;flex-direction:column;border:0;border-radius:0}
-.dx-full .tc-list{flex:1;height:auto!important;max-height:none!important}
-.dx-full .tc-comp{padding-bottom:calc(8px + env(safe-area-inset-bottom))}
-/* the box you type in, WhatsApp-style: one line to start, grows with the text to about five lines, then scrolls inside.
-   16px text so iPhone Safari does not zoom the page when the box is tapped. Scoped to this desk - other portals keep theirs. */
-.dd-wrap .tc-comp,.dx-full .tc-comp{padding:8px 10px;gap:8px}
-.dd-wrap .tc-ta,.dx-full .tc-ta{border-radius:23px;padding:11px 16px;font-size:16px;line-height:22px;min-height:46px;max-height:134px}
-.dd-wrap .tc-send,.dx-full .tc-send{width:46px;height:46px;background:linear-gradient(135deg,#0883F7,#1257C9);box-shadow:0 8px 16px -8px rgba(8,131,247,.9)}
-.dd-wrap .tc-send:disabled,.dx-full .tc-send:disabled{background:#64748b;box-shadow:none;opacity:.45}
 `;
 function ensureCss() { if (document.getElementById('dd-css2')) return; const s = document.createElement('style'); s.id = 'dd-css2'; s.textContent = CSS; document.head.appendChild(s); }
 
@@ -405,25 +387,8 @@ export async function renderDispatcherDesk(host) {
     } }, 'Request a change');
     // full screen: the same chat element moves into a page-sized layer and back, so nothing reloads and the draft stays
     const chatSlot = h('div', null, chat.el);
-    const openFull = () => {
-      const wa = waDigits ? h('a', { href: 'https://wa.me/' + waDigits, target: '_blank', rel: 'noopener', 'aria-label': 'WhatsApp', title: 'WhatsApp' }, glyph('chat', 18, '#fff', 2)) : null;
-      const tel = released && c.phone ? h('a', { href: 'tel:' + c.phone, 'aria-label': 'Call', title: 'Call' }, glyph('phone', 18, '#fff', 2)) : null;
-      const shut = h('button', { type: 'button', 'aria-label': 'Close full screen', title: 'Close' }, glyph('x', 18, '#fff', 2.2));
-      const layer = h('div', { class: 'dx-full', role: 'dialog', 'aria-label': 'Shared thread' }, [
-        h('div', { class: 'dx-fhead' }, [shut, h('div', { class: 'a', 'aria-hidden': 'true' }, initials(dp.name)),
-          h('div', { class: 'n' }, [h('b', null, dp.name || 'Your LoadBoot dispatcher'), h('span', null, [h('i'), 'You · ' + (dp.first_name || 'your dispatcher') + ' · LoadBoot'])]), wa, tel].filter(Boolean)),
-      ]);
-      // phones: the layer follows the visible area, so the box you type in stays above the keyboard
-      const vv = window.visualViewport;
-      const fit = () => { if (vv) { layer.style.height = vv.height + 'px'; layer.style.top = vv.offsetTop + 'px'; } try { const l = chat.el.querySelector('.tc-list'); if (l) l.scrollTop = l.scrollHeight; } catch (_) {} };
-      const key = (e) => { if (e.key === 'Escape') close(); };
-      const prev = document.body.style.overflow;
-      function close() { chatSlot.appendChild(chat.el); layer.remove(); document.body.style.overflow = prev; document.removeEventListener('keydown', key); if (vv) { vv.removeEventListener('resize', fit); vv.removeEventListener('scroll', fit); } }
-      shut.onclick = close;
-      layer.appendChild(chat.el); document.body.appendChild(layer); document.body.style.overflow = 'hidden';
-      document.addEventListener('keydown', key); if (vv) { vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); } fit();
-    };
-    const fsBtn = h('button', { class: 'dx-fsbtn', type: 'button', onClick: openFull }, [glyph('expand', 15, '#fff', 2.2), 'Full screen']);
+    const fsBtn = chatFullScreenButton(() => chatFullScreen(chat, { name: dp.name || 'Your LoadBoot dispatcher', initials: initials(dp.name), sub: 'You · ' + (dp.first_name || 'your dispatcher') + ' · LoadBoot',
+      links: [waDigits ? { href: 'https://wa.me/' + waDigits, label: 'WhatsApp', icon: 'chat' } : null, released && c.phone ? { href: 'tel:' + c.phone, label: 'Call', icon: 'phone' } : null] }));
     thread = card('Shared thread', 'You · ' + (dp.first_name || 'your dispatcher') + ' · LoadBoot', h('div', { class: 'dd-body' }, [chatSlot]),
       h('div', { style: 'display:flex;align-items:center;gap:8px' }, [d.thread && d.thread.unread ? pill(d.thread.unread + ' new', 'blue') : null, fsBtn].filter(Boolean)));
     manage = card('Manage ' + (dp.first_name || 'your dispatcher'), 'Pause bookings any time, or ask LoadBoot for a different dispatcher', h('div', { class: 'dd-body' }, [

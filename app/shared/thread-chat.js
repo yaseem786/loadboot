@@ -108,8 +108,8 @@ function injectCss() {
 .tc-chip{border:1px solid var(--tc-line);background:var(--tc-in);color:var(--tc-in-ink);border-radius:999px;padding:5px 11px;font:inherit;font-size:12px;cursor:pointer}
 .tc-jump{position:absolute;right:16px;bottom:78px;border:0;background:var(--tc-me);color:#fff;border-radius:999px;padding:6px 12px;font:inherit;font-size:12px;font-weight:800;box-shadow:0 4px 14px rgba(8,131,247,.35);cursor:pointer;display:none}
 .tc-quick{display:flex;gap:7px;overflow-x:auto;padding:9px 12px 0;background:var(--tc-in);border-top:1px solid var(--tc-line);scrollbar-width:none}.tc-quick::-webkit-scrollbar{display:none}.tc-quick .tc-chip{flex:none;white-space:nowrap;font-weight:700;padding:7px 12px;background:var(--tc-bg,transparent)}.tc-quick+.tc-comp{border-top:0}
-.tc-ibtn{flex:none;width:40px;height:40px;border-radius:50%;border:0;background:none;color:var(--tc-mut,#8ea3c2);display:grid;place-items:center;cursor:pointer;transition:background .12s,transform .12s}.tc-ibtn:hover{background:rgba(148,163,184,.16)}.tc-ibtn:active{transform:scale(.92)}.tc-ibtn:disabled{opacity:.4;cursor:default}
-.tc-mic{flex:none;width:40px;height:40px;border-radius:50%;border:0;background:#0883F7;color:#fff;display:grid;place-items:center;cursor:pointer;transition:transform .12s}.tc-mic:active{transform:scale(.92)}
+.tc-ibtn{flex:none;width:40px;height:46px;border-radius:50%;border:0;background:none;color:var(--tc-mut,#8ea3c2);display:grid;place-items:center;cursor:pointer;transition:background .12s,transform .12s}.tc-ibtn:hover{background:rgba(148,163,184,.16)}.tc-ibtn:active{transform:scale(.92)}.tc-ibtn:disabled{opacity:.4;cursor:default}
+.tc-mic{flex:none;width:46px;height:46px;border-radius:50%;border:0;background:linear-gradient(135deg,#16A34A,#0E9F6E);box-shadow:0 8px 16px -8px rgba(22,163,74,.9);color:#fff;display:grid;place-items:center;cursor:pointer;transition:transform .12s}.tc-mic:active{transform:scale(.92)}
 .tc-stage{display:flex;gap:8px;overflow-x:auto;padding:10px 12px 0;background:var(--tc-in)}.tc-stage:empty{display:none}
 .tc-st{position:relative;flex:none;width:64px;height:64px;border-radius:12px;overflow:hidden;border:1px solid var(--tc-line);background:var(--tc-bg);display:grid;place-items:center;color:var(--tc-in-ink);font-size:10px;font-weight:700;text-align:center}.tc-st img{width:100%;height:100%;object-fit:cover}
 .tc-st button{position:absolute;top:2px;right:2px;width:20px;height:20px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;display:grid;place-items:center;cursor:pointer;padding:0}
@@ -125,12 +125,12 @@ function injectCss() {
 .tc-aud em{font-style:normal;font-size:11.5px;opacity:.8;font-variant-numeric:tabular-nums}
 .tc-file{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:10px;background:rgba(148,163,184,.18);border:0;color:inherit;font:inherit;cursor:pointer;text-align:left;max-width:260px}.tc-file b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tc-file span{font-size:11px;opacity:.75}
 .tc-view{position:fixed;inset:0;z-index:2147483600;background:rgba(3,8,18,.94);display:grid;place-items:center;cursor:zoom-out}.tc-view img{max-width:96vw;max-height:92dvh;border-radius:8px}.tc-view button{position:absolute;top:calc(12px + env(safe-area-inset-top));right:12px;width:42px;height:42px;border-radius:50%;border:0;background:rgba(255,255,255,.14);color:#fff;display:grid;place-items:center;cursor:pointer}
-.tc-comp{display:flex;align-items:flex-end;gap:8px;padding:10px;border-top:1px solid var(--tc-line);background:var(--tc-in)}
-.tc-ta{flex:1;resize:none;border:1px solid var(--tc-line);border-radius:20px;padding:9px 14px;font:inherit;font-size:14px;line-height:1.4;max-height:150px;min-height:40px;background:var(--tc-bg);color:var(--tc-in-ink);outline:none;box-sizing:border-box;overflow-y:hidden}
+.tc-comp{display:flex;align-items:flex-end;gap:6px;padding:8px 10px;border-top:1px solid var(--tc-line);background:var(--tc-in)}
+.tc-ta{flex:1;min-width:0;resize:none;border:1px solid var(--tc-line);border-radius:23px;padding:11px 16px;font:inherit;font-size:16px;line-height:22px;max-height:134px;min-height:46px;background:var(--tc-bg);color:var(--tc-in-ink);outline:none;box-sizing:border-box;overflow-y:hidden}
 .tc-ta:focus{border-color:#0883F7;box-shadow:0 0 0 3px rgba(8,131,247,.15)}
 .tc-ta:disabled{opacity:.6;cursor:not-allowed}
-.tc-send{flex:none;width:40px;height:40px;border-radius:50%;border:0;background:#0883F7;color:#fff;display:grid;place-items:center;cursor:pointer;transition:transform .12s,opacity .12s}
-.tc-send:disabled{opacity:.35;cursor:default}
+.tc-send{flex:none;width:46px;height:46px;border-radius:50%;border:0;background:linear-gradient(135deg,#0883F7,#1257C9);box-shadow:0 8px 16px -8px rgba(8,131,247,.9);color:#fff;display:grid;place-items:center;cursor:pointer;transition:transform .12s,opacity .12s}
+.tc-send:disabled{background:#64748b;box-shadow:none;opacity:.45;cursor:default}
 .tc-send:not(:disabled):active{transform:scale(.92)}
 .tc-foot{display:flex;justify-content:space-between;gap:8px;padding:0 14px 8px;font-size:11px;color:var(--tc-mut);background:var(--tc-in)}
 .tc-foot .over{color:#dc2626;font-weight:800}
@@ -218,7 +218,7 @@ export function threadChat(opts) {
   const picker = E('input', { type: 'file', accept: 'image/*,application/pdf', multiple: true, style: 'display:none' });
   const clipBtn = E('button', { class: 'tc-ibtn', type: 'button', 'aria-label': 'Attach a photo or a PDF', title: 'Photo or PDF' }, svg(IC.clip, 21));
   const micBtn = E('button', { class: 'tc-mic', type: 'button', 'aria-label': 'Record a voice note', title: 'Voice note' }, svg(IC.mic, 19));
-  const canVoice = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
+  const canVoice = true;   // always shown; a browser that cannot record says so when the button is tapped
   const recBox = E('div', { class: 'tc-rec', style: 'display:none' });
   const comp = E('div', { class: 'tc-comp' }, [deptSel, clipBtn, ta, recBox, micBtn, sendBtn, picker]);
   function paintStage() {
@@ -243,6 +243,7 @@ export function threadChat(opts) {
   function recUi(on) { ta.style.display = on ? 'none' : ''; clipBtn.style.display = on ? 'none' : ''; recBox.style.display = on ? 'flex' : 'none'; sync(); }
   async function recStart() {
     if (rec || readOnly()) return;
+    if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder)) { fail('This browser cannot record a voice note. Try Chrome or Safari.'); return; }
     let stream; try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (_) { fail('Allow the microphone to record a voice note.'); return; }
     const type = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus', 'audio/webm'].find((t) => MediaRecorder.isTypeSupported(t)) || '';
     const mr = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
@@ -468,4 +469,47 @@ export function threadChat(opts) {
   }, o.poll);
   function destroy() { dead = true; if (timer) clearInterval(timer); timer = null; }
   return { el: root, refresh: () => load(false), focus: () => ta.focus(), destroy };
+}
+
+
+// ---- full screen (10 Dec 2026): the same chat element moves into a page-sized layer and back, so nothing reloads and
+// the draft stays. Used by the carrier's Dispatcher desk and the dispatcher workspace.
+// chatFullScreen(chat, { name, sub, initials, links: [{ href, label, icon: 'chat'|'phone' }] }) -> close()
+const FS_CSS = `
+.tcf{position:fixed;left:0;top:0;width:100%;height:100dvh;z-index:2147483000;display:flex;flex-direction:column;background:#0b1728}
+.tcf-h{display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 12px 10px;background:linear-gradient(150deg,#07162F,#0B2A62 58%,#1257C9);color:#fff}
+.tcf-h .a{display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:50%;background:linear-gradient(135deg,#0883F7,#FC5305);font-weight:800;font-size:14px}
+.tcf-h .n{flex:1;min-width:0}.tcf-h .n b{display:block;font-weight:800;font-size:15.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tcf-h .n span{display:flex;align-items:center;gap:5px;font-size:11.5px;color:#C4D4EE;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tcf-h .n i{flex:none;width:7px;height:7px;border-radius:50%;background:#34D399}
+.tcf-h button,.tcf-h a{display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:50%;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.1);color:#fff;cursor:pointer}
+.tcf .tc{flex:1;min-height:0;display:flex;flex-direction:column;border:0;border-radius:0}
+.tcf .tc-list{flex:1;height:auto!important;max-height:none!important}
+.tcf .tc-comp{padding-bottom:calc(8px + env(safe-area-inset-bottom))}
+.tc-fsbtn{display:inline-flex;align-items:center;gap:7px;padding:8px 13px;border-radius:999px;border:0;cursor:pointer;font:inherit;font-weight:800;font-size:12.5px;color:#fff;background:linear-gradient(135deg,#0883F7,#1257C9);box-shadow:0 10px 20px -12px rgba(8,131,247,.9);white-space:nowrap}
+.tc-fsbtn:active{transform:scale(.97)}`;
+const FS_IC = { chat: 'M21 11.5a8.4 8.4 0 0 1-12.3 7.4L3 21l2.1-5.7A8.4 8.4 0 1 1 21 11.5z', phone: 'M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.2a2 2 0 0 1 2.1-.5c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z', expand: 'M4 9.5V4h5.5|M20 9.5V4h-5.5|M4 14.5V20h5.5|M20 14.5V20h-5.5' };
+export function chatFullScreen(chat, info) {
+  if (!document.getElementById('tcf-css')) { const st = document.createElement('style'); st.id = 'tcf-css'; st.textContent = FS_CSS; document.head.appendChild(st); }
+  const E2 = (tag, attrs, kids) => { const n = document.createElement(tag); Object.entries(attrs || {}).forEach(([k, v]) => { if (v != null) n.setAttribute(k, v); }); [].concat(kids || []).forEach((k) => { if (k != null) n.append(k); }); return n; };
+  const i = info || {}; const home = chat.el.parentNode; const next = chat.el.nextSibling;
+  const shut = E2('button', { type: 'button', 'aria-label': 'Close full screen', title: 'Close' }, svg(IC.x, 18));
+  const links = (i.links || []).filter((l) => l && l.href).map((l) => E2('a', { href: l.href, target: /^https/.test(l.href) ? '_blank' : null, rel: 'noopener', 'aria-label': l.label, title: l.label }, svg(FS_IC[l.icon] || FS_IC.chat, 18)));
+  const layer = E2('div', { class: 'tcf', role: 'dialog', 'aria-label': 'Shared thread' }, [
+    E2('div', { class: 'tcf-h' }, [shut, E2('div', { class: 'a', 'aria-hidden': 'true' }, i.initials || '•'), E2('div', { class: 'n' }, [E2('b', null, i.name || 'Shared thread'), E2('span', null, [E2('i'), i.sub || ''])])].concat(links))]);
+  // phones: the layer follows the visible area, so the box you type in stays above the keyboard
+  const vv = window.visualViewport;
+  const fit = () => { if (vv) { layer.style.height = vv.height + 'px'; layer.style.top = vv.offsetTop + 'px'; } try { const l = chat.el.querySelector('.tc-list'); if (l) l.scrollTop = l.scrollHeight; } catch (_) {} };
+  const key = (e) => { if (e.key === 'Escape' && !document.querySelector('.tc-view')) close(); };
+  const prev = document.body.style.overflow;
+  function close() { if (home) home.insertBefore(chat.el, next && next.parentNode === home ? next : null); layer.remove(); document.body.style.overflow = prev; document.removeEventListener('keydown', key); if (vv) { vv.removeEventListener('resize', fit); vv.removeEventListener('scroll', fit); } }
+  shut.onclick = close;
+  layer.style.background = chat.el.getAttribute('data-theme') === 'dark' ? '#0b1728' : '#eef2f7';
+  layer.appendChild(chat.el); document.body.appendChild(layer); document.body.style.overflow = 'hidden';
+  document.addEventListener('keydown', key); if (vv) { vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); } fit();
+  return close;
+}
+/** the blue "Full screen" pill */
+export function chatFullScreenButton(onClick) {
+  if (!document.getElementById('tcf-css')) { const st = document.createElement('style'); st.id = 'tcf-css'; st.textContent = FS_CSS; document.head.appendChild(st); }
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'tc-fsbtn'; b.append(svg(FS_IC.expand, 15), 'Full screen'); b.addEventListener('click', onClick); return b;
 }
