@@ -184,18 +184,6 @@ function apart(line: LngLat[], main: LngLat[]): LngLat {
   return best;
 }
 
-function RoundBtn({ label, onPress, active }: { label: string; onPress: () => void; active?: boolean }) {
-  const { c } = useTheme();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onPress}
-      style={[styles.roundBtn, { backgroundColor: active ? c.accentStrong : c.surface }]}>
-      <Text style={{ fontFamily: font.bold, fontSize: 14, color: active ? c.onAccent : c.text }}>{label}</Text>
-    </Pressable>
-  );
-}
-
 export default function TripMap() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { c, scheme } = useTheme();
@@ -258,6 +246,7 @@ export default function TripMap() {
   // the test drive says what it is doing ("⏳ Dock time (80s) …") while this map is open
   useEffect(() => onSimNote(flash), [flash]);
   // a training carrier is never at the pickup: its trip map offers the test drive on the live server too (bl_train_0548)
+  const [sheetH, setSheetH] = useState(0);
   const [canSim] = useState(() => !ENV.isProduction || isTraining());
   // the warning card before a manual step, and what "yes" runs
   const [gate, setGate] = useState<{ g: Gate; run: () => Promise<void> } | null>(null);
@@ -581,6 +570,14 @@ export default function TripMap() {
     flash('🧪 Test drive started — sit back and watch the whole trip');
   };
 
+  // the web map's Google Maps button: hand the drive to Google, say why to come back (trip-map.js gmapBtn)
+  const gmaps = () => {
+    const q = target ? target[1] + ',' + target[0] : encodeURIComponent((xStop ? xStop.address : heading === 'pickup' ? trip?.origin : trip?.destination) || '');
+    if (!q) return flash('Stops not pinned yet — wait a moment.');
+    Linking.openURL('https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=' + q).catch(() => {});
+    flash('Google Maps opened for navigation. Switch back to LoadBoot at each stop so your check-in and detention time are recorded.');
+  };
+
   const start = (testDrive: boolean) => {
     if (active && active.id !== id && active.phase !== 'done')
       Alert.alert('Another trip is running', 'This phone is tracking a different trip. Stop that one and start this trip?', [
@@ -749,45 +746,76 @@ export default function TripMap() {
         </View>
       )}
 
+      {/* the same buttons as the web map: a row of round ones on top, the hazard and a three-button pill at the side */}
       {chrome ? (
       <View style={[styles.top, { top: insets.top + space.sm }]}>
-        <RoundBtn label="‹ Back" onPress={() => router.back()} />
-        <View style={{ flexDirection: 'row', gap: space.sm }}>
-          {trip ? (
-            <Pressable accessibilityRole="button" accessibilityLabel="Trip documents" onPress={() => leave('docs')} style={[styles.roundBtn, { width: 44, paddingHorizontal: 0, backgroundColor: c.surface }]}>
-              <Glyph name="doc" size={21} color={c.text} sw={1.8} />
-            </Pressable>
-          ) : null}
-          <RoundBtn label="Whole trip" onPress={showAll} />
-          {me ? <RoundBtn label="Me" active={following} onPress={() => setFollow(true)} /> : null}
-        </View>
+        {trip && isLive(trip) && !delivered9 && heading ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="Navigate in Google Maps" onPress={gmaps} style={[styles.tb, { backgroundColor: c.surface }]}>
+            <Glyph name="nav" size={20} color={c.text} sw={1.8} />
+          </Pressable>
+        ) : null}
+        {trip && canSim && (sim || (mine && phase !== 'done' && !mine.left)) ? (
+          <Pressable accessibilityRole="button" accessibilityLabel={sim ? 'Stop test drive' : 'Start test drive'} disabled={busy && !sim} onPress={() => (sim ? (stopSim(), flash('Simulation stopped')) : simGo())} style={[styles.tb, { backgroundColor: c.surface }]}>
+            <Glyph name={sim ? 'stop' : 'flask'} size={21} color={c.text} sw={1.8} />
+          </Pressable>
+        ) : null}
+        {trip ? (
+          <Pressable accessibilityRole="button" accessibilityLabel={voice ? 'Turn voice directions off' : 'Turn voice directions on'} onPress={flipVoice} style={[styles.tb, { backgroundColor: c.surface }]}>
+            <Glyph name={voice ? 'volume' : 'mute'} size={21} color={c.text} sw={1.8} />
+          </Pressable>
+        ) : null}
+        <Pressable accessibilityRole="button" accessibilityLabel="Change the map look" onPress={nextLook} style={[styles.tb, { backgroundColor: c.surface }]}>
+          <Glyph name={LOOK_ICON[mapLook]} size={21} color={c.text} sw={1.8} />
+        </Pressable>
+        {trip ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="Trip documents" onPress={() => leave('docs')} style={[styles.tb, { backgroundColor: c.surface }]}>
+            <Glyph name="doc" size={21} color={c.text} sw={1.8} />
+          </Pressable>
+        ) : null}
+        <Pressable accessibilityRole="button" accessibilityLabel="Close the trip map" onPress={() => router.back()} style={[styles.tb, { backgroundColor: c.surface }]}>
+          <Glyph name="x" size={20} color={c.text} sw={2.2} />
+        </Pressable>
       </View>
       ) : null}
 
-      {trip && chrome ? (
+      {chrome ? (
         <View style={[styles.side, { top: insets.top + space.sm + 52 + (driving && nav.view ? navH + 8 : 0) }]}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Report an emergency" onPress={() => leave('emergency')} style={[styles.haz, { backgroundColor: c.surface }]}>
-            <Glyph name="alert" size={24} color="#D97706" sw={1.9} />
-          </Pressable>
-          {driving ? (
-            <Pressable accessibilityRole="button" accessibilityLabel={voice ? 'Turn voice directions off' : 'Turn voice directions on'} onPress={flipVoice} style={[styles.haz, { backgroundColor: c.surface }]}>
-              <Glyph name={voice ? 'volume' : 'mute'} size={23} color={c.text} sw={1.8} />
+          {trip ? (
+            <Pressable accessibilityRole="button" accessibilityLabel="Report an emergency" onPress={() => leave('emergency')} style={[styles.haz, { backgroundColor: c.surface }]}>
+              <Glyph name="alert" size={24} color="#D97706" sw={1.9} />
             </Pressable>
           ) : null}
-          <Pressable accessibilityRole="button" accessibilityLabel="Change the map look" onPress={nextLook} style={[styles.haz, { backgroundColor: c.surface }]}>
-            <Glyph name={LOOK_ICON[mapLook]} size={23} color={c.text} sw={1.8} />
-          </Pressable>
+          <View style={[styles.stack, { backgroundColor: c.surface }]}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Change the map look" onPress={nextLook} style={styles.stackBtn}>
+              <Glyph name="globe" size={22} color={c.text} sw={1.8} />
+            </Pressable>
+            <View style={[styles.sep, { backgroundColor: c.border }]} />
+            <Pressable accessibilityRole="button" accessibilityLabel="Show the whole trip" onPress={showAll} style={styles.stackBtn}>
+              <Glyph name="route" size={22} color={c.text} sw={1.9} />
+            </Pressable>
+            {me ? <View style={[styles.sep, { backgroundColor: c.border }]} /> : null}
+            {me ? (
+              <Pressable accessibilityRole="button" accessibilityLabel="Center on my truck" onPress={() => setFollow(true)} style={styles.stackBtn}>
+                <Glyph name="nav" size={21} color={following ? brand.blue : c.text} sw={1.8} />
+              </Pressable>
+            ) : null}
+          </View>
         </View>
       ) : null}
-      {/* the driver moved the map away from the truck: one tap back (web: recPill) */}
-      {driving && !following && dot ? (
-        <Pressable accessibilityRole="button" onPress={() => setFollow(true)} style={[styles.rec, { top: (chrome ? insets.top + space.sm + 52 : insets.top + 10) + (nav.view ? navH + 8 : 0) }]}>
-          <Text style={{ fontFamily: font.extrabold, fontSize: 14.4, color: '#FFFFFF' }}>▲  Re-center</Text>
+      {trip && st && chrome && sheetH ? (
+        <Pressable accessibilityRole="button" onPress={() => { reveal(); setCollapsed(!collapsed); }} style={[styles.fsPill, { bottom: sheetH + 12, backgroundColor: c.surface }]}>
+          <Text style={{ fontFamily: font.extrabold, fontSize: 13.5, color: c.text }}>{collapsed ? 'Trip details' : 'Full map'}</Text>
+        </Pressable>
+      ) : null}
+      {/* the driver moved the map away from the truck: one tap back (web: recPill, above the Full map pill) */}
+      {driving && !following && dot && sheetH ? (
+        <Pressable accessibilityRole="button" onPress={() => setFollow(true)} style={[styles.rec, { bottom: sheetH + 12 + (trip && st && chrome ? 56 : 0) }]}>
+          <Text style={{ fontFamily: font.extrabold, fontSize: 14.4, color: '#FFFFFF' }}>Re-center</Text>
         </Pressable>
       ) : null}
 
       {/* the sheet leaves the map in sight: at most 56% of the screen, the rest scrolls */}
-      <View style={[styles.sheet, { backgroundColor: c.surface, paddingBottom: insets.bottom + space.lg, maxHeight: sheetMax }]}>
+      <View onLayout={(e) => setSheetH(Math.round(e.nativeEvent.layout.height))} style={[styles.sheet, { backgroundColor: c.surface, paddingBottom: insets.bottom + space.lg, maxHeight: sheetMax }]}>
         <View style={[styles.grab, { backgroundColor: c.border2 }]} />
         <ScrollView bounces={false} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 14 }}>
         {missing ? (
@@ -896,12 +924,16 @@ export default function TripMap() {
 
 const styles = StyleSheet.create({
   loading: { alignItems: 'center', justifyContent: 'center', gap: space.md, paddingBottom: 200 },
-  top: { position: 'absolute', left: space.md, right: space.md, flexDirection: 'row', justifyContent: 'space-between' },
-  roundBtn: { minHeight: 44, paddingHorizontal: space.lg, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', elevation: 4, boxShadow: LIFT },
+  top: { position: 'absolute', left: space.md, right: space.md, flexDirection: 'row', justifyContent: 'flex-end', gap: 8 },
   sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: 20, paddingTop: 10, elevation: 16, boxShadow: '0px -10px 30px rgba(16,34,59,0.18)' },
   grab: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, marginBottom: 14 },
   note: { fontFamily: font.medium, fontSize: 13, lineHeight: 19 },
-  side: { position: 'absolute', right: space.md, gap: space.sm },
+  side: { position: 'absolute', right: space.md, gap: space.sm, alignItems: 'center' },
+  tb: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', elevation: 4, boxShadow: LIFT },
+  stack: { width: 48, borderRadius: 24, overflow: 'hidden', elevation: 4, boxShadow: LIFT },
+  stackBtn: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  sep: { height: 1, marginHorizontal: 12 },
+  fsPill: { position: 'absolute', left: space.md, minHeight: 44, paddingHorizontal: 16, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', elevation: 4, boxShadow: LIFT },
   haz: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', elevation: 4, boxShadow: LIFT },
   rec: { position: 'absolute', left: space.md, minHeight: 46, paddingHorizontal: 18, borderRadius: radius.pill, backgroundColor: brand.blue, alignItems: 'center', justifyContent: 'center', elevation: 6 },
   truckBox: { width: 90, height: 90, alignItems: 'center', justifyContent: 'center' },
