@@ -1,4 +1,4 @@
-// lc-brain — LoadBoot live-chat AI brain (Gemini). v4
+// lc-brain — LoadBoot live-chat AI brain (Gemini). v5
 //
 // Called by Postgres via pg_net from app_private.lc_brain_dispatch(). Postgres builds the whole
 // context and mints a one-time token; this function only talks to Gemini and posts the answer back
@@ -18,12 +18,18 @@
 //     escalates honestly instead of sending a fuzzy keyword answer.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 
+// v5 (10 Dec 2026): the list had gone stale. On prod every answer of the last 14 days came from the LAST entry
+// (gemini-flash-latest) after the three older names had failed first, and when that one returned 503 (22 of 47 calls)
+// the visitor got the canned fallback. The alias that works is tried first; the next entries are current models on a
+// different capacity pool, so one overloaded model no longer means no answer. The whole chain stops after 21 s
+// (Postgres waits 25 s) and each call is cut at 9 s.
 const MODELS = [
-  "gemini-2.5-flash",
-  "gemini-2.0-flash",
-  "gemini-2.5-flash-lite",
   "gemini-flash-latest",
+  "gemini-3.5-flash-lite",
+  "gemini-3.6-flash",
+  "gemini-2.5-flash-lite",
 ];
+const CHAIN_BUDGET_MS = 21_000, CALL_TIMEOUT_MS = 9_000;
 
 const FACTS = `LOADBOOT — WHAT IS TRUE (never contradict this):
 • LoadBoot is a US trucking dispatch service + load board. Four sides: carriers, brokers, shippers, referral partners.
@@ -77,8 +83,12 @@ async function askGemini(key: string, prompt: string, preferred?: string) {
     thinkingConfig: { thinkingBudget: 0 },
   };
   let lastErr = "";
+  const started = Date.now();
+  const errs: string[] = [];
   for (const model of chain) {
+    if (lastErr) errs.push(lastErr);
     for (let attempt = 0; attempt < 2; attempt++) {
+      if (Date.now() - started > CHAIN_BUDGET_MS) throw new Error((errs.concat(lastErr).filter(Boolean).join(" | ") || "no model tried") + " | out of time");
       try {
         const res = await fetch(
           `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`,
@@ -89,11 +99,13 @@ async function askGemini(key: string, prompt: string, preferred?: string) {
               contents: [{ role: "user", parts: [{ text: prompt }] }],
               generationConfig: cfg,
             }),
+            signal: AbortSignal.timeout(CALL_TIMEOUT_MS),
           },
         );
         if (res.status === 429 || res.status >= 500) {
           lastErr = `${model}:${res.status}`;
-          if (attempt === 0) { await new Promise((r) => setTimeout(r, 1500)); continue; }
+          // v5: one quick second try, then move to the next model instead of waiting on an overloaded one.
+          if (attempt === 0) { await new Promise((r) => setTimeout(r, 700)); continue; }
           break;
         }
         if (res.status === 400) {
@@ -108,6 +120,7 @@ async function askGemini(key: string, prompt: string, preferred?: string) {
                   contents: [{ role: "user", parts: [{ text: prompt }] }],
                   generationConfig: { temperature: 0.2, maxOutputTokens: 2048 },
                 }),
+                signal: AbortSignal.timeout(CALL_TIMEOUT_MS),
               },
             );
             if (res2.ok) {
@@ -129,7 +142,8 @@ async function askGemini(key: string, prompt: string, preferred?: string) {
       }
     }
   }
-  throw new Error(lastErr || "all models failed");
+  // v5: every model's error, not only the last, so CC shows which ones are failing.
+  throw new Error(errs.concat(lastErr).filter(Boolean).join(" | ") || "all models failed");
 }
 
 // Four-stage rescue. Losing a correct answer to a parse error is the worst failure mode here, so we

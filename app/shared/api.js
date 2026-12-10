@@ -943,6 +943,8 @@ export const mailMark = (thread, read = true) => rpc('cc_mail_mark', { p_thread:
 export const mailDraftSave = (thread, bodyHtml) => rpc('cc_mail_draft_save', { p_thread: thread, p_body_html: bodyHtml });
 export const mailDraftDiscard = (thread) => rpc('cc_mail_draft_discard', { p_thread: thread });
 export const mailSend = (draftId) => rpc('cc_mail_send', { p_draft_id: draftId });
+// bl_mail_0643 — queue a message that was not delivered (status 'failed') again; same gates as mailSend.
+export const mailResend = (id) => rpc('cc_mail_resend', { p_id: id });
 // bl_mail_0488 — Gmail-style mailbox. One RPC for every toolbar button, single or bulk:
 // read | unread | star | unstar (comm.view) · archive | unarchive | snooze | unsnooze (comm.send) · trash | untrash (comm.manage).
 export const mailThreadAction = (threads, action, until) => rpc('cc_mail_thread_action', {
