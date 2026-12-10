@@ -8,13 +8,14 @@
 import * as Linking from 'expo-linking';
 import { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Image } from 'expo-image';
-import { AppState, Modal, Pressable, ScrollView, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
+import { AppState, Modal, Platform, Pressable, ScrollView, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
+import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus, useAudioRecorder } from 'expo-audio';
 import Svg, { Path } from 'react-native-svg';
 
 import { Glyph } from '@/components/glyph';
 import { rpc } from '@/lib/carrier';
 import { pickDoc, snapDoc, type Picked } from '@/lib/documents';
-import { ATT_MAX, mmss, pickThreadPhotos, threadMediaUrl, uploadThreadFile, type Att } from '@/lib/thread-media';
+import { ATT_MAX, mmss, pickThreadPhotos, threadMediaUrl, uploadThreadFile, VOICE_MAX_S, type Att } from '@/lib/thread-media';
 import { keepLocal, peekLocal } from '@/lib/rcache';
 import { useCp, w } from '@/theme/cp';
 
@@ -23,7 +24,7 @@ const ROLE_COLOR: Record<string, string> = { dispatcher: '#0883F7', carrier: '#0
 const TZ = 'America/New_York';
 const TZL = 'ET';
 
-type Msg = { id: string; role: string; body: string; attachments?: Att[] | null; _files?: Picked[] | null; _paths?: { path: string; name: string }[] | null; at?: string; by?: string; mine?: boolean | null; reply_to?: { id: string; by?: string; body?: string; role?: string } | null; _state?: 'sending' | 'failed'; _err?: string | null; _replyId?: string | null };
+type Msg = { id: string; role: string; body: string; attachments?: Att[] | null; guard?: 'pending' | 'removed' | null; _files?: Picked[] | null; _paths?: { path: string; name: string; dur?: number }[] | null; at?: string; by?: string; mine?: boolean | null; reply_to?: { id: string; by?: string; body?: string; role?: string } | null; _state?: 'sending' | 'failed'; _err?: string | null; _replyId?: string | null };
 
 function fmt(d: Date, opts: Intl.DateTimeFormatOptions) {
   try {
@@ -93,6 +94,11 @@ export function ThreadChat({ assignmentId, height = 380, fill, quick, placeholde
   const [menu, setMenu] = useState(false); // the attach choices (Photos / Camera / PDF)
   const [view, setView] = useState<string | null>(null); // a photo opened full screen
   const [attErr, setAttErr] = useState('');
+  // voice note (expo-audio): tap the mic, talk, tap send — the same flow as the web's MediaRecorder box
+  const recorder = useAudioRecorder({ ...RecordingPresets.HIGH_QUALITY, numberOfChannels: 1, bitRate: 64000 });
+  const [recOn, setRecOn] = useState(false);
+  const [recS, setRecS] = useState(0);
+  const rec = useRef<{ t0: number; iv: ReturnType<typeof setInterval> | null; busy: boolean }>({ t0: 0, iv: null, busy: false });
   const [jump, setJump] = useState(false);
   const [flash, setFlash] = useState<string | null>(null);
 
@@ -160,8 +166,8 @@ export function ThreadChat({ assignmentId, height = 380, fill, quick, placeholde
     try {
       // upload first (once - a Retry reuses the paths), then the message names the files
       if (m._files && !m._paths) {
-        const ps: { path: string; name: string }[] = [];
-        for (const f of m._files) ps.push({ path: await uploadThreadFile(assignmentId, f), name: f.name || '' });
+        const ps: { path: string; name: string; dur?: number }[] = [];
+        for (const f of m._files) ps.push({ path: await uploadThreadFile(assignmentId, f), name: f.name || '', ...((f as any).dur ? { dur: (f as any).dur } : {}) });
         m._paths = ps;
       }
       const p: Record<string, unknown> = { p_assignment: assignmentId, p_body: m.body };
@@ -196,6 +202,62 @@ export function ThreadChat({ assignmentId, height = 380, fill, quick, placeholde
     near.current = true;
     deliver(m);
   };
+  // voice note: start / stop. A note under 0.7 s, or a cancelled one, is dropped (as the web)
+  const recStop = async (sendIt: boolean) => {
+    const r = rec.current;
+    if (!r.t0 || r.busy) return;
+    r.busy = true;
+    if (r.iv) clearInterval(r.iv);
+    const dur = Math.min(VOICE_MAX_S, (Date.now() - r.t0) / 1000);
+    r.t0 = 0;
+    setRecOn(false);
+    try {
+      await recorder.stop();
+    } catch {}
+    setAudioModeAsync({ allowsRecording: false }).catch(() => {});
+    const uri = recorder.uri;
+    r.busy = false;
+    if (!sendIt || dur < 0.7 || !uri) return;
+    const f: Picked & { dur: number } = { uri, name: 'voice-' + Date.now() + (Platform.OS === 'web' ? '.webm' : '.m4a'), size: 0, type: Platform.OS === 'web' ? 'audio/webm' : 'audio/mp4', dur: Math.round(dur * 10) / 10 };
+    if (Platform.OS === 'web') {
+      try {
+        const b = await (await fetch(uri)).blob();
+        f.file = b;
+        f.size = b.size;
+        f.type = (b.type || 'audio/webm').split(';')[0];
+      } catch {}
+    }
+    const m: Msg = { id: 'tmp-' + Date.now(), role: role || 'carrier', body: '', _files: [f], attachments: [{ kind: 'audio', _uri: uri, dur: f.dur }], at: new Date().toISOString(), mine: true, _state: 'sending', _replyId: reply ? reply.id : null, reply_to: reply ? { id: reply.id, by: sender(reply), body: reply.body, role: reply.role } : null };
+    setPending((ps) => [...ps, m]);
+    setReply(null);
+    near.current = true;
+    deliver(m);
+  };
+  const recStart = async () => {
+    if (rec.current.t0 || rec.current.busy || readOnly) return;
+    setMenu(false);
+    setAttErr('');
+    try {
+      const p = await requestRecordingPermissionsAsync();
+      if (!p.granted) return setAttErr('Allow the microphone for LoadBoot in your phone settings to record a voice note.');
+      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+      await recorder.prepareToRecordAsync();
+      recorder.record();
+      rec.current.t0 = Date.now();
+      setRecS(0);
+      setRecOn(true);
+      rec.current.iv = setInterval(() => {
+        const sec = (Date.now() - rec.current.t0) / 1000;
+        setRecS(sec);
+        if (sec >= VOICE_MAX_S) recStop(true);
+      }, 250);
+    } catch (e: any) {
+      setAttErr((e && e.message) || 'Could not start the microphone.');
+    }
+  };
+  useEffect(() => () => {
+    if (rec.current.iv) clearInterval(rec.current.iv);
+  }, []);
   const add = async (how: 'photos' | 'camera' | 'pdf') => {
     setMenu(false);
     setAttErr('');
@@ -304,6 +366,12 @@ export function ThreadChat({ assignmentId, height = 380, fill, quick, placeholde
             <Text style={{ fontFamily: w[700], fontSize: 11.5, color: c.mut }}>↩ Reply</Text>
           </Pressable>
         ) : null}
+        {/* bl_disp_0647: a dispatcher's attachment is held until the conduct guard has read it (sender + staff see this) */}
+        {m.guard ? (
+          <Text style={{ fontFamily: w[400], fontSize: 11.5, color: m.guard === 'pending' ? c.mut : '#dc2626', marginTop: 3, marginHorizontal: 6 }}>
+            {m.guard === 'pending' ? "🔎 Checking the attachment — the carrier sees it once it passes LoadBoot's conduct check." : "⛔ Not delivered — this attachment broke LoadBoot's conduct rule (no personal contact details or off-platform deals). Logged for review."}
+          </Text>
+        ) : null}
         {failed ? (
           <View style={{ flexDirection: 'row', gap: 10, marginTop: 3, marginHorizontal: 6 }}>
             <Text style={{ fontFamily: w[400], fontSize: 11.5, color: '#dc2626', flexShrink: 1 }}>{m._err || 'Not sent.'}</Text>
@@ -318,6 +386,8 @@ export function ThreadChat({ assignmentId, height = 380, fill, quick, placeholde
 
   const n = text.length;
   const canSend = (!!text.trim() || staged.length > 0) && n <= MAX && !readOnly;
+  // WhatsApp-style, as the web: the mic shows until there is something to send
+  const showMic = !recOn && !readOnly && !text.trim() && staged.length === 0;
   const dots: [string, string][] = [['dispatcher', who.dispatcher || 'Dispatcher'], ['carrier', who.carrier || 'Carrier'], ['staff', 'LoadBoot']];
 
   return (
@@ -409,6 +479,18 @@ export function ThreadChat({ assignmentId, height = 380, fill, quick, placeholde
             </View>
           ) : null}
           <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingVertical: 8, paddingHorizontal: 10, borderTopWidth: reply || (quick && quick.length && !text) ? 0 : 1, borderTopColor: c.line, backgroundColor: c.inBg }}>
+            {recOn ? (
+              <View style={{ flex: 1, minHeight: 46, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 6 }}>
+                <Pressable accessibilityRole="button" accessibilityLabel="Delete the recording" hitSlop={6} onPress={() => recStop(false)} style={({ pressed }) => ({ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
+                  <Glyph name="trash" size={20} color="#dc2626" sw={2} />
+                </Pressable>
+                <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: '#dc2626' }} />
+                <Text style={{ fontFamily: w[800], fontSize: 15, color: c.inInk, fontVariant: ['tabular-nums'] }}>{mmss(recS)}</Text>
+                <Text numberOfLines={1} style={{ flex: 1, fontFamily: w[400], fontSize: 13, color: c.mut }}>Recording… tap send when done</Text>
+              </View>
+            ) : null}
+            {recOn ? null : (
+            <>
             <Pressable accessibilityRole="button" accessibilityLabel="Attach a photo or a PDF" hitSlop={4} onPress={() => setMenu((v) => !v)} style={({ pressed }) => ({ width: 40, height: 46, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1, transform: [{ rotate: menu ? '45deg' : '0deg' }] })}>
               <Text style={{ fontFamily: w[400], fontSize: 30, lineHeight: 32, color: menu ? '#0883F7' : c.mut }}>+</Text>
             </Pressable>
@@ -423,12 +505,24 @@ export function ThreadChat({ assignmentId, height = 380, fill, quick, placeholde
               accessibilityLabel="Message"
               style={{ flex: 1, minHeight: 46, maxHeight: 134, borderWidth: 1, borderColor: c.line, borderRadius: 23, paddingTop: 11, paddingBottom: 11, paddingHorizontal: 16, backgroundColor: c.bg, color: c.inInk, fontFamily: w[400], fontSize: 16, lineHeight: 22, textAlignVertical: 'center' }}
             />
-            <Pressable accessibilityRole="button" accessibilityLabel="Send message" disabled={!canSend} onPress={send} style={({ pressed }) => ({ width: 46, height: 46, borderRadius: 23, backgroundColor: canSend ? '#0883F7' : c.mut, alignItems: 'center', justifyContent: 'center', opacity: canSend ? 1 : 0.45, transform: [{ scale: pressed && canSend ? 0.92 : 1 }] })}>
+            </>
+            )}
+            {showMic ? (
+              <Pressable accessibilityRole="button" accessibilityLabel="Record a voice note" onPress={recStart} style={({ pressed }) => ({ width: 46, height: 46, borderRadius: 23, backgroundColor: '#16A34A', alignItems: 'center', justifyContent: 'center', transform: [{ scale: pressed ? 0.92 : 1 }] })}>
+                <Svg width={19} height={19} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+                  <Path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z" />
+                  <Path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                  <Path d="M12 19v3" />
+                </Svg>
+              </Pressable>
+            ) : (
+            <Pressable accessibilityRole="button" accessibilityLabel={recOn ? 'Send the voice note' : 'Send message'} disabled={!canSend && !recOn} onPress={recOn ? () => recStop(true) : send} style={({ pressed }) => ({ width: 46, height: 46, borderRadius: 23, backgroundColor: canSend || recOn ? '#0883F7' : c.mut, alignItems: 'center', justifyContent: 'center', opacity: canSend || recOn ? 1 : 0.45, transform: [{ scale: pressed && (canSend || recOn) ? 0.92 : 1 }] })}>
               <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
                 <Path d="M22 2 11 13" />
                 <Path d="M22 2 15 22l-4-9-9-4 20-7z" />
               </Svg>
             </Pressable>
+            )}
           </View>
           {n > MAX - 500 ? (
             <View style={{ paddingHorizontal: 14, paddingBottom: 8, backgroundColor: c.inBg, alignItems: 'flex-end' }}>
@@ -479,7 +573,8 @@ function Atts({ list, ink, mine, onView }: { list: Att[]; ink: string; mine: boo
           })}
         </View>
       ) : null}
-      {rest.map((a, i) => (
+      {rest.filter((a) => a.kind === 'audio').map((a, i) => <Voice key={(a.path || a._uri || '') + i} src={src(a)} dur={a.dur} ink={ink} mine={mine} />)}
+      {rest.filter((a) => a.kind !== 'audio').map((a, i) => (
         <Pressable key={(a.path || '') + i} accessibilityRole="button" onPress={() => { const u = src(a); if (u) Linking.openURL(u); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: 8, paddingHorizontal: 10, borderRadius: 10, backgroundColor: mine ? 'rgba(255,255,255,0.2)' : 'rgba(148,163,184,0.2)', minWidth: 190 }}>
           <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: mine ? 'rgba(255,255,255,0.25)' : '#0883F7', alignItems: 'center', justifyContent: 'center' }}>
             <Glyph name={a.kind === 'audio' ? 'phone' : 'doc'} size={16} color="#fff" sw={2} />
@@ -491,6 +586,34 @@ function Atts({ list, ink, mine, onView }: { list: Att[]; ink: string; mine: boo
         </Pressable>
       ))}
     </View>
+  );
+}
+
+/** a voice note with an in-app player (play / pause, time) — the web's audio row */
+function Voice({ src, dur, ink, mine }: { src?: string; dur?: number | null; ink: string; mine: boolean }) {
+  const player = useAudioPlayer(src ? { uri: src } : null);
+  const st = useAudioPlayerStatus(player);
+  const total = st.duration > 0 ? st.duration : dur || 0;
+  const toggle = async () => {
+    if (!src) return;
+    if (st.playing) return player.pause();
+    await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false }).catch(() => {});
+    if (st.didJustFinish || (total > 0 && st.currentTime >= total - 0.05)) await player.seekTo(0);
+    player.play();
+  };
+  const pct = total > 0 ? Math.min(1, st.currentTime / total) : 0;
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={st.playing ? 'Pause voice note' : 'Play voice note'} disabled={!src} onPress={toggle} style={{ flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: 8, paddingHorizontal: 10, borderRadius: 10, backgroundColor: mine ? 'rgba(255,255,255,0.2)' : 'rgba(148,163,184,0.2)', minWidth: 200 }}>
+      <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: mine ? 'rgba(255,255,255,0.25)' : '#16A34A', alignItems: 'center', justifyContent: 'center', opacity: src ? 1 : 0.5 }}>
+        <Glyph name={st.playing ? 'pause' : 'play'} size={15} color="#fff" sw={2} />
+      </View>
+      <View style={{ flex: 1, minWidth: 0, gap: 5 }}>
+        <View style={{ height: 4, borderRadius: 2, backgroundColor: mine ? 'rgba(255,255,255,0.3)' : 'rgba(148,163,184,0.45)', overflow: 'hidden' }}>
+          <View style={{ width: `${Math.round(pct * 100)}%`, height: 4, backgroundColor: mine ? '#fff' : '#16A34A' }} />
+        </View>
+        <Text style={{ fontFamily: w[400], fontSize: 11, color: ink, opacity: 0.8 }}>{'Voice message · ' + mmss(st.playing || st.currentTime > 0 ? st.currentTime : total)}</Text>
+      </View>
+    </Pressable>
   );
 }
 

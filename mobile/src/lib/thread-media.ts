@@ -9,7 +9,11 @@ import { supabase } from '@/lib/supabase';
 export type Att = { path?: string; kind: 'image' | 'audio' | 'file'; mime?: string; size?: number; name?: string; dur?: number | null; /** a file still on this phone (not sent yet) */ _uri?: string };
 export const ATT_MAX = 4;
 const FILE_MAX = 12 * 1024 * 1024;
-const EXT: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/heic': 'heic', 'image/heif': 'heif', 'application/pdf': 'pdf' };
+const EXT: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/heic': 'heic', 'image/heif': 'heif', 'application/pdf': 'pdf',
+  // voice notes (expo-audio records AAC in .m4a on Android and iOS; the browser preview records webm/ogg) - same list as the bucket
+  'audio/mp4': 'm4a', 'audio/m4a': 'm4a', 'audio/x-m4a': 'm4a', 'audio/aac': 'aac', 'audio/webm': 'webm', 'audio/ogg': 'ogg' };
+/** the longest voice note, as the web (VOICE_MAX_S in app/shared/thread-chat.js) */
+export const VOICE_MAX_S = 180;
 
 /** photos from the phone's library - up to `room` at once, already made smaller by the picker */
 export async function pickThreadPhotos(room: number): Promise<Picked[]> {
@@ -20,7 +24,7 @@ export async function pickThreadPhotos(room: number): Promise<Picked[]> {
 
 export async function uploadThreadFile(assignment: string, f: Picked): Promise<string> {
   const type = String(f.type || '').split(';')[0];
-  if (!EXT[type]) throw new Error('Only photos and PDF files can be sent here.');
+  if (!EXT[type]) throw new Error('Only photos, PDF files and voice notes can be sent here.');
   if (f.size > FILE_MAX) throw new Error('That file is larger than 12 MB.');
   const { data } = await supabase.auth.getSession();
   const user = data.session?.user;
