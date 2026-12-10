@@ -64,6 +64,7 @@ function injectCss() {
 .tc-chips{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:10px}
 .tc-chip{border:1px solid var(--tc-line);background:var(--tc-in);color:var(--tc-in-ink);border-radius:999px;padding:5px 11px;font:inherit;font-size:12px;cursor:pointer}
 .tc-jump{position:absolute;right:16px;bottom:78px;border:0;background:var(--tc-me);color:#fff;border-radius:999px;padding:6px 12px;font:inherit;font-size:12px;font-weight:800;box-shadow:0 4px 14px rgba(8,131,247,.35);cursor:pointer;display:none}
+.tc-quick{display:flex;gap:7px;overflow-x:auto;padding:9px 12px 0;background:var(--tc-in);border-top:1px solid var(--tc-line);scrollbar-width:none}.tc-quick::-webkit-scrollbar{display:none}.tc-quick .tc-chip{flex:none;white-space:nowrap;font-weight:700;padding:7px 12px;background:var(--tc-bg,transparent)}.tc-quick+.tc-comp{border-top:0}
 .tc-comp{display:flex;align-items:flex-end;gap:8px;padding:10px;border-top:1px solid var(--tc-line);background:var(--tc-in)}
 .tc-ta{flex:1;resize:none;border:1px solid var(--tc-line);border-radius:20px;padding:9px 14px;font:inherit;font-size:14px;line-height:1.4;max-height:150px;min-height:40px;background:var(--tc-bg);color:var(--tc-in-ink);outline:none;box-sizing:border-box;overflow-y:hidden}
 .tc-ta:focus{border-color:#0883F7;box-shadow:0 0 0 3px rgba(8,131,247,.15)}
@@ -150,15 +151,18 @@ export function threadChat(opts) {
   const rbarQ = E('div', { class: 'q' });
   const rbar = E('div', { class: 'tc-rbar' }, [rbarQ, E('button', { type: 'button', 'aria-label': 'Cancel reply', title: 'Cancel reply', onClick: () => setReply(null) }, '×')]);
   const comp = E('div', { class: 'tc-comp' }, [deptSel, ta, sendBtn]);
+  // opts.quick (10 Dec 2026, carrier Dispatcher desk): one-tap starters above the box; hidden while there is a draft
+  const quickRow = o.quick && o.quick.length ? E('div', { class: 'tc-quick' }, o.quick.map((t) => E('button', { class: 'tc-chip', type: 'button', onClick: () => { ta.value = t; ta.dispatchEvent(new Event('input', { bubbles: true })); ta.focus(); } }, t))) : null;
+  if (quickRow) ta.addEventListener('input', () => { quickRow.style.display = ta.value ? 'none' : ''; });
   const foot = E('div', { class: 'tc-foot' }, [hint, count]);
   const ro = E('div', { class: 'tc-ro', style: 'display:none' });
-  const root = E('div', { class: 'tc', 'data-theme': o.theme }, [o.showHead ? head : null, list, jump, rbar, comp, foot, ro]);
+  const root = E('div', { class: 'tc', 'data-theme': o.theme }, [o.showHead ? head : null, list, jump, quickRow, rbar, comp, foot, ro]);
 
   try { const d = sessionStorage.getItem(dkey); if (d) ta.value = d; } catch (_) {}
 
   function nearBottom() { return list.scrollHeight - list.scrollTop - list.clientHeight < 80; }
   function toBottom() { list.scrollTop = list.scrollHeight; }
-  function grow() { ta.style.height = 'auto'; const h = Math.min(ta.scrollHeight, 150); ta.style.height = h + 'px'; ta.style.overflowY = ta.scrollHeight > 150 ? 'auto' : 'hidden'; }
+  function grow() { ta.style.height = 'auto'; const cap = parseFloat(getComputedStyle(ta).maxHeight) || 150; const h = Math.min(ta.scrollHeight, cap); ta.style.height = h + 'px'; ta.style.overflowY = ta.scrollHeight > cap ? 'auto' : 'hidden'; }
   function sync() {
     const n = ta.value.length; const empty = !ta.value.trim();
     sendBtn.disabled = empty || n > MAX || readOnly();
@@ -228,7 +232,7 @@ export function threadChat(opts) {
 
   function applyStatus() {
     const r = readOnly();
-    ta.disabled = r; comp.style.display = r ? 'none' : ''; foot.style.display = r ? 'none' : '';
+    ta.disabled = r; comp.style.display = r ? 'none' : ''; if (quickRow) quickRow.style.display = r || ta.value ? 'none' : ''; foot.style.display = r ? 'none' : '';
     deptSel.style.display = viewerRole === 'staff' && !r ? '' : 'none';
     if (r && replyTo) setReply(null);
     ro.style.display = r ? '' : 'none';

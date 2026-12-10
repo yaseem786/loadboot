@@ -8,9 +8,11 @@
 // dispatcher_thread_*). Owner rules kept: the number shown is the LoadBoot line, never a personal one; no confirm step.
 // Different on purpose: Settings/Account card look (navy icon tiles, line icons), the web's prompt() for a pause
 // reason is an inline box, the FAQ starts folded on a phone like the web does under 560px.
+import { openDeepLink } from '@/lib/deep';
 import * as Linking from 'expo-linking';
 import { useEffect, useState, type ReactNode } from 'react';
-import { Pressable, RefreshControl, ScrollView, Text, TextInput, View, type ViewStyle } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, ScrollView, Text, TextInput, View, type ViewStyle } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { Grad } from '@/components/cp';
@@ -151,6 +153,9 @@ function Desk({ pulling, onPull }: { round: number; pulling: boolean; onPull: ()
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<Record<string, string>>({});
   const [seg, setSeg] = useState<'home' | 'chat' | 'setup' | 'calls' | 'info'>('home');
+  const [full, setFull] = useState(false); // the shared thread, full screen
+  const [chatKey, setChatKey] = useState(0); // the card's chat reloads after the full-screen one closes
+  const insets = useSafeAreaInsets();
 
   const ink = x('ink', '#fff');
   const ink2 = x('ink2', '#b9c8e2');
@@ -164,8 +169,14 @@ function Desk({ pulling, onPull }: { round: number; pulling: boolean; onPull: ()
   const line = x('line', 'rgba(255,255,255,0.1)');
 
   const nav = (t: string) => {
-    const tab = String(t || 'account').split('/')[0];
-    go(tab === 'availability' ? 'dashboard' : tab); // the web's #availability lands on the dashboard's availability card
+    // "fleet/add-truck", "documents/insurance", "account/dispatch": keep the target, so the tab opens ON that card or
+    // form (lib/deep.tsx) - 10 Dec 2026: the target used to be dropped, so "Fix now" only switched the tab
+    const [tab0, id0] = String(t || 'account').split('/');
+    const tab = tab0 === 'availability' ? 'dashboard' : tab0; // the web's #availability lands on the dashboard's availability card
+    // availability: land on the card AND open the post sheet - the carrier came here to post, not to read the card
+    const id = tab0 === 'availability' || (tab === 'dashboard' && id0 === 'availability') ? 'post-availability' : id0 || '';
+    if (id) openDeepLink(tab, id);
+    go(tab);
   };
   const refresh = () => rpcCached(DESK[0]).then(onPull, onPull);
 
@@ -595,6 +606,7 @@ function Desk({ pulling, onPull }: { round: number; pulling: boolean; onPull: ()
   // ---------- thread + actions ----------
   let thread: ReactNode = null;
   let manage: ReactNode = null;
+  let fullView: ReactNode = null;
   if (a) {
     const paused = a.status === 'paused';
     const doPause = async (pausing: boolean, reason: string | null) => {
@@ -624,15 +636,75 @@ function Desk({ pulling, onPull }: { round: number; pulling: boolean; onPull: ()
     };
     const redBox: ViewStyle = { marginTop: 10, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(239,68,68,0.35)', backgroundColor: 'rgba(239,68,68,0.06)' };
     const boxTitle = (t: string) => <Text style={{ marginBottom: 6, fontFamily: w[800], fontSize: 14.4, color: red }}>{t}</Text>;
+    const QUICK = ['My truck is empty from ', 'What is the rate on this load?', 'Call me before booking', 'Send me the rate con', 'Driver is off this weekend'];
+    const fsBtn = (
+      <Pressable accessibilityRole="button" accessibilityLabel="Open the thread full screen" hitSlop={6} onPress={() => setFull(true)} style={({ pressed }) => ({ borderRadius: 999, overflow: 'hidden', transform: [{ scale: pressed ? 0.96 : 1 }] })}>
+        <Grad colors={['#0883F7', '#1257C9']} angle={135} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 7, paddingHorizontal: 12 }}>
+          <Glyph name="expand" size={14} color="#fff" sw={2.2} />
+          <Text style={{ fontFamily: w[800], fontSize: 12.2, color: '#fff' }}>Full screen</Text>
+        </View>
+      </Pressable>
+    );
     thread = (
-      <ACard icon="chat" title="Shared thread" sub={'You · ' + fname + ' · LoadBoot'} badge={d.thread && d.thread.unread ? pill(d.thread.unread + ' new', 'blue') : undefined}>
+      <ACard icon="chat" title="Shared thread" sub={'You · ' + fname + ' · LoadBoot'} badge={<View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>{d.thread && d.thread.unread ? pill(d.thread.unread + ' new', 'blue') : null}{fsBtn}</View>}>
         <ThreadChat
+          key={'card' + chatKey}
           assignmentId={a.assignment_id}
-          placeholder={'Message ' + fname + ' — LoadBoot sees this too…'}
+          placeholder={'Message ' + fname + '…'}
           emptyText="No messages yet. Pickup details, availability and rate questions all live here — LoadBoot reads along."
-          chips={['My truck is empty from ', 'What is the rate on this load?', 'Call me before booking', 'Driver is off this weekend']}
+          chips={QUICK.slice(0, 4)}
+          quick={QUICK}
         />
       </ACard>
+    );
+    const closeFull = () => { setFull(false); setChatKey((k) => k + 1); };
+    const hbtn = (g: 'x' | 'chat' | 'phone', label: string, on: () => void) => (
+      <Pressable accessibilityRole="button" accessibilityLabel={label} hitSlop={6} onPress={on} style={({ pressed }) => ({ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)', backgroundColor: pressed ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.1)' })}>
+        <Glyph name={g} size={18} color="#fff" sw={2.1} />
+      </Pressable>
+    );
+    // iOS: a Modal lives in a holder that is always mounted (never a conditional child of a card)
+    fullView = (
+      <View collapsable={false}>
+        <Modal visible={full} animationType="slide" presentationStyle="fullScreen" statusBarTranslucent onRequestClose={closeFull}>
+          <View style={{ flex: 1, backgroundColor: dark ? '#0b1728' : '#eef2f7' }}>
+            <View style={{ paddingTop: insets.top + 10, paddingBottom: 10, paddingHorizontal: 12, overflow: 'hidden' }}>
+              <Grad colors={['#07162F', '#0B2A62', '#1257C9']} angle={150} stops={[0, 0.58, 1]} />
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                {hbtn('x', 'Close full screen', closeFull)}
+                <View style={{ width: 40, height: 40, borderRadius: 20, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
+                  <Grad colors={['#0883F7', '#FC5305']} angle={135} />
+                  <Text style={{ fontFamily: w[800], fontSize: 14, color: '#fff' }}>{initials(dp.name)}</Text>
+                </View>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text numberOfLines={1} style={{ fontFamily: w[800], fontSize: 15.5, color: '#fff' }}>{dp.name || 'Your LoadBoot dispatcher'}</Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                    <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: paused ? '#FBBF24' : '#34D399' }} />
+                    <Text numberOfLines={1} style={{ fontFamily: w[400], fontSize: 11.5, color: '#C4D4EE' }}>{'You · ' + fname + ' · LoadBoot'}</Text>
+                  </View>
+                </View>
+                {waDigits ? hbtn('chat', 'WhatsApp', () => Linking.openURL('https://wa.me/' + waDigits)) : null}
+                {released && c.phone ? hbtn('phone', 'Call', () => Linking.openURL('tel:' + c.phone)) : null}
+              </View>
+            </View>
+            {/* the box you type in rides above the keyboard */}
+            <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+              {full ? (
+                <ThreadChat
+                  fill
+                  assignmentId={a.assignment_id}
+                  placeholder={'Message ' + fname + '…'}
+                  emptyText="No messages yet. Pickup details, availability and rate questions all live here — LoadBoot reads along."
+                  chips={QUICK.slice(0, 4)}
+                  quick={QUICK}
+                />
+              ) : null}
+              <View style={{ height: insets.bottom, backgroundColor: dark ? '#0f1f35' : '#ffffff' }} />
+            </KeyboardAvoidingView>
+          </View>
+        </Modal>
+      </View>
     );
     manage = (
       <ACard icon="sliders" title={'Manage ' + fname} sub="Pause bookings any time, or ask LoadBoot for a different dispatcher">
@@ -953,7 +1025,8 @@ function Desk({ pulling, onPull }: { round: number; pulling: boolean; onPull: ()
     </ACard>
   );
   return (
-    <ScrollView keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={pulling} onRefresh={onPull} />} contentContainerStyle={{ paddingTop: 3, paddingHorizontal: 14, paddingBottom: 110 }}>
+    <>
+    <ScrollView automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={pulling} onRefresh={onPull} />} contentContainerStyle={{ paddingTop: 3, paddingHorizontal: 14, paddingBottom: 110 }}>
       {heroCard}
       {bar}
       {seg === 'home' ? home : null}
@@ -974,6 +1047,8 @@ function Desk({ pulling, onPull }: { round: number; pulling: boolean; onPull: ()
         </>
       ) : null}
     </ScrollView>
+    {fullView}
+    </>
   );
 }
 

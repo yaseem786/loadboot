@@ -11,8 +11,10 @@ import { carrierDispatcherDesk, carrierDispatcherChangeRequest, carrierDispatche
 import { threadChat } from '../shared/thread-chat.js';   // bl_ui_0502
 import { el, mount } from '../shared/ui/dom.js';
 import { icon } from '../shared/ui/icons.js';
+import { glyph } from './glyphs.js';   // the native app's icons - the assigned desk is drawn the same as mobile/src/screens/dispatcher.tsx
 
 const h = el;
+let SEG = 'home';   // which of the assigned desk's five tabs is open; kept across the re-render after Pause/Resume
 const SLA_FALLBACK = 3;
 const when = (v, o) => { if (!v) return ''; const d = new Date(v); return isNaN(d) ? '' : d.toLocaleString('en-US', o || { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); };
 const day = (v) => when(v, { weekday: 'short', month: 'short', day: 'numeric' });
@@ -120,8 +122,81 @@ const CSS = `
 .dd-wrap{container-type:inline-size}
 @container (max-width:760px){.dd-delay{grid-template-columns:1fr}.dd-grid2,.dd-cols{grid-template-columns:1fr}.dd-thread{height:260px}.dd-actions{grid-template-columns:1fr}.dd-steps{grid-template-columns:repeat(5,minmax(0,1fr))}.dd-step{font-size:.62rem}.dd-hero{padding:18px 16px}.dd-h1{font-size:1.25rem}.dd-count b{font-size:2.1rem}.dd-stats{grid-template-columns:1fr 1fr}.dd-blist{grid-template-columns:1fr}.dd-btnrow{flex-direction:column;align-items:stretch}.dd-btnrow>div{display:grid!important;grid-template-columns:1fr 1fr;gap:8px}.dd-btnrow .dd-cta{width:100%;justify-content:center}.dd-person{flex-direction:row}.dd-avatar{width:52px;height:52px;border-radius:16px;font-size:1.1rem}.dd-act .v{font-size:.78rem}.dd-row .l b{font-size:.86rem}.dd-faq p{margin-left:0}}
 @supports not (container-type:inline-size){@media (max-width:760px){.dd-grid2,.dd-cols{grid-template-columns:1fr}.dd-thread{height:260px}.dd-actions{grid-template-columns:1fr}.dd-steps{grid-template-columns:repeat(5,minmax(0,1fr))}.dd-step{font-size:.62rem}.dd-hero{padding:18px 16px}.dd-h1{font-size:1.25rem}.dd-count b{font-size:2.1rem}.dd-stats{grid-template-columns:1fr 1fr}.dd-blist{grid-template-columns:1fr}.dd-btnrow{flex-direction:column;align-items:stretch}.dd-btnrow>div{display:grid!important;grid-template-columns:1fr 1fr;gap:8px}.dd-btnrow .dd-cta{width:100%;justify-content:center}.dd-person{flex-direction:row}.dd-avatar{width:52px;height:52px;border-radius:16px;font-size:1.1rem}.dd-act .v{font-size:.78rem}.dd-row .l b{font-size:.86rem}.dd-faq p{margin-left:0}}}
+/* ---- 10 Dec 2026: the assigned desk, same as the native app (mobile/src/screens/dispatcher.tsx): navy card, five tabs, desk tiles ---- */
+.dd-wrap{--dx-card:#fff;--dx-page:#F5F7FA}
+[data-lbtheme="dark"] .dd-wrap,[data-lbtheme="dark"] .dx-full{--dx-card:rgba(255,255,255,.045);--dx-page:#0D1C34}
+.dx-hero{position:relative;overflow:hidden;border-radius:26px;padding:16px;background:linear-gradient(150deg,#07162F 0%,#0B2A62 58%,#1257C9 100%);box-shadow:0 22px 40px -22px rgba(8,40,110,.75);color:#fff}
+.dx-hero:before{content:"";position:absolute;top:-150px;right:-130px;width:380px;height:380px;border-radius:50%;background:radial-gradient(circle,rgba(90,176,255,.45),rgba(90,176,255,0) 70%);pointer-events:none}
+.dx-hero>*{position:relative}
+.dx-top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.dx-eye{font-weight:800;font-size:10.5px;letter-spacing:1.5px;text-transform:uppercase;color:#8EC5FF}
+.dx-state{display:inline-flex;align-items:center;gap:6px;padding:4px 9px;border-radius:999px;font-weight:800;font-size:10.5px;letter-spacing:.5px;background:rgba(52,211,153,.16);color:#A7F3D0;white-space:nowrap}
+.dx-state i{width:7px;height:7px;border-radius:50%;background:#34D399}
+.dx-state.p{background:rgba(245,158,11,.18);color:#FDE68A}.dx-state.p i{background:#FBBF24}
+.dx-who{display:flex;gap:14px;align-items:center;margin-top:14px}
+.dx-ava{position:relative;flex:none;width:64px;height:64px;border-radius:50%;padding:3px;background:rgba(255,255,255,.18);box-sizing:border-box}
+.dx-ava b{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;background:linear-gradient(135deg,#0883F7,#FC5305);font-weight:800;font-size:20px;color:#fff}
+.dx-ava i{position:absolute;right:1px;bottom:1px;width:16px;height:16px;border-radius:50%;border:3px solid #0B2A62;background:#34D399;box-sizing:border-box}
+.dx-ava.p i{background:#FBBF24}
+.dx-name{display:flex;align-items:center;gap:6px;margin:0;font-weight:800;font-size:22px;line-height:27px;letter-spacing:-.4px;color:#fff}
+.dx-name span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dx-role{margin-top:2px;font-weight:500;font-size:13px;line-height:18px;color:#C4D4EE}
+.dx-since{font-size:12px;line-height:17px;color:#9DB4D9;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dx-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+.dx-chip{display:inline-flex;align-items:center;gap:4px;padding:4px 8px;border-radius:999px;font-weight:700;font-size:10.8px;background:rgba(255,255,255,.09);color:#DCE8FB}
+.dx-chip.ok{background:rgba(52,211,153,.14);color:#BBF7D0}
+.dx-nums{display:flex;margin-top:14px;border-radius:18px;border:1px solid rgba(255,255,255,.13);background:rgba(3,12,30,.32);overflow:hidden}
+.dx-num{flex:1;min-width:0;border:0;border-left:1px solid rgba(255,255,255,.12);background:none;cursor:pointer;font:inherit;padding:11px 4px;text-align:center;color:#fff}
+.dx-num:first-child{border-left:0}.dx-num:hover{background:rgba(255,255,255,.08)}
+.dx-num b{display:block;font-weight:800;font-size:19px;line-height:24px;letter-spacing:-.4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dx-num span{display:block;margin-top:1px;font-weight:600;font-size:10.5px;line-height:14px;color:#9DB4D9}
+.dx-acts{display:flex;gap:8px;margin-top:10px}
+.dx-act{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:7px;padding:11px 4px 9px;border-radius:18px;border:1px solid rgba(255,255,255,.13);background:rgba(255,255,255,.08);cursor:pointer;font:inherit;font-weight:700;font-size:11.5px;color:#fff;text-decoration:none}
+.dx-act:hover{background:rgba(255,255,255,.18)}
+.dx-act .c{position:relative;display:grid;place-items:center;width:38px;height:38px;border-radius:50%}
+.dx-act.lock{color:#9DB4D9}.dx-act.lock .c{background:rgba(255,255,255,.1)!important;box-shadow:none!important}
+.dx-act em{position:absolute;top:-5px;right:-7px;min-width:19px;height:19px;border-radius:10px;padding:0 5px;display:grid;place-items:center;background:#EF4444;border:2px solid #0C2B63;font-weight:800;font-size:10px;font-style:normal;color:#fff;box-sizing:border-box}
+.dx-hero .dd-step{color:#8EA2C3}.dx-hero .dd-step:before{background:rgba(255,255,255,.14)}
+.dx-hero .dd-step.done,.dx-hero .dd-step.now{color:#EAF1FB}
+.dx-bar{display:flex;margin-top:12px;padding:4px;border-radius:20px;border:1px solid var(--lbc-x-line,rgba(255,255,255,.1));background:var(--dx-card);box-shadow:0 10px 24px -20px rgba(15,31,51,.5)}
+.dx-tab{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 2px;border-radius:16px;border:0;background:none;cursor:pointer;font:inherit;font-weight:600;font-size:10.8px;color:var(--lbc-x-ink2,#b9c8e2)}
+.dx-tab .g{position:relative;color:var(--lbc-x-ink3,#8ea2c3)}
+.dx-tab.on{background:linear-gradient(135deg,#0883F7,#1257C9);color:#fff;font-weight:800}.dx-tab.on .g{color:#fff}
+.dx-tab em{position:absolute;top:-5px;right:-11px;min-width:16px;height:16px;border-radius:8px;padding:0 4px;display:grid;place-items:center;background:#EF4444;font-weight:800;font-size:9.5px;font-style:normal;color:#fff;box-sizing:border-box}
+.dx-tab em.o{background:#FC5305}
+.dx-panel{display:grid;gap:13px;margin-top:13px}
+.dx-head{display:flex;align-items:baseline;justify-content:space-between;margin:7px 2px -4px}
+.dx-head b{font-weight:800;font-size:16px;letter-spacing:-.2px;color:var(--lbc-x-ink,#fff)}.dx-head span{font-weight:600;font-size:11.5px;color:var(--lbc-x-ink3,#8ea2c3)}
+.dx-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.dx-tile{position:relative;overflow:hidden;text-align:left;padding:13px;border-radius:20px;border:1px solid var(--lbc-x-line,rgba(255,255,255,.1));background:var(--dx-card);cursor:pointer;font:inherit;transition:transform .12s;box-shadow:0 10px 24px -20px rgba(15,31,51,.5)}
+.dx-tile:active{transform:scale(.97)}
+.dx-tile.al{border-color:rgba(252,83,5,.55);background-image:linear-gradient(160deg,rgba(252,83,5,.13),rgba(252,83,5,0))}
+.dx-tile .t{display:flex;align-items:center;gap:9px;font-weight:700;font-size:12.5px;color:var(--lbc-x-ink2,#b9c8e2)}
+.dx-tile .i{display:grid;place-items:center;width:36px;height:36px;border-radius:12px;flex:none}
+.dx-tile .v{margin-top:11px;font-weight:800;font-size:22px;line-height:27px;letter-spacing:-.5px;color:var(--lbc-x-ink,#fff);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dx-tile .p{margin-top:6px;height:5px;border-radius:3px;background:rgba(148,163,184,.25);overflow:hidden}.dx-tile .p i{display:block;height:5px;border-radius:3px}
+.dx-tile .s{margin-top:2px;font-weight:500;font-size:11.3px;line-height:15px;color:var(--lbc-x-ink3,#8ea2c3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dx-tile .p+.s{margin-top:6px}.dx-tile.al .s{color:var(--lbc-x-warn,#C2410C)}
+/* the shared thread, full screen */
+.dx-fsbtn{display:inline-flex;align-items:center;gap:7px;padding:8px 13px;border-radius:999px;border:0;cursor:pointer;font:inherit;font-weight:800;font-size:12.5px;color:#fff;background:linear-gradient(135deg,#0883F7,#1257C9);box-shadow:0 10px 20px -12px rgba(8,131,247,.9)}
+.dx-fsbtn:active{transform:scale(.97)}
+.dx-full{position:fixed;left:0;top:0;width:100%;height:100dvh;z-index:2147483000;display:flex;flex-direction:column;background:var(--dx-page,#F5F7FA)}
+.dx-fhead{display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 12px 10px;background:linear-gradient(150deg,#07162F,#0B2A62 58%,#1257C9);color:#fff}
+.dx-fhead .a{display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:50%;background:linear-gradient(135deg,#0883F7,#FC5305);font-weight:800;font-size:14px}
+.dx-fhead .n{flex:1;min-width:0}.dx-fhead .n b{display:block;font-weight:800;font-size:15.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dx-fhead .n span{display:flex;align-items:center;gap:5px;font-size:11.5px;color:#C4D4EE}.dx-fhead .n i{width:7px;height:7px;border-radius:50%;background:#34D399}
+.dx-fhead button,.dx-fhead a{display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:50%;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.1);color:#fff;cursor:pointer}
+.dx-full .tc{flex:1;min-height:0;display:flex;flex-direction:column;border:0;border-radius:0}
+.dx-full .tc-list{flex:1;height:auto!important;max-height:none!important}
+.dx-full .tc-comp{padding-bottom:calc(8px + env(safe-area-inset-bottom))}
+/* the box you type in, WhatsApp-style: one line to start, grows with the text to about five lines, then scrolls inside.
+   16px text so iPhone Safari does not zoom the page when the box is tapped. Scoped to this desk - other portals keep theirs. */
+.dd-wrap .tc-comp,.dx-full .tc-comp{padding:8px 10px;gap:8px}
+.dd-wrap .tc-ta,.dx-full .tc-ta{border-radius:23px;padding:11px 16px;font-size:16px;line-height:22px;min-height:46px;max-height:134px}
+.dd-wrap .tc-send,.dx-full .tc-send{width:46px;height:46px;background:linear-gradient(135deg,#0883F7,#1257C9);box-shadow:0 8px 16px -8px rgba(8,131,247,.9)}
+.dd-wrap .tc-send:disabled,.dx-full .tc-send:disabled{background:#64748b;box-shadow:none;opacity:.45}
 `;
-function ensureCss() { if (document.getElementById('dd-css')) return; const s = document.createElement('style'); s.id = 'dd-css'; s.textContent = CSS; document.head.appendChild(s); }
+function ensureCss() { if (document.getElementById('dd-css2')) return; const s = document.createElement('style'); s.id = 'dd-css2'; s.textContent = CSS; document.head.appendChild(s); }
 
 const card = (title, sub, body, right) => h('div', { class: 'cp-card' }, [
   h('div', { class: 'cp-cardhead' }, [h('div', null, [h('h3', null, title), sub ? h('span', { class: 'cp-cardhead-sub' }, sub) : null].filter(Boolean)), right || null].filter(Boolean)),
@@ -203,28 +278,7 @@ export async function renderDispatcherDesk(host) {
   // ---------- hero ----------
   let hero;
   if (a) {
-    hero = h('div', { class: 'dd-hero', 'data-tour': 'disp-hero' }, [
-      h('div', { style: 'display:flex;justify-content:space-between;gap:10px;align-items:flex-start;flex-wrap:wrap' }, [
-        h('div', { class: 'dd-eyebrow' }, 'Your dedicated dispatcher'),
-        a.status === 'paused' ? pill('Paused by you', 'warn') : pill('Active', 'ok'),
-      ]),
-      h('div', { class: 'dd-person' }, [
-        h('div', { class: 'dd-avatar', 'aria-hidden': 'true' }, initials(dp.name)),
-        h('div', { style: 'flex:1;min-width:200px' }, [
-          h('h2', { class: 'dd-h1', style: 'margin-bottom:2px' }, dp.name || 'Your LoadBoot dispatcher'),
-          h('p', { class: 'dd-sub' }, ['LoadBoot dispatcher', dp.city || dp.country ? ' · ' + [dp.city, dp.country].filter(Boolean).join(', ') : '', a.assigned_at ? ' · with you since ' + day(a.assigned_at) : ''].join('')),
-          h('div', { class: 'dd-badges' }, [
-            dp.skills_test_passed ? pill('Skills test passed' + (dp.skills_test_pct ? ' · ' + dp.skills_test_pct + '%' : ''), 'ok') : null,
-            dp.id_verified ? pill('ID verified', 'ok') : null,
-            pill('LoadBoot-supervised', 'blue'),   // owner call 22 Sep: trial vs permanent is between LoadBoot and the dispatcher — never shown to the carrier
-            dp.us_hours ? pill('US hours', '') : null,
-            dp.years_exp ? pill(dp.years_exp + ' yrs US freight', '') : null,
-            dp.english_level ? pill('English · ' + dp.english_level, '') : null,
-          ].filter(Boolean)),
-        ]),
-      ]),
-      stepper,
-    ]);
+    hero = null;   // the assigned desk draws its own card (heroCard, below)
   } else if (approved) {
     const left = sla.business_days_left; const overdue = !!sla.overdue;
     hero = h('div', { class: 'dd-hero', 'data-tour': 'disp-hero' }, [
@@ -289,7 +343,8 @@ export async function renderDispatcherDesk(host) {
   const missing = ready.filter((r) => !r.done);
   const hard = missing.filter((r) => r.blocker !== false);
   const soft = missing.filter((r) => r.blocker === false);
-  const linkOf = (r) => r.link || r.tab || 'account';
+  // availability lands on the card AND opens the post form (same as the native app)
+  const linkOf = (r) => { const l = r.link || r.tab || 'account'; return l === 'dashboard/availability' || l === 'availability' ? 'dashboard/post-availability' : l; };
   const bitem = (r, i) => h('a', { class: 'dd-bitem', href: '#' + linkOf(r), onClick: (e) => { e.preventDefault(); nav(linkOf(r)); } }, [
     h('span', { class: 'n' }, String(i + 1)), h('span', { class: 'm' }, [h('b', null, r.label), h('span', null, r.detail || r.why || '')]), h('span', { class: 'go' }, 'Fix now →')]);
   const blockers = stage === 'not_started' || stage === 'rejected' ? null
@@ -324,16 +379,17 @@ export async function renderDispatcherDesk(host) {
       (d.availability_gate && d.availability_gate.assigned && !d.availability_gate.fresh) ? h('div', { class: 'dd-sec', style: 'color:' + (d.availability_gate.blocked ? '#fca5a5' : '#fcd34d') },
         (d.availability_gate.blocked ? '⛔ Your load board is hidden until you post availability' : '⚠ Post today’s availability — ' + (dp.first_name || 'your dispatcher') + ' hunts loads only for trucks you mark available')
         + ' · last post: ' + (d.availability_gate.last_label || 'never') + ' · ') : null,
-      (d.availability_gate && d.availability_gate.assigned && !d.availability_gate.fresh) ? h('a', { class: 'fix', href: '#availability', style: 'display:inline-block;margin:0 0 8px', onClick: (e) => { e.preventDefault(); nav('availability'); } }, 'Post availability →') : null,
+      (d.availability_gate && d.availability_gate.assigned && !d.availability_gate.fresh) ? h('a', { class: 'fix', href: '#availability', style: 'display:inline-block;margin:0 0 8px', onClick: (e) => { e.preventDefault(); nav('dashboard/post-availability'); } }, 'Post availability →') : null,
       h('div', { class: 'dd-cols' }, ready.map((r) => row(!!r.done, r.label, r.detail ? r.detail + ' · ' + (r.why || '') : r.why, r.link || r.tab || 'account'))),
     ]), h('div', { class: 'dd-ring', style: '--p:' + readyPct + ';width:52px;height:52px' }, h('i', { style: 'width:40px;height:40px;font-size:.78rem' }, readyPct + '%')));
   const readiness = setup; const sop = null;
 
   // ---------- thread + actions ----------
-  let thread = null;
+  let thread = null; let manage = null;
   if (a) {
     const chat = threadChat({ assignmentId: a.assignment_id, theme: 'dark', height: '380px',   // bl_ui_0502
-      placeholder: 'Message ' + (dp.first_name || 'your dispatcher') + ' — LoadBoot sees this too…',
+      placeholder: 'Message ' + (dp.first_name || 'your dispatcher') + '…',
+      quick: ['My truck is empty from ', 'What is the rate on this load?', 'Call me before booking', 'Send me the rate con', 'Driver is off this weekend'],
       emptyText: 'No messages yet. Pickup details, availability and rate questions all live here — LoadBoot reads along.',
       chips: ['My truck is empty from ', 'What is the rate on this load?', 'Call me before booking', 'Driver is off this weekend'] });
     // Pause / resume + change request (owner rule: no confirm step, only these two)
@@ -347,11 +403,33 @@ export async function renderDispatcherDesk(host) {
       const go = h('button', { class: 'dd-cta danger', onClick: async () => { go.disabled = true; try { const r = await carrierDispatcherChangeRequest(ta.value); if (r && r.error) throw new Error(r.error); mount(chgHost, h('div', { class: 'cp-row-s', style: 'margin-top:8px;color:var(--lbc-x-ok,#6ee7b7)' }, '✓ Sent to LoadBoot dispatch. We reply in the thread, usually the same day.')); } catch (e) { e2.textContent = (e && e.message) || 'Could not send.'; e2.style.display = 'block'; go.disabled = false; } } }, 'Send request');
       mount(chgHost, h('div', { style: 'margin-top:10px;padding:12px;border-radius:14px;border:1px solid rgba(239,68,68,.35);background:rgba(239,68,68,.06)' }, [h('div', { style: 'font-weight:800;color:var(--lbc-x-danger,#fca5a5);margin-bottom:6px' }, 'Ask LoadBoot for a different dispatcher'), ta, e2, h('div', { class: 'dd-btnrow' }, [go, h('button', { class: 'dd-cta ghost', onClick: () => mount(chgHost, []) }, 'Cancel')])]));
     } }, 'Request a change');
-    thread = card('Shared thread', 'You · ' + (dp.first_name || 'your dispatcher') + ' · LoadBoot', h('div', { class: 'dd-body' }, [
-      chat.el,
-      h('div', { class: 'dd-btnrow', style: 'justify-content:flex-end' }, [h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, [pauseBtn, chgBtn])]),
+    // full screen: the same chat element moves into a page-sized layer and back, so nothing reloads and the draft stays
+    const chatSlot = h('div', null, chat.el);
+    const openFull = () => {
+      const wa = waDigits ? h('a', { href: 'https://wa.me/' + waDigits, target: '_blank', rel: 'noopener', 'aria-label': 'WhatsApp', title: 'WhatsApp' }, glyph('chat', 18, '#fff', 2)) : null;
+      const tel = released && c.phone ? h('a', { href: 'tel:' + c.phone, 'aria-label': 'Call', title: 'Call' }, glyph('phone', 18, '#fff', 2)) : null;
+      const shut = h('button', { type: 'button', 'aria-label': 'Close full screen', title: 'Close' }, glyph('x', 18, '#fff', 2.2));
+      const layer = h('div', { class: 'dx-full', role: 'dialog', 'aria-label': 'Shared thread' }, [
+        h('div', { class: 'dx-fhead' }, [shut, h('div', { class: 'a', 'aria-hidden': 'true' }, initials(dp.name)),
+          h('div', { class: 'n' }, [h('b', null, dp.name || 'Your LoadBoot dispatcher'), h('span', null, [h('i'), 'You · ' + (dp.first_name || 'your dispatcher') + ' · LoadBoot'])]), wa, tel].filter(Boolean)),
+      ]);
+      // phones: the layer follows the visible area, so the box you type in stays above the keyboard
+      const vv = window.visualViewport;
+      const fit = () => { if (vv) { layer.style.height = vv.height + 'px'; layer.style.top = vv.offsetTop + 'px'; } try { const l = chat.el.querySelector('.tc-list'); if (l) l.scrollTop = l.scrollHeight; } catch (_) {} };
+      const key = (e) => { if (e.key === 'Escape') close(); };
+      const prev = document.body.style.overflow;
+      function close() { chatSlot.appendChild(chat.el); layer.remove(); document.body.style.overflow = prev; document.removeEventListener('keydown', key); if (vv) { vv.removeEventListener('resize', fit); vv.removeEventListener('scroll', fit); } }
+      shut.onclick = close;
+      layer.appendChild(chat.el); document.body.appendChild(layer); document.body.style.overflow = 'hidden';
+      document.addEventListener('keydown', key); if (vv) { vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); } fit();
+    };
+    const fsBtn = h('button', { class: 'dx-fsbtn', type: 'button', onClick: openFull }, [glyph('expand', 15, '#fff', 2.2), 'Full screen']);
+    thread = card('Shared thread', 'You · ' + (dp.first_name || 'your dispatcher') + ' · LoadBoot', h('div', { class: 'dd-body' }, [chatSlot]),
+      h('div', { style: 'display:flex;align-items:center;gap:8px' }, [d.thread && d.thread.unread ? pill(d.thread.unread + ' new', 'blue') : null, fsBtn].filter(Boolean)));
+    manage = card('Manage ' + (dp.first_name || 'your dispatcher'), 'Pause bookings any time, or ask LoadBoot for a different dispatcher', h('div', { class: 'dd-body' }, [
+      h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, [pauseBtn, chgBtn]),
       chgHost,
-    ]), d.thread && d.thread.unread ? pill(d.thread.unread + ' new', 'blue') : null);
+    ]));
   }
 
   // ---------- what you get + how it works ----------
@@ -399,17 +477,88 @@ export async function renderDispatcherDesk(host) {
     ]));
   }
 
-  mount(host, h('div', { class: 'dd-wrap' }, [
-    hero,
+  if (!a) {
+    mount(host, h('div', { class: 'dd-wrap' }, [hero, blockers, contact, setup, h('div', { class: 'dd-grid2' }, [youGet, how])].filter(Boolean)));
+    return;
+  }
+
+  // ---------- the assigned desk (same as the native app): navy card, five tabs, desk tiles ----------
+  const unread = (d.thread && d.thread.unread) || 0;
+  const paused = a.status === 'paused';
+  const lockedTip = () => toast("Unlocks after LoadBoot's compliance check — WhatsApp and Message work now.");
+  const panel = h('div', { class: 'dx-panel' });
+  const act = (ic, label, tint, o) => {
+    const kids = [h('span', { class: 'c', style: 'background:' + tint + ';box-shadow:0 8px 16px -8px ' + tint }, [glyph(o.locked ? 'lock' : ic, 18, o.locked ? '#9DB4D9' : '#fff', 2, 0.25), o.badge ? h('em', null, String(o.badge)) : null].filter(Boolean)), label];
+    return o.href && !o.locked ? h('a', { class: 'dx-act', href: o.href, target: /^https/.test(o.href) ? '_blank' : null, rel: 'noopener' }, kids)
+      : h('button', { class: 'dx-act' + (o.locked ? ' lock' : ''), type: 'button', onClick: o.locked ? lockedTip : o.onClick }, kids);
+  };
+  const num = (v, label, tab) => h('button', { class: 'dx-num', type: 'button', onClick: () => nav(tab) }, [h('b', null, v), h('span', null, label)]);
+  const chips = [
+    dp.skills_test_passed ? ['Skills test ' + (dp.skills_test_pct ? dp.skills_test_pct + '%' : 'passed'), 1] : null,
+    dp.id_verified ? ['ID verified', 1] : null,
+    ['LoadBoot-supervised', 1],   // owner call 22 Sep: trial vs permanent is never shown to the carrier
+    dp.us_hours ? ['US hours', 0] : null,
+    dp.years_exp ? [dp.years_exp + ' yrs US freight', 0] : null,
+    dp.english_level ? ['English · ' + dp.english_level, 0] : null,
+  ].filter(Boolean);
+  const heroCard = h('div', { class: 'dx-hero', 'data-tour': 'disp-hero' }, [
+    h('div', { class: 'dx-top' }, [h('div', { class: 'dx-eye' }, 'Your dedicated dispatcher'), h('span', { class: 'dx-state' + (paused ? ' p' : '') }, [h('i'), paused ? 'PAUSED BY YOU' : 'ACTIVE'])]),
+    h('div', { class: 'dx-who' }, [
+      h('div', { class: 'dx-ava' + (paused ? ' p' : ''), 'aria-hidden': 'true' }, [h('b', null, initials(dp.name)), h('i')]),
+      h('div', { style: 'flex:1;min-width:0' }, [
+        h('h2', { class: 'dx-name' }, [h('span', null, dp.name || 'Your LoadBoot dispatcher'), dp.id_verified ? glyph('shield', 17, '#6EE7B7', 2, 0.3) : null].filter(Boolean)),
+        h('div', { class: 'dx-role' }, 'LoadBoot dispatcher'),
+        h('div', { class: 'dx-since' }, [[dp.city, dp.country].filter(Boolean).join(', '), a.assigned_at ? 'since ' + when(a.assigned_at, { month: 'short', day: 'numeric' }) : ''].filter(Boolean).join(' · ')),
+      ]),
+    ]),
+    h('div', { class: 'dx-chips' }, chips.map((c2) => h('span', { class: 'dx-chip' + (c2[1] ? ' ok' : '') }, [c2[1] ? glyph('check', 11, '#6EE7B7', 2.6) : null, c2[0]].filter(Boolean)))),
+    h('div', { class: 'dx-nums' }, [
+      num(String(perf ? perf.loads_total || 0 : 0), 'Loads booked', 'trips'),
+      num(money(perf && perf.gross_month), 'Gross this month', 'finance'),
+      num(perf && perf.avg_rpm ? '$' + Number(perf.avg_rpm).toFixed(2) : '—', 'Avg rate / mi', 'loads'),
+    ]),
+    h('div', { class: 'dx-acts' }, [
+      act('chat', 'WhatsApp', '#16A34A', waDigits ? { href: 'https://wa.me/' + waDigits + '?text=' + encodeURIComponent('Hi LoadBoot dispatch — ') } : { onClick: () => toast('WhatsApp number not set yet.') }),
+      act('phone', 'Call', '#0883F7', { href: released && c.phone ? 'tel:' + c.phone : null, locked: !(released && c.phone) }),
+      act('send', 'Message', '#FC5305', { onClick: () => show('chat'), badge: unread }),
+      act('mail', 'E-mail', '#7C3AED', { href: released && c.email ? 'mailto:' + c.email : null, locked: !(released && c.email) }),
+    ]),
+    steps.every((st) => st[1]) ? null : stepper,
+  ].filter(Boolean));
+
+  const tile = (ic, tint, v, label, hint, onClick, o) => h('button', { class: 'dx-tile' + (o && o.alert ? ' al' : ''), type: 'button', onClick }, [
+    h('div', { class: 't' }, [h('span', { class: 'i', style: 'background:' + tint + '22' }, glyph(ic, 18, tint, 2, 0.2)), label]),
+    h('div', { class: 'v' }, v),
+    o && o.pct != null ? h('div', { class: 'p' }, h('i', { style: 'width:' + o.pct + '%;background:' + tint })) : null,
+    h('div', { class: 's' }, hint),
+  ].filter(Boolean));
+  const gate2 = d.availability_gate; const posted = !!(gate2 && gate2.fresh);
+  const home = [
     blockers,
-    contact,
-    protect,
-    stats,
-    thread,
-    setup,
-    callLog,
-    h('div', { class: 'dd-grid2' }, [youGet, how]),
-  ].filter(Boolean)));
+    h('div', { class: 'dx-head' }, [h('b', null, 'Your desk today'), h('span', null, 'tap to open')]),
+    h('div', { class: 'dx-tiles' }, [
+      tile('cal', posted ? '#16A34A' : '#FC5305', posted ? 'Posted' : 'Not posted', 'Availability', posted ? 'fresh · tap to update' : gate2 && gate2.last_label ? 'last posted ' + gate2.last_label : 'post so loads can be hunted', () => nav('dashboard/post-availability'), { alert: !posted }),
+      tile('chat', '#FC5305', unread ? unread + ' new' : perf && perf.reply_minutes_median != null ? Math.round(perf.reply_minutes_median) + ' min' : '—', unread ? 'Messages' : 'Reply time', unread ? 'open the shared thread' : 'median · open messages', () => show('chat'), { alert: !!unread }),
+      tile('clipboard', '#0883F7', readyPct + '%', 'Setup', readyDone + ' of ' + ready.length + ' done', () => show('setup'), { pct: readyPct }),
+      tile('phone', '#7C3AED', String(calls ? calls.count_30d || 0 : 0), 'Calls · 30 d', calls ? (calls.minutes_30d || 0) + ' min on the line' : 'open the call log', () => show('calls')),
+      tile('bolt', '#F59E0B', 'Offers', 'Load Board', 'loads for your trucks', () => nav('loads')),
+      tile('doc', '#0EA5E9', 'Packet', 'Documents', 'insurance · W-9', () => nav('documents')),
+    ]),
+    manage,
+  ];
+  const callsPage = callLog || card('Call log', 'Calls your dispatcher makes and takes for your trucks on the LoadBoot line',
+    h('div', { class: 'cp-muted' }, 'The call log opens once LoadBoot releases your dispatcher’s direct line (after the compliance check). Until then, WhatsApp and the shared thread work.'));
+  const pages = { home, chat: [thread], setup: [setup], calls: [stats, callsPage], info: [contact, protect, h('div', { class: 'dd-grid2' }, [youGet, how])] };
+  const segs = [['home', 'Overview', 'grid', 0], ['chat', 'Messages', 'chat', unread], ['setup', 'Setup', 'clipboard', hard.length], ['calls', 'Calls', 'phone', 0], ['info', 'Safety', 'shield', 0]];
+  const bar = h('div', { class: 'dx-bar', role: 'tablist' });
+  function show(k) {
+    SEG = pages[k] ? k : 'home';
+    mount(bar, segs.map((sg) => h('button', { class: 'dx-tab' + (SEG === sg[0] ? ' on' : ''), type: 'button', role: 'tab', 'aria-selected': SEG === sg[0] ? 'true' : 'false', onClick: () => show(sg[0]) }, [
+      h('span', { class: 'g' }, [glyph(sg[2], 18, 'currentColor', 2, SEG === sg[0] ? 0.3 : 0), sg[3] ? h('em', { class: sg[0] === 'setup' ? 'o' : '' }, String(sg[3])) : null].filter(Boolean)), sg[1]])));
+    mount(panel, pages[SEG].filter(Boolean));
+  }
+  show(SEG);
+  mount(host, h('div', { class: 'dd-wrap' }, [heroCard, bar, panel]));
 }
 
 function stat(k, v, s) { return h('div', { class: 'dd-stat' }, [h('div', { class: 'k' }, k), h('div', { class: 'v' }, String(v == null ? '—' : v)), s ? h('div', { class: 's' }, s) : null].filter(Boolean)); }

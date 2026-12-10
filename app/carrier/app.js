@@ -119,6 +119,7 @@ import { haptic, showSkeleton, attachPullToRefresh, setAppBadge, countUp, attach
 // 5 Sep 2026 — daily truck availability card (Dashboard + Load Board) and the dispatcher rule copy.
 import { renderAvailabilityCard, onboardingDone, goFleet, expiryLine, fleetGateBody, buildPlacePicker, buildDestPicker, AVAIL_RULE } from './availability.js';
 import { showWhatsNew } from '../shared/whatsnew.js';
+import { glyph } from './glyphs.js';   // the native app's icons (drawer tiles)
 import { initInstallPrompt } from '../shared/installprompt.js';
 import { renderFaq, CARRIER_FAQ } from '../shared/faq.js';
 import { myDriverContext } from '../shared/api.js';   // bl_drv_0344 driver mode
@@ -239,7 +240,7 @@ const LB_DEEP = {
     'add-truck': '[data-lb="add-truck"]!', truck: '[data-lb="trucks-card"]', trucks: '[data-lb="trucks-card"]',
     'add-driver': '[data-lb="add-driver"]!', driver: '[data-lb="drivers-card"]', drivers: '[data-lb="drivers-card"]',
   },
-  dashboard: { availability: '[data-lb="avail-card"]', avail: '[data-lb="avail-card"]' },   // bl_disp_0409 — Dispatcher-tab blockers land on the availability card
+  dashboard: { availability: '[data-lb="avail-card"]', avail: '[data-lb="avail-card"]', 'post-availability': '[data-lb="avail-post"]!' },   // 'post-availability' (10 Dec 2026): the Dispatcher desk's "Fix now" also opens the post form   // bl_disp_0409 — Dispatcher-tab blockers land on the availability card
   loads: { availability: '[data-lb="avail-card"]' },
   documents: {
     checklist: '[data-lb="doc-checklist"]', upload: '[data-lb="doc-upload"]',
@@ -2777,15 +2778,18 @@ async function appView(user) {
     paintCta();
     cta.onclick = async () => { cta.disabled = true; cta.textContent = 'Updating…'; await toggleAvail(); paintCta(); paintDot(); cta.disabled = false; };
     // Live week-stats strip — REAL numbers from the same dashboard aggregate (no dummy data).
-    const dStat = (label, goto) => { const b = h('button', { class: 'cpx-d-stat', onClick: () => { close(); go(goto); } }, [h('b', null, '—'), h('span', null, label)]); return b; };
-    const sTrips = dStat('Active trips', 'trips'), sDeliv = dStat('Delivered · week', 'trips'), sRev = dStat('Revenue · week', 'finance');
+    // four tiles, two by two - same as the native app's drawer (10 Dec 2026: three tiles used to wrap and leave one alone)
+    const dStat = (ic, tint, label, goto) => h('button', { class: 'cpx-d-stat q', 'aria-label': label, onClick: () => { close(); go(goto); } }, [
+      h('i', { style: 'background:' + tint + '26' }, glyph(ic, 16, tint, 2)), h('div', null, [h('b', null, '—'), h('span', null, label)])]);
+    const sTrips = dStat('route', '#60A5FA', 'Active trips', 'trips'), sOff = dStat('bolt', '#FB923C', 'New offers', 'loads'),
+      sDeliv = dStat('check', '#A78BFA', 'Delivered 7d', 'trips'), sRev = dStat('wallet', '#4ADE80', 'Revenue 7d', 'finance');
+    const dNum = (b, v) => { b.querySelector('b').textContent = v; };
     (async () => { try {
       if (DRV) return;
       if (!_dashK) _dashK = await carrierDashboard();
       const k = (_dashK && _dashK.kpis) || {};
-      sTrips.firstChild.textContent = String(k.active_trips ?? 0);
-      sDeliv.firstChild.textContent = String(k.delivered_this_week ?? 0);
-      sRev.firstChild.textContent = money(k.revenue_this_week ?? 0);
+      dNum(sTrips, String(k.active_trips ?? 0)); dNum(sOff, String(k.open_offers ?? 0));
+      dNum(sDeliv, String(k.delivered_this_week ?? 0)); dNum(sRev, money(k.revenue_this_week ?? 0));
     } catch (_) {} })();
     // Availability dot on the avatar (green = online, grey = offline) — mirrors the real toggle.
     const avaDot = h('span', { class: 'cpx-d-avadot' });
@@ -2801,7 +2805,7 @@ async function appView(user) {
         ]),
         h('div', { class: 'cpx-d-chev' }, '›'),
       ]),
-      h('div', { class: 'cpx-d-stats' }, [sTrips, sDeliv, sRev]),
+      h('div', { class: 'cpx-d-stats q4' }, [sTrips, sOff, sDeliv, sRev]),
       h('div', { class: 'cpx-d-items' }, [...items, notifItem, setItem]),
       h('div', { class: 'cpx-d-foot' }, [
         h('button', { class: 'cpx-d-item', onClick: async () => { await signOut(); location.reload(); } }, [icon('logout', 20), h('span', null, 'Sign out')]),

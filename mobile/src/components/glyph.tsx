@@ -26,6 +26,7 @@ const PHONE = 'M5 4h3.2l1.6 4-2 1.3a11 11 0 0 0 4.9 4.9l1.3-2 4 1.6V17a2 2 0 0 1
 
 /** f = the soft filled body, l = the line on top */
 export const GLYPHS: Record<string, { f?: string; l: string }> = {
+  expand: { l: 'M4 9.5V4h5.5 M20 9.5V4h-5.5 M4 14.5V20h5.5 M20 14.5V20h-5.5 M4 4l5.5 5.5 M20 4l-5.5 5.5 M4 20l5.5-5.5 M20 20l-5.5-5.5' },
   user: { f: HEAD + ' M4.5 20c.7-3.6 3.7-5.8 7.5-5.8s6.8 2.2 7.5 5.8z', l: HEAD + ' M4.5 20c.7-3.6 3.7-5.8 7.5-5.8s6.8 2.2 7.5 5.8' },
   shield: { f: SHIELD, l: SHIELD + ' M8.8 12.2l2.2 2.2 4.3-4.5' },
   building: {
