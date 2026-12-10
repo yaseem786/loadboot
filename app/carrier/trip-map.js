@@ -259,6 +259,11 @@ export async function openTripMap(t, opts = {}) {
   // a dispatched trip opened away from the pickup: one try to close an arrival another device may have left open
   let probe = t.status === 'dispatched' && step === 'to_pickup';
   let autoBusy = false, follow = true;
+  // 10 Dec 2026: a refused automatic step used to be asked again on every GPS fix (every few seconds). A refused
+  // "rolling" alerts the broker each time it is asked, so that one waits 5 minutes; anything else waits a minute.
+  let autoRetryAt = 0;
+  let lastRefused = '';
+  const waitAfter = (e) => { lastRefused = (e && e.message) || ''; autoRetryAt = Date.now() + (/HOLD/.test(lastRefused) ? 300000 : 60000); };
   // ---- MULTI-STOP (Stage 2): extra stops ride between pickup and delivery ----
   let XS = [], xsIdx = 0, atStop = false;
   (async () => {
@@ -571,11 +576,18 @@ export async function openTripMap(t, opts = {}) {
       }
     } else if (step === 'at_pickup') {
       stageChip.textContent = '📦 At pickup · detention clock running';
-      actBtn.textContent = '🚛  Loaded — leaving pickup';
-      statEl.textContent = 'Checked in at A ✓ (broker notified). When you drive out of the zone we record departure automatically — or tap when loaded.';
+      // 10 Dec 2026: the server refuses a departure inside 800 m (or without GPS), so inside the zone this button could only fail
+      if (!me || (P && hav(me.lat, me.lng, P.lat, P.lng) <= RADIUS_M)) {
+        actBtn.textContent = '🚛  Just drive out — leaving records itself'; actBtn.disabled = true; actBtn.style.opacity = '.55';
+        statEl.textContent = 'Checked in at A ✓ (broker notified). Load up — when you drive out of the 800 m zone, your departure records itself. No tap needed.';
+      } else {
+        actBtn.textContent = '🚛  Loaded — leaving pickup';
+        statEl.textContent = 'Checked in at A ✓ (broker notified). When you drive out of the zone we record departure automatically — or tap when loaded.';
+      }
     } else if (step === 'to_delivery' && atStop && XS[xsIdx]) {
       stageChip.textContent = '📦 At stop ' + (xsIdx + 1) + '/' + XS.length + ' · detention clock running';
-      actBtn.textContent = '🚛  Done here — leaving stop ' + (xsIdx + 1);
+      if (!me || hav(me.lat, me.lng, XS[xsIdx].lat, XS[xsIdx].lng) <= RADIUS_M) { actBtn.textContent = '🚛  Just drive out — leaving stop ' + (xsIdx + 1) + ' records itself'; actBtn.disabled = true; actBtn.style.opacity = '.55'; }
+      else actBtn.textContent = '🚛  Done here — leaving stop ' + (xsIdx + 1);
       statEl.textContent = (XS[xsIdx].kind === 'pickup' ? '📦 Load the freight: ' : '📤 Drop the freight: ') + (XS[xsIdx].purpose || 'as per rate con') + ' — GPS-stamped, broker notified. Drive out of the zone and departure records itself.';
     } else if (step === 'to_delivery' && xsIdx < XS.length) {
       stageChip.textContent = etaTxt ? '🚛 ' + etaTxt + ' · stop ' + (xsIdx + 1) + '/' + XS.length : '🚛 To stop ' + (xsIdx + 1) + '/' + XS.length + (distM != null ? ' · ' + fmtKm(distM) : '');
@@ -596,6 +608,8 @@ export async function openTripMap(t, opts = {}) {
       actBtn.textContent = opts.pod ? '📄  Upload POD' : 'Delivered ✓ — close';
       statEl.textContent = opts.pod ? 'Trip complete. Tap Upload POD to send the signed BOL/POD and get paid.' : 'Trip complete. Upload your POD from the trip card.';
     }
+    // while a refused automatic step waits for its next try, the driver keeps seeing why (it used to vanish on the next GPS fix)
+    if (lastRefused && Date.now() < autoRetryAt) statEl.textContent = lastRefused;
   }
 
   function flash(msg, bad) {
@@ -615,7 +629,7 @@ export async function openTripMap(t, opts = {}) {
       if (nav.line) { nav.line.remove(); nav.line = null; } nav.steps = null; navBox.style.display = 'none';
       openUp();
       if (!again) flash(stop === 'pickup' ? '\u2713 Checked in at pickup \u2014 broker notified' : '\u2713 Checked in at delivery \u2014 almost done');
-    } catch (e) { flash((e && e.message) || 'Check-in failed — try the button.', true); statEl.textContent = (e && e.message) || ''; }
+    } catch (e) { waitAfter(e); flash((e && e.message) || 'Check-in failed — try the button.', true); statEl.textContent = (e && e.message) || ''; }
     autoBusy = false;
   }
   // checked in at a stop: the folded sheet opens again and the buttons come back, so the next button is in sight
@@ -632,7 +646,7 @@ export async function openTripMap(t, opts = {}) {
         step = 'to_delivery'; setStep(t, step); await drawRoute(); paint(); buildNav(true);
         flash('\ud83d\ude9b On the road \u2014 departure recorded, detention stamped');
       }
-    } catch (e) { statEl.textContent = (e && e.message) || ''; }
+    } catch (e) { waitAfter(e); statEl.textContent = (e && e.message) || ''; }
     autoBusy = false;
   }
   async function doDepartPickup() {
@@ -643,7 +657,7 @@ export async function openTripMap(t, opts = {}) {
       step = 'to_delivery'; setStep(t, step); await drawRoute(); paint();
       buildNav(true);
       flash('\ud83d\ude9b On the road \u2014 departure recorded, detention stamped');
-    } catch (e) { statEl.textContent = (e && e.message) || 'Could not record departure.'; }
+    } catch (e) { waitAfter(e); statEl.textContent = (e && e.message) || 'Could not record departure.'; }
     autoBusy = false;
   }
 
@@ -655,7 +669,7 @@ export async function openTripMap(t, opts = {}) {
       try { if (watchId != null) { navigator.geolocation.clearWatch(watchId); watchId = null; } } catch (_) {}
       try { if (sim.on) { sim.on = false; window.__lbSimOn = false; clearInterval(sim.timer); } } catch (_) {}
       statEl.textContent = 'Delivery dock time is GPS-stamped \u2014 if the receiver held you past free time, the detention claim builds itself.';
-    } catch (e) { statEl.textContent = (e && e.message) || ''; }
+    } catch (e) { waitAfter(e); statEl.textContent = (e && e.message) || ''; }
     autoBusy = false;
   }
   async function doArriveStop() {
@@ -668,7 +682,7 @@ export async function openTripMap(t, opts = {}) {
       if (nav.line) { nav.line.remove(); nav.line = null; } nav.steps = null; navBox.style.display = 'none';
       openUp();
       flash('\u2713 Checked in at stop ' + (xsIdx + 1) + '/' + XS.length + ' \u2014 its own detention clock is running');
-    } catch (e) { flash((e && e.message) || 'Stop check-in failed \u2014 try the button.', true); statEl.textContent = (e && e.message) || ''; }
+    } catch (e) { waitAfter(e); flash((e && e.message) || 'Stop check-in failed \u2014 try the button.', true); statEl.textContent = (e && e.message) || ''; }
     autoBusy = false;
   }
   async function doDepartStop() {
@@ -679,7 +693,7 @@ export async function openTripMap(t, opts = {}) {
       atStop = false; xsIdx = Math.min(xsIdx + 1, XS.length);
       await drawRoute(); paint(); buildNav(true);
       flash('\ud83d\ude9b Stop ' + xsIdx + '/' + XS.length + ' done \u2014 dock time + stop-off fee recorded. Next: ' + (xsIdx < XS.length ? 'stop ' + (xsIdx + 1) : 'final delivery'));
-    } catch (e) { statEl.textContent = (e && e.message) || 'Could not record stop departure.'; }
+    } catch (e) { waitAfter(e); statEl.textContent = (e && e.message) || 'Could not record stop departure.'; }
     autoBusy = false;
   }
   function warnGate(o) {
@@ -721,6 +735,8 @@ export async function openTripMap(t, opts = {}) {
       paint();
     } catch (e) { if (manualDel && step === 'at_delivery') step = 'to_delivery'; actBtn.textContent = was; flash((e && e.message) || 'Could not update the trip.', true); }
     actBtn.disabled = false;
+    if (autoRetryAt - Date.now() < 61000) autoRetryAt = 0; // a refused tap does not hold the automatic steps back (a rate-con HOLD still does)
+    paint();
   };
 
   let firstFix = true;
@@ -741,7 +757,7 @@ export async function openTripMap(t, opts = {}) {
     buildNav(false); updateFeeder(); navTick(); autoImmerse();
     // AUTO GEOFENCE — the map does the work:
     const tg = target();
-    if (tg && me) {
+    if (tg && me && Date.now() >= autoRetryAt) {
       const dm = hav(me.lat, me.lng, tg.lat, tg.lng);
       if (step === 'to_pickup' && probe && P && hav(me.lat, me.lng, P.lat, P.lng) > RADIUS_M + 150) { probe = false; doProbeDepart(); }
       else if (step === 'to_pickup' && onway && dm <= RADIUS_M) doArrive('pickup');

@@ -570,7 +570,7 @@ export default function TripMap() {
           ? `📦 At stop ${xN}/${xOf} · detention clock running`
           : xStop
             ? eta ? `🚛 ${eta} · stop ${xN}/${xOf}` : `🚛 To stop ${xN}/${xOf}${left ? ` · ${left}` : ''}`
-            : phase === 'at_pickup' || (!phase && trip.status === 'dispatched')
+            : phase === 'at_pickup'
               ? '📦 At pickup · detention clock running'
               : phase === 'at_delivery'
                 ? '🏁 At delivery'
@@ -578,10 +578,12 @@ export default function TripMap() {
                   ? eta ? `🚛 ${eta}` : `🚛 On the road${left ? ` · ${left} to B` : ''}${trip.rate != null ? ` · ${money(trip.rate)}` : ''}`
                   : eta ? `🚛 ${eta}` : `🚛 To pickup${left ? ` · ${left}` : ''}${puIn(trip, now)}`;
   const auto = `📍  Auto check-in at 800 m`;
+  // the server refuses a departure inside 800 m (or without a position): there the leave buttons could only fail
+  const inside = toGo == null || toGo <= RADIUS_M;
   const act: { title: string; stat: string; off?: boolean; run?: () => void } | null = !mine || !phase
     ? null
     : atStop && xStop
-      ? { title: `🚛  Done here — leaving stop ${xN}`, run: doneHere, stat: `${xStop.kind === 'pickup' ? '📦 Load the freight: ' : '📤 Drop the freight: '}${xStop.purpose || 'as per rate con'} — GPS-stamped, broker notified. Drive out of the zone and departure records itself.` }
+      ? { title: inside ? `🚛  Just drive out — leaving stop ${xN} records itself` : `🚛  Done here — leaving stop ${xN}`, off: inside, run: doneHere, stat: `${xStop.kind === 'pickup' ? '📦 Load the freight: ' : '📤 Drop the freight: '}${xStop.purpose || 'as per rate con'} — GPS-stamped, broker notified. Drive out of the zone and departure records itself.` }
       : xStop
         ? near
           ? { title: `📍  Checking you in at stop ${xN}…`, run: checkIn, stat: 'Inside the stop zone — auto check-in is running.' }
@@ -591,7 +593,9 @@ export default function TripMap() {
             ? { title: '📍  Checking you in at the pickup…', run: checkIn, stat: 'You are inside the pickup zone — auto check-in is running.' }
             : { title: `${auto}${left ? ` — ${left} to go` : ''}`, off: true, stat: 'Just drive. The moment you enter the blue circle at A, LoadBoot checks you in and updates the broker — no tap needed.' }
           : phase === 'at_pickup'
-            ? { title: '🚛  Loaded — leaving pickup', run: leaving, stat: 'Checked in at A ✓ (broker notified). When you drive out of the zone we record departure automatically — or tap when loaded.' }
+            ? inside
+              ? { title: '🚛  Just drive out — leaving records itself', off: true, stat: 'Checked in at A ✓ (broker notified). Load up — when you drive out of the 800 m zone, your departure records itself. No tap needed.' }
+              : { title: '🚛  Loaded — leaving pickup', run: leaving, stat: 'Checked in at A ✓ (broker notified). When you drive out of the zone we record departure automatically — or tap when loaded.' }
             : phase === 'to_delivery'
               ? near
                 ? { title: '📍  Checking you in at the delivery…', run: checkIn, stat: 'Inside the delivery zone — auto check-in is running.' }
