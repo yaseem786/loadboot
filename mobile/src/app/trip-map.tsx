@@ -15,7 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Badge, Button, T } from '@/components/ui';
 import { ENV } from '@/lib/env';
 import { askTrip, type TripIntent } from '@/lib/trip-intent';
-import { arriveNow, beginTrip, deliverNoPin, endTrip, getActive, gpsRunning, leavePickup, leaveStop, markDelivered, nextStop, simPosition, simRunning, startGps, startSim, stopSim, subscribe, syncWith, type Active, type Phase } from '@/lib/trip-task';
+import { arriveNow, beginTrip, endTrip, getActive, gpsRunning, leavePickup, leaveStop, markDelivered, nextStop, simPosition, simRunning, startGps, startSim, stopSim, subscribe, syncWith, type Active, type Phase } from '@/lib/trip-task';
 import {
   boundsOf,
   cachedTrip,
@@ -276,6 +276,17 @@ export default function TripMap() {
     was.current = phase ? { id: String(id), phase } : null;
     if (phase && before && before.id === String(id) && before.phase !== phase && MOVED[phase]) flash(MOVED[phase]!);
   }, [id, phase, flash]);
+  // Checked in at a stop: the folded sheet opens again and the buttons come back, so "Loaded — leaving pickup" / "Mark delivered" is in sight.
+  const standing = phase === 'at_pickup' || phase === 'at_delivery' || (!!mine?.atStop && phase === 'to_delivery');
+  useEffect(() => {
+    if (!standing) return;
+    const t = setTimeout(() => {
+      lastReveal.current = Date.now();
+      setChrome(true);
+      setCollapsed(false);
+    }, 0);
+    return () => clearTimeout(t);
+  }, [standing]);
   // A step the server refused (trip-task keeps the reason in its note): show it in red.
   const refused = mine?.bad ? mine.note : null;
   useEffect(() => {
@@ -537,19 +548,6 @@ export default function TripMap() {
   const leaving = () => setGate({ g: GATE_LEAVE, run: () => leavePickup(dot ? { lat: dot[1], lng: dot[0], acc: sim ? null : (me?.acc ?? null) } : null) });
   const doneHere = () => guard(() => leaveStop(dot ? { lat: dot[1], lng: dot[0], acc: sim ? null : (me?.acc ?? null) } : null));
   const delivered = () => setGate({ g: GATE_DELIVERED, run: markDelivered });
-  // On the road to a delivery that has no pin: no circle to check in at, so "Mark delivered" is the driver's own press (trip-map.js :581, :675)
-  const manualDel = !!trip && !mine && trip.status === 'in_transit' && !B && !finding;
-  const deliveredByHand = () =>
-    setGate({
-      g: GATE_DELIVERED,
-      run: async () => {
-        if (!trip) return;
-        await deliverNoPin(trip.id);
-        setTrip({ ...trip, status: 'delivered' });
-        flash('🏁 Delivered ✓');
-        fetchTrips().then(() => { const t = cachedTrip(id); if (t) setTrip(t); }, () => {});
-      },
-    });
 
   // Speed · Dist left · Appt time (trip-map.js paint). Miles and mph, as the rest of this screen.
   const apptAt = heading === 'delivery' ? trip?.scheduled_delivery : trip?.scheduled_pickup;
@@ -772,10 +770,10 @@ export default function TripMap() {
                 {trip.destination || 'Delivery not set'}
               </T>
             </View>
-            <T v="small" tone={finding ? 'muted' : gps === 'denied' || (noPins && !manualDel && !delivered9) ? 'danger' : 'muted'}>
+            <T v="small" tone={finding ? 'muted' : gps === 'denied' || (noPins && !delivered9) ? 'danger' : 'muted'}>
               {finding
                 ? 'Finding the pickup and delivery on the map…'
-                : noPins && !manualDel && !delivered9
+                : noPins && !delivered9
                 ? 'The stops of this trip could not be placed on the map, so check-in cannot run here. Ask your dispatcher to set the pickup and delivery address on the load.'
                 : gps === 'denied'
                   ? 'Location is off for LoadBoot, so your position is not shown. Allow it in the phone settings.'
@@ -813,11 +811,6 @@ export default function TripMap() {
                   </>
                 ) : null}
                 {sim ? <Button title="Stop test drive" kind="secondary" onPress={stopSim} /> : null}
-              </>
-            ) : manualDel ? (
-              <>
-                <Button title="✓  Mark delivered" kind="action" loading={busy} onPress={deliveredByHand} />
-                <T v="small">The delivery point is not pinned on the map, so check-in is manual. Tap only once you are unloaded and released — then upload the POD.</T>
               </>
             ) : isLive(trip) && !noPins && xStops == null ? (
               <T v="small" tone="muted">

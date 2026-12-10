@@ -120,7 +120,10 @@ const getStep = (t) => {
   const saved = sessionStorage.getItem(stKey(t.id));
   if (t.status === 'delivered' || t.status === 'invoiced') return 'done';
   if (t.status === 'in_transit') return saved === 'at_delivery' ? 'at_delivery' : 'to_delivery';
-  if (t.status === 'dispatched') return 'at_pickup';
+  // 10 Dec 2026: 'dispatched' does not prove a pickup check-in (a dispatcher can set it). Opening such a trip as
+  // at_pickup skipped the check-in for good, and without one the server never lets the trip go in_transit.
+  // It opens as to_pickup: inside 800 m the check-in runs (an existing one answers "already recorded"), see `probe`.
+  if (t.status === 'dispatched') return saved === 'at_pickup' ? 'at_pickup' : 'to_pickup';
   return 'to_pickup'; // planned: Mark delivered can NEVER appear here
 };
 const setStep = (t, s) => { try { sessionStorage.setItem(stKey(t.id), s); } catch (_) {} };
@@ -252,7 +255,9 @@ export async function openTripMap(t, opts = {}) {
 
   let me = null, meMark = null, routeGlow = null, routeLine = null, etaBub = null, feeder = null, abDrawn = false;
   let step = getStep(t);
-  let onway = localStorage.getItem(stKey(t.id, 'onway')) === '1';
+  let onway = localStorage.getItem(stKey(t.id, 'onway')) === '1' || t.status === 'dispatched';
+  // a dispatched trip opened away from the pickup: one try to close an arrival another device may have left open
+  let probe = t.status === 'dispatched' && step === 'to_pickup';
   let autoBusy = false, follow = true;
   // ---- MULTI-STOP (Stage 2): extra stops ride between pickup and delivery ----
   let XS = [], xsIdx = 0, atStop = false;
@@ -578,7 +583,8 @@ export async function openTripMap(t, opts = {}) {
       else { actBtn.textContent = '📍  Auto check-in at 800 m — stop ' + (xsIdx + 1) + (distM != null ? ' · ' + fmtKm(distM) : ''); actBtn.disabled = true; actBtn.style.opacity = '.55'; statEl.textContent = (XS[xsIdx].kind === 'pickup' ? '📦 EXTRA PICKUP' : '📤 EXTRA DELIVERY') + ' ' + (xsIdx + 1) + (XS[xsIdx].purpose ? ' — ' + XS[xsIdx].purpose : '') + (XS[xsIdx].address ? ' · ' + XS[xsIdx].address : '') + '. Entering the purple circle checks you in automatically — its own detention clock and stop-off fee are tracked.'; }
     } else if (step === 'to_delivery') {
       stageChip.textContent = etaTxt ? '🚛 ' + etaTxt : '🚛 On the road' + (distM != null ? ' · ' + fmtKm(distM) + ' to B' : '') + ' · ' + money(t.rate);
-      if (!tg) { actBtn.textContent = '✓  Mark delivered'; statEl.textContent = 'The delivery point is not pinned on the map, so check-in is manual. Tap only once you are unloaded and released — then upload the POD.'; }
+      // 10 Dec 2026: this was a "Mark delivered" button, but the server only accepts delivered after a GPS check-in at a pinned delivery, so it could never work
+      if (!tg) { actBtn.textContent = '📍  Delivery not on the map'; actBtn.disabled = true; actBtn.style.opacity = '.55'; statEl.textContent = 'The delivery could not be placed on the map, so check-in cannot run. Ask your dispatcher to set the delivery address on the load.'; }
       else if (near) { actBtn.textContent = '📍  Checking you in at the delivery…'; statEl.textContent = 'Inside the delivery zone — auto check-in is running.'; }
       else { actBtn.textContent = '📍  Auto check-in at 800 m' + (distM != null ? ' — ' + fmtKm(distM) + ' to go' : ''); actBtn.disabled = true; actBtn.style.opacity = '.55'; statEl.textContent = 'Drive to B. Entering the orange circle checks you in automatically.'; }
     } else if (step === 'at_delivery') {
@@ -601,13 +607,32 @@ export async function openTripMap(t, opts = {}) {
   async function doArrive(stop) {
     if (autoBusy) return; autoBusy = true;
     try {
+      let again = false;
       try { await tripArriveGps(t.id, stop, me && me.lat, me && me.lng, sim.on ? 0 : undefined); }
-      catch (e) { if (!/already recorded/i.test(e.message || '')) throw e; }
-      step = stop === 'pickup' ? 'at_pickup' : 'at_delivery';
+      catch (e) { if (!/already recorded/i.test(e.message || '')) throw e; again = true; }
+      step = stop === 'pickup' ? 'at_pickup' : 'at_delivery'; probe = false;
       setStep(t, step); await drawRoute(); paint();
       if (nav.line) { nav.line.remove(); nav.line = null; } nav.steps = null; navBox.style.display = 'none';
-      flash(stop === 'pickup' ? '\u2713 Checked in at pickup \u2014 broker notified' : '\u2713 Checked in at delivery \u2014 almost done');
+      openUp();
+      if (!again) flash(stop === 'pickup' ? '\u2713 Checked in at pickup \u2014 broker notified' : '\u2713 Checked in at delivery \u2014 almost done');
     } catch (e) { flash((e && e.message) || 'Check-in failed — try the button.', true); statEl.textContent = (e && e.message) || ''; }
+    autoBusy = false;
+  }
+  // checked in at a stop: the folded sheet opens again and the buttons come back, so the next button is in sight
+  function openUp() { try { if (collapsed) toggleSheet(); lastReveal = Date.now(); setChrome(true); } catch (_) {} }
+  // dispatched trip, truck already away from the pickup: if an arrival is open there, close it and roll; if none, keep heading to A
+  async function doProbeDepart() {
+    if (autoBusy) { probe = true; return; } autoBusy = true;
+    let left = false;
+    try {
+      try { await tripDepart(t.id, 'pickup', me && me.lat, me && me.lng); left = true; } catch (e) { if (!/no open/i.test(e.message || '')) throw e; }
+      if (left) {
+        step = 'at_pickup'; // if rolling is refused (rate con not signed), the trip stays at this step and tries again, as before
+        await pocketAdvanceTrip(t.id, 'in_transit');
+        step = 'to_delivery'; setStep(t, step); await drawRoute(); paint(); buildNav(true);
+        flash('\ud83d\ude9b On the road \u2014 departure recorded, detention stamped');
+      }
+    } catch (e) { statEl.textContent = (e && e.message) || ''; }
     autoBusy = false;
   }
   async function doDepartPickup() {
@@ -641,6 +666,7 @@ export async function openTripMap(t, opts = {}) {
       catch (e) { if (!/already recorded/i.test(e.message || '')) throw e; }
       atStop = true; await drawRoute(); paint();
       if (nav.line) { nav.line.remove(); nav.line = null; } nav.steps = null; navBox.style.display = 'none';
+      openUp();
       flash('\u2713 Checked in at stop ' + (xsIdx + 1) + '/' + XS.length + ' \u2014 its own detention clock is running');
     } catch (e) { flash((e && e.message) || 'Stop check-in failed \u2014 try the button.', true); statEl.textContent = (e && e.message) || ''; }
     autoBusy = false;
@@ -717,7 +743,8 @@ export async function openTripMap(t, opts = {}) {
     const tg = target();
     if (tg && me) {
       const dm = hav(me.lat, me.lng, tg.lat, tg.lng);
-      if (step === 'to_pickup' && onway && dm <= RADIUS_M) doArrive('pickup');
+      if (step === 'to_pickup' && probe && P && hav(me.lat, me.lng, P.lat, P.lng) > RADIUS_M + 150) { probe = false; doProbeDepart(); }
+      else if (step === 'to_pickup' && onway && dm <= RADIUS_M) doArrive('pickup');
       else if (step === 'at_pickup' && P && hav(me.lat, me.lng, P.lat, P.lng) > RADIUS_M + 150) doDepartPickup();
       else if (step === 'to_delivery' && atStop && XS[xsIdx] && hav(me.lat, me.lng, XS[xsIdx].lat, XS[xsIdx].lng) > RADIUS_M + 150) doDepartStop();
       else if (step === 'to_delivery' && !atStop && dm <= RADIUS_M) { if (xsIdx < XS.length) doArriveStop(); else doArrive('delivery'); }

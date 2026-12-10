@@ -175,9 +175,6 @@ async function step(a0: Active, fix: Fix) {
       if (a.phase === 'to_pickup' && dP != null && dP <= RADIUS_M) {
         await arrive(a.id, 'pickup', fix);
         a = said({ ...a, phase: 'at_pickup', probe: false }, 'Checked in at pickup');
-      } else if (a.phase === 'to_pickup' && a.probe && dP != null && dP <= LEAVE_M) {
-        // Already 'dispatched' and standing in the ring between the check-in circle and the leave line: the truck is at the pickup (web: getStep).
-        a = { ...a, phase: 'at_pickup', probe: false };
       } else if (a.phase === 'to_pickup' && a.probe && dP != null && dP > LEAVE_M && sharp) {
         // Started outside the circle on a trip that was already under way: close an arrival
         // another device may have left open. "No open arrival" simply means there was none.
@@ -357,9 +354,11 @@ export async function beginTrip(t: Trip, here: Fix | null, opts: { gps: boolean 
   retryAt = 0;
   lastPost = 0;
   lastSync = Date.now();
-  // A 'dispatched' trip has checked in at the pickup (web: getStep → at_pickup). Standing there, it opens at that step;
-  // anywhere else the first sharp fix settles it (see `probe` in step()).
-  const atA = t.status === 'dispatched' && !!here && metres([here.lng, here.lat], pickupOf(t)!) <= LEAVE_M;
+  // 'dispatched' does not say the truck checked in: a dispatcher can set it too, and without an arrival on the server
+  // the trip can never go in_transit (cc_pocket_advance_trip). So standing inside the circle, ask for the check-in now
+  // ("already recorded" counts as done) and open at the pickup; anywhere else the first sharp fix settles it (`probe` in step()).
+  let atA = false;
+  if (t.status === 'dispatched' && here && metres([here.lng, here.lat], pickupOf(t)!) <= RADIUS_M) atA = await arrive(t.id, 'pickup', here).then(() => true, () => false);
   const phase: Phase = t.status === 'in_transit' ? 'to_delivery' : atA ? 'at_pickup' : 'to_pickup';
   await save(
     said(
@@ -440,9 +439,6 @@ export async function markDelivered() {
   await call('cc_pocket_advance_trip', { p_trip: a.id, p_status: 'delivered' });
   await save(a.left ? said({ ...a, phase: 'done' }, 'Delivered — trip complete') : said({ ...a, phase: 'delivered' }, 'Delivered — tracking stops when you leave the receiver'));
 }
-
-/** "Mark delivered" on a trip whose delivery has no map pin, so no trip runs on this phone for it (web: manualDel). */
-export const deliverNoPin = (id: string) => call('cc_pocket_advance_trip', { p_trip: id, p_status: 'delivered' });
 
 /** Stops everything and forgets the trip on this phone (sign-out, or starting another trip). Nothing changes on the server. */
 export async function endTrip() {
