@@ -334,6 +334,10 @@ export function threadChat(opts) {
         showName ? E('div', { class: 'tc-name', style: 'color:' + (ROLE_COLOR[m.role] || ROLE_COLOR.system) }, sender(m) + (m.role === 'dispatcher' ? ' · dispatcher' : m.role === 'carrier' ? ' · carrier' : '')) : null,
         E('div', { class: 'tc-b' }, (quote ? [quote] : []).concat(attNodes(m), m.body ? richText(m.body) : [], [meta])),
         canReply ? E('button', { class: 'tc-act', type: 'button', 'aria-label': 'Reply to this message', onClick: () => setReply(m) }, '↩ Reply') : null,
+        // bl_disp_0647: a dispatcher's attachment is held until the conduct guard has read it (sender + staff see this)
+        m.guard ? E('div', { class: 'tc-fail', style: m.guard === 'pending' ? 'color:#64748b' : '' }, m.guard === 'pending'
+          ? '🔎 Checking the attachment — the carrier sees it once it passes LoadBoot\'s conduct check.'
+          : '⛔ Not delivered — this attachment broke LoadBoot\'s conduct rule (no personal contact details or off-platform deals). Logged for review.') : null,
         m._state === 'failed' ? E('div', { class: 'tc-fail' }, [m._err || 'Not sent.', E('button', { type: 'button', onClick: () => retry(m) }, 'Retry'), E('button', { type: 'button', onClick: () => { pending = pending.filter((x) => x !== m); paint(); } }, 'Delete')]) : null,
       ]);
       kids.push(row); prev = m;
