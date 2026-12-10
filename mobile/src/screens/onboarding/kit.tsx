@@ -1,11 +1,12 @@
 // Onboarding v2 — the pieces of the premium wizard (owner's ask, 10 Dec 2026): the navy step header with its six-stop
 // rail, the "filled for you" tag, choice cards, the − / + counter and the review block. Web twin: the .ob2-* rules and
 // helpers in loadOnboarding() (app/carrier/app.js).
-import { type ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { Grad, Icon } from '@/components/cp';
 import { STEP_ICON, STEP_SUB, STEPS } from '@/lib/onboarding';
+import { Chip2 } from '@/screens/post-truck';
 import { useCp, w } from '@/theme/cp';
 
 /** the navy card on top: where you are, why this step matters, and the six stops (a finished stop goes back to it) */
@@ -40,6 +41,28 @@ export function StepHero({ st, pct, onJump }: { st: number; pct: number; onJump:
 }
 
 /** the small green tag beside a field we filled in for the carrier */
+export type GridItem = { key: string; label: string; sub?: string; on: boolean; onPress: () => void };
+/** .ob2-chips (carrier.css, 10 Dec 2026 premium pass): chips on an even grid — repeat(auto-fit, minmax(92px, 1fr)), gap 8 —
+ * so every row lines up, no lone chip hangs on a last line, and a two-option answer (Yes / No) splits the width. */
+export function ChipGrid({ items, min = 92 }: { items: GridItem[]; min?: number }) {
+  const [wd, setWd] = useState(0);
+  const gap = 8;
+  const fit = wd ? Math.max(1, Math.min(items.length, Math.floor((wd + gap) / (min + gap)))) : 0;
+  const cols = items.length === 4 ? Math.min(2, fit) : fit; // four options read as 2 x 2, never 3 + 1
+  const cw = cols ? Math.floor((wd - gap * (cols - 1)) / cols) : 0;
+  return (
+    <View onLayout={(e) => setWd(e.nativeEvent.layout.width)} style={{ flexDirection: 'row', flexWrap: 'wrap', gap }}>
+      {cols
+        ? items.map((it) => (
+            <Chip2 key={it.key} on={it.on} sub={it.sub} onPress={it.onPress} style={{ width: cw, minHeight: 46, borderRadius: 14, alignItems: 'center', paddingHorizontal: 8, ...(it.on ? { shadowColor: '#0883F7', shadowOpacity: 0.35, shadowRadius: 9, shadowOffset: { width: 0, height: 6 }, elevation: 3 } : null) }}>
+              {it.label}
+            </Chip2>
+          ))
+        : null}
+    </View>
+  );
+}
+
 export function AutoTag({ from }: { from: string }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', borderRadius: 999, paddingVertical: 2, paddingHorizontal: 8, backgroundColor: 'rgba(16,185,129,0.13)', borderWidth: 1, borderColor: 'rgba(16,185,129,0.34)' }}>

@@ -114,6 +114,7 @@ h1, h2, h3, h4 { color: #eaf1fb; }
 .ob2-auto { color: #34d399; }
 .ob2-choice { background: rgba(255,255,255,.03); border-color: rgba(255,255,255,.10); }
 .ob2-choice:hover { background: rgba(255,255,255,.06); }
+.ob2-chips .cp-chip2:hover:not(.on) { background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.18); }
 .ob2-choice.on { background: rgba(8,131,247,.16); }
 .ob2-choice-ic { background: rgba(255,255,255,.07); color: #b9c6db; }
 .ob2-radio { border-color: rgba(255,255,255,.25); }

@@ -290,10 +290,18 @@ textarea.cp-in { resize: vertical; }
 .ob2-lbl + .ob2-sub { margin-top: -5px; }
 .ob2-auto { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; font-size: .7rem; font-weight: 700; color: #059669; padding: 2px 8px; border-radius: 999px; background: rgba(16,185,129,.13); border: 1px solid rgba(16,185,129,.34); }
 .ob2-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.ob2-chips { display: flex; flex-wrap: wrap; gap: 7px; }
-.ob2-chips .cp-chip2 { min-height: 44px; }
-.ob2-chips .cp-chip2.two { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; line-height: 1.25; }
-.ob2-chips .cp-chip2.two small { font-size: .7rem; opacity: .75; }
+/* 10 Dec 2026 premium pass: chips sit on an even grid - every row lines up, no lone chip hanging on a last line,
+   and a two-option answer (Yes / No) splits the width. Native twin: ChipGrid in mobile/src/screens/onboarding/kit.tsx. */
+.ob2-chips { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 8px; }
+.ob2-chips .cp-chip2 { min-height: 46px; margin: 0; border-radius: 14px; padding: 8px 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; font-weight: 700; line-height: 1.2; transition: background-color .15s, border-color .15s, box-shadow .15s; }
+.ob2-chips .cp-chip2:hover:not(.on) { border-color: #c7d4e6; background: #eaf0f7; }
+.ob2-chips .cp-chip2.on { box-shadow: 0 8px 18px -10px rgba(8,131,247,.85); }
+.ob2-chips .cp-chip2:focus-visible { outline: 3px solid rgba(8,131,247,.45); outline-offset: 2px; }
+.ob2-chips .cp-chip2.two small { font-size: .7rem; font-weight: 600; opacity: .78; margin-top: 2px; }
+/* exactly four options read as 2 x 2, never 3 + 1 lonely chip */
+.ob2-chips:has(> :nth-child(4):last-child) { grid-template-columns: 1fr 1fr; }
+.ob2-stack { display: flex; flex-direction: column; gap: 8px; }
+.ob2-stack > .cp-in { margin: 0; }
 .ob2-choices { display: flex; flex-direction: column; gap: 8px; }
 .ob2-choice { display: flex; align-items: center; gap: 12px; min-height: 60px; width: 100%; text-align: left; font: inherit; padding: 11px 13px; border-radius: 16px; border: 1px solid #e2e8f2; background: #fff; cursor: pointer; color: inherit; }
 .ob2-choice:hover { background: #f8fafc; }
@@ -315,7 +323,7 @@ textarea.cp-in { resize: vertical; }
 .ob2-rate span { font-size: .9rem; font-weight: 700; color: var(--lbc-x-ink3, #64748b); white-space: nowrap; }
 .ob2-addrow { display: flex; gap: 8px; align-items: center; }
 .ob2-addrow .cp-in { flex: 1; margin: 0; min-width: 0; }
-.ob2-addrow .cp-btn { margin: 0; white-space: nowrap; }
+.ob2-addrow .cp-btn { margin: 0; white-space: nowrap; min-height: 46px; padding: 0 16px; border-radius: 14px; }
 .ob2-note { margin-top: 12px; display: flex; align-items: center; gap: 10px; border: 1px solid #e2e8f2; border-radius: 14px; padding: 12px; background: #fff; font-size: .82rem; line-height: 1.45; color: var(--lbc-x-ink2, #475569); }
 .ob2-note > .cp-ic { color: #10b981; flex: none; }
 .ob2-note > span:nth-child(2) { flex: 1; }

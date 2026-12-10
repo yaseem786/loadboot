@@ -9356,7 +9356,7 @@ function tripStepper(status) {
     // Dispatch preferences are REQUIRED at onboarding (drive best-match loads + CC AI matching);
     // the carrier can change them any time later in Account.
     const dpf = { min_rpm: '', preferred_equipment: '', preferred_lanes: '', max_deadhead_miles: '', home_base: '', haul_types: [] };
-    (async () => { try { const dp = await getDispatchPrefs(); if (dp) { dpf.min_rpm = dp.min_rpm || ''; dpf.haul_types = (dp.haul_types || []).slice(); dpf.preferred_equipment = (dp.preferred_equipment || []).join(', '); dpf.preferred_lanes = (dp.preferred_lanes || []).join(', '); dpf.max_deadhead_miles = dp.max_deadhead_miles || ''; dpf.home_base = dp.home_base || ''; } } catch (_) {} })();
+    (async () => { try { const dp = await getDispatchPrefs(); if (dp) { dpf.min_rpm = dp.min_rpm || ''; dpf.haul_types = (dp.haul_types || []).slice(); dpf.preferred_equipment = (dp.preferred_equipment || []).join(', '); dpf.preferred_lanes = (dp.preferred_lanes || []).join(', '); dpf.max_deadhead_miles = dp.max_deadhead_miles || ''; dpf.home_base = dp.home_base || ''; if (st === 1) draw(); } } catch (_) {} })();
     function prefsStep() {
       const listOf = (v) => String(v || '').split(',').map((x) => x.trim()).filter(Boolean);
       const flip = (key, v) => { const cur = listOf(dpf[key]); const i = cur.indexOf(v); if (i >= 0) cur.splice(i, 1); else cur.push(v); dpf[key] = cur.join(', '); delete AUTO[key]; };
@@ -9364,7 +9364,6 @@ function tripStepper(status) {
       const rpm = h('input', { class: 'cp-in', type: 'number', step: '0.05', min: '0', inputmode: 'decimal', placeholder: '2.25', 'aria-label': 'Minimum rate, dollars per mile', value: dpf.min_rpm == null ? '' : dpf.min_rpm });
       const rpmChips = chips(RPM_QUICK.map((r) => [r, '$' + r]), (v) => Number(dpf.min_rpm) === Number(v), (v) => { dpf.min_rpm = v; rpm.value = v; });
       rpm.oninput = () => { dpf.min_rpm = rpm.value; rpmChips.__sync(); };
-      const eqAll = EQUIP.concat(listOf(dpf.preferred_equipment).filter((e) => EQUIP.indexOf(e) < 0));
       const laneHost = h('div');
       const drawLanes = () => { const ln = listOf(dpf.preferred_lanes); mount(laneHost, chips(REGIONS.concat(ln.filter((l) => REGIONS.indexOf(l) < 0)).map((r) => [r, r]), (v) => listOf(dpf.preferred_lanes).indexOf(v) >= 0, (v) => flip('preferred_lanes', v))); };
       drawLanes();
@@ -9374,24 +9373,20 @@ function tripStepper(status) {
       return h('div', null, [
         sec('tag', 'Your rate floor *', 'We never offer you a load that pays less per mile than this.', [
           h('div', { class: 'ob2-rate' }, [h('b', null, '$'), rpm, h('span', null, 'per mile')]), rpmChips]),
-        sec('truck', 'Equipment to dispatch *', 'Loads are only offered for the types switched on here.', [
-          lbl('Preferred equipment', 'preferred_equipment', chips(eqAll.map((e) => [e, e]), (v) => listOf(dpf.preferred_equipment).indexOf(v) >= 0, (v) => flip('preferred_equipment', v)))]),
         sec('nav', 'Where you like to run *', 'Pick regions, or add your own city, state or lane.', [
           laneHost,
           h('div', { class: 'ob2-addrow' }, [lane, h('button', { type: 'button', class: 'cp-btn cp-btn-sm ghost', onClick: addLane }, '+ Add')]),
           lbl('Max deadhead', null, chips(DEADHEAD.map((r) => [r, r + ' mi']), (v) => String(dpf.max_deadhead_miles || '') === v, (v) => { dpf.max_deadhead_miles = String(dpf.max_deadhead_miles || '') === v ? '' : v; }), 'Empty miles you accept to reach a pickup.'),
-          // 6 Sep 2026 (owner request): ask how they run, do not infer it. Nothing ticked means no filter.
-          lbl('How do you run?', null, chips([['local', 'Local', 'up to 250 mi'], ['regional', 'Regional', '250–800 mi'], ['otr', 'OTR', '800+ mi']], (v) => (dpf.haul_types || []).indexOf(v) >= 0, (v) => { const i9 = dpf.haul_types.indexOf(v); if (i9 >= 0) dpf.haul_types.splice(i9, 1); else dpf.haul_types.push(v); }), 'Optional — leave all off and we show every length of haul.'),
         ]),
-        h('div', { class: 'ob2-note' }, [icon('pin', 16), h('span', null, ['Home base ', h('b', null, f.home_base || '—'), (f.radius_miles ? ' · ' + f.radius_miles + ' mi' : '') + ' — already saved from step 2.']), h('button', { type: 'button', class: 'cp-link', onClick: () => { st = 1; draw(true); } }, 'Edit')]),
+        h('div', { class: 'ob2-note' }, [icon('pin', 16), h('span', null, ['Home base ', h('b', null, f.home_base || '—'), (f.radius_miles ? ' · ' + f.radius_miles + ' mi' : ''), ' · equipment ', h('b', null, (f.equipment_types || []).join(', ') || '—'), ' — already saved from step 2.']), h('button', { type: 'button', class: 'cp-link', onClick: () => { st = 1; draw(true); } }, 'Edit')]),
       ]);
     }
     async function savePrefsStep() {
       const missing = [];
       if (!dpf.min_rpm || isNaN(Number(dpf.min_rpm)) || Number(dpf.min_rpm) <= 0) missing.push('minimum rate ($/mi)');
-      const eq = String(dpf.preferred_equipment || '').split(',').map(x => x.trim()).filter(Boolean);
+      // equipment is asked once, in step 2; dispatch prefs take the same list
+      const eq = (f.equipment_types && f.equipment_types.length) ? f.equipment_types.slice() : String(dpf.preferred_equipment || '').split(',').map(x => x.trim()).filter(Boolean);
       const ln = String(dpf.preferred_lanes || '').split(',').map(x => x.trim()).filter(Boolean);
-      if (!eq.length && f.equipment_types && f.equipment_types.length) eq.push(...f.equipment_types);
       if (!eq.length) missing.push('preferred equipment');
       if (!ln.length) missing.push('preferred lanes / regions');
       if (missing.length) throw new Error('Required: ' + missing.join(', ') + '.');
@@ -9427,7 +9422,9 @@ function tripStepper(status) {
     // place that needs it and a later step starts from the earlier answers. Native twin: mobile/src/screens/onboarding.tsx.
     const STEP_SUB = ['Type your MC or DOT — we pull your company details from FMCSA.', 'Tell us once. It fills your profile, your load matching and your truck posts.', 'Where the money goes after every delivered load.', 'Your dispatcher and the AI Pilot only send loads that fit these.', 'Upload once — reused in every broker packet.', 'One last look. Everything here is already saved.'];
     const STEP_ICON = ['shield', 'truck', 'wallet', 'nav', 'docs', 'check'];
-    const RADII = ['100', '250', '500', '750', '1000'], RPM_QUICK = ['1.75', '2.00', '2.25', '2.50', '3.00'], DEADHEAD = ['50', '100', '150', '250'];
+    const HAUL = [['local', 'Local', 'up to 250 mi'], ['regional', 'Regional', '250–800 mi'], ['otr', 'OTR', '800+ mi']];
+    const haulRadius = (ht) => (ht || []).indexOf('otr') >= 0 ? '' : (ht || []).indexOf('regional') >= 0 ? '800' : (ht || []).indexOf('local') >= 0 ? '250' : '';
+    const RPM_QUICK = ['1.75', '2.00', '2.25', '2.50', '3.00'], DEADHEAD = ['50', '100', '150', '250'];
     const REGIONS = ['Texas', 'Southeast', 'Midwest', 'Northeast', 'Southwest', 'West Coast', 'All 48 states'];
     const AUTO = {};   // field -> where we filled it from; dropped the moment the carrier edits it
     const lbl = (label, key, ctl, sub) => {
@@ -9549,9 +9546,9 @@ function tripStepper(status) {
       return h('div', null, [
         card('truck', 'Ready to dispatch', null, [], [h('p', { class: 'ob2-sub', style: 'margin:0 0 6px' }, 'A truck and a legal driver must be on file before we can offer you loads. The forms open already filled from your answers.'), readyHost]),
         card('building', 'Company & authority', 0, [['Company', f.company], ['Contact', [f.contact_name, f.phone].filter(Boolean).join(' · ')], ['MC / DOT', (f.mc || '—') + ' / ' + (f.dot || '—')]]),
-        card('pin', 'Operation & equipment', 1, [['Home base', (f.home_base || '') + (f.home_base && f.radius_miles ? ' · ' + f.radius_miles + ' mi' : '')], ['Equipment', (f.equipment_types || []).join(', ')], ['Trucks', f.truck_count], ['Who drives', ({ owner: 'I drive', employed: 'My drivers', both: 'Both' })[f.owner_drives] || 'Not answered']]),
+        card('pin', 'Operation & equipment', 1, [['Home base', (f.home_base || '') + (f.home_base && f.radius_miles ? ' · ' + f.radius_miles + ' mi' : '')], ['How far', (dpf.haul_types || []).map((k) => ({ local: 'Local', regional: 'Regional', otr: 'OTR' })[k] || k).join(', ') || (f.radius_miles ? f.radius_miles + ' mi' : '')], ['Equipment', (f.equipment_types || []).join(', ')], ['Trucks', f.truck_count], ['Who drives', ({ owner: 'I drive', employed: 'My drivers', both: 'Both' })[f.owner_drives] || 'Not answered']]),
         card('wallet', 'Factoring & payment', 2, [['Factoring', [fs === 'yes' ? 'Yes' : fs === 'no' ? 'No — direct pay' : fs === 'interested' ? 'Wants a recommendation' : '', f.factoring_company].filter(Boolean).join(' · ')], ['Payout', fs === 'yes' ? ('Via ' + (f.factoring_company || 'factor') + (f.fr_title ? ' — remit-to ' + f.fr_title : '') + (f.fr_days ? ' · broker pays in ' + f.fr_days + 'd' : '')) : (f.bank_name ? (f.bank_name + ' ····' + String(f.account_number || '').slice(-4)) : 'Not entered in this visit')]]),
-        card('nav', 'Dispatch preferences', 3, [['Rate floor', dpf.min_rpm ? '$' + dpf.min_rpm + ' / mile' : ''], ['Lanes', dpf.preferred_lanes], ['Equipment', dpf.preferred_equipment]]),
+        card('nav', 'Dispatch preferences', 3, [['Rate floor', dpf.min_rpm ? '$' + dpf.min_rpm + ' / mile' : ''], ['Lanes', dpf.preferred_lanes], ['Max deadhead', dpf.max_deadhead_miles ? dpf.max_deadhead_miles + ' mi' : '']]),
       ]);
     }
     function doneCard() { return [h('div', { class: 'cp-card cp-wiz-done' }, [h('div', { class: 'ob2-donemark' }, icon('check', 34)), h('h3', null, 'Submitted for review'), h('p', { class: 'cp-row-s' }, 'Thanks! Our team is reviewing your onboarding. You’ll get a notification when it’s approved.'), h('button', { class: 'cp-btn cp-btn-sm', onClick: () => go('dashboard') }, 'Back to dashboard')])]; }
@@ -9596,10 +9593,17 @@ function tripStepper(status) {
         ]);
       }
       else if (st === 1) {
-        const isCustom = () => !!String(f.radius_miles || '') && RADII.indexOf(String(f.radius_miles)) < 0;
-        let custom = isCustom();
-        const radIn = inp('Search radius (miles)', 'radius_miles', 'Miles, e.g. 300', 'number', { inputmode: 'numeric', style: custom ? '' : 'display:none' });
-        const radChips = chips(RADII.map((r) => [r, r + ' mi']).concat([['other', 'Other']]), (v) => v === 'other' ? custom : (!custom && String(f.radius_miles || '') === v), (v) => { if (v === 'other') { custom = true; radIn.style.display = ''; try { radIn.focus(); } catch (_) {} } else { custom = false; radIn.style.display = 'none'; f.radius_miles = v; radIn.value = v; } });
+        // 10 Dec 2026 (owner: "koi cheez do dafa to nahi poochi ja rahi"): the radius chips here and "How do you run?" in
+        // step 4 asked the same thing twice. Now ONE question: Local / Regional / OTR (the carrier's own words - the 6 Sep
+        // rule "ask how they run, do not infer it" still holds) and the search radius follows from it, unless the carrier
+        // types exact miles. Native twin: Step1 in mobile/src/screens/onboarding.tsx.
+        if (!Array.isArray(dpf.haul_types)) dpf.haul_types = [];
+        let custom = !!String(f.radius_miles || '') && String(f.radius_miles) !== haulRadius(dpf.haul_types);
+        const radIn = inp('Exact radius (miles)', 'radius_miles', 'Miles from home, e.g. 300', 'number', { inputmode: 'numeric', style: custom ? '' : 'display:none' });
+        const radChips = chips(HAUL.concat([['exact', 'Exact', 'type miles']]), (v) => v === 'exact' ? custom : dpf.haul_types.indexOf(v) >= 0, (v) => {
+          if (v === 'exact') { custom = !custom; radIn.style.display = custom ? '' : 'none'; if (custom) { try { radIn.focus(); } catch (_) {} } else { f.radius_miles = haulRadius(dpf.haul_types); radIn.value = f.radius_miles; } return; }
+          const i9 = dpf.haul_types.indexOf(v); if (i9 >= 0) dpf.haul_types.splice(i9, 1); else dpf.haul_types.push(v);
+          if (!custom) { f.radius_miles = haulRadius(dpf.haul_types); radIn.value = f.radius_miles; } });
         const cnt = h('b', { class: 'ob2-count-n', 'aria-live': 'polite' });
         const paint = () => { const n = Math.max(0, Number(f.truck_count) || 0); cnt.textContent = n || '—'; };
         const step = (d9) => { const n = Math.max(0, Number(f.truck_count) || 0); f.truck_count = String(Math.max(1, n + d9)); paint(); };
@@ -9608,7 +9612,7 @@ function tripStepper(status) {
         body = h('div', null, [
           sec('pin', 'Home base & reach', 'Where your truck starts, and how far you run from there.', [
             fl('Home base (city, ST)', 'home_base', 'Dallas, TX'),
-            lbl('How far from home will you run?', null, h('div', null, [radChips, radIn]), 'We search loads inside this radius first.')]),
+            lbl('How far do you run?', null, h('div', { class: 'ob2-stack' }, [radChips, radIn]), 'Pick every one that fits — we search loads inside this range first.')]),
           sec('truck', 'Your trucks', 'Brokers match and offer loads by equipment.', [
             lbl('Number of trucks', 'truck_count', counter),
             lbl('Equipment types', null, chips(EQUIP.map((e) => [e, e]), (v) => (f.equipment_types || []).indexOf(v) >= 0, (v) => { const s9 = new Set(f.equipment_types || []); if (s9.has(v)) s9.delete(v); else s9.add(v); f.equipment_types = [...s9]; }), 'Pick every type you run.')]),

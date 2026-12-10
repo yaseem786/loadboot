@@ -20,10 +20,9 @@ import { rpc, useCarrier } from '@/lib/carrier';
 import { fmcsaScreen, fmcsaVerify, pickDoc, saveDocument, uploadDocument, type FmcsaScreen } from '@/lib/documents';
 import { DeepScroll } from '@/lib/deep';
 import { onFleetSaved, openDriverForm, openTruckForm } from '@/lib/fleet-forms';
-import { carryForward, DEADHEAD, driverPrefill, EQUIP, FACTORS, fmcsaPatch, ONB_JUMP, onboardingPct, prefsOf, profOf, RADII, REGIONS, RPM_QUICK, saveBank, savePrefs, saveProfile, STEPS, syncMatching, truckPrefill, type Prefs, type Prof } from '@/lib/onboarding';
-import { Chip2 } from '@/screens/post-truck';
+import { carryForward, DEADHEAD, driverPrefill, EQUIP, FACTORS, fmcsaPatch, ONB_JUMP, onboardingPct, prefsOf, profOf, HAUL, haulRadius, REGIONS, RPM_QUICK, saveBank, savePrefs, saveProfile, STEPS, syncMatching, truckPrefill, type Prefs, type Prof } from '@/lib/onboarding';
 import { DocsStep } from '@/screens/onboarding/docs-step';
-import { Choice, Counter, Lbl, ReviewCard, StepHero } from '@/screens/onboarding/kit';
+import { ChipGrid, Choice, Counter, Lbl, ReviewCard, StepHero } from '@/screens/onboarding/kit';
 import { SuggestField } from '@/screens/onboarding/parts';
 import { useCp, w } from '@/theme/cp';
 
@@ -174,7 +173,7 @@ export default function Onboarding() {
 
   let body;
   if (st === 0) body = <Step0 f={f} setF={setF} fm={fm} auto={auto} takeFmcsa={takeFmcsa} />;
-  else if (st === 1) body = <Step1 f={f} setF={setF} auto={auto} />;
+  else if (st === 1) body = <Step1 f={f} setF={setF} auto={auto} dpf={dpf} setP={setP} />;
   else if (st === 2) body = <Step2 f={f} setF={setF} auto={auto} />;
   else if (st === 3) body = <Step3 f={f} dpf={dpf} setP={setP} auto={auto} edit={setSt} />;
   else if (st === 4) body = <DocsStep hazmat={f.hazmat} carrier={f.company} onComp={refreshComp} />;
@@ -305,8 +304,15 @@ function Step0({ f, setF, fm, auto, takeFmcsa }: StepP & { fm: Fm; takeFmcsa: (r
 
 // ---------------------------------------------------------------- step 2 — Operation & equipment
 
-function Step1({ f, setF, auto }: StepP) {
-  const [custom, setCustom] = useState(!!f.radius_miles && !RADII.includes(f.radius_miles));
+function Step1({ f, setF, auto, dpf, setP }: StepP & { dpf: Prefs; setP: (p: Partial<Prefs>) => void }) {
+  // 10 Dec 2026: the radius chips and step 4's "How do you run?" asked the same thing twice — now one question.
+  // Local / Regional / OTR in the carrier's own words; the search radius follows unless they type exact miles.
+  const [custom, setCustom] = useState(!!f.radius_miles && f.radius_miles !== haulRadius(dpf.haul_types));
+  const toggleHaul = (k: string) => {
+    const ht = dpf.haul_types.includes(k) ? dpf.haul_types.filter((h) => h !== k) : [...dpf.haul_types, k];
+    setP({ haul_types: ht });
+    if (!custom) setF({ radius_miles: haulRadius(ht) });
+  };
   const toggleEq = (e: string) => setF({ equipment_types: f.equipment_types.includes(e) ? f.equipment_types.filter((x) => x !== e) : [...f.equipment_types, e] });
   return (
     <View>
@@ -314,18 +320,14 @@ function Step1({ f, setF, auto }: StepP) {
         <Lbl label="Home base (city, ST)" auto={auto.home_base}>
           <SuggestField list={US_CITIES} accessibilityLabel="Home base (city, ST)" value={f.home_base} onChangeText={(v) => setF({ home_base: v })} placeholder="Dallas, TX" />
         </Lbl>
-        <Lbl label="How far from home will you run?" sub="We search loads inside this radius first.">
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>
-            {RADII.map((r) => (
-              <Chip2 key={r} on={!custom && f.radius_miles === r} onPress={() => (setCustom(false), setF({ radius_miles: r }))}>
-                {r + ' mi'}
-              </Chip2>
-            ))}
-            <Chip2 on={custom} onPress={() => setCustom(true)}>
-              Other
-            </Chip2>
-          </View>
-          {custom ? <Field accessibilityLabel="Search radius (miles)" value={f.radius_miles} onChangeText={(v) => setF({ radius_miles: v.replace(/\D/g, '') })} placeholder="Miles, e.g. 300" keyboardType="number-pad" /> : null}
+        <Lbl label="How far do you run?" sub="Pick every one that fits — we search loads inside this range first.">
+          <ChipGrid
+            items={[
+              ...HAUL.map(([k, l, b]) => ({ key: k, label: l, sub: b, on: dpf.haul_types.includes(k), onPress: () => toggleHaul(k) })),
+              { key: 'exact', label: 'Exact', sub: 'type miles', on: custom, onPress: () => (custom ? (setCustom(false), setF({ radius_miles: haulRadius(dpf.haul_types) })) : setCustom(true)) },
+            ]}
+          />
+          {custom ? <Field accessibilityLabel="Exact radius (miles)" value={f.radius_miles} onChangeText={(v) => setF({ radius_miles: v.replace(/\D/g, '') })} placeholder="Miles from home, e.g. 300" keyboardType="number-pad" /> : null}
         </Lbl>
       </FormSec>
       <FormSec icon="truck" title="Your trucks" sub="Brokers match and offer loads by equipment.">
@@ -333,13 +335,7 @@ function Step1({ f, setF, auto }: StepP) {
           <Counter value={f.truck_count} onChange={(v) => setF({ truck_count: v })} />
         </Lbl>
         <Lbl label="Equipment types" sub="Pick every type you run.">
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>
-            {EQUIP.map((e) => (
-              <Chip2 key={e} on={f.equipment_types.includes(e)} onPress={() => toggleEq(e)}>
-                {e}
-              </Chip2>
-            ))}
-          </View>
+          <ChipGrid items={EQUIP.map((e) => ({ key: e, label: e, on: f.equipment_types.includes(e), onPress: () => toggleEq(e) }))} />
         </Lbl>
       </FormSec>
       <FormSec icon="user" title="Who drives?" sub="It decides which loads suit you, and whose licence we need.">
@@ -352,29 +348,20 @@ function Step1({ f, setF, auto }: StepP) {
       <FormSec icon="clock" title="Schedule & special freight">
         {/* bl_pref_0533 — unanswered stays unanswered (null); tapping the chosen answer again clears it */}
         <Lbl label="Available weekends?" sub="Saturday pickups / Sunday deliveries">
-          <View style={{ flexDirection: 'row', gap: 7 }}>
-            {([[true, 'Yes'], [false, 'No']] as const).map(([v, l]) => (
-              <Chip2 key={l} on={f.weekend_ok === v} style={{ minWidth: 76, alignItems: 'center' }} onPress={() => setF({ weekend_ok: f.weekend_ok === v ? null : v })}>
-                {l}
-              </Chip2>
-            ))}
-          </View>
+          <ChipGrid items={([[true, 'Yes'], [false, 'No']] as const).map(([v, l]) => ({ key: l, label: l, on: f.weekend_ok === v, onPress: () => setF({ weekend_ok: f.weekend_ok === v ? null : v }) }))} />
         </Lbl>
         <Lbl label="Do you haul hazmat?" sub="Yes adds 3 documents: PHMSA registration, CDL (H) endorsement, hazmat COI.">
-          <View style={{ flexDirection: 'row', gap: 7 }}>
-            {([[true, 'Yes'], [false, 'No']] as const).map(([v, l]) => (
-              <Chip2
-                key={l}
-                on={f.hazmat === v}
-                style={{ minWidth: 76, alignItems: 'center' }}
-                onPress={() => {
-                  setF({ hazmat: v });
-                  if (v && !f.hazmat) toast('You will need 3 documents at the Documents step: PHMSA Hazmat Registration · Driver CDL Hazmat (H) Endorsement · Hazmat Liability Insurance COI. Hazmat loads unlock after the Command Center approves all three.', 'action', 'Hazmat — 3 documents required');
-                }}>
-                {l}
-              </Chip2>
-            ))}
-          </View>
+          <ChipGrid
+            items={([[true, 'Yes'], [false, 'No']] as const).map(([v, l]) => ({
+              key: l,
+              label: l,
+              on: f.hazmat === v,
+              onPress: () => {
+                setF({ hazmat: v });
+                if (v && !f.hazmat) toast('You will need 3 documents at the Documents step: PHMSA Hazmat Registration · Driver CDL Hazmat (H) Endorsement · Hazmat Liability Insurance COI. Hazmat loads unlock after the Command Center approves all three.', 'action', 'Hazmat — 3 documents required');
+              },
+            }))}
+          />
         </Lbl>
       </FormSec>
     </View>
@@ -450,13 +437,7 @@ function Step2({ f, setF, auto }: StepP) {
         {fld('Legal owner name', 'legal_owner_name', 'e.g. Rosa Linda Gonzalez', undefined, 'For most owner-operators it is a person, not the company. Single-member LLC filing on your SSN: put YOUR name; the LLC goes on Line 2.')}
       </FormSec>
       <FormSec icon="phone" title="How should we reach you?" sub="Load offers and updates come this way.">
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>
-          {([['phone', 'Phone call'], ['sms', 'SMS'], ['whatsapp', 'WhatsApp'], ['email', 'Email']] as const).map(([v, l]) => (
-            <Chip2 key={v} on={f.contact_method === v} onPress={() => setF({ contact_method: f.contact_method === v ? '' : v })}>
-              {l}
-            </Chip2>
-          ))}
-        </View>
+        <ChipGrid items={([['phone', 'Phone call'], ['sms', 'SMS'], ['whatsapp', 'WhatsApp'], ['email', 'Email']] as const).map(([v, l]) => ({ key: v, label: l, on: f.contact_method === v, onPress: () => setF({ contact_method: f.contact_method === v ? '' : v }) }))} />
         {fld('WhatsApp number', 'whatsapp', undefined, 'phone-pad')}
       </FormSec>
     </View>
@@ -515,15 +496,13 @@ function NoaUpload({ f, setF }: { f: Prof; setF: (p: Partial<Prof>) => void }) {
 function Step3({ f, dpf, setP, auto, edit }: { f: Prof; dpf: Prefs; setP: (p: Partial<Prefs>) => void; auto: Record<string, string>; edit: (n: number) => void }) {
   const { p, x, dark } = useCp();
   const [lane, setLane] = useState('');
-  const eq = list(dpf.preferred_equipment), lanes = list(dpf.preferred_lanes);
-  const flip = (key: 'preferred_equipment' | 'preferred_lanes', cur: string[], v: string) => setP({ [key]: (cur.includes(v) ? cur.filter((c) => c !== v) : [...cur, v]).join(', ') });
+  const lanes = list(dpf.preferred_lanes);
+  const flip = (key: 'preferred_lanes', cur: string[], v: string) => setP({ [key]: (cur.includes(v) ? cur.filter((c) => c !== v) : [...cur, v]).join(', ') });
   const addLane = () => {
     const v = lane.trim();
     if (v && !lanes.includes(v)) setP({ preferred_lanes: [...lanes, v].join(', ') });
     setLane('');
   };
-  const toggle = (k: string) => setP({ haul_types: dpf.haul_types.includes(k) ? dpf.haul_types.filter((h) => h !== k) : [...dpf.haul_types, k] });
-  const eqAll = EQUIP.concat(eq.filter((e) => !EQUIP.includes(e)));
   return (
     <View>
       <FormSec icon="tag" title="Your rate floor *" sub="We never offer you a load that pays less per mile than this.">
@@ -532,54 +511,16 @@ function Step3({ f, dpf, setP, auto, edit }: { f: Prof; dpf: Prefs; setP: (p: Pa
           <Field accessibilityLabel="Minimum rate, dollars per mile" value={dpf.min_rpm} onChangeText={(v) => setP({ min_rpm: v.replace(/[^0-9.]/g, '') })} placeholder="2.25" keyboardType="decimal-pad" style={{ flex: 1 }} />
           <Text style={{ fontFamily: w[700], fontSize: 14.4, color: x('ink3', '#94a3b8') }}>per mile</Text>
         </View>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>
-          {RPM_QUICK.map((r) => (
-            <Chip2 key={r} on={Number(dpf.min_rpm) === Number(r)} onPress={() => setP({ min_rpm: r })}>
-              {'$' + r}
-            </Chip2>
-          ))}
-        </View>
-      </FormSec>
-      <FormSec icon="truck" title="Equipment to dispatch *" sub="Loads are only offered for the types switched on here.">
-        <Lbl label="Preferred equipment" auto={auto.preferred_equipment}>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>
-            {eqAll.map((e) => (
-              <Chip2 key={e} on={eq.includes(e)} onPress={() => flip('preferred_equipment', eq, e)}>
-                {e}
-              </Chip2>
-            ))}
-          </View>
-        </Lbl>
+        <ChipGrid items={RPM_QUICK.map((r) => ({ key: r, label: '$' + r, on: Number(dpf.min_rpm) === Number(r), onPress: () => setP({ min_rpm: r }) }))} />
       </FormSec>
       <FormSec icon="nav" title="Where you like to run *" sub="Pick regions, or add your own city, state or lane.">
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>
-          {REGIONS.concat(lanes.filter((l) => !REGIONS.includes(l))).map((r) => (
-            <Chip2 key={r} on={lanes.includes(r)} onPress={() => flip('preferred_lanes', lanes, r)}>
-              {r}
-            </Chip2>
-          ))}
-        </View>
+        <ChipGrid items={REGIONS.concat(lanes.filter((l) => !REGIONS.includes(l))).map((r) => ({ key: r, label: r, on: lanes.includes(r), onPress: () => flip('preferred_lanes', lanes, r) }))} />
         <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
           <Field accessibilityLabel="Add a city, state or lane" value={lane} onChangeText={setLane} onSubmitEditing={addLane} placeholder="Add your own: TX, Atlanta, Dallas → Chicago" style={{ flex: 1 }} returnKeyType="done" />
           <CpBtn size="sm" ghost icon="plus" title="Add" onPress={addLane} disabled={!lane.trim()} />
         </View>
         <Lbl label="Max deadhead" sub="Empty miles you accept to reach a pickup.">
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>
-            {DEADHEAD.map((r) => (
-              <Chip2 key={r} on={dpf.max_deadhead_miles === r} onPress={() => setP({ max_deadhead_miles: dpf.max_deadhead_miles === r ? '' : r })}>
-                {r + ' mi'}
-              </Chip2>
-            ))}
-          </View>
-        </Lbl>
-        <Lbl label="How do you run?" sub="Optional — leave all off and we show every length of haul.">
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>
-            {[['local', 'Local', 'up to 250 mi'], ['regional', 'Regional', '250–800 mi'], ['otr', 'OTR', '800+ mi']].map(([k, l, b]) => (
-              <Chip2 key={k} on={dpf.haul_types.includes(k)} sub={b} onPress={() => toggle(k)}>
-                {l}
-              </Chip2>
-            ))}
-          </View>
+          <ChipGrid items={DEADHEAD.map((r) => ({ key: r, label: r + ' mi', on: dpf.max_deadhead_miles === r, onPress: () => setP({ max_deadhead_miles: dpf.max_deadhead_miles === r ? '' : r }) }))} />
         </Lbl>
       </FormSec>
       <View style={{ marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 14, borderWidth: 1, borderColor: p.line, padding: 12, backgroundColor: dark ? 'rgba(255,255,255,0.03)' : '#FFFFFF' }}>
@@ -588,6 +529,8 @@ function Step3({ f, dpf, setP, auto, edit }: { f: Prof; dpf: Prefs; setP: (p: Pa
           {'Home base '}
           <Text style={{ fontFamily: w[800], color: p.ink }}>{f.home_base || '—'}</Text>
           {f.radius_miles ? ' · ' + f.radius_miles + ' mi' : ''}
+          {' · equipment '}
+          <Text style={{ fontFamily: w[800], color: p.ink }}>{f.equipment_types.join(', ') || '—'}</Text>
           {' — already saved from step 2.'}
         </Text>
         <Text accessibilityRole="button" onPress={() => edit(1)} style={{ fontFamily: w[800], fontSize: 13.12, color: x('link', '#0883F7'), paddingVertical: 8 }}>
@@ -640,9 +583,9 @@ function Review({ f, dpf, comp, edit }: { f: Prof; dpf: Prefs; comp: any; edit: 
         {mand.length ? need(sent === mand.length, 'Required documents', sent + ' of ' + mand.length + ' sent', 'Open', () => edit(4)) : null}
       </ReviewCard>
       <ReviewCard icon="building" title="Company & authority" onEdit={() => edit(0)} rows={[['Company', f.company], ['Contact', [f.contact_name, f.phone].filter(Boolean).join(' · ')], ['MC / DOT', (f.mc || '—') + ' / ' + (f.dot || '—')]]} />
-      <ReviewCard icon="pin" title="Operation & equipment" onEdit={() => edit(1)} rows={[['Home base', f.home_base + (f.home_base && f.radius_miles ? ' · ' + f.radius_miles + ' mi' : '')], ['Equipment', f.equipment_types.join(', ')], ['Trucks', f.truck_count], ['Who drives', ({ owner: 'I drive', employed: 'My drivers', both: 'Both' } as Record<string, string>)[f.owner_drives] || 'Not answered']]} />
+      <ReviewCard icon="pin" title="Operation & equipment" onEdit={() => edit(1)} rows={[['Home base', f.home_base + (f.home_base && f.radius_miles ? ' · ' + f.radius_miles + ' mi' : '')], ['How far', dpf.haul_types.map((k) => ({ local: 'Local', regional: 'Regional', otr: 'OTR' } as Record<string, string>)[k] || k).join(', ') || (f.radius_miles ? f.radius_miles + ' mi' : '')], ['Equipment', f.equipment_types.join(', ')], ['Trucks', f.truck_count], ['Who drives', ({ owner: 'I drive', employed: 'My drivers', both: 'Both' } as Record<string, string>)[f.owner_drives] || 'Not answered']]} />
       <ReviewCard icon="wallet" title="Factoring & payment" onEdit={() => edit(2)} rows={[['Factoring', [fs === 'yes' ? 'Yes' : fs === 'no' ? 'No — direct pay' : fs === 'interested' ? 'Wants a recommendation' : '', f.factoring_company].filter(Boolean).join(' · ')], ['Payout', fs === 'yes' ? 'Via ' + (f.factoring_company || 'factor') + (f.fr_title ? ' — remit-to ' + f.fr_title : '') + (f.fr_days ? ' · broker pays in ' + f.fr_days + 'd' : '') : f.bank_name ? f.bank_name + ' ····' + f.account_number.slice(-4) : 'Not entered in this visit']]} />
-      <ReviewCard icon="nav" title="Dispatch preferences" onEdit={() => edit(3)} rows={[['Rate floor', dpf.min_rpm ? '$' + dpf.min_rpm + ' / mile' : ''], ['Lanes', dpf.preferred_lanes], ['Equipment', dpf.preferred_equipment]]} />
+      <ReviewCard icon="nav" title="Dispatch preferences" onEdit={() => edit(3)} rows={[['Rate floor', dpf.min_rpm ? '$' + dpf.min_rpm + ' / mile' : ''], ['Lanes', dpf.preferred_lanes], ['Max deadhead', dpf.max_deadhead_miles ? dpf.max_deadhead_miles + ' mi' : '']]} />
     </View>
   );
 }

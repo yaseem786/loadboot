@@ -66,9 +66,9 @@ export function saveProfile(f: Prof, dpf?: Prefs | null) {
 export async function savePrefs(dpf: Prefs, f: Prof) {
   const missing: string[] = [];
   if (!dpf.min_rpm || isNaN(Number(dpf.min_rpm)) || Number(dpf.min_rpm) <= 0) missing.push('minimum rate ($/mi)');
-  const eq = dpf.preferred_equipment.split(',').map((x) => x.trim()).filter(Boolean);
+  // equipment is asked once, in step 2; dispatch prefs take the same list
+  const eq = f.equipment_types.length ? f.equipment_types.slice() : dpf.preferred_equipment.split(',').map((x) => x.trim()).filter(Boolean);
   const ln = dpf.preferred_lanes.split(',').map((x) => x.trim()).filter(Boolean);
-  if (!eq.length && f.equipment_types.length) eq.push(...f.equipment_types);
   if (!eq.length) missing.push('preferred equipment');
   if (!ln.length) missing.push('preferred lanes / regions');
   if (missing.length) throw new Error('Required: ' + missing.join(', ') + '.');
@@ -127,7 +127,9 @@ export const STEP_SUB = [
   'One last look. Everything here is already saved.',
 ];
 export const STEP_ICON = ['shield', 'truck', 'wallet', 'nav', 'file', 'check'];
-export const RADII = ['100', '250', '500', '750', '1000'];
+/** "How far do you run?" — one question for how they run AND the search radius (10 Dec 2026; web twin in app/carrier/app.js) */
+export const HAUL: [string, string, string][] = [['local', 'Local', 'up to 250 mi'], ['regional', 'Regional', '250–800 mi'], ['otr', 'OTR', '800+ mi']];
+export const haulRadius = (ht: string[]) => (ht.includes('otr') ? '' : ht.includes('regional') ? '800' : ht.includes('local') ? '250' : '');
 export const RPM_QUICK = ['1.75', '2.00', '2.25', '2.50', '3.00'];
 export const DEADHEAD = ['50', '100', '150', '250'];
 export const REGIONS = ['Texas', 'Southeast', 'Midwest', 'Northeast', 'Southwest', 'West Coast', 'All 48 states'];
