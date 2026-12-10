@@ -158,7 +158,7 @@ export function AvailabilityCard({ variant = 'dashboard', status, onPost, onReac
 
   // LB_DEEP dashboard/loads 'availability' (bl_disp_0409: the Dispatcher tab's blockers land here)
   return (
-    <DeepTarget tab={variant === 'board' ? 'loads' : 'dashboard'} ids={variant === 'board' ? ['availability'] : ['availability', 'avail']} style={variant === 'board' ? { marginBottom: 12 } : null}>
+    <DeepTarget tab={variant === 'board' ? 'loads' : 'dashboard'} ids={variant === 'board' ? ['availability'] : ['availability', 'avail', 'post-availability']} open={['post-availability']} onOpen={() => post('empty', '+ Post availability')} style={variant === 'board' ? { marginBottom: 12 } : null}>
     <View
       ref={tourRefFor('avail')}
       collapsable={false}

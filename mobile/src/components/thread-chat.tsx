@@ -70,7 +70,7 @@ function rich(text: string, link: string): ReactNode[] {
   return out;
 }
 
-export function ThreadChat({ assignmentId, height = 380, placeholder = 'Type a message', chips, emptyText = 'No messages yet. Everyone in this thread — dispatcher, carrier and LoadBoot — sees what you write.', onLoaded }: { assignmentId: string; height?: number; placeholder?: string; chips?: string[]; emptyText?: string; onLoaded?: (r: any) => void }) {
+export function ThreadChat({ assignmentId, height = 380, fill, quick, placeholder = 'Type a message', chips, emptyText = 'No messages yet. Everyone in this thread — dispatcher, carrier and LoadBoot — sees what you write.', onLoaded }: { assignmentId: string; height?: number; /** full-screen use: take all the room the parent gives (no fixed height, no card border) */ fill?: boolean; /** one-tap starters shown above the box you type in */ quick?: string[]; placeholder?: string; chips?: string[]; emptyText?: string; onLoaded?: (r: any) => void }) {
   const { dark } = useCp();
   const c = dark
     ? { bg: '#0b1728', them: '#14263f', themInk: '#eaf1fb', line: 'rgba(255,255,255,0.1)', mut: '#8ea3c2', inBg: '#0f1f35', inInk: '#eaf1fb', sys: 'rgba(255,255,255,0.07)', q: 'rgba(255,255,255,0.08)' }
@@ -290,7 +290,7 @@ export function ThreadChat({ assignmentId, height = 380, placeholder = 'Type a m
   const dots: [string, string][] = [['dispatcher', who.dispatcher || 'Dispatcher'], ['carrier', who.carrier || 'Carrier'], ['staff', 'LoadBoot']];
 
   return (
-    <View style={{ borderWidth: 1, borderColor: c.line, borderRadius: 16, overflow: 'hidden', backgroundColor: c.bg }}>
+    <View style={fill ? { flex: 1, backgroundColor: c.bg } : { borderWidth: 1, borderColor: c.line, borderRadius: 16, overflow: 'hidden', backgroundColor: c.bg }}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 6, rowGap: 2, paddingVertical: 8, paddingHorizontal: 14, borderBottomWidth: 1, borderBottomColor: c.line, backgroundColor: c.inBg }}>
         <Text style={{ fontFamily: w[700], fontSize: 11.5, color: c.mut }}>In this thread:</Text>
         {dots.map(([r, nm]) => (
@@ -301,7 +301,7 @@ export function ThreadChat({ assignmentId, height = 380, placeholder = 'Type a m
         ))}
         <Text style={{ marginLeft: 'auto', fontFamily: w[400], fontSize: 11.5, color: c.mut }}>Everyone sees every message</Text>
       </View>
-      <View style={{ height }}>
+      <View style={fill ? { flex: 1 } : { height }}>
         <ScrollView
           ref={list}
           nestedScrollEnabled
@@ -330,6 +330,15 @@ export function ThreadChat({ assignmentId, height = 380, placeholder = 'Type a m
         </View>
       ) : (
         <>
+          {quick && quick.length && !text ? (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ flexGrow: 0, backgroundColor: c.inBg, borderTopWidth: 1, borderTopColor: c.line }} contentContainerStyle={{ gap: 7, paddingTop: 9, paddingHorizontal: 12 }}>
+              {quick.map((t) => (
+                <Pressable key={t} accessibilityRole="button" onPress={() => { setDraft(t); input.current?.focus(); }} style={({ pressed }) => ({ paddingVertical: 7, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, borderColor: pressed ? '#0883F7' : c.line, backgroundColor: c.bg })}>
+                  <Text style={{ fontFamily: w[700], fontSize: 12.5, color: c.inInk }}>{t}</Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+          ) : null}
           {reply ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: 8, paddingHorizontal: 12, backgroundColor: c.inBg }}>
               <View style={{ flex: 1, minWidth: 0, borderLeftWidth: 3, borderLeftColor: '#0883F7', paddingVertical: 3, paddingHorizontal: 9, backgroundColor: c.bg, borderRadius: 8 }}>
@@ -343,7 +352,7 @@ export function ThreadChat({ assignmentId, height = 380, placeholder = 'Type a m
               </Pressable>
             </View>
           ) : null}
-          <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, padding: 10, borderTopWidth: reply ? 0 : 1, borderTopColor: c.line, backgroundColor: c.inBg }}>
+          <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingVertical: 8, paddingHorizontal: 10, borderTopWidth: reply || (quick && quick.length && !text) ? 0 : 1, borderTopColor: c.line, backgroundColor: c.inBg }}>
             <TextInput
               ref={input}
               multiline
@@ -353,9 +362,9 @@ export function ThreadChat({ assignmentId, height = 380, placeholder = 'Type a m
               placeholder={placeholder}
               placeholderTextColor={c.mut}
               accessibilityLabel="Message"
-              style={{ flex: 1, minHeight: 40, maxHeight: 150, borderWidth: 1, borderColor: c.line, borderRadius: 20, paddingTop: 9, paddingBottom: 9, paddingHorizontal: 14, backgroundColor: c.bg, color: c.inInk, fontFamily: w[400], fontSize: 14, lineHeight: 19.6, textAlignVertical: 'top' }}
+              style={{ flex: 1, minHeight: 46, maxHeight: 134, borderWidth: 1, borderColor: c.line, borderRadius: 23, paddingTop: 11, paddingBottom: 11, paddingHorizontal: 16, backgroundColor: c.bg, color: c.inInk, fontFamily: w[400], fontSize: 16, lineHeight: 22, textAlignVertical: 'center' }}
             />
-            <Pressable accessibilityRole="button" accessibilityLabel="Send message" disabled={!canSend} onPress={send} style={({ pressed }) => ({ width: 40, height: 40, borderRadius: 20, backgroundColor: '#0883F7', alignItems: 'center', justifyContent: 'center', opacity: canSend ? 1 : 0.35, transform: [{ scale: pressed && canSend ? 0.92 : 1 }] })}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Send message" disabled={!canSend} onPress={send} style={({ pressed }) => ({ width: 46, height: 46, borderRadius: 23, backgroundColor: canSend ? '#0883F7' : c.mut, alignItems: 'center', justifyContent: 'center', opacity: canSend ? 1 : 0.45, transform: [{ scale: pressed && canSend ? 0.92 : 1 }] })}>
               <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
                 <Path d="M22 2 11 13" />
                 <Path d="M22 2 15 22l-4-9-9-4 20-7z" />

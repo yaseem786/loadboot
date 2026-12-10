@@ -64,7 +64,7 @@ export function renderAvailabilityCard(host, opts) {
     body = 'Your dispatcher is sourcing against this post right now. It expires ' + (hrs != null ? 'in ' + Math.max(0, 24 - hrs) + 'h' : 'in 24h') + ' — confirm again tomorrow morning, or post the backhaul as soon as you are booked.';
     if (Number(s.paused || 0) > 0) body += ' ' + s.paused + ' other truck' + (Number(s.paused) === 1 ? ' is' : 's are') + ' switched off.';
     actions = [
-      h('button', { class: 'cp-btn cp-btn-sm', onClick: () => opts.onPost && opts.onPost('empty') }, '+ Post another truck'),
+      h('button', { class: 'cp-btn cp-btn-sm', 'data-lb': 'avail-post', onClick: () => opts.onPost && opts.onPost('empty') }, '+ Post another truck'),
       h('button', { class: 'cp-btn cp-btn-sm ghost', onClick: () => opts.onPost && opts.onPost('backhaul') }, 'Booked — post backhaul'),
     ];
   } else if (Number(s.paused || 0) > 0 && live === 0) {
@@ -74,7 +74,7 @@ export function renderAvailabilityCard(host, opts) {
     title = np + ' truck' + (np === 1 ? '' : 's') + ' switched off — dispatcher stopped';
     body = 'Nothing is being sourced for you right now, by your own choice. When the truck frees up, tap Available: everything you posted last time comes back, and you only enter today’s dates.';
     actions = [
-      h('button', { class: 'cp-btn cp-btn-sm', onClick: () => opts.onReactivate ? opts.onReactivate() : (opts.onPost && opts.onPost('empty')) }, 'Available again'),
+      h('button', { class: 'cp-btn cp-btn-sm', 'data-lb': 'avail-post', onClick: () => opts.onReactivate ? opts.onReactivate() : (opts.onPost && opts.onPost('empty')) }, 'Available again'),
       h('button', { class: 'cp-btn cp-btn-sm ghost', onClick: () => opts.onPost && opts.onPost('backhaul') }, 'Booked — post backhaul'),
     ];
   } else if (live > 0) {
@@ -83,14 +83,14 @@ export function renderAvailabilityCard(host, opts) {
     body = 'Until you confirm, your dedicated dispatcher is paused on your loads. One tap if the truck is still there; update it if it moved.';
     actions = [
       h('button', { class: 'cp-btn cp-btn-sm', disabled: opts.busy ? 'disabled' : null, onClick: () => opts.onConfirm && opts.onConfirm() }, '✓ Still available today'),
-      h('button', { class: 'cp-btn cp-btn-sm ghost', onClick: () => opts.onPost && opts.onPost('empty') }, 'Truck moved — update'),
+      h('button', { class: 'cp-btn cp-btn-sm ghost', 'data-lb': 'avail-post', onClick: () => opts.onPost && opts.onPost('empty') }, 'Truck moved — update'),
     ];
   } else {
     tone = { c: '#FC5305', bg: 'rgba(252,83,5,.08)', label: 'Dispatcher paused' };
     title = 'No availability posted today';
     body = 'Your dedicated dispatcher is not working your loads right now — we only source for trucks we know are free. Tell us where the truck is (30 seconds), or where it delivers if you are booked and need a backhaul.';
     actions = [
-      h('button', { class: 'cp-btn cp-btn-sm', onClick: () => opts.onPost && opts.onPost('empty') }, '+ Post availability'),
+      h('button', { class: 'cp-btn cp-btn-sm', 'data-lb': 'avail-post', onClick: () => opts.onPost && opts.onPost('empty') }, '+ Post availability'),
       h('button', { class: 'cp-btn cp-btn-sm ghost', onClick: () => opts.onPost && opts.onPost('backhaul') }, 'Booked — need a backhaul'),
     ];
   }

@@ -1286,3 +1286,11 @@ div.cpx-req-actions.cpx-req-actions .cpx-req-bw > .cp-btn:first-child { padding:
 .cp-fp-lane-r div b{display:block;font-weight:700;font-size:.85rem;line-height:1.4;color:var(--lbc-x-ink,#0b1220)}
 .cp-fp-lane-r div span{display:block;font-size:.75rem;color:var(--lbc-x-ink2,#5b6b82)}
 .cp-fp-lane-r>b{font-weight:800;font-size:.9rem;font-variant-numeric:tabular-nums}
+
+/* 10 Dec 2026: the drawer's four tiles, two by two - same as the native app (mobile/src/components/shell.tsx) */
+.cpx-d-stats.q4 { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px; }
+.cpx-d-stat.q { flex-direction: row; align-items: center; gap: 10px; text-align: left; padding: 10px; border-radius: 14px; min-width: 0; }
+.cpx-d-stat.q i { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 10px; }
+.cpx-d-stat.q div { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.cpx-d-stat.q b { font-size: 15.5px; line-height: 19px; white-space: nowrap; }
+.cpx-d-stat.q span { font-size: 10.5px; text-transform: none; letter-spacing: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
