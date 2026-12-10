@@ -107,6 +107,8 @@ h1, h2, h3, h4 { color: #eaf1fb; }
 .cp-input:focus { border-color: #3b9dff; box-shadow: 0 0 0 3px rgba(8,131,247,.22); }
 .cp-wiz-bar { background: rgba(255,255,255,.08); }
 /* Onboarding v2 */
+.ob2-sec-t, .ob2-lbl, .ob2-choice-b b, .ob2-count button, .ob2-count-n, .ob2-kv b, .ob2-need-t { color: #e8eefb; }
+.ob2-sub, .ob2-choice-b small, .ob2-rate span, .ob2-kv span { color: #9fb0c9; }
 .ob2-sec { background: rgba(255,255,255,.035); border-color: rgba(255,255,255,.10); }
 .ob2-sec-ic { background: rgba(59,157,255,.16); color: #5fb0ff; }
 .ob2-auto { color: #34d399; }
