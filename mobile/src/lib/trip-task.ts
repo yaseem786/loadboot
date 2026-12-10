@@ -469,15 +469,28 @@ TaskManager.defineTask(TRIP_FENCE, async ({ error }) => {
 });
 
 // ---------- staging test drive ----------
-// Drives the whole trip from a chair: towards A, a short stop, along the road to B, a stop
-// until "Mark delivered" is pressed, then away from B. Every server call is the real one;
-// only the positions are made up. The trip screen offers it on staging builds only.
+// Drives the whole trip from a chair: towards A, 80 s at the dock, along the road to B (50 s at
+// each extra stop), a stop until "Mark delivered" is pressed, then away from B. Every server call
+// is the real one; only the positions are made up. The trip screen offers it on staging builds and
+// to training carriers (web: trip-map.js toggleSim, bl_train_0548).
 
 let simRun = 0;
 /** Where the test drive's made-up truck is, for the map. */
 let simFix: LngLat | null = null;
 export const simPosition = () => simFix;
 export const simRunning = () => simOn;
+
+/** The dock times of the web simulation (trip-map.js toggleSim): long enough to watch the detention clock run. */
+const DOCK_MS = 80_000;
+const STOP_DOCK_MS = 50_000;
+/** What the test drive says over the map as it goes (the web simulation's flash lines). One listener: the open trip map. */
+let simSay: ((msg: string) => void) | null = null;
+export function onSimNote(fn: (msg: string) => void) {
+  simSay = fn;
+  return () => {
+    if (simSay === fn) simSay = null;
+  };
+}
 
 export function stopSim() {
   simOn = false;
@@ -509,19 +522,31 @@ export async function startSim(road: LngLat[] | null) {
   const stopAt = (a.stops ?? []).map((s) => path.findIndex((p) => p[0] === s.at[0] && p[1] === s.at[1]));
   const towards = between([P[0], P[1] + 0.02], P, 8); // from about 2 km north of A
   const away = between(D, [D[0], D[1] + 0.02], 8);
-  let ti = 0, pi = 0, wi = 0, waited = 0;
-  const stood: Record<number, number> = {};
+  let ti = 0, pi = 0, wi = 0, dockTill = 0, atB = 0;
+  const stoodTill: Record<number, number> = {};
+  const say = (msg: string) => simSay?.(msg);
   while (simOn && run === simRun) {
     const s = await getActive();
     if (!s || s.phase === 'done' || s.left) break;
     const xs = s.xs ?? 0;
     let pt: LngLat;
     if (s.phase === 'to_pickup') pt = towards[Math.min(ti++, towards.length - 1)];
-    else if (s.phase === 'at_pickup' && waited++ < 8) pt = P;
-    else if (s.phase === 'to_delivery' && s.atStop && (stood[xs] = (stood[xs] ?? 0) + 1) <= 6) pt = s.stops![xs].at;
+    else if (s.phase === 'at_pickup' && !dockTill) {
+      dockTill = Date.now() + DOCK_MS;
+      say('⏳ Dock time (80s) — watch the detention proof build');
+      pt = P;
+    } else if (s.phase === 'at_pickup' && Date.now() < dockTill) pt = P;
+    else if (s.phase === 'to_delivery' && s.atStop && !stoodTill[xs]) {
+      stoodTill[xs] = Date.now() + STOP_DOCK_MS;
+      say(`⏳ Extra stop ${xs + 1} dock time (50s) — stop-off + detention proof building`);
+      pt = s.stops![xs].at;
+    } else if (s.phase === 'to_delivery' && s.atStop && Date.now() < stoodTill[xs]) pt = s.stops![xs].at;
     else if (s.phase === 'to_delivery' && !s.atStop && xs < (s.stops?.length ?? 0) && stopAt[xs] >= 0 && pi >= stopAt[xs]) pt = s.stops![xs].at; // do not drive past a stop that has not answered yet
     else if (s.phase === 'at_pickup' || s.phase === 'to_delivery') pt = path[Math.min(++pi, path.length - 1)];
-    else if (s.phase === 'at_delivery') pt = D;
+    else if (s.phase === 'at_delivery') {
+      if (++atB === 2) say('🏁 Simulation complete — mark it delivered'); // a tick after the check-in's own message
+      pt = D;
+    }
     else pt = away[Math.min(wi++, away.length - 1)];
     simFix = pt;
     listeners.forEach((fn) => fn(s));

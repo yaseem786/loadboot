@@ -9,13 +9,14 @@ import { useKeepAwake } from 'expo-keep-awake';
 import * as Location from 'expo-location';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Alert, Animated, AppState, Easing, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { isTraining } from '@/components/training-banner';
 import { Badge, Button, T } from '@/components/ui';
 import { ENV } from '@/lib/env';
 import { askTrip, type TripIntent } from '@/lib/trip-intent';
-import { arriveNow, beginTrip, endTrip, getActive, gpsRunning, leavePickup, leaveStop, markDelivered, nextStop, simPosition, simRunning, startGps, startSim, stopSim, subscribe, syncWith, type Active, type Phase } from '@/lib/trip-task';
+import { arriveNow, beginTrip, endTrip, getActive, gpsRunning, leavePickup, leaveStop, markDelivered, nextStop, onSimNote, simPosition, simRunning, startGps, startSim, stopSim, subscribe, syncWith, type Active, type Phase } from '@/lib/trip-task';
 import {
   boundsOf,
   cachedTrip,
@@ -114,13 +115,66 @@ function Pin({ letter, color }: { letter: string; color: string }) {
   );
 }
 
-/** The truck itself (trip-map.js truckIcon): a 46px orange disc with the truck, turned to the way it is moving. */
+const PULSE = 90 / 46; // the ring grows 22px past the 46px disc on every side
+/** The truck itself (trip-map.js truckIcon): a 46px orange disc with the truck, turned to the way it is moving, and
+ *  an orange ring that spreads out of it every 2 s (the web's lbpulse). */
 function Truck({ head }: { head: number | null }) {
+  const [beat] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    // each beat starts the next one (Animated.loop ran once and stopped in the browser preview)
+    let alive = true;
+    const run = () => {
+      beat.setValue(0);
+      Animated.timing(beat, { toValue: 1, duration: 2000, easing: Easing.linear, useNativeDriver: true }).start(({ finished }) => finished && alive && run());
+    };
+    run();
+    return () => {
+      alive = false;
+      beat.stopAnimation();
+    };
+  }, [beat]);
   return (
-    <View style={[styles.truck, head != null ? { transform: [{ rotate: `${Math.round(head)}deg` }] } : null]}>
-      <Text style={{ fontSize: 23 }}>🚛</Text>
+    <View pointerEvents="none" style={styles.truckBox}>
+      <Animated.View
+        style={[styles.pulse, { opacity: beat.interpolate({ inputRange: [0, 0.7, 1], outputRange: [0.45, 0, 0] }), transform: [{ scale: beat.interpolate({ inputRange: [0, 0.7, 1], outputRange: [1, PULSE, PULSE] }) }] }]}
+      />
+      <View style={[styles.truck, head != null ? { transform: [{ rotate: `${Math.round(head)}deg` }] } : null]}>
+        <Text style={{ fontSize: 23 }}>🚛</Text>
+      </View>
     </View>
   );
+}
+
+// The dots that run along the trip's road from A to B (trip-map.js .lb-flow: 2px dots 16px apart on a 2.5px line,
+// one 18px step every 1.1 s). The map has no dash offset, so the same dash is drawn 9 times a step, each a little
+// further on. Lengths are in line widths (0.8 = 2px, 6.4 = 16px); a pattern has to open with a dash, so it opens with one of no length.
+const FLOW_FRAMES = Array.from({ length: 9 }, (_, k) => [0, 0.8 * k, 0.8, 6.4 - 0.8 * k]);
+/** `source` is handed in by the GeoJSONSource this sits in. */
+function Flow({ color, source }: { color: string; source?: string }) {
+  const [k, setK] = useState(0);
+  useEffect(() => {
+    // not while the app is in the background: a running trip keeps this screen alive there
+    const t = setInterval(() => AppState.currentState === 'active' && setK((n) => (n + 1) % FLOW_FRAMES.length), 1100 / FLOW_FRAMES.length);
+    return () => clearInterval(t);
+  }, []);
+  const paint = { 'line-color': color, 'line-width': 2.5, 'line-opacity': 0.9, 'line-dasharray': FLOW_FRAMES[k], 'line-dasharray-transition': { duration: 0, delay: 0 } };
+  return <Layer id="lb-route-flow" type="line" source={source} layout={{ 'line-join': 'round' }} paint={paint as never} />;
+}
+
+/** The point of another road that lies furthest from the road in use: where its "+N min" label sits. */
+function apart(line: LngLat[], main: LngLat[]): LngLat {
+  const some = (l: LngLat[], n: number) => l.filter((_, i) => i % Math.max(1, Math.ceil(l.length / n)) === 0);
+  const m = some(main, 120);
+  let best = line[Math.floor(line.length / 2)], far = -1;
+  for (const p of some(line, 60)) {
+    let d = Infinity;
+    for (const q of m) d = Math.min(d, metres(p, q));
+    if (d > far) {
+      far = d;
+      best = p;
+    }
+  }
+  return best;
 }
 
 function RoundBtn({ label, onPress, active }: { label: string; onPress: () => void; active?: boolean }) {
@@ -194,6 +248,10 @@ export default function TripMap() {
   };
   const [toast, setToast] = useState<Toast | null>(null);
   const flash = useCallback((msg: string, bad?: boolean) => setToast({ k: Date.now(), msg, bad }), []);
+  // the test drive says what it is doing ("⏳ Dock time (80s) …") while this map is open
+  useEffect(() => onSimNote(flash), [flash]);
+  // a training carrier is never at the pickup: its trip map offers the test drive on the live server too (bl_train_0548)
+  const [canSim] = useState(() => !ENV.isProduction || isTraining());
   // the warning card before a manual step, and what "yes" runs
   const [gate, setGate] = useState<{ g: Gate; run: () => Promise<void> } | null>(null);
   // the pickup countdown is read off the clock: draw it again every half minute
@@ -418,13 +476,6 @@ export default function TripMap() {
   // On a staging test drive the dot is the made-up truck, not the phone.
   const sim = simRunning();
   const dot = sim && simAt ? simAt : me?.at;
-  const meDot = useMemo(
-    () => ({
-      type: 'FeatureCollection' as const,
-      features: dot ? [{ type: 'Feature' as const, properties: {}, geometry: { type: 'Point' as const, coordinates: dot } }] : [],
-    }),
-    [dot],
-  );
 
   const toGo = dot && target ? metres(dot, target) : null;
   const spd = sim ? 16 : (me?.speed ?? 0);
@@ -474,6 +525,9 @@ export default function TripMap() {
     }),
     [nav.alts],
   );
+  // "+3 min" on each other road, where it runs furthest from the road in use (web: the grey line's tooltip)
+  const navRoute = nav.route;
+  const altTags = useMemo(() => (navRoute ? nav.alts.map((a) => ({ i: a.i, at: apart(a.rt.line, navRoute.line), extra: a.rt.min - navRoute.min })) : []), [nav.alts, navRoute]);
   const noPins = !!trip && (!A || !B);
   const finding = noPins && pinFailed !== trip?.id;
   const delivered9 = phase === 'delivered' || phase === 'done' || trip?.status === 'delivered' || trip?.status === 'invoiced';
@@ -511,8 +565,12 @@ export default function TripMap() {
       }
       if (active && active.id !== trip.id) await endTrip();
       await beginTrip(trip, me ? { lat: me.at[1], lng: me.at[0], acc: me.acc } : null, { gps: !testDrive });
-      if (testDrive) startSim(route?.line ?? null);
+      if (testDrive) simGo();
     });
+  const simGo = () => {
+    startSim(route?.line ?? null);
+    flash('🧪 Test drive started — sit back and watch the whole trip');
+  };
 
   const start = (testDrive: boolean) => {
     if (active && active.id !== id && active.phase !== 'done')
@@ -618,6 +676,8 @@ export default function TripMap() {
           {/* the web map's route (trip-map.js :353): a wide soft orange glow under an orange line */}
           <Layer id="lb-route-case" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': brand.orange, 'line-width': 11, 'line-opacity': 0.16 }} />
           <Layer id="lb-route-line" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': brand.orange, 'line-width': 4.5, 'line-opacity': 0.95 }} />
+          {/* dots running from A to B along it: navy on the day map, white on dark and satellite (web: _flow) */}
+          <Flow color={mapLook === 'day' ? '#10223B' : '#FFFFFF'} />
         </GeoJSONSource>
 
         {/* the other roads to the stop, grey dots: tap one to take it (web: altLines) */}
@@ -634,10 +694,6 @@ export default function TripMap() {
         <GeoJSONSource id="lb-nav" data={navLines}>
           <Layer id="lb-nav-line" type="line" filter={['!', ['has', 'feeder']]} layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': brand.blue, 'line-width': 5.5, 'line-opacity': 0.92 }} />
           <Layer id="lb-nav-feeder" type="line" filter={['has', 'feeder']} paint={{ 'line-color': brand.blue, 'line-width': 3, 'line-opacity': 0.85, 'line-dasharray': [2.7, 2.7] }} />
-        </GeoJSONSource>
-
-        <GeoJSONSource id="lb-me" data={meDot}>
-          <Layer id="lb-me-halo" type="circle" paint={{ 'circle-radius': 30, 'circle-color': brand.orange, 'circle-opacity': 0.22 }} />
         </GeoJSONSource>
 
         {A ? (
@@ -663,6 +719,13 @@ export default function TripMap() {
             <Truck head={sim ? simHead : (me?.head ?? null)} />
           </Marker>
         ) : null}
+        {altTags.map((a) => (
+          <Marker key={a.i} id={`lb-alt-${a.i}`} lngLat={a.at} onPress={() => nav.pick(a.i)}>
+            <View style={styles.altTag}>
+              <Text style={{ fontFamily: font.extrabold, fontSize: 12, color: '#FFFFFF' }}>{`${a.extra >= 0 ? '+' : ''}${a.extra} min`}</Text>
+            </View>
+          </Marker>
+        ))}
         {(xStops ?? []).map((x, i) => (
           <Marker key={x.seq} id={`lb-s${x.seq}`} lngLat={x.at}>
             <Pin letter={`S${i + 1}`} color={PURPLE} />
@@ -814,7 +877,11 @@ export default function TripMap() {
                     <Button title="Turn tracking back on" loading={busy} onPress={() => guard(startGps)} />
                   </>
                 ) : null}
-                {sim ? <Button title="Stop test drive" kind="secondary" onPress={stopSim} /> : null}
+                {sim ? (
+                  <Button title="Stop test drive" kind="secondary" onPress={() => { stopSim(); flash('Simulation stopped'); }} />
+                ) : canSim && phase !== 'done' && !mine.left ? (
+                  <Button title="🧪  Start test drive" kind="secondary" disabled={busy} onPress={simGo} />
+                ) : null}
               </>
             ) : isLive(trip) && !noPins && xStops == null ? (
               <T v="small" tone="muted">
@@ -833,7 +900,8 @@ export default function TripMap() {
                     <T v="small">{me ? 'Tap to let dispatch and the broker know you are rolling toward A.' : 'The trip cannot start without location — enable GPS to begin.'}</T>
                   </>
                 )}
-                {ENV.isProduction ? null : <Button title="Test drive (staging only)" kind="secondary" disabled={busy} onPress={() => start(true)} />}
+                {canSim ? <Button title={ENV.isProduction ? '🧪  Start test drive' : 'Test drive (staging only)'} kind="secondary" disabled={busy} onPress={() => start(true)} /> : null}
+                {canSim && ENV.isProduction ? <T v="small">Training account — the simulator drives the whole trip for you: auto check-in, dock time, departure, delivery.</T> : null}
               </>
             ) : null}
             {isLive(trip) && !delivered9 && heading ? <NavRow to={target} text={xStop ? xStop.address : heading === 'pickup' ? trip.origin : trip.destination} /> : null}
@@ -880,6 +948,9 @@ const styles = StyleSheet.create({
   side: { position: 'absolute', right: space.md, gap: space.sm },
   haz: { width: 48, height: 48, borderRadius: 24, borderWidth: 1, borderColor: 'rgba(251,191,36,0.6)', alignItems: 'center', justifyContent: 'center', elevation: 3 },
   rec: { position: 'absolute', left: space.md, minHeight: 46, paddingHorizontal: 18, borderRadius: radius.pill, backgroundColor: brand.blue, alignItems: 'center', justifyContent: 'center', elevation: 6 },
+  truckBox: { width: 90, height: 90, alignItems: 'center', justifyContent: 'center' },
+  pulse: { position: 'absolute', width: 46, height: 46, borderRadius: 23, backgroundColor: brand.orange },
+  altTag: { backgroundColor: '#3b4658', borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)', paddingVertical: 4, paddingHorizontal: 9, borderRadius: 10, boxShadow: '0px 3px 10px rgba(0,0,0,0.4)' },
   truck: { width: 46, height: 46, borderRadius: 23, backgroundColor: brand.orange, alignItems: 'center', justifyContent: 'center', elevation: 6, boxShadow: '0px 6px 16px rgba(0,0,0,0.6)' },
   mini: { minHeight: 44, paddingHorizontal: 16, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   bubble: { backgroundColor: '#10223B', borderWidth: 1, borderColor: 'rgba(255,255,255,0.3)', paddingVertical: 7, paddingHorizontal: 12, borderRadius: 12, boxShadow: '0px 4px 14px rgba(0,0,0,0.45)' },
