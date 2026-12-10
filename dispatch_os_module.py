@@ -485,7 +485,7 @@ AID_CSS = '''<style>
 .aid-us{display:flex;gap:16px;align-items:flex-start;margin-top:30px;padding:22px 22px 22px 20px;border-radius:20px;background:linear-gradient(135deg,#fff7f2,#fff);border:1px solid #ffd9c2;position:relative}
 .aid-us:before{content:"";position:absolute;left:0;top:18px;bottom:18px;width:4px;border-radius:0 4px 4px 0;background:var(--orange)}
 .aid-us-mark{flex:0 0 auto;width:42px;height:42px;border-radius:13px;background:var(--ink);color:#fff;font-weight:800;font-size:.85rem;display:flex;align-items:center;justify-content:center}
-.aid-us p{margin:0;color:#475569;line-height:1.7}.aid-us b{color:var(--ink)}
+.aid-us p{margin:0;color:#475569;line-height:1.7}.aid-us b{color:var(--ink)}.aid-us a{color:var(--blue);font-weight:700}
 .aid-def-side{display:grid;gap:16px}
 .aid-price{background:linear-gradient(160deg,#0b1a30,#10223B 55%,#143a66);color:#c7d5ea;border-radius:24px;padding:24px;box-shadow:0 30px 60px -32px rgba(16,34,59,.7)}
 .aid-price-rows{display:grid;gap:8px;margin-bottom:18px}
@@ -539,6 +539,47 @@ AID_CSS = '''<style>
 .aid summary::-webkit-details-marker{display:none}
 .aid summary:after{content:"+";flex:0 0 auto;width:30px;height:30px;border-radius:10px;background:#f1f5fb;color:var(--ink);font-weight:700;font-size:1.15rem;display:flex;align-items:center;justify-content:center;transition:transform .2s,background .2s}
 .aid details[open] summary:after{transform:rotate(45deg);background:var(--ink);color:#fff}
+.aid-hero-grid>*,.aid-def-grid>*,.aid-def-side>*,.aid-grid2>*,.aid-grid3>*{min-width:0}
+.aid h1,.aid h2,.aid p{overflow-wrap:break-word}
+@media(max-width:360px){.aid-price,.aid-ask{padding:18px}.aid-price-rows div{flex-wrap:wrap}.aid-price-rows b{white-space:normal}.aid-hero h1{font-size:1.85rem}.aid-def .dos-h2{font-size:1.65rem}.aid-bill{grid-template-columns:34px 1fr;}.aid-bill em{grid-column:2}.aid-ic-s{width:34px;height:34px}}
+/* 10 Dec: TMS page additions */
+.aid-stats.c3{grid-template-columns:repeat(3,1fr)}
+.aid-bill{display:grid;grid-template-columns:40px 1fr auto;gap:12px;align-items:center;padding:12px;border:1px solid var(--line);border-radius:14px;margin-top:8px;background:#fff}
+.aid-bill b{display:block;font-size:.92rem}.aid-bill small{color:#8492a6;font-size:.76rem}
+.aid-bill em{font-style:normal;font-weight:800;font-size:1.08rem;letter-spacing:-.02em;white-space:nowrap;color:var(--ink)}
+.aid-bill em small{font-weight:600;letter-spacing:0}
+.aid-bill.us{background:linear-gradient(90deg,#fff3ec,#fff);border-color:#ffc9ab;box-shadow:0 14px 30px -20px rgba(252,83,5,.6)}
+.aid-bill.us em{color:#c2410c}
+.aid-ic-s{width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center}
+.aid-ic-s svg{width:19px;height:19px}
+.aid-ic-s.g{background:#f1f5fb;color:#5b6b82}.aid-ic-s.o{background:linear-gradient(135deg,#ff8a4c,#e04400);color:#fff}
+.aid-chips{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:12px}
+.aid-chips span{display:flex;flex-direction:column;align-items:center;gap:5px;background:var(--ink);color:#fff;border-radius:12px;padding:10px 4px;font-size:.72rem;font-weight:700}
+.aid-chips svg{width:16px;height:16px}
+.aid-cmp-wrap{margin-top:40px;border-radius:24px;background:#fff;box-shadow:0 30px 70px -40px rgba(16,34,59,.45);border:1px solid var(--line)}
+.aid .aid-cmp{border:0;border-radius:24px;font-size:.94rem}
+.aid .aid-cmp thead th{background:#0b1a30;padding:18px 18px;font-size:.8rem;letter-spacing:.08em;text-transform:uppercase}
+.aid .aid-cmp thead th.us{background:linear-gradient(135deg,#FC5305,#d94300);color:#fff}
+.aid .aid-cmp td{padding:16px 18px;color:#475569;line-height:1.55;border-top:1px solid #eef2f7}
+.aid .aid-cmp td:first-child{color:var(--ink);font-weight:800}
+.aid .aid-cmp td.us{background:#fff7f2;color:#7c2d12;font-weight:600;border-left:2px solid #ffc9ab}
+.aid .aid-cmp tbody tr:hover td{background:#f8fafc}.aid .aid-cmp tbody tr:hover td.us{background:#ffefe5}
+.aid-when{padding:0 0 88px;background:#fff}
+.aid-when h2{font-size:1.4rem;letter-spacing:-.02em;margin:0 0 10px;color:var(--ink)}
+.aid-tag.or{background:#fff1e8;color:#c2410c}
+@media(max-width:760px){
+.aid-cmp-wrap{background:transparent;box-shadow:none;border:0;overflow:visible}
+.aid .aid-cmp,.aid .aid-cmp tbody,.aid .aid-cmp tr,.aid .aid-cmp td{display:block;width:100%;box-sizing:border-box}
+.aid .aid-cmp thead{display:none}
+.aid .aid-cmp tr{background:#fff;border:1px solid var(--line);border-radius:20px;margin-bottom:12px;overflow:hidden;box-shadow:0 18px 40px -30px rgba(16,34,59,.4)}
+.aid .aid-cmp td{border-top:1px solid #eef2f7;padding:12px 16px;width:100%!important}
+.aid .aid-cmp td:first-child{border-top:0;background:var(--ink);color:#fff;font-size:1rem;padding:14px 16px}
+.aid .aid-cmp td[data-l]:before{content:attr(data-l);display:block;font-size:.68rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#8492a6;margin-bottom:4px}
+.aid .aid-cmp td.us{border-left:0}
+.aid .aid-cmp td.us:before{color:#c2410c}
+.aid .aid-cmp tbody tr:hover td{background:inherit}
+}
+@media(max-width:640px){.aid-stats.c3{grid-template-columns:1fr}.aid-stats.c3 span{display:flex;align-items:baseline;gap:10px}.aid-stats.c3 b{margin:0;min-width:44px}.aid-when{padding:0 0 64px}.aid-chips span{font-size:.66rem}}
 @media(max-width:980px){.aid-hero-grid,.aid-def-grid{grid-template-columns:1fr}.aid-hero{padding:64px 0 72px}.aid-hero-art{max-width:520px;margin:10px auto 0;width:100%}.aid-console{transform:none}.aid-grid3{grid-template-columns:repeat(2,1fr)}.aid-def .dos-h2{max-width:none}}
 @media(max-width:640px){.aid-stats{grid-template-columns:repeat(2,1fr)}.aid-grid3,.aid-grid2{grid-template-columns:1fr}.aid-hero-art{padding:52px 0 52px}.aid-float{padding:9px 12px 9px 9px}.aid-float-a{right:4px;top:-6px}.aid-float-b{left:4px;bottom:-6px}.aid-console{padding:18px;border-radius:22px}.aid-parse{grid-template-columns:80px 1fr 24px}.aid-def{padding:64px 0 48px}.aid-jobs,.aid-human{padding:64px 0}.aid-big{font-size:1.06rem}.aid-ctas{flex-direction:column}.aid-ctas .btn{width:100%}}
 @media(prefers-reduced-motion:reduce){.aid-float,.aid-pill.ai i{animation:none}.aid-card,.aid-hcard{transition:none}}
@@ -646,32 +687,78 @@ def _page_vs():
     title = 'Truck Dispatcher vs TMS Dispatch Software: Cost for Owner-Operators | LoadBoot'
     desc = 'What TMS dispatch software costs an owner-operator (about $20 to $40 a month for 1 or 2 trucks), what a dispatcher costs (5 to 10%), and when to use each.'
     h1 = 'Truck dispatcher vs dispatch software: which one does an owner-operator actually need?'
-    body = DOS_CSS + _hero('Dispatcher, TMS, or both', h1,
-        'Published TMS plans for owner-operators run about $20&ndash;$40 a month for one or two trucks and give you screens. A dispatcher costs 5&ndash;10% and gives you loads. Most one-truck carriers end up paying for both and using half of each. This page lays out what each one does, what it costs, and how LoadBoot collapses the two.',
-        cta2=('pricing.html', 'See pricing'),
-        chips=(('$0', 'software fee on LoadBoot'), ('5%', 'of line-haul, at delivery'), ('1', 'login for dispatch, docs, GPS, money')))
-    body += ('<section><div class="wrap dos-wrap">' + _head('Side by side', 'What each one does for a one-truck carrier', '') +
-             '<div class="dos-cmp-wrap reveal"><table class="dos-cmp"><thead><tr><th>Job</th><th>Dispatch software / TMS</th><th>Human dispatcher</th><th class="us">LoadBoot (both, one platform)</th></tr></thead><tbody>'
-             '<tr><td>Finding loads</td><td>Load-board integrations; you search</td><td>They search, call, negotiate</td><td class="us">Dedicated dispatcher sources; verified board for you to browse</td></tr>'
-             '<tr><td>Negotiating the rate</td><td>No</td><td>Yes, to your floor if they are good</td><td class="us">Yes, to a floor written in your SOP; you approve every load</td></tr>'
-             '<tr><td>Rate confirmation</td><td>You upload it</td><td>They send it to you</td><td class="us">Parsed by AI, approved by you and by our desk</td></tr>'
-             '<tr><td>Tracking &amp; detention proof</td><td>Sometimes, with an ELD contract</td><td>Check calls</td><td class="us">Phone or ELD GPS, geofenced stamps, claims drafted from evidence</td></tr>'
-             '<tr><td>Documents &amp; compliance</td><td>Folders and reminders</td><td>They chase paperwork</td><td class="us">Vault with AI pre-check, expiry reminders, human review</td></tr>'
-             '<tr><td>Invoicing &amp; settlements</td><td>Templates; QuickBooks export</td><td>Rarely</td><td class="us">Ledger, factoring NOA routing, one receipt per trip, QuickBooks</td></tr>'
-             '<tr><td>Cost</td><td>About $20&ndash;$40 / month for 1&ndash;2 trucks, roughly $45&ndash;$200 for 3&ndash;14; billed every month</td><td>5&ndash;10% of gross, sometimes setup fees</td><td class="us">Flat 5% of line-haul at delivery; $0 on weeks you do not run; no software fee</td></tr>'
-             '<tr><td>When it fails</td><td>You stop using it and keep paying</td><td>They vanish when a load goes wrong</td><td class="us">Pause or switch dispatcher in-app; 30 days&rsquo; notice to leave</td></tr>'
-             '</tbody></table></div>'
-             '<p class="reveal" style="color:#64748b;font-size:.85rem;margin-top:14px;max-width:820px">TMS prices are the published monthly plans of owner-operator TMS vendors, checked December 2026; dispatcher fee range is what carriers report and dispatch companies publish. Neither column names a specific vendor.</p>'
+    # 10 Dec 2026: premium design (owner ask, same system as the AI page: AID_CSS). Presentation only: every heading,
+    # table cell, paragraph and FAQ is word-for-word the 7 Dec text (the SEO test reads that text). New words are
+    # only aria-hidden design labels and the hero illustration.
+    body = AID_CSS + DOS_CSS + '<div class="aid">'
+    body += ('<section class="aid-hero"><div class="aid-glow"></div><div class="wrap dos-wrap aid-hero-grid">'
+             '<div class="aid-hero-copy">'
+             '<div class="dos-eyebrow reveal" style="color:#9ed1ff"><i></i>Dispatcher, TMS, or both</div>'
+             '<h1 class="reveal d1">' + h1 + '</h1>'
+             '<p class="aid-hero-lead reveal d2">Published TMS plans for owner-operators run about $20&ndash;$40 a month for one or two trucks and give you screens. A dispatcher costs 5&ndash;10% and gives you loads. Most one-truck carriers end up paying for both and using half of each. This page lays out what each one does, what it costs, and how LoadBoot collapses the two.</p>'
+             '<div class="aid-stats c3 reveal d2">'
+             '<span><b>$0</b>software fee on LoadBoot</span>'
+             '<span><b>5%</b>of line-haul, at delivery</span>'
+             '<span><b>1</b>login for dispatch, docs, GPS, money</span>'
+             '</div>'
+             '<div class="aid-ctas reveal d3"><a href="carrier-application.html" class="btn btn-primary">Apply as a carrier &rarr;</a>'
+             '<a href="pricing.html" class="btn btn-secondary aid-ghost">See pricing</a></div>'
+             '</div>'
+             '<div class="aid-hero-art reveal d2" aria-hidden="true">'
+             '<div class="aid-float aid-float-a"><span class="aid-dot b">&#128197;</span><div><b>Week at home</b><small>$0 on LoadBoot</small></div></div>'
+             '<div class="aid-console">'
+             '<div class="aid-console-top"><div><small>One truck, one month</small><b>What you pay for what</b></div><span class="aid-pill ai"><i></i>Compare</span></div>'
+             '<div class="aid-bill"><span class="aid-ic-s g">&#128202;</span><div><b>TMS software</b><small>billed loaded or not</small></div><em>$20&ndash;$40<small>/mo</small></em></div>'
+             '<div class="aid-bill"><span class="aid-ic-s g">&#129309;</span><div><b>Dispatcher</b><small>gives you loads</small></div><em>5&ndash;10%<small> of gross</small></em></div>'
+             '<div class="aid-split"><span>Separate</span><i></i><span>One login</span></div>'
+             '<div class="aid-bill us"><span class="aid-ic-s o">&#9889;</span><div><b>LoadBoot</b><small>software + dispatcher</small></div><em>5%<small> at delivery</small></em></div>'
+             '<div class="aid-chips"><span>&#128269; Dispatch</span><span>&#128196; Docs</span><span>&#128225; GPS</span><span>&#128181; Money</span></div>'
+             '</div>'
+             '<div class="aid-float aid-float-b"><span class="aid-dot o">&#128203;</span><div><b>Rate con</b><small>parsed, then approved</small></div></div>'
+             '</div>'
              '</div></section>')
-    body += _prose('What TMS dispatch software costs',
-        'An owner-operator TMS &mdash; loads, rate cons, invoices, IFTA miles &mdash; is sold as a monthly plan priced by fleet size. Published 2026 plans run about <b>$20&ndash;$40 a month for one or two trucks</b>, roughly $45&ndash;$80 for three to seven, and up to about $200 for eight to fourteen; mileage, fuel-card and ELD add-ons cost extra. You pay it every month, loaded or not, and it does not find you a load.',
-        'On LoadBoot the software part costs a carrier nothing: the board, the document vault, GPS tracking, settlements and QuickBooks invoices. The only charge is the flat 5% of line-haul on loads a LoadBoot dispatcher books and you deliver.',
-        '<b>Running a dispatch company?</b> If you are shopping for a TMS to manage many carriers under your own dispatch business, LoadBoot is not sold as that software. LoadBoot&rsquo;s dispatchers work inside the platform as LoadBoot&rsquo;s own team; if that is the job you want, see <a href="us-truck-dispatcher.html">the US truck dispatcher role</a>.',
-        id='tms-dispatch-cost')
-    body += _prose('When you only need software',
-        'If you have your own broker relationships, enjoy working the board, and mainly need somewhere to keep rate cons, PODs and invoices straight, a TMS is the right buy &mdash; and on LoadBoot that part costs nothing: the board, the document vault, GPS tracking, settlements and QuickBooks sync are free to a carrier whether or not you ever use a dispatcher. <a href="features.html">Every feature</a>.')
-    body += _prose('When you need a dispatcher',
-        'If the board is eating your evenings, if you are new authority and brokers are not calling back, or if you run more than one truck and cannot be on the phone for all of them, a dispatcher pays for itself the first week they book above your floor. The catch with most dispatch services is everything this site is about: who they are, who checks them, who approves the rate con, and how you leave. <a href="how-loadboot-dispatch-works.html">How LoadBoot dispatch works, A to Z</a>.')
+    rows = [
+     ('Finding loads', 'Load-board integrations; you search', 'They search, call, negotiate', 'Dedicated dispatcher sources; verified board for you to browse'),
+     ('Negotiating the rate', 'No', 'Yes, to your floor if they are good', 'Yes, to a floor written in your SOP; you approve every load'),
+     ('Rate confirmation', 'You upload it', 'They send it to you', 'Parsed by AI, approved by you and by our desk'),
+     ('Tracking &amp; detention proof', 'Sometimes, with an ELD contract', 'Check calls', 'Phone or ELD GPS, geofenced stamps, claims drafted from evidence'),
+     ('Documents &amp; compliance', 'Folders and reminders', 'They chase paperwork', 'Vault with AI pre-check, expiry reminders, human review'),
+     ('Invoicing &amp; settlements', 'Templates; QuickBooks export', 'Rarely', 'Ledger, factoring NOA routing, one receipt per trip, QuickBooks'),
+     ('Cost', 'About $20&ndash;$40 / month for 1&ndash;2 trucks, roughly $45&ndash;$200 for 3&ndash;14; billed every month', '5&ndash;10% of gross, sometimes setup fees', 'Flat 5% of line-haul at delivery; $0 on weeks you do not run; no software fee'),
+     ('When it fails', 'You stop using it and keep paying', 'They vanish when a load goes wrong', 'Pause or switch dispatcher in-app; 30 days&rsquo; notice to leave'),
+    ]
+    body += ('<section class="aid-jobs"><div class="wrap dos-wrap">' + _head('Side by side', 'What each one does for a one-truck carrier', '') +
+             '<div class="dos-cmp-wrap aid-cmp-wrap reveal"><table class="dos-cmp aid-cmp"><thead><tr><th>Job</th><th>Dispatch software / TMS</th><th>Human dispatcher</th><th class="us">LoadBoot (both, one platform)</th></tr></thead><tbody>' +
+             ''.join('<tr><td>%s</td><td data-l="Dispatch software / TMS">%s</td><td data-l="Human dispatcher">%s</td><td class="us" data-l="LoadBoot">%s</td></tr>' % r for r in rows) +
+             '</tbody></table></div>'
+             '<p class="aid-note reveal">TMS prices are the published monthly plans of owner-operator TMS vendors, checked December 2026; dispatcher fee range is what carriers report and dispatch companies publish. Neither column names a specific vendor.</p>'
+             '</div></section>')
+    body += ('<section id="tms-dispatch-cost" class="aid-def"><div class="wrap dos-wrap"><div class="aid-def-grid">'
+             '<div class="aid-def-main reveal">'
+             '<h2 class="dos-h2">What TMS dispatch software costs</h2>'
+             '<p class="aid-big">An owner-operator TMS &mdash; loads, rate cons, invoices, IFTA miles &mdash; is sold as a monthly plan priced by fleet size. Published 2026 plans run about <b>$20&ndash;$40 a month for one or two trucks</b>, roughly $45&ndash;$80 for three to seven, and up to about $200 for eight to fourteen; mileage, fuel-card and ELD add-ons cost extra. You pay it every month, loaded or not, and it does not find you a load.</p>'
+             '<div class="aid-us"><span class="aid-us-mark" aria-hidden="true">?</span><p><b>Running a dispatch company?</b> If you are shopping for a TMS to manage many carriers under your own dispatch business, LoadBoot is not sold as that software. LoadBoot&rsquo;s dispatchers work inside the platform as LoadBoot&rsquo;s own team; if that is the job you want, see <a href="us-truck-dispatcher.html">the US truck dispatcher role</a>.</p></div>'
+             '</div>'
+             '<div class="aid-def-side">'
+             '<div class="aid-price reveal d1">'
+             '<div class="aid-price-rows" aria-hidden="true">'
+             '<div><span>TMS &middot; 1&ndash;2 trucks</span><b>$20&ndash;$40<small>/mo</small></b></div>'
+             '<div><span>TMS &middot; 3&ndash;7 trucks</span><b>$45&ndash;$80<small>/mo</small></b></div>'
+             '<div><span>TMS &middot; 8&ndash;14 trucks</span><b>~$200<small>/mo</small></b></div>'
+             '<div class="us"><span>LoadBoot software</span><b>$0</b></div>'
+             '</div>'
+             '<p>On LoadBoot the software part costs a carrier nothing: the board, the document vault, GPS tracking, settlements and QuickBooks invoices. The only charge is the flat 5% of line-haul on loads a LoadBoot dispatcher books and you deliver.</p>'
+             '</div>'
+             '</div>'
+             '</div></div></section>')
+    body += ('<section class="aid-when"><div class="wrap dos-wrap"><div class="aid-grid2">'
+             '<div class="aid-card reveal"><div class="aid-card-top"><span class="aid-ic b">&#128202;</span><span class="aid-tag ai" aria-hidden="true">Software</span></div>'
+             '<h2>When you only need software</h2>'
+             '<p>If you have your own broker relationships, enjoy working the board, and mainly need somewhere to keep rate cons, PODs and invoices straight, a TMS is the right buy &mdash; and on LoadBoot that part costs nothing: the board, the document vault, GPS tracking, settlements and QuickBooks sync are free to a carrier whether or not you ever use a dispatcher. <a href="features.html">Every feature</a>.</p></div>'
+             '<div class="aid-card reveal d1"><div class="aid-card-top"><span class="aid-ic o">&#129309;</span><span class="aid-tag or" aria-hidden="true">Dispatcher</span></div>'
+             '<h2>When you need a dispatcher</h2>'
+             '<p>If the board is eating your evenings, if you are new authority and brokers are not calling back, or if you run more than one truck and cannot be on the phone for all of them, a dispatcher pays for itself the first week they book above your floor. The catch with most dispatch services is everything this site is about: who they are, who checks them, who approves the rate con, and how you leave. <a href="how-loadboot-dispatch-works.html">How LoadBoot dispatch works, A to Z</a>.</p></div>'
+             '</div></div></section>')
     body += dos_layers()
     faq = [
      ('How much does TMS dispatch software cost?', 'Published owner-operator plans run about $20 to $40 a month for one or two trucks and roughly $45 to $200 as the fleet grows, plus add-ons for mileage or ELD, billed every month whether you run or not. A dispatcher is a percentage instead, usually 5 to 10% of gross. LoadBoot charges no software fee; its flat 5% of line-haul applies only to loads a LoadBoot dispatcher books and you deliver.'),
@@ -680,7 +767,7 @@ def _page_vs():
      ('Is 5% cheaper than a TMS subscription?', 'They are different things. A TMS bills every month whether you run or not; LoadBoot bills 5% of line-haul only on loads your dispatcher books and you deliver, and nothing for the software. Run your own numbers with the <a href="cost-per-mile-calculator.html">cost-per-mile calculator</a>.'),
     ]
     fh, fs = _faq_html(faq)
-    body += fh + _cta('Both, on one login', 'Create a carrier account in five minutes. Use the platform free; add a dedicated dispatcher whenever you want one.', href='create-carrier-account.html', label='Create a carrier account')
+    body += fh + _cta('Both, on one login', 'Create a carrier account in five minutes. Use the platform free; add a dedicated dispatcher whenever you want one.', href='create-carrier-account.html', label='Create a carrier account') + '</div>'
     schema = _article_schema(fname, h1, desc, mod='2026-12-07') + fs   # 7 Dec TMS cluster page session
     return fname, title, desc, body, schema
 
