@@ -17,7 +17,7 @@ import { rpc, useCarrier } from '@/lib/carrier';
 import { useCp, w } from '@/theme/cp';
 import { setThemeMode } from '@/theme/tokens';
 
-type Kpis = { active_trips?: number; delivered_this_week?: number; revenue_this_week?: number };
+type Kpis = { active_trips?: number; delivered_this_week?: number; revenue_this_week?: number; open_offers?: number };
 const badgeText = (n: number) => String(n > 9 ? '9+' : n);
 
 /** .cp-top */
@@ -181,10 +181,16 @@ export function Drawer({ open, onClose }: { open: boolean; onClose: () => void }
       {tail}
     </Pressable>
   );
-  const stat = (label: string, value: string, goto: string) => (
-    <Pressable onPress={() => to(goto)} style={[s.dStat, { width: (W - 24 - 7) / 2 }]}>
-      <Text style={{ fontFamily: w[800], fontSize: 14, color: '#FFFFFF' }}>{value}</Text>
-      <Text style={{ fontFamily: w[700], fontSize: 8.5, lineHeight: 11.05, letterSpacing: 0.17, color: '#94A3B8' }}>{label.toUpperCase()}</Text>
+  // four equal tiles, two by two — each opens its page (10 Dec 2026: three tiles used to wrap and leave one alone)
+  const stat = (icon: string, label: string, _sub: string, value: string, goto: string, tint: string) => (
+    <Pressable onPress={() => to(goto)} accessibilityRole="button" accessibilityLabel={label + ': ' + value} style={({ pressed }) => [s.dStat, pressed && { backgroundColor: 'rgba(255,255,255,0.1)' }]}>
+      <View style={[s.dStatIc, { backgroundColor: tint + '26' }]}>
+        <Glyph name={icon} size={16} color={tint} sw={2} />
+      </View>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: w[800], fontSize: 17, lineHeight: 21, letterSpacing: -0.3, color: '#FFFFFF' }}>{value}</Text>
+        <Text numberOfLines={1} style={{ fontFamily: w[600], fontSize: 10.5, lineHeight: 14, color: '#9FB0C8' }}>{label}</Text>
+      </View>
     </Pressable>
   );
 
@@ -217,9 +223,10 @@ export function Drawer({ open, onClose }: { open: boolean; onClose: () => void }
         </Pressable>
 
         <View style={s.dStats}>
-          {stat('Active trips', k ? String(k.active_trips ?? 0) : '—', 'trips')}
-          {stat('Delivered · week', k ? String(k.delivered_this_week ?? 0) : '—', 'trips')}
-          {stat('Revenue · week', k ? money(k.revenue_this_week ?? 0) : '—', 'finance')}
+          {stat('route', 'Active trips', '', k ? String(k.active_trips ?? 0) : '—', 'trips', '#60A5FA')}
+          {stat('bolt', 'New offers', '', k ? String(k.open_offers ?? 0) : '—', 'loads', '#FB923C')}
+          {stat('check', 'Delivered 7d', '', k ? String(k.delivered_this_week ?? 0) : '—', 'trips', '#A78BFA')}
+          {stat('wallet', 'Revenue 7d', '', k ? money(k.revenue_this_week ?? 0) : '—', 'finance', '#4ADE80')}
         </View>
 
         <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingVertical: 8, paddingHorizontal: 10, gap: 2 }}>
@@ -286,8 +293,9 @@ const s = StyleSheet.create({
   dGo: { width: 30, height: 30, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.06)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)' },
   dAva: { width: 52, height: 52, borderRadius: 26, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   dDot: { position: 'absolute', right: -1, bottom: -1, width: 14, height: 14, borderRadius: 7, borderWidth: 2, borderColor: '#0B1220' },
-  dStats: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, paddingTop: 12, paddingHorizontal: 12, paddingBottom: 4 },
-  dStat: { alignItems: 'center', gap: 2, paddingVertical: 9, paddingHorizontal: 6, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(255,255,255,0.07)', backgroundColor: 'rgba(255,255,255,0.06)' },
+  dStats: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginHorizontal: 12, marginTop: 12, marginBottom: 4 },
+  dStat: { flexBasis: '46%', flexGrow: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 10, paddingHorizontal: 9, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,0.09)', backgroundColor: 'rgba(255,255,255,0.05)' },
+  dStatIc: { width: 30, height: 30, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   dItem: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 12, borderRadius: 12, minHeight: 44 },
   dItemT: { fontFamily: w[700], fontSize: 14, color: '#E2E8F0' },
   dPill: { marginLeft: 'auto', fontFamily: w[800], fontSize: 9.5, color: '#FBBF24', backgroundColor: 'rgba(217,119,6,0.2)', paddingVertical: 3, paddingHorizontal: 8, borderRadius: 99, overflow: 'hidden' },

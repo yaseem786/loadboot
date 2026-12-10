@@ -150,6 +150,7 @@ function Desk({ pulling, onPull }: { round: number; pulling: boolean; onPull: ()
   const [repText, setRepText] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<Record<string, string>>({});
+  const [seg, setSeg] = useState<'home' | 'chat' | 'setup' | 'calls' | 'info'>('home');
 
   const ink = x('ink', '#fff');
   const ink2 = x('ink2', '#b9c8e2');
@@ -255,6 +256,25 @@ function Desk({ pulling, onPull }: { round: number; pulling: boolean; onPull: ()
   );
 
   // ---------- hero ----------
+  const waNum = (d.program && d.program.whatsapp) || c.whatsapp || '';
+  const waDigits = String(waNum).replace(/[^\d]/g, '');
+  const unread: number = (d.thread && d.thread.unread) || 0;
+  const open = (url: string) => Linking.openURL(url).catch(() => {});
+  /** one round action under the dispatcher's name: WhatsApp, call, message, e-mail */
+  const quick = (ic: string, label: string, tint: string, onPress: () => void, o?: { locked?: boolean; badge?: number }) => (
+    <Pressable key={label} accessibilityRole="button" accessibilityLabel={label + (o?.locked ? ' (locked)' : '')} onPress={onPress} style={({ pressed }) => ({ flex: 1, alignItems: 'center', gap: 6, opacity: pressed ? 0.7 : 1 })}>
+      <View style={{ width: 50, height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center', backgroundColor: o?.locked ? x('panel', 'rgba(255,255,255,0.07)') : tint, borderWidth: o?.locked ? 1 : 0, borderColor: line, boxShadow: o?.locked ? undefined : '0px 10px 18px -10px ' + tint }}>
+        <Glyph name={o?.locked ? 'lock' : ic} size={21} color={o?.locked ? ink3 : '#fff'} sw={2} fill={0.25} />
+        {o?.badge ? (
+          <View style={{ position: 'absolute', top: -3, right: -3, minWidth: 19, height: 19, borderRadius: 10, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center', backgroundColor: '#EF4444', borderWidth: 2, borderColor: dark ? '#132a4d' : '#fff' }}>
+            <Text style={{ fontFamily: w[800], fontSize: 10, color: '#fff' }}>{String(o.badge)}</Text>
+          </View>
+        ) : null}
+      </View>
+      <Text numberOfLines={1} style={{ fontFamily: w[700], fontSize: 11.5, color: o?.locked ? ink3 : ink }}>{label}</Text>
+    </Pressable>
+  );
+  const lockedTip = () => toast("Unlocks after LoadBoot's compliance check — WhatsApp and Message work now.");
   const eyebrow = (t: string) => T({ fontFamily: w[800], fontSize: 10.88, letterSpacing: 1.52, textTransform: 'uppercase', color: x('link', '#7fb4ff'), marginBottom: 8 }, t);
   const h1 = (t: string, mb = 8) => T({ fontFamily: w[800], fontSize: 20, lineHeight: 24, letterSpacing: -0.2, color: ink, marginBottom: mb }, t);
   const sub = (t: ReactNode, extra?: object) => T({ fontFamily: w[400], fontSize: 14.88, lineHeight: 22.3, color: ink2, ...extra }, t);
@@ -286,7 +306,15 @@ function Desk({ pulling, onPull }: { round: number; pulling: boolean; onPull: ()
             {sub(['LoadBoot dispatcher', dp.city || dp.country ? ' · ' + [dp.city, dp.country].filter(Boolean).join(', ') : '', a.assigned_at ? ' · with you since ' + day(a.assigned_at) : ''].join(''))}
           </View>
         </View>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>{badges}</View>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 12, marginHorizontal: -16 }} contentContainerStyle={{ gap: 6, paddingHorizontal: 16 }}>
+          {badges}
+        </ScrollView>
+        <View style={{ flexDirection: 'row', marginTop: 16, paddingTop: 14, borderTopWidth: 1, borderTopColor: line }}>
+          {quick('chat', 'WhatsApp', '#16A34A', () => (waDigits ? open('https://wa.me/' + waDigits + '?text=' + encodeURIComponent('Hi LoadBoot dispatch — ')) : toast('WhatsApp number not set yet.')))}
+          {quick('phone', 'Call', '#0883F7', () => (released && c.phone ? open('tel:' + c.phone) : lockedTip()), { locked: !(released && c.phone) })}
+          {quick('send', 'Message', '#FC5305', () => setSeg('chat'), { badge: unread })}
+          {quick('mail', 'E-mail', '#7C3AED', () => (released && c.email ? open('mailto:' + c.email) : lockedTip()), { locked: !(released && c.email) })}
+        </View>
       </>
     );
   } else if (approved) {
@@ -364,7 +392,7 @@ function Desk({ pulling, onPull }: { round: number; pulling: boolean; onPull: ()
         </Svg>
       </View>
       {heroBody}
-      {stepper}
+      {a && steps.every((st) => st[1]) ? null : stepper}
     </View>
     </TourTarget>
   );
@@ -435,8 +463,6 @@ function Desk({ pulling, onPull }: { round: number; pulling: boolean; onPull: ()
   }
 
   // ---------- contact: WhatsApp (the LoadBoot line) in EVERY state; dispatcher line + mailbox after release ----------
-  const waNum = (d.program && d.program.whatsapp) || c.whatsapp || '';
-  const waDigits = String(waNum).replace(/[^\d]/g, '');
   const tile = (kind: 'wa' | 'call' | 'mail', ic: string, label: string, lines: string[], url?: string) => {
     const tc = kind === 'call' ? link : kind === 'wa' ? okc : gold;
     return (
@@ -602,6 +628,7 @@ function Desk({ pulling, onPull }: { round: number; pulling: boolean; onPull: ()
 
   // ---------- thread + actions ----------
   let thread: ReactNode = null;
+  let manage: ReactNode = null;
   if (a) {
     const paused = a.status === 'paused';
     const doPause = async (pausing: boolean, reason: string | null) => {
@@ -639,7 +666,11 @@ function Desk({ pulling, onPull }: { round: number; pulling: boolean; onPull: ()
           emptyText="No messages yet. Pickup details, availability and rate questions all live here — LoadBoot reads along."
           chips={['My truck is empty from ', 'What is the rate on this load?', 'Call me before booking', 'Driver is off this weekend']}
         />
-        <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
+      </ACard>
+    );
+    manage = (
+      <ACard icon="sliders" title={'Manage ' + fname} sub="Pause bookings any time, or ask LoadBoot for a different dispatcher">
+        <View style={{ flexDirection: 'row', gap: 8 }}>
           {cta('ghost', paused ? 'Resume dispatcher' : 'Pause bookings', () => (paused ? doPause(false, null) : setPauseBox(pauseBox == null ? '' : null)), paused ? 'play' : 'pause', { busy: busy === 'pause', flex: true })}
           {cta('danger', 'Request a change', () => setChg(chg === 'open' ? 'closed' : 'open'), undefined, { flex: true })}
         </View>
@@ -784,18 +815,110 @@ function Desk({ pulling, onPull }: { round: number; pulling: boolean; onPull: ()
     </ACard>
   );
 
+  // ---------- 10 Dec 2026: the assigned desk is five short pages behind one bar, not one 5,000-px scroll ----------
+  const cardBg = dark ? 'rgba(255,255,255,0.045)' : '#FFFFFF';
+  /** one tile of "what is happening": a number, what it is, and the page it opens */
+  const jump = (ic: string, tint: string, value: string, label: string, hint: string, onPress: () => void, alert?: boolean) => (
+    <Pressable key={label} accessibilityRole="link" accessibilityLabel={label + ': ' + value + '. ' + hint} onPress={onPress} style={({ pressed }) => ({ flexBasis: '46%', flexGrow: 1, minWidth: 0, padding: 13, borderRadius: 18, borderWidth: 1, borderColor: alert ? 'rgba(252,83,5,0.5)' : line, backgroundColor: cardBg, boxShadow: a0.shadow, opacity: pressed ? 0.8 : 1 })}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <View style={{ width: 34, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: tint + '22' }}>
+          <Glyph name={ic} size={17} color={tint} sw={2} fill={0.2} />
+        </View>
+        <Glyph name="chevron" size={15} color={ink3} sw={2.2} />
+      </View>
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ marginTop: 10, fontFamily: w[800], fontSize: 21, lineHeight: 26, letterSpacing: -0.4, color: a0.ink }}>{value}</Text>
+      <Text numberOfLines={1} style={{ fontFamily: w[700], fontSize: 12.5, lineHeight: 17, color: a0.ink }}>{label}</Text>
+      <Text numberOfLines={1} style={{ marginTop: 1, fontFamily: w[400], fontSize: 11.2, lineHeight: 15, color: alert ? x('warn', '#C2410C') : ink3 }}>{hint}</Text>
+    </Pressable>
+  );
+  const head = (t: string, right?: string) => (
+    <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginTop: 20, marginBottom: 9, paddingHorizontal: 2 }}>
+      <Text style={{ fontFamily: w[800], fontSize: 16, letterSpacing: -0.2, color: a0.ink }}>{t}</Text>
+      {right ? <Text style={{ fontFamily: w[600], fontSize: 11.5, color: ink3 }}>{right}</Text> : null}
+    </View>
+  );
+
+  if (!a)
+    return (
+      <ScrollView keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={pulling} onRefresh={onPull} />} contentContainerStyle={{ paddingTop: 3, paddingHorizontal: 14, paddingBottom: 110 }}>
+        {hero}
+        {blockers}
+        {contact}
+        {setup}
+        {youGet}
+        {how}
+      </ScrollView>
+    );
+
+  const segs: ['home' | 'chat' | 'setup' | 'calls' | 'info', string, number][] = [
+    ['home', 'Overview', 0],
+    ['chat', 'Messages', unread],
+    ['setup', 'Setup', hard.length],
+    ['calls', 'Calls', 0],
+    ['info', 'Contact & safety', 0],
+  ];
+  const bar = (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 12, marginHorizontal: -14 }} contentContainerStyle={{ gap: 7, paddingHorizontal: 14 }}>
+      {segs.map(([k, label, n]) => {
+        const on = seg === k;
+        return (
+          <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => setSeg(k)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 38, paddingHorizontal: 15, borderRadius: 19, borderWidth: 1, borderColor: on ? '#0883F7' : line, backgroundColor: on ? '#0883F7' : cardBg }}>
+            <Text style={{ fontFamily: w[800], fontSize: 13, color: on ? '#fff' : ink2 }}>{label}</Text>
+            {n ? (
+              <View style={{ minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? '#fff' : k === 'setup' ? '#FC5305' : '#EF4444' }}>
+                <Text style={{ fontFamily: w[800], fontSize: 10, color: on ? '#0883F7' : '#fff' }}>{String(n)}</Text>
+              </View>
+            ) : null}
+          </Pressable>
+        );
+      })}
+    </ScrollView>
+  );
+  const gate2 = d.availability_gate;
+  const posted = !!(gate2 && gate2.fresh);
+  const home = (
+    <>
+      {blockers}
+      {head(fname + ' is working for you', 'tap a tile to open it')}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+        {jump('truck', '#0883F7', String(perf ? perf.loads_total || 0 : 0), 'Loads booked', perf && perf.loads_delivered ? perf.loads_delivered + ' delivered · My Loads' : 'opens My Loads', () => go('trips'))}
+        {jump('wallet', '#16A34A', money(perf && perf.gross_month), 'Gross this month', 'before the 5% fee · Finance', () => go('finance'))}
+        {jump('cal', posted ? '#16A34A' : '#FC5305', posted ? 'Posted' : 'Not posted', 'Truck availability', posted ? 'fresh · tap to update' : gate2 && gate2.last_label ? 'last posted ' + gate2.last_label : 'post so loads can be hunted', () => nav('availability'), !posted)}
+        {jump('bolt', '#F59E0B', perf && perf.avg_rpm ? '$' + Number(perf.avg_rpm).toFixed(2) + '/mi' : '—', 'Average rate', 'see offers · Load Board', () => go('loads'))}
+        {jump('chat', '#FC5305', unread ? unread + ' new' : perf && perf.reply_minutes_median != null ? Math.round(perf.reply_minutes_median) + ' min' : '—', unread ? 'Unread messages' : 'Reply time', unread ? 'open the shared thread' : 'median · open messages', () => setSeg('chat'), !!unread)}
+        {jump('phone', '#7C3AED', String(calls ? calls.count_30d || 0 : 0), 'Calls · 30 days', calls ? (calls.minutes_30d || 0) + ' min on the line · log' : 'open the call log', () => setSeg('calls'))}
+        {jump('clipboard', '#0883F7', readyPct + '%', 'Setup ready', readyDone + ' of ' + ready.length + ' done · open list', () => setSeg('setup'), hard.length > 0)}
+        {jump('doc', '#0EA5E9', 'Documents', 'Broker packet', 'insurance, authority, W-9', () => go('documents'))}
+      </View>
+      {manage}
+    </>
+  );
+  const callsPage = callLog || (
+    <ACard icon="phone" title="Call log" sub="Calls your dispatcher makes and takes for your trucks on the LoadBoot line">
+      <Text style={{ fontFamily: w[400], fontSize: 13, lineHeight: 19, color: a0.rs }}>The call log opens once LoadBoot releases your dispatcher’s direct line (after the compliance check). Until then, WhatsApp and the shared thread work.</Text>
+    </ACard>
+  );
   return (
     <ScrollView keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={pulling} onRefresh={onPull} />} contentContainerStyle={{ paddingTop: 3, paddingHorizontal: 14, paddingBottom: 110 }}>
       {hero}
-      {blockers}
-      {contact}
-      {protect}
-      {stats}
-      {thread}
-      {setup}
-      {callLog}
-      {youGet}
-      {how}
+      {bar}
+      {seg === 'home' ? home : null}
+      {seg === 'chat' ? thread : null}
+      {seg === 'setup' ? setup : null}
+      {seg === 'calls' ? (
+        <>
+          {stats}
+          {callsPage}
+        </>
+      ) : null}
+      {seg === 'info' ? (
+        <>
+          {contact}
+          {protect}
+          {youGet}
+          {how}
+        </>
+      ) : null}
     </ScrollView>
   );
 }
