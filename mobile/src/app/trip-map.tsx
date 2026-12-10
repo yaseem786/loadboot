@@ -9,7 +9,7 @@ import { useKeepAwake } from 'expo-keep-awake';
 import * as Location from 'expo-location';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Badge, Button, T } from '@/components/ui';
@@ -139,6 +139,7 @@ export default function TripMap() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { c, scheme } = useTheme();
   const insets = useSafeAreaInsets();
+  const win = useWindowDimensions();
   const camera = useRef<CameraRef>(null);
 
   const [trip, setTrip] = useState<Trip | null>(() => cachedTrip(id));
@@ -707,7 +708,9 @@ export default function TripMap() {
         </Pressable>
       ) : null}
 
-      <View style={[styles.sheet, { backgroundColor: c.surface, borderColor: c.border, paddingBottom: insets.bottom + space.lg }]}>
+      {/* never taller than the screen under the Back row: on a small phone the rest scrolls (the header used to slide off the top) */}
+      <View style={[styles.sheet, { backgroundColor: c.surface, borderColor: c.border, paddingBottom: insets.bottom + space.lg, maxHeight: win.height - insets.top - 64 }]}>
+        <ScrollView bounces={false} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: space.md }}>
         {missing ? (
           <T tone="danger">This trip could not be opened. Go back and pull the list again.</T>
         ) : !trip || !st ? (
@@ -853,6 +856,7 @@ export default function TripMap() {
             )}
           </>
         )}
+        </ScrollView>
       </View>
 
       {driving && nav.view ? <NavBox view={nav.view} speed={sim ? null : (me?.speed ?? null)} top={chrome ? insets.top + space.sm + 52 : insets.top + 10} onLayout={(e) => setNavH(e.nativeEvent.layout.height)} /> : null}
@@ -874,7 +878,7 @@ const styles = StyleSheet.create({
   loading: { alignItems: 'center', justifyContent: 'center', gap: space.md, paddingBottom: 200 },
   top: { position: 'absolute', left: space.md, right: space.md, flexDirection: 'row', justifyContent: 'space-between' },
   roundBtn: { minHeight: 44, paddingHorizontal: space.lg, borderRadius: radius.pill, borderWidth: 1, alignItems: 'center', justifyContent: 'center', elevation: 3 },
-  sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, borderWidth: 1, padding: space.lg, gap: space.md },
+  sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, borderWidth: 1, padding: space.lg },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   side: { position: 'absolute', right: space.md, gap: space.sm },
   haz: { width: 48, height: 48, borderRadius: 24, borderWidth: 1, borderColor: 'rgba(251,191,36,0.6)', alignItems: 'center', justifyContent: 'center', elevation: 3 },
