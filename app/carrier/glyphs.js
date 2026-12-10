@@ -1,6 +1,18 @@
 // glyphs.js — the native app's duotone icons (mobile/src/components/glyph.tsx), for the web screens that are drawn
 // the same as the native ones (drawer stat tiles, Dispatcher desk). GENERATED from that file: change a shape there.
 const G = {
+ "info": {
+  "f": "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z",
+  "l": "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z M12 11v5.5 M12 7.8v.2"
+ },
+ "user": {
+  "f": "M15.6 7.8a3.6 3.6 0 1 1-7.2 0 3.6 3.6 0 0 1 7.2 0z M4.5 20c.7-3.6 3.7-5.8 7.5-5.8s6.8 2.2 7.5 5.8z",
+  "l": "M15.6 7.8a3.6 3.6 0 1 1-7.2 0 3.6 3.6 0 0 1 7.2 0z M4.5 20c.7-3.6 3.7-5.8 7.5-5.8s6.8 2.2 7.5 5.8"
+ },
+ "clock": {
+  "f": "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z",
+  "l": "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z M12 7.5V12l3 2"
+ },
  "route": {
   "l": "M8.6 19a2.6 2.6 0 1 1-5.2 0 2.6 2.6 0 0 1 5.2 0z M20.6 5a2.6 2.6 0 1 1-5.2 0 2.6 2.6 0 0 1 5.2 0z M8 17c6-2 2-8 8-10"
  },
