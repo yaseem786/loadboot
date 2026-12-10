@@ -13,6 +13,49 @@
 //   • Command Center picks a department; staff messages read "LoadBoot Support", "LoadBoot Billing", …
 // Plain DOM only — no dependency on any portal's h()/el() helper.
 import { dispatcherThreadList, dispatcherThreadSend, dispatcherThreadMarkRead } from './api.js';
+import { getClient } from './supabaseClient.js';
+import { getUser } from './session.js';
+
+// ---- bl_thread_0646: photos, files and voice notes. Private bucket `thread-media`, path <assignment>/<my uid>/<file>;
+// the server checks every path again when the message is sent, and only the people of the thread can read a file.
+const MEDIA = 'thread-media';
+const ATT_MAX = 4; const FILE_MAX = 12 * 1024 * 1024; const VOICE_MAX_S = 180;
+const urlCache = new Map();   // path -> { url, at }
+async function mediaUrl(path) {
+  const c = urlCache.get(path); if (c && Date.now() - c.at < 50 * 60e3) return c.url;
+  const sb = await getClient();
+  const { data, error } = await sb.storage.from(MEDIA).createSignedUrl(path, 3600);
+  if (error || !data) throw new Error('Could not open the file.');
+  urlCache.set(path, { url: data.signedUrl, at: Date.now() }); return data.signedUrl;
+}
+// phone photos are 3-8 MB: draw them down to 1600 px JPEG first, so they send fast on a truck-stop connection
+async function shrinkImage(file) {
+  if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size < 400 * 1024) return file;
+  try {
+    const bmp = await createImageBitmap(file);
+    const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+    const cv = document.createElement('canvas'); cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k);
+    cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
+    const blob = await new Promise((res) => cv.toBlob(res, 'image/jpeg', 0.82));
+    return blob && blob.size < file.size ? new File([blob], (file.name || 'photo').replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' }) : file;
+  } catch (_) { return file; }
+}
+const EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/heic': 'heic', 'image/heif': 'heif', 'application/pdf': 'pdf', 'audio/webm': 'webm', 'audio/ogg': 'ogg', 'audio/mp4': 'm4a', 'audio/mpeg': 'mp3', 'audio/aac': 'aac', 'audio/wav': 'wav', 'video/webm': 'webm' };
+async function mediaUpload(assignment, file) {
+  const type = String(file.type || '').split(';')[0];
+  if (!EXT[type]) throw new Error('Only photos, PDF files and voice notes can be sent here.');
+  if (file.size > FILE_MAX) throw new Error('That file is larger than 12 MB.');
+  const sb = await getClient(); const user = await getUser();
+  if (!user) throw new Error('Please sign in again.');
+  const path = assignment + '/' + user.id + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 10) + '.' + EXT[type];
+  const { error } = await sb.storage.from(MEDIA).upload(path, file, { contentType: type, upsert: false });
+  if (error) throw new Error(error.message || 'Upload failed.');
+  return path;
+}
+const mmss = (s) => { s = Math.max(0, Math.round(s || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+const kb = (n) => (n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round((n || 0) / 1024)) + ' KB');
+const svg = (d, n = 20) => { const x = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); x.setAttribute('viewBox', '0 0 24 24'); x.setAttribute('width', n); x.setAttribute('height', n); x.setAttribute('fill', 'none'); x.setAttribute('stroke', 'currentColor'); x.setAttribute('stroke-width', '2'); x.setAttribute('stroke-linecap', 'round'); x.setAttribute('stroke-linejoin', 'round'); d.split('|').forEach((dd) => { const pth = document.createElementNS('http://www.w3.org/2000/svg', 'path'); pth.setAttribute('d', dd); x.appendChild(pth); }); return x; };
+const IC = { clip: 'M21.4 11.1l-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5', mic: 'M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z|M19 10v2a7 7 0 0 1-14 0v-2|M12 19v3', play: 'M7 4l13 8-13 8z', pause: 'M8 4v16|M16 4v16', trash: 'M3 6h18|M8 6V4h8v2|M6 6l1 14h10l1-14', doc: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z|M14 2v6h6', x: 'M6 6l12 12|M18 6L6 18' };
 
 const MAX = 4000;
 const ROLE_COLOR = { dispatcher: '#0883F7', carrier: '#0E9F6E', staff: '#FC5305', system: '#64748b' };
@@ -65,6 +108,23 @@ function injectCss() {
 .tc-chip{border:1px solid var(--tc-line);background:var(--tc-in);color:var(--tc-in-ink);border-radius:999px;padding:5px 11px;font:inherit;font-size:12px;cursor:pointer}
 .tc-jump{position:absolute;right:16px;bottom:78px;border:0;background:var(--tc-me);color:#fff;border-radius:999px;padding:6px 12px;font:inherit;font-size:12px;font-weight:800;box-shadow:0 4px 14px rgba(8,131,247,.35);cursor:pointer;display:none}
 .tc-quick{display:flex;gap:7px;overflow-x:auto;padding:9px 12px 0;background:var(--tc-in);border-top:1px solid var(--tc-line);scrollbar-width:none}.tc-quick::-webkit-scrollbar{display:none}.tc-quick .tc-chip{flex:none;white-space:nowrap;font-weight:700;padding:7px 12px;background:var(--tc-bg,transparent)}.tc-quick+.tc-comp{border-top:0}
+.tc-ibtn{flex:none;width:40px;height:40px;border-radius:50%;border:0;background:none;color:var(--tc-mut,#8ea3c2);display:grid;place-items:center;cursor:pointer;transition:background .12s,transform .12s}.tc-ibtn:hover{background:rgba(148,163,184,.16)}.tc-ibtn:active{transform:scale(.92)}.tc-ibtn:disabled{opacity:.4;cursor:default}
+.tc-mic{flex:none;width:40px;height:40px;border-radius:50%;border:0;background:#0883F7;color:#fff;display:grid;place-items:center;cursor:pointer;transition:transform .12s}.tc-mic:active{transform:scale(.92)}
+.tc-stage{display:flex;gap:8px;overflow-x:auto;padding:10px 12px 0;background:var(--tc-in)}.tc-stage:empty{display:none}
+.tc-st{position:relative;flex:none;width:64px;height:64px;border-radius:12px;overflow:hidden;border:1px solid var(--tc-line);background:var(--tc-bg);display:grid;place-items:center;color:var(--tc-in-ink);font-size:10px;font-weight:700;text-align:center}.tc-st img{width:100%;height:100%;object-fit:cover}
+.tc-st button{position:absolute;top:2px;right:2px;width:20px;height:20px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;display:grid;place-items:center;cursor:pointer;padding:0}
+.tc-rec{flex:1;display:flex;align-items:center;gap:10px;min-height:40px;padding:0 6px;color:var(--tc-in-ink);font-weight:700;font-size:14px;font-variant-numeric:tabular-nums}
+.tc-rec i{width:10px;height:10px;border-radius:50%;background:#EF4444;animation:tcpulse 1s infinite}.tc-rec span{flex:1;font-weight:500;font-size:12.5px;opacity:.75}
+@keyframes tcpulse{50%{opacity:.25}}
+.tc-atts{display:grid;gap:4px;margin:-2px -4px 6px}.tc-atts.n2,.tc-atts.n3,.tc-atts.n4{grid-template-columns:1fr 1fr}
+.tc-img{display:block;border:0;padding:0;border-radius:10px;overflow:hidden;cursor:zoom-in;background:rgba(148,163,184,.2);min-height:90px;max-width:260px}.tc-atts.n1 .tc-img{min-width:200px}
+.tc-img img{display:block;width:100%;max-height:300px;object-fit:cover}.tc-atts:not(.n1) .tc-img img{height:120px}
+.tc-aud{display:flex;align-items:center;gap:10px;min-width:210px;padding:4px 2px}
+.tc-aud button{flex:none;width:38px;height:38px;border-radius:50%;border:0;display:grid;place-items:center;cursor:pointer;background:rgba(255,255,255,.22);color:inherit}.tc-row:not(.me) .tc-aud button{background:#0883F7;color:#fff}
+.tc-aud .bar{flex:1;height:4px;border-radius:2px;background:rgba(148,163,184,.4);overflow:hidden;cursor:pointer}.tc-aud .bar i{display:block;height:100%;width:0;background:currentColor;border-radius:2px}.tc-row:not(.me) .tc-aud .bar i{background:#0883F7}
+.tc-aud em{font-style:normal;font-size:11.5px;opacity:.8;font-variant-numeric:tabular-nums}
+.tc-file{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:10px;background:rgba(148,163,184,.18);border:0;color:inherit;font:inherit;cursor:pointer;text-align:left;max-width:260px}.tc-file b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tc-file span{font-size:11px;opacity:.75}
+.tc-view{position:fixed;inset:0;z-index:2147483600;background:rgba(3,8,18,.94);display:grid;place-items:center;cursor:zoom-out}.tc-view img{max-width:96vw;max-height:92dvh;border-radius:8px}.tc-view button{position:absolute;top:calc(12px + env(safe-area-inset-top));right:12px;width:42px;height:42px;border-radius:50%;border:0;background:rgba(255,255,255,.14);color:#fff;display:grid;place-items:center;cursor:pointer}
 .tc-comp{display:flex;align-items:flex-end;gap:8px;padding:10px;border-top:1px solid var(--tc-line);background:var(--tc-in)}
 .tc-ta{flex:1;resize:none;border:1px solid var(--tc-line);border-radius:20px;padding:9px 14px;font:inherit;font-size:14px;line-height:1.4;max-height:150px;min-height:40px;background:var(--tc-bg);color:var(--tc-in-ink);outline:none;box-sizing:border-box;overflow-y:hidden}
 .tc-ta:focus{border-color:#0883F7;box-shadow:0 0 0 3px rgba(8,131,247,.15)}
@@ -144,19 +204,73 @@ export function threadChat(opts) {
   sendBtn.innerHTML = SEND_SVG;
   const count = E('span');
   const hint = E('span', { class: 'tc-hint' }, touch() ? '' : 'Enter to send · Shift+Enter for a new line');
+  let playingNow = null;
   let savedDept = 'support'; try { savedDept = localStorage.getItem(DEPT_KEY) || 'support'; } catch (_) {}
   const deptSel = E('select', { class: 'tc-dept', 'aria-label': 'Reply as department', title: 'Your message shows as "LoadBoot <department>"', style: 'display:none' },
     DEPTS.map(([v, l]) => E('option', { value: v, selected: v === savedDept }, 'LoadBoot ' + l)));
   deptSel.addEventListener('change', () => { try { localStorage.setItem(DEPT_KEY, deptSel.value); } catch (_) {} });
   const rbarQ = E('div', { class: 'q' });
   const rbar = E('div', { class: 'tc-rbar' }, [rbarQ, E('button', { type: 'button', 'aria-label': 'Cancel reply', title: 'Cancel reply', onClick: () => setReply(null) }, '×')]);
-  const comp = E('div', { class: 'tc-comp' }, [deptSel, ta, sendBtn]);
+  // ---- bl_thread_0646: attach + voice ----
+  let staged = [];   // { file, url (preview), kind }
+  let rec = null;    // the recording in progress
+  const stage = E('div', { class: 'tc-stage' });
+  const picker = E('input', { type: 'file', accept: 'image/*,application/pdf', multiple: true, style: 'display:none' });
+  const clipBtn = E('button', { class: 'tc-ibtn', type: 'button', 'aria-label': 'Attach a photo or a PDF', title: 'Photo or PDF' }, svg(IC.clip, 21));
+  const micBtn = E('button', { class: 'tc-mic', type: 'button', 'aria-label': 'Record a voice note', title: 'Voice note' }, svg(IC.mic, 19));
+  const canVoice = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
+  const recBox = E('div', { class: 'tc-rec', style: 'display:none' });
+  const comp = E('div', { class: 'tc-comp' }, [deptSel, clipBtn, ta, recBox, micBtn, sendBtn, picker]);
+  function paintStage() {
+    stage.replaceChildren(...staged.map((a) => E('div', { class: 'tc-st' }, [a.kind === 'image' ? E('img', { src: a.url, alt: '' }) : 'PDF',
+      E('button', { type: 'button', 'aria-label': 'Remove', onClick: () => { staged = staged.filter((x) => x !== a); paintStage(); sync(); } }, svg(IC.x, 12))])));
+  }
+  async function addFiles(files) {
+    for (const f0 of Array.from(files || [])) {
+      if (staged.length >= ATT_MAX) { fail('At most ' + ATT_MAX + ' files in one message.'); break; }
+      const isImg = /^image\//.test(f0.type);
+      if (!isImg && f0.type !== 'application/pdf') { fail('Only photos and PDF files can be sent here.'); continue; }
+      const f = isImg ? await shrinkImage(f0) : f0;
+      if (f.size > FILE_MAX) { fail('That file is larger than 12 MB.'); continue; }
+      staged.push({ file: f, kind: isImg ? 'image' : 'file', url: isImg ? URL.createObjectURL(f) : null, name: f0.name || '' });
+    }
+    paintStage(); sync();
+  }
+  function fail(t) { hint.textContent = t; hint.style.color = '#f87171'; setTimeout(() => { hint.style.color = ''; hint.textContent = touch() ? '' : 'Enter to send · Shift+Enter for a new line'; }, 4500); }
+  clipBtn.addEventListener('click', () => picker.click());
+  picker.addEventListener('change', () => { addFiles(picker.files); picker.value = ''; });
+  ta.addEventListener('paste', (e) => { const fs = Array.from((e.clipboardData && e.clipboardData.files) || []); if (fs.length) { e.preventDefault(); addFiles(fs); } });
+  function recUi(on) { ta.style.display = on ? 'none' : ''; clipBtn.style.display = on ? 'none' : ''; recBox.style.display = on ? 'flex' : 'none'; sync(); }
+  async function recStart() {
+    if (rec || readOnly()) return;
+    let stream; try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (_) { fail('Allow the microphone to record a voice note.'); return; }
+    const type = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus', 'audio/webm'].find((t) => MediaRecorder.isTypeSupported(t)) || '';
+    const mr = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
+    const chunks = []; const t0 = Date.now(); const clock = E('b', null, '0:00');
+    rec = { mr, stream, t0, send: false };
+    mr.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+    mr.onstop = () => {
+      clearInterval(rec.iv); stream.getTracks().forEach((t) => t.stop());
+      const dur = (Date.now() - t0) / 1000; const go = rec.send; rec = null; recUi(false);
+      if (!go || dur < 0.7) return;
+      const mt = (mr.mimeType || type || 'audio/webm').split(';')[0];
+      const blob = new Blob(chunks, { type: mt });
+      post('', [{ file: new File([blob], 'voice', { type: mt }), kind: 'audio', url: URL.createObjectURL(blob), dur }]);
+    };
+    rec.iv = setInterval(() => { const s = (Date.now() - t0) / 1000; clock.textContent = mmss(s); if (s >= VOICE_MAX_S) recStop(true); }, 250);
+    recBox.replaceChildren(E('button', { class: 'tc-ibtn', type: 'button', 'aria-label': 'Delete the recording', title: 'Delete', onClick: () => recStop(false) }, svg(IC.trash, 19)), E('i'), clock, E('span', null, 'Recording… tap send when done'));
+    recUi(true); mr.start(200);
+  }
+  function recStop(sendIt) { if (!rec) return; rec.send = sendIt; try { rec.mr.stop(); } catch (_) {} }
+  micBtn.addEventListener('click', recStart);
   // opts.quick (10 Dec 2026, carrier Dispatcher desk): one-tap starters above the box; hidden while there is a draft
   const quickRow = o.quick && o.quick.length ? E('div', { class: 'tc-quick' }, o.quick.map((t) => E('button', { class: 'tc-chip', type: 'button', onClick: () => { ta.value = t; ta.dispatchEvent(new Event('input', { bubbles: true })); ta.focus(); } }, t))) : null;
   if (quickRow) ta.addEventListener('input', () => { quickRow.style.display = ta.value ? 'none' : ''; });
   const foot = E('div', { class: 'tc-foot' }, [hint, count]);
   const ro = E('div', { class: 'tc-ro', style: 'display:none' });
-  const root = E('div', { class: 'tc', 'data-theme': o.theme }, [o.showHead ? head : null, list, jump, quickRow, rbar, comp, foot, ro]);
+  const root = E('div', { class: 'tc', 'data-theme': o.theme }, [o.showHead ? head : null, list, jump, quickRow, rbar, stage, comp, foot, ro]);
+  root.addEventListener('dragover', (e) => { if (e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files')) e.preventDefault(); });
+  root.addEventListener('drop', (e) => { const fs = e.dataTransfer && e.dataTransfer.files; if (fs && fs.length && !readOnly()) { e.preventDefault(); addFiles(fs); } });
 
   try { const d = sessionStorage.getItem(dkey); if (d) ta.value = d; } catch (_) {}
 
@@ -165,7 +279,11 @@ export function threadChat(opts) {
   function grow() { ta.style.height = 'auto'; const cap = parseFloat(getComputedStyle(ta).maxHeight) || 150; const h = Math.min(ta.scrollHeight, cap); ta.style.height = h + 'px'; ta.style.overflowY = ta.scrollHeight > cap ? 'auto' : 'hidden'; }
   function sync() {
     const n = ta.value.length; const empty = !ta.value.trim();
-    sendBtn.disabled = empty || n > MAX || readOnly();
+    const has = staged.length > 0; const recOn = !!rec;
+    sendBtn.disabled = recOn ? false : ((empty && !has) || n > MAX || readOnly());
+    const showMic = canVoice && empty && !has && !recOn && !readOnly();   // WhatsApp-style: mic until there is something to send
+    micBtn.style.display = showMic ? '' : 'none'; sendBtn.style.display = showMic ? 'none' : '';
+    clipBtn.disabled = readOnly();
     count.textContent = n > MAX - 500 ? (n > MAX ? (n - MAX) + ' over the 4000 limit' : (MAX - n) + ' left') : '';
     count.className = n > MAX ? 'over' : '';
     try { if (ta.value) sessionStorage.setItem(dkey, ta.value); else sessionStorage.removeItem(dkey); } catch (_) {}
@@ -179,7 +297,7 @@ export function threadChat(opts) {
   function setReply(m) {
     replyTo = m ? { id: m.id, by: sender(m), body: m.body, role: m.role } : null;
     rbar.style.display = replyTo ? 'flex' : 'none';
-    rbarQ.replaceChildren(...(replyTo ? [E('b', { style: 'color:' + (ROLE_COLOR[replyTo.role] || ROLE_COLOR.system) }, 'Replying to ' + replyTo.by + ': '), snippet(replyTo.body, 120)] : []));
+    rbarQ.replaceChildren(...(replyTo ? [E('b', { style: 'color:' + (ROLE_COLOR[replyTo.role] || ROLE_COLOR.system) }, 'Replying to ' + replyTo.by + ': '), snippet(replyTo.body || 'Attachment', 120)] : []));
     if (replyTo) ta.focus();
   }
   function jumpTo(mid) {
@@ -213,7 +331,7 @@ export function threadChat(opts) {
       const canReply = !m._state && !readOnly() && m.id && !String(m.id).startsWith('tmp-');
       const row = E('div', { class: 'tc-row' + (mine ? ' me' : '') + (cont ? ' cont' : '') + (m._state === 'failed' ? ' failed' : ''), 'data-mid': m.id }, [
         showName ? E('div', { class: 'tc-name', style: 'color:' + (ROLE_COLOR[m.role] || ROLE_COLOR.system) }, sender(m) + (m.role === 'dispatcher' ? ' · dispatcher' : m.role === 'carrier' ? ' · carrier' : '')) : null,
-        E('div', { class: 'tc-b' }, (quote ? [quote] : []).concat(richText(m.body), [meta])),
+        E('div', { class: 'tc-b' }, (quote ? [quote] : []).concat(attNodes(m), m.body ? richText(m.body) : [], [meta])),
         canReply ? E('button', { class: 'tc-act', type: 'button', 'aria-label': 'Reply to this message', onClick: () => setReply(m) }, '↩ Reply') : null,
         m._state === 'failed' ? E('div', { class: 'tc-fail' }, [m._err || 'Not sent.', E('button', { type: 'button', onClick: () => retry(m) }, 'Retry'), E('button', { type: 'button', onClick: () => { pending = pending.filter((x) => x !== m); paint(); } }, 'Delete')]) : null,
       ]);
@@ -240,6 +358,47 @@ export function threadChat(opts) {
     sync();
   }
 
+  // one attachment block per message: photos in a grid (tap = full view), a voice note with a player, a file chip
+  function attNodes(m) {
+    const at = m.attachments || []; if (!at.length) return [];
+    const imgs = at.filter((a) => a.kind === 'image'); const out = [];
+    if (imgs.length) out.push(E('div', { class: 'tc-atts n' + imgs.length }, imgs.map((a) => {
+      const im = E('img', { alt: 'Photo', loading: 'lazy' });
+      const b = E('button', { class: 'tc-img', type: 'button', 'aria-label': 'Open photo' }, im);
+      const set = (u) => { im.src = u; b.onclick = () => viewImage(u); };
+      if (a._url) set(a._url); else mediaUrl(a.path).then(set).catch(() => { b.textContent = 'Photo unavailable'; });
+      return b;
+    })));
+    at.filter((a) => a.kind === 'audio').forEach((a) => out.push(audioNode(a)));
+    at.filter((a) => a.kind === 'file').forEach((a) => out.push(E('button', { class: 'tc-file', type: 'button', onClick: async () => { try { window.open(a._url || await mediaUrl(a.path), '_blank', 'noopener'); } catch (_) {} } },
+      [svg(IC.doc, 22), E('div', { style: 'min-width:0' }, [E('b', null, a.name || 'Document'), E('span', null, 'PDF · ' + kb(a.size))])])));
+    return out;
+  }
+  function audioNode(a) {
+    const btn = E('button', { type: 'button', 'aria-label': 'Play voice note' }, svg(IC.play, 16));
+    const fill = E('i'); const bar = E('div', { class: 'bar' }, fill); const t = E('em', null, mmss(a.dur));
+    let au = null;
+    const icon = (playing) => btn.replaceChildren(svg(playing ? IC.pause : IC.play, 16));
+    btn.onclick = async () => {
+      try {
+        if (!au) {
+          au = new Audio(a._url || await mediaUrl(a.path));
+          au.ontimeupdate = () => { const d = isFinite(au.duration) && au.duration ? au.duration : (a.dur || 0); fill.style.width = d ? Math.min(100, (au.currentTime / d) * 100) + '%' : '0'; t.textContent = mmss(au.currentTime); };
+          au.onended = () => { icon(false); fill.style.width = '0'; t.textContent = mmss(a.dur); };
+          au.onpause = () => icon(false); au.onplay = () => icon(true);
+        }
+        if (au.paused) { document.querySelectorAll('audio').forEach((x) => x.pause()); if (playingNow && playingNow !== au) playingNow.pause(); playingNow = au; await au.play(); } else au.pause();
+      } catch (_) { t.textContent = 'Cannot play'; }
+    };
+    bar.onclick = (e) => { if (au && isFinite(au.duration)) { const r = bar.getBoundingClientRect(); au.currentTime = ((e.clientX - r.left) / r.width) * au.duration; } };
+    return E('div', { class: 'tc-aud' }, [btn, bar, t]);
+  }
+  function viewImage(u) {
+    const v = E('div', { class: 'tc-view', role: 'dialog', 'aria-label': 'Photo' }, [E('img', { src: u, alt: 'Photo' }), E('button', { type: 'button', 'aria-label': 'Close' }, svg(IC.x, 20))]);
+    const shut = () => { v.remove(); document.removeEventListener('keydown', k); }; const k = (e) => { if (e.key === 'Escape') shut(); };
+    v.onclick = shut; document.addEventListener('keydown', k); document.body.appendChild(v);
+  }
+
   async function load(first) {
     if (dead || loading) return; loading = true;
     try {
@@ -264,7 +423,9 @@ export function threadChat(opts) {
 
   async function deliver(m) {
     try {
-      const r = await dispatcherThreadSend(id, m.body, { replyTo: m._replyId || null, dept: m._dept || null });
+      // upload first (once - a Retry reuses the paths), then the message names the files
+      if (m._files && !m._paths) { const ps = []; for (const a of m._files) ps.push({ path: await mediaUpload(id, a.file), name: a.name || '', dur: a.dur || null }); m._paths = ps; }
+      const r = await dispatcherThreadSend(id, m.body, { replyTo: m._replyId || null, dept: m._dept || null, attachments: m._paths || null });
       if (r && r.error) throw new Error(r.error);
       pending = pending.filter((x) => x !== m);
       lastId = null; await load(false);
@@ -273,14 +434,21 @@ export function threadChat(opts) {
   }
   function retry(m) { m._state = 'sending'; m._err = null; paint(); deliver(m); }
   function send() {
+    if (rec) { recStop(true); return; }   // while recording, the send button sends the voice note
     const body = ta.value.replace(/\s+$/, '');
-    if (!body.trim() || body.length > MAX || readOnly()) return;
+    if ((!body.trim() && !staged.length) || body.length > MAX || readOnly()) return;
+    const files = staged; staged = []; paintStage();
+    post(body, files);
+  }
+  function post(body, files) {
     const staff = (viewerRole || 'staff') === 'staff';
     const m = { id: 'tmp-' + Date.now(), role: viewerRole || 'staff', body, at: new Date().toISOString(), mine: true, _state: 'sending',
       _replyId: replyTo ? replyTo.id : null, _dept: staff ? deptSel.value : null,
       by: staff ? deptLabel(deptSel.value) : undefined,
-      reply_to: replyTo ? { id: replyTo.id, by: replyTo.by, body: replyTo.body, role: replyTo.role } : null };
-    pending.push(m); ta.value = ''; setReply(null); grow(); sync(); paint(); toBottom(); ta.focus();
+      _files: files && files.length ? files : null,
+      attachments: files && files.length ? files.map((a) => ({ kind: a.kind, _url: a.url, name: a.name, dur: a.dur, size: a.file.size })) : null,
+      reply_to: replyTo ? { id: replyTo.id, by: replyTo.by, body: replyTo.body || 'Attachment', role: replyTo.role } : null };
+    pending.push(m); if (body) ta.value = ''; setReply(null); grow(); sync(); paint(); toBottom(); if (body) ta.focus();
     deliver(m);
   }
 
