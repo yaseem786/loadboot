@@ -916,6 +916,7 @@ function createMailbox(host) {
       showBox ? boxTag(t.mailbox) : null,   // phones: the tag rides on the sender line
       count > 1 ? el('span', { class: 'gm-count' }, String(count)) : null,
       t.has_draft ? el('span', { class: 'gm-draft' }, 'Draft') : null,
+      t.has_failed ? el('span', { class: 'gm-draft', title: 'A message in this conversation was not delivered — open it to see why' }, 'Not delivered') : null,   // bl_mail_0640
     ]);
     const chips = [];
     const role = String(t.sender_role || '');
