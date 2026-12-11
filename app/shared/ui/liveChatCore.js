@@ -360,9 +360,25 @@
     els.body.insertBefore(cc, els.typing);
   }
 
+  // bl_lc_0652: the card used to appear ONLY when a chat was closed while the visitor was still looking at it, which
+  // almost never happens (0 ratings in 246 chats). It is now also offered once per conversation after a real answer:
+  // a person replied, or the assistant answered three times, and the chat has then been quiet for two minutes with
+  // the panel open. Never while the visitor is typing, never twice, never after a rating.
+  var answersSeen = 0, humanSeen = false, rateT = null;
+  function askRatingSoon() {
+    if (rateT) clearTimeout(rateT);
+    if (ratedShown || csat != null || !convId || lsGet('lb_lc_rated') === String(convId)) return;
+    if (!humanSeen && answersSeen < 3) return;
+    rateT = setTimeout(function () {
+      rateT = null;
+      if (ratedShown || csat != null || !convId || status !== 'open') return;
+      if (!open || document.hidden || Date.now() - lastTyped < 60000 || Date.now() - lastSent.at < 100000) { askRatingSoon(); return; }
+      ratingCard(); els.body.scrollTop = els.body.scrollHeight;
+    }, 120000);
+  }
   // Rating card: shown once when a conversation is closed and not yet rated.
   function ratingCard() {
-    if (ratedShown || !convId) return; ratedShown = true;
+    if (ratedShown || !convId) return; ratedShown = true; lsSet('lb_lc_rated', String(convId));
     var card = document.createElement('div'); card.className = 'lbc-form lbc-form-dyn';
     var t = document.createElement('div'); t.innerHTML = '<div class="lbc-ftitle">How did we do?</div><div class="lbc-fsub">One tap helps us fix what went wrong.</div>';
     card.appendChild(t);
@@ -529,6 +545,7 @@
         if (m.sender !== 'visitor') { addMsg(m.sender, m.body, { at: m.at, staff_name: m.staff_name }); news = true; if (m.sender === 'staff') humanNews = true; }
       });
       if (news) typing(false);
+      if (news) { answersSeen += 1; if (humanNews) humanSeen = true; askRatingSoon(); }
       if (!open && news) { unread += 1; badge(); }
       if (news && (document.hidden || !open)) { flashTitle(humanNews ? 'New reply from LoadBoot' : 'New message'); ping(); }
       if (status === 'closed' && csat == null && !ratedShown && (r.messages || []).length >= 0) { closedBar(true); if (lastId > 0) ratingCard(); }
@@ -585,6 +602,7 @@
   function clearBody() {
     els.body.querySelectorAll('.lbc-row,.lbc-who,.lbc-chips,.lbc-sys,.lbc-day,.lbc-form,.lbc-hist,.lbc-fdone').forEach(function (n) { n.remove(); });
     lastDay = ''; ratedShown = false; csat = null; status = 'open'; botPaused = false; specKey = 'general'; typing(false); closedBar(false); setHeader();
+    answersSeen = 0; humanSeen = false; if (rateT) { clearTimeout(rateT); rateT = null; }
   }
   function openConversation(id) {
     clearBody(); convId = id; lsSet('lb_lc_conv', id); lastId = 0; started = true;

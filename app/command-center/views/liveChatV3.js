@@ -98,7 +98,7 @@ function stateOf(c) {
   return 'ai';
 }
 const STATE = { wa: ['Waiting on you', 'wa'], wc: ['Waiting on customer', 'wc'], ai: ['AI handling', 'ai'], closed: ['Closed', 'cl'] };
-const mmss = s => (s >= 3600 ? Math.floor(s / 3600) + 'h ' + Math.floor(s % 3600 / 60) + 'm' : Math.floor(s / 60) + 'm ' + String(s % 60).padStart(2, '0') + 's');
+const mmss = s => (s >= 172800 ? Math.floor(s / 86400) + 'd ' + Math.floor(s % 86400 / 3600) + 'h' : s >= 3600 ? Math.floor(s / 3600) + 'h ' + Math.floor(s % 3600 / 60) + 'm' : Math.floor(s / 60) + 'm ' + String(s % 60).padStart(2, '0') + 's');   // bl_lc_0652: days after 48 h
 const slaTone = s => (s >= 300 ? 'r' : s >= 120 ? 'a' : 'g');
 const ts = v => { const t = Date.parse(v || ''); return isNaN(t) ? null : t; };
 const dayKey = v => { const t = ts(v); return t == null ? '' : new Date(t).toDateString(); };
@@ -531,7 +531,8 @@ export function renderLiveChatV3(host) {
         const base = Date.now() - Number(c.waiting_secs) * 1000;
         const paint = () => { const s = Math.floor((Date.now() - base) / 1000); timer.textContent = mmss(s); timer.className = 'lcv-sla ' + slaTone(s); };
         paint(); listTickers.push(paint);
-      } else if (st === 'wc') { timer.innerHTML = icoHtml('corner-up-left') + ' replied'; }
+      } else if (st === 'wa') { timer.textContent = 'waiting'; timer.className = 'lcv-sla r'; }   // bl_lc_0652: a chat waiting on staff never reads "AI", even before the list carries its timer
+      else if (st === 'wc') { timer.innerHTML = icoHtml('corner-up-left') + ' replied'; }
       else if (st === 'closed') { timer.innerHTML = icoHtml('check') + ' closed'; timer.className = 'lcv-sla g'; }
       else timer.textContent = 'AI';
       const intent = rowIntent(c);
