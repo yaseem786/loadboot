@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Preview — Translate a message (thread)</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#e9eef5;font-family:Inter,system-ui,"Noto Sans","Noto Sans Gurmukhi","Noto Sans Devanagari","Noto Naskh Arabic",sans-serif;color:#0f1f33;padding:28px 20px 40px}
+h1{font-size:20px;margin:0 0 4px;text-align:center}
+.sub{color:#64748b;font-size:13px;text-align:center;margin:0 0 24px}
+.row{display:flex;gap:26px;justify-content:center;flex-wrap:wrap}
+.col{display:flex;flex-direction:column;align-items:center;gap:10px}
+.cap{font-weight:800;font-size:14px}.cap span{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#0883F7;color:#fff;font-size:12px;margin-right:6px}
+.phone{position:relative;width:340px;height:700px;border-radius:38px;background:#0b1220;padding:10px;box-shadow:0 30px 60px -30px rgba(15,31,51,.55)}
+.scr{position:relative;width:100%;height:100%;border-radius:30px;overflow:hidden;background:#eef2f7;display:flex;flex-direction:column}
+.top{background:#fff;padding:34px 14px 10px;border-bottom:1px solid #dfe6ef;display:flex;align-items:center;gap:10px}
+.av{width:36px;height:36px;border-radius:50%;background:#0883F7;color:#fff;display:grid;place-items:center;font-weight:800}
+.top b{display:block;font-size:14.5px}.top small{color:#16A34A;font-size:11.5px;font-weight:700}
+.list{flex:1;padding:12px 10px;display:flex;flex-direction:column;gap:2px;overflow:hidden}
+.day{align-self:center;margin:4px 0 8px;font-size:11px;font-weight:700;color:#64748b;background:#e2e8f0;padding:3px 10px;border-radius:999px}
+.r{display:flex;flex-direction:column;max-width:84%;align-self:flex-start;margin-top:8px}
+.r.me{align-self:flex-end;align-items:flex-end}
+.nm{font-size:11.5px;font-weight:800;margin:0 10px 2px;color:#0883F7}
+.b{background:#fff;color:#0f1f33;padding:7px 11px 5px;border-radius:14px;border-top-left-radius:4px;box-shadow:0 1px 1px rgba(15,31,51,.08);font-size:14px;line-height:1.5}
+.r.me .b{background:#0883F7;color:#fff;border-top-left-radius:14px;border-top-right-radius:4px}
+.meta{display:block;text-align:right;font-size:10.5px;opacity:.72;margin-top:2px}
+.acts{display:flex;gap:4px;margin:2px 2px 0}
+.acts a{font-size:11.5px;font-weight:700;color:#64748b;padding:2px 8px;text-decoration:none}
+.acts a.tr{color:#0883F7}
+.tag{display:flex;align-items:center;gap:5px;font-size:11px;font-weight:700;color:#0883F7;margin-bottom:3px}
+.pa{font-family:"Noto Sans Gurmukhi",Inter,sans-serif;font-size:15px;line-height:1.65}
+.links{display:flex;gap:12px;margin-top:4px;font-size:11.5px;font-weight:700}.links a{color:#0883F7;text-decoration:none}
+.hl{outline:2.5px solid #FC5305;outline-offset:3px;border-radius:8px}
+.comp{background:#fff;border-top:1px solid #dfe6ef;padding:8px 10px 22px;display:flex;gap:8px;align-items:center}
+.comp .in{flex:1;height:44px;border:1px solid #dfe6ef;border-radius:22px;padding:0 16px;display:flex;align-items:center;color:#94a3b8;font-size:15px}
+.comp .mic{width:44px;height:44px;border-radius:50%;background:#16A34A;display:grid;place-items:center}
+.dim{position:absolute;inset:0;background:rgba(11,18,32,.45)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:22px 22px 0 0;padding:8px 0 18px;box-shadow:0 -12px 30px -12px rgba(0,0,0,.35)}
+.grab{width:40px;height:5px;border-radius:3px;background:#cbd5e1;margin:0 auto 10px}
+.sheet h3{margin:0 18px 2px;font-size:17px}.sheet p{margin:0 18px 10px;color:#64748b;font-size:12.5px}
+.lang{display:flex;align-items:center;gap:12px;padding:9px 18px;font-size:15px}
+.lang .n{font-weight:800;min-width:0}.lang .e{color:#64748b;font-size:12.5px;margin-left:auto}
+.lang.on{background:#eff6ff}.lang .ck{width:20px;height:20px;border-radius:50%;border:2px solid #cbd5e1;flex:none}
+.lang.on .ck{border-color:#0883F7;background:#0883F7 url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>') center/14px no-repeat}
+.btn{margin:12px 18px 0;height:46px;border-radius:12px;background:#FC5305;color:#fff;font-weight:800;display:grid;place-items:center;font-size:15px}
+.note{max-width:1120px;margin:26px auto 0;background:#fff;border:1px solid #dfe6ef;border-radius:14px;padding:14px 18px;font-size:13.5px;line-height:1.6}
+.note b{color:#0883F7}
+</style></head><body>
+<h1>Translate a message — preview</h1>
+<p class="sub">Dispatcher thread · carrier app (native) — web portal looks the same · sample translation, the real one comes from the server</p>
+<div class="row">
+
+<!-- 1 -->
+<div class="col"><div class="cap"><span>1</span>Every message gets "Translate"</div>
+<div class="phone"><div class="scr">
+  <div class="top"><div class="av">D</div><div><b>Your dispatcher</b><small>● Assigned</small></div></div>
+  <div class="list">
+    <div class="day">Today</div>
+    <div class="r"><div class="nm">LoadBoot Dispatcher</div>
+      <div class="b">Your load from Dallas, TX to Atlanta, GA is booked. Pickup tomorrow at 8:00 AM. Rate $2,450 — the rate confirmation is in Documents.<span class="meta">10:42 AM</span></div>
+      <div class="acts"><a class="tr hl">🌐 Translate</a><a>↩ Reply</a></div></div>
+    <div class="r me"><div class="b">Ok ji, driver time te pahunch jauga<span class="meta">10:44 AM ✓✓</span></div></div>
+    <div class="r"><div class="nm">LoadBoot Dispatcher</div>
+      <div class="b">Great. Please send the BOL photo after pickup.<span class="meta">10:45 AM</span></div>
+      <div class="acts"><a class="tr">🌐 Translate</a><a>↩ Reply</a></div></div>
+  </div>
+  <div class="comp"><div class="in">Message</div><div class="mic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg></div></div>
+</div></div></div>
+
+<!-- 2 -->
+<div class="col"><div class="cap"><span>2</span>First time: pick your language</div>
+<div class="phone"><div class="scr">
+  <div class="top"><div class="av">D</div><div><b>Your dispatcher</b><small>● Assigned</small></div></div>
+  <div class="list"><div class="day">Today</div>
+    <div class="r"><div class="nm">LoadBoot Dispatcher</div><div class="b">Your load from Dallas, TX to Atlanta, GA is booked. Pickup tomorrow at 8:00 AM…</div></div></div>
+  <div class="dim"></div>
+  <div class="sheet"><div class="grab"></div>
+    <h3>Translate messages into</h3><p>Picked once, kept for your account. Change it any time.</p>
+    <div class="lang"><div class="ck"></div><span class="n">English</span></div>
+    <div class="lang on"><div class="ck"></div><span class="n pa">ਪੰਜਾਬੀ</span><span class="e">Punjabi</span></div>
+    <div class="lang"><div class="ck"></div><span class="n">Roman Urdu</span><span class="e">Urdu in English letters</span></div>
+    <div class="lang"><div class="ck"></div><span class="n" style="font-family:'Noto Naskh Arabic'">اردو</span><span class="e">Urdu</span></div>
+    <div class="lang"><div class="ck"></div><span class="n">हिन्दी</span><span class="e">Hindi</span></div>
+    <div class="lang"><div class="ck"></div><span class="n">Español</span><span class="e">Spanish</span></div>
+    <div class="lang"><div class="ck"></div><span class="n">Русский</span><span class="e">Russian</span></div>
+    <div class="lang"><div class="ck"></div><span class="n">Українська</span><span class="e">Ukrainian</span></div>
+    <div class="lang"><div class="ck"></div><span class="n">Oʻzbekcha</span><span class="e">Uzbek</span></div>
+    <div class="btn">Translate</div>
+  </div>
+</div></div></div>
+
+<!-- 3 -->
+<div class="col"><div class="cap"><span>3</span>The message in your language</div>
+<div class="phone"><div class="scr">
+  <div class="top"><div class="av">D</div><div><b>Your dispatcher</b><small>● Assigned</small></div></div>
+  <div class="list">
+    <div class="day">Today</div>
+    <div class="r"><div class="nm">LoadBoot Dispatcher</div>
+      <div class="b hl"><div class="tag">🌐 Translated from English</div><div class="pa">ਤੁਹਾਡਾ ਡੈਲਸ, TX ਤੋਂ ਐਟਲਾਂਟਾ, GA ਦਾ ਲੋਡ ਬੁੱਕ ਹੋ ਗਿਆ ਹੈ। ਪਿਕਅੱਪ ਕੱਲ੍ਹ ਸਵੇਰੇ 8:00 ਵਜੇ ਹੈ। ਰੇਟ $2,450 ਹੈ — ਰੇਟ ਕਨਫਰਮੇਸ਼ਨ Documents ਵਿੱਚ ਹੈ।</div>
+        <div class="links"><a>See original</a><a>Change language</a></div><span class="meta">10:42 AM</span></div>
+      <div class="acts"><a>↩ Reply</a></div></div>
+    <div class="r me"><div class="b">Ok ji, driver time te pahunch jauga<span class="meta">10:44 AM ✓✓</span></div></div>
+    <div class="r"><div class="nm">LoadBoot Dispatcher</div>
+      <div class="b">Great. Please send the BOL photo after pickup.<span class="meta">10:45 AM</span></div>
+      <div class="acts"><a class="tr">🌐 Translate</a><a>↩ Reply</a></div></div>
+  </div>
+  <div class="comp"><div class="in">Message</div><div class="mic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg></div></div>
+</div></div></div>
+
+</div>
+<div class="note">
+<b>After the first time</b> one tap on 🌐 Translate goes straight to your language — no list again. "Change language" (and Account → Message language) opens the list.<br>
+<b>Who gets it</b> every user picks their own language: the carrier, the driver, the dispatcher (a Russian-speaking carrier and a Punjabi-speaking dispatcher each read in their own language).<br>
+<b>Not translated</b> your own messages and voice notes (for now). If a message is already in your language, it just says so.
+</div>
+</body></html>
