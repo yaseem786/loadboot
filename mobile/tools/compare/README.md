@@ -22,7 +22,8 @@ How each native screen is checked against the web portal (used for part 1, 2 Dec
 - Fleet page: `STEPS=./steps7.mjs node web.mjs fleetpage <off|on> '#fleet'` then `node nat.mjs fleetpage <off|on>`
   (the page, invite, invite-ready, manage access, driver documents, log service, ELD steps).
 - Finance: `STEPS=./steps8.mjs node web.mjs finance <off|on> '#finance'` then `node nat.mjs finance <off|on>`
-  (six sections, an open trip statement, the cost model, the pay panel, the factoring packet).
+  (the three numbers on top, seven sections, an open trip statement, the cost model, factoring, the fuel import,
+  the statement, the pay panel opened from the card's Pay button, the factoring packet; the web run ends with desktop shots).
 - Documents: `STEPS=./steps9.mjs node web.mjs docs <off|on> '#documents'` then `node nat.mjs docs <off|on>`
   (the page, My uploads, the Submit sheet, W-9 steps 1–2, the agreement, the FMCSA sheet).
 - Onboarding: `STEPS=./steps10.mjs node web.mjs onb <off|on> '#onboarding'` then `node nat.mjs onb <off|on>` (each step;

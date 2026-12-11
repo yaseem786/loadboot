@@ -1,18 +1,18 @@
-// Finance — a native copy of loadFinance() in app/carrier/app.js (:7503): the six sections
-// (💰 Earnings · 📥 Money in · 📤 Costs · 📒 Accounting · 🧾 Taxes · 👥 Payroll), the "your books live
-// here too" guide, the factoring (NOA) card and the LoadBoot fee invoices with their pay panel.
-// The sections' cards are in ./finance/*. The web also builds "Profit & Loss (this month)" and
-// "Per-trip P&L" cards but never puts them on the page (the Earnings hub replaced them) — not copied.
-// Differs from the web on purpose: the web's unstyled grey buttons (class cp-btn-ghost, which has no
-// CSS) are drawn as the portal's normal ghost buttons.
-import AsyncStorage from '@react-native-async-storage/async-storage';
+// Finance — "Your money: earned, coming in, to pay". Same page as loadFinance() in app/carrier/app.js.
+// 11 Dec 2026 redesign (owner's ask: the page, every tab and every card has one purpose; slide tabs; an icon
+// on every button). Three numbers stay on top (net profit, owed to you, you owe LoadBoot — each opens its
+// tab), then seven tabs that each answer one question:
+//   Earnings · Money in (+ where brokers pay / factoring) · Fees (LoadBoot's 5% invoices, statement) ·
+//   Costs · Taxes · Payroll · Books (QuickBooks, export).
+// Factoring and the fee invoices used to sit under every tab; they now live in Money in and Fees only.
+// The tabs' cards are in ./finance/*.
 import * as Clipboard from 'expo-clipboard';
 import { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { Linking, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { Linking, PanResponder, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 
 import { CpBtn, CpCard, Grad, Icon, money, RowS, RowT, StatusPill } from '@/components/cp';
 import { Field, Sheet } from '@/components/cpx';
-import { InlineForm, Item, Lbl, Muted, Note, RowBtn, Tag } from '@/components/cpk';
+import { InlineForm, Item, Lbl, Muted, Note, Tag } from '@/components/cpk';
 import { alertToast, toast } from '@/components/toast';
 import { tourRefFor } from '@/components/tour';
 import { useAuth } from '@/lib/auth';
@@ -22,18 +22,27 @@ import { FadeIn, Skel, SkelCard } from '@/components/skeleton';
 import { dstr, errOf, openInvoicePdf, soft, takeFinanceSection, type Row } from '@/lib/finance';
 import { pickFile, type Picked } from '@/lib/my-loads';
 import { uploadDocument } from '@/lib/documents';
-import { AcctExport, BooksBenefits, Expenses, FeesChart, FuelImport, Ifta, Payroll, QboCard, TaxCenter } from '@/screens/finance/books';
+import { AcctExport, Expenses, FeeBars, Ifta, Payroll, QboCard, TaxCenter } from '@/screens/finance/books';
 import { EarningsHub } from '@/screens/finance/earnings';
-import { CashCard, IconHead, PayFlight, StatementCard, StatusCard } from '@/screens/finance/money-in';
+import { IconHead, PayFlight, StatementSheet, TONE } from '@/screens/finance/money-in';
 import { useCp, w } from '@/theme/cp';
 
-const SECS: [string, string, string][] = [['earn', 'Earnings', 'chart'], ['in', 'Money in', 'inbox'], ['cost', 'Costs', 'card'], ['acct', 'Accounting', 'clipboard'], ['tax', 'Taxes', 'receipt'], ['pay', 'Payroll', 'users']];
+/** key, label, icon, and the one question the tab answers (shown under the tab bar) */
+const SECS: [string, string, string, string][] = [
+  ['earn', 'Earnings', 'chart', 'What you kept on every trip, after every cost'],
+  ['in', 'Money in', 'inbox', 'Who owes you, and when it lands'],
+  ['fees', 'Fees', 'receipt', 'The flat 5% — all you ever pay LoadBoot'],
+  ['cost', 'Costs', 'card', 'Where your money goes'],
+  ['tax', 'Taxes', 'clipboard', 'What to set aside, and what you can deduct'],
+  ['pay', 'Payroll', 'users', 'What you owe your drivers'],
+  ['acct', 'Books', 'folder', 'Hand clean books to your accountant'],
+];
 
-/** The six sections as one sliding strip: line icons in one colour, the open one filled (owner's ask, 3 Dec 2026 —
+/** The sections as one sliding strip: line icons in one colour, the open one filled (owner's ask, 3 Dec 2026 —
  *  the web shows the same six as emoji buttons on two rows). The open tab slides into view. Where more tabs sit
  *  off screen the edge fades out and a round arrow button shows, so nobody misses that the strip slides
  *  (owner's ask, 3 Dec 2026); tapping it slides one screen on. */
-function SecTabs({ sec, onPick }: { sec: string; onPick: (k: string) => void }) {
+function SecTabs({ sec, onPick, dot }: { sec: string; onPick: (k: string) => void; /** the tab that has something due */ dot?: string }) {
   const { p, dark } = useCp();
   const strip = useRef<ComponentRef<typeof ScrollView>>(null);
   const xs = useRef<Record<string, number>>({});
@@ -85,13 +94,14 @@ function SecTabs({ sec, onPick }: { sec: string; onPick: (k: string) => void }) 
             <Pressable
               key={k}
               accessibilityRole="tab"
-              accessibilityLabel={lbl}
+              accessibilityLabel={lbl + (dot === k ? ', payment due' : '')}
               accessibilityState={{ selected: on }}
               onLayout={(e) => (xs.current[k] = e.nativeEvent.layout.x)}
               onPress={() => onPick(k)}
               style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 7, height: 42, paddingHorizontal: 15, borderRadius: 99, borderWidth: 1, borderColor: on ? onBg : p.ghostLine, backgroundColor: on ? onBg : p.ghost, opacity: pressed ? 0.85 : 1 })}>
               <Icon name={ic} size={16} color={on ? onInk : p.ghostInk} sw={2} />
               <Text style={{ fontFamily: w[700], fontSize: 13.6, letterSpacing: -0.1, color: on ? onInk : p.ghostInk }}>{lbl}</Text>
+              {dot === k ? <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: '#FC5305' }} /> : null}
             </Pressable>
           );
         })}
@@ -101,74 +111,6 @@ function SecTabs({ sec, onPick }: { sec: string; onPick: (k: string) => void }) 
     </View>
   );
 }
-
-// ---------------------------------------------------------------- "Your books live here too"
-
-function BookIntro({ jump }: { jump: (sec: string) => void }) {
-  const { x } = useCp();
-  const [show, setShow] = useState(false);
-  const [off, setOff] = useState(false);
-  useEffect(() => {
-    let on = true;
-    (async () => {
-      const [qb, pr, ex, saved] = await Promise.all([soft<Row | null>(rpc('qbo_status'), null), soft<Row | null>(rpc('cc_payroll_list', { p_from: null, p_to: null }), null), soft<Row | null>(rpc('cc_expense_list', { p_month: null }), null), AsyncStorage.getItem('lb:bookintro:off').catch(() => null)]);
-      // only while the carrier genuinely keeps no books here yet
-      const usingIt = !!((qb && qb.connected) || (pr && Array.isArray(pr.entries) && pr.entries.length) || (ex && (Number(ex.total) > 0 || Object.keys(ex.by_category || {}).length)));
-      if (on && !usingIt) {
-        setOff(saved === '1');
-        setShow(true);
-      }
-    })();
-    return () => {
-      on = false;
-    };
-  }, []);
-  if (!show) return null;
-  const set = (v: boolean) => {
-    setOff(v);
-    AsyncStorage.setItem('lb:bookintro:off', v ? '1' : '0').catch(() => {});
-  };
-  const cap = { fontFamily: w[800], fontSize: 11.52, lineHeight: 17.86, letterSpacing: 0.23, textTransform: 'uppercase' as const, color: x('link', '#3b9dff') };
-  const item = (ic: string, t: string, d: string, sec: string) => (
-    <RowBtn key={t} onPress={() => jump(sec)}>
-      <Text>
-        <Text style={{ fontSize: 14.4 }}>{ic + '  '}</Text>
-        <RowT>{t}</RowT>
-      </Text>
-      <RowS>{d}</RowS>
-    </RowBtn>
-  );
-  if (off)
-    return (
-      <CpCard style={{ borderLeftWidth: 4, borderLeftColor: '#0883F7', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingVertical: 10, paddingHorizontal: 14 }}>
-        <Tint />
-        <Text style={[cap, { flexShrink: 1 }]}>📒 Your books live here too</Text>
-        <CpBtn size="sm" ghost title="Show ▾" onPress={() => set(false)} />
-      </CpCard>
-    );
-  return (
-    <CpCard style={{ borderLeftWidth: 4, borderLeftColor: '#0883F7' }}>
-      <Tint />
-      <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
-        <View style={{ flex: 1 }}>
-          <Text style={cap}>Your books live here too</Text>
-          <RowT style={{ marginTop: 2 }}>You are already paying for this — most of it takes one minute</RowT>
-          <RowS style={{ marginTop: 4 }}>Every load you run already produces the numbers. Turn them into books your accountant can use at tax time, instead of a shoebox in March.</RowS>
-        </View>
-        <CpBtn size="sm" ghost title="Hide ▴" onPress={() => set(true)} />
-      </View>
-      <View style={{ marginTop: 10 }}>
-        {item('🟢', 'Connect QuickBooks', 'Delivered-load invoices and every expense push across automatically, and payments pull back. Set it once.', 'acct')}
-        {item('⛽', 'Log an expense', 'Fuel, tolls, maintenance, lumper — 30 seconds at the pump. This is also what feeds your real cost per mile.', 'cost')}
-        {item('🗺', 'IFTA state miles', 'Enter miles per state as you run them and the quarter is already done when the filing is due.', 'tax')}
-        {item('👥', 'Payroll', 'Track what you owe your drivers and what is already paid — no spreadsheet.', 'pay')}
-      </View>
-      <RowS style={{ marginTop: 8, color: x('ink3', '#94a3b8') }}>Only you see any of this. LoadBoot staff can view it read-only for support — nobody can edit your books.</RowS>
-    </CpCard>
-  );
-}
-/** background:rgba(8,131,247,.06) over the card */
-const Tint = () => <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(8,131,247,0.06)' }} />;
 
 // ---------------------------------------------------------------- 🏦 Factoring — how brokers pay you
 
@@ -181,7 +123,8 @@ function Inp({ label, value, onChange, placeholder }: { label: string; value: st
   );
 }
 
-function Factoring({ reload }: { reload: () => void }) {
+/** everything about factoring (activate, remit-to, per-broker switch, release) — opened as a sheet from "Where brokers pay" */
+function FactoringBody({ reload }: { reload: () => void }) {
   const { p, x } = useCp();
   const [st, setSt] = useState<{ pp?: Row | null }>(() => {
     const pp = peekRpc<Row>('cc_my_payment_profile');
@@ -208,30 +151,17 @@ function Factoring({ reload }: { reload: () => void }) {
       on = false;
     };
   }, []);
-  const head = (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 }}>
-      <Icon name="finance" size={18} color={p.ink} />
-      <Icon name="bank" size={15} color={p.ink} />
-      <Text style={{ flex: 1, fontFamily: w[700], fontSize: 16, lineHeight: 18.9, letterSpacing: -0.16, color: p.ink }}>Factoring — how brokers pay you</Text>
-    </View>
-  );
-  if (!('pp' in st))
-    return (
-      <CpCard>
-        {head}
-        <View style={{ gap: 9 }}><Skel h={11} w="92%" r={5} /><Skel h={11} w="70%" r={5} /></View>
-      </CpCard>
-    );
+  if (!('pp' in st)) return <View style={{ gap: 9 }}><Skel h={11} w="92%" r={5} /><Skel h={11} w="70%" r={5} /></View>;
   const pp = st.pp;
   const status: string = (pp && pp.noa_status) || 'none';
   const on = !!(pp && pp.factoring_noa);
   const ink3 = x('ink3', '#94a3b8'), ok = x('ok', '#4ade80'), violet = x('violet', '#c4b5fd');
   const chip: [string, string] =
     ({
-      pending: [x('gold', '#fbbf24'), '⏳ NOA under LoadBoot review — brokers already see the factor’s details with a “verification pending” note'],
-      verified: [ok, '✅ NOA verified — every broker payment panel shows your FACTOR’s remit-to, never your bank'],
-      rejected: [x('danger', '#f87171'), '✕ NOA rejected — fix and resubmit'],
-      released: [ink3, '↩ Factoring released — brokers pay your own bank again'],
+      pending: [x('gold', '#fbbf24'), 'NOA under LoadBoot review — brokers already see the factor’s details with a “verification pending” note'],
+      verified: [ok, 'NOA verified — every broker payment panel shows your FACTOR’s remit-to, never your bank'],
+      rejected: [x('danger', '#f87171'), 'NOA rejected — fix and resubmit'],
+      released: [ink3, 'Factoring released — brokers pay your own bank again'],
       none: [ink3, 'Not using factoring — brokers pay your bank on file directly'],
     } as Record<string, [string, string]>)[status] || [ink3, ''];
   const fr: Row = (pp && pp.factor_remit) || {};
@@ -244,7 +174,7 @@ function Factoring({ reload }: { reload: () => void }) {
     setBusy('activate');
     try {
       await rpc('carrier_factoring_set', { p: { action: 'activate', factoring_company: f.factoring_company, remit: { account_title: f.account_title, bank_name: f.bank_name, account_number: f.account_number, routing_number: f.routing_number, remittance_email: f.remittance_email, payment_method: 'ACH', advance_pct: f.advance_pct || null, fee_pct: f.fee_pct || null, terms_days_broker: f.terms_days_broker || '30' } } });
-      toast('Factoring submitted — LoadBoot verifies the NOA, brokers with open loads are being notified.', 'success', '🏦 NOA filed');
+      toast('Factoring submitted — LoadBoot verifies the NOA, brokers with open loads are being notified.', 'success', 'NOA filed');
       reload();
     } catch (e) {
       setBusy('');
@@ -268,7 +198,7 @@ function Factoring({ reload }: { reload: () => void }) {
     setBusy('release');
     try {
       await rpc('carrier_factoring_set', { p: { action: 'release', release_doc: 'documents:noa-release' } });
-      toast('Release filed — after LoadBoot verifies it, brokers pay your own bank again.', 'success', '↩ Release filed');
+      toast('Release filed — after LoadBoot verifies it, brokers pay your own bank again.', 'success', 'Release filed');
       reload();
     } catch (e) {
       setBusy('');
@@ -278,9 +208,8 @@ function Factoring({ reload }: { reload: () => void }) {
   const showRemitForm = !fr.has_ach || remitOpen;
   const brokers: Row[] = (bl.d && bl.d.brokers) || [];
   return (
-    <CpCard>
-      {head}
-      <Tag fg={chip[0]}>{(on ? (company || 'Factoring') + ' · ' : '') + status.toUpperCase()}</Tag>
+    <View>
+      <Tag plain fg={chip[0]}>{(on ? (company || 'Factoring') + ' · ' : '') + status.toUpperCase()}</Tag>
       <RowS style={{ marginTop: 6, lineHeight: 20.6 }}>{chip[1]}</RowS>
 
       {!on ? (
@@ -295,7 +224,7 @@ function Factoring({ reload }: { reload: () => void }) {
           {fi('advance_pct', 'Advance % they pay you', 'e.g. 95')}
           {fi('fee_pct', 'Factor fee %', 'e.g. 3')}
           {fi('terms_days_broker', 'Days the broker gets to pay the factor', '30')}
-          <CpBtn title="Activate factoring — file the NOA" disabled={busy === 'activate'} onPress={activate} style={{ marginTop: 10 }} />
+          <CpBtn icon="check" title="Activate factoring — file the NOA" disabled={busy === 'activate'} onPress={activate} style={{ marginTop: 10 }} />
           {msg ? <Text style={err}>{msg}</Text> : null}
         </View>
       ) : null}
@@ -307,13 +236,13 @@ function Factoring({ reload }: { reload: () => void }) {
               <Text style={{ fontFamily: w[800], fontSize: 16, lineHeight: 24.8, color: p.ink }}>Factor’s remit-to (where brokers and LoadBoot send the money)</Text>
               <RowS>
                 {fr.has_ach
-                  ? (fr.account_title || '') + ' · ' + (fr.bank_name || '') + ' ····' + (fr.account_last4 || '') + (fr.remit_verified === false ? ' · ⏳ LoadBoot is confirming these with the factor' : fr.remit_verified ? ' · ✅ confirmed' : '')
+                  ? (fr.account_title || '') + ' · ' + (fr.bank_name || '') + ' ····' + (fr.account_last4 || '') + (fr.remit_verified === false ? ' · LoadBoot is confirming these with the factor' : fr.remit_verified ? ' · confirmed' : '')
                   : fr.remit_to
                     ? 'On file: ' + fr.remit_to + ' (mailing address only — no ACH yet)'
                     : 'Not on file yet'}
               </RowS>
             </View>
-            {fr.has_ach ? <CpBtn size="sm" ghost title="Update" onPress={() => setRemitOpen(!remitOpen)} /> : null}
+            {fr.has_ach ? <CpBtn size="sm" ghost icon="pen" title="Update" onPress={() => setRemitOpen(!remitOpen)} /> : null}
           </View>
           {!fr.has_ach ? (
             <Note tone="amber" style={{ marginTop: 6, paddingVertical: 9, paddingHorizontal: 12 }}>
@@ -329,7 +258,7 @@ function Factoring({ reload }: { reload: () => void }) {
               {gi('routing_number', 'Factor’s ACH routing number *', '9 digits')}
               {gi('remittance_email', 'Factor’s remittance / AR email', 'e.g. invoice@factor.com')}
               {gi('source', 'Where did you get these? ', 'e.g. Flat Rate welcome packet, page 2')}
-              <CpBtn title="Save factor remit-to details" disabled={busy === 'remit'} onPress={saveRemit} style={{ marginTop: 10 }} />
+              <CpBtn icon="check" title="Save factor remit-to details" disabled={busy === 'remit'} onPress={saveRemit} style={{ marginTop: 10 }} />
               {gmsg ? <Text style={err}>{gmsg}</Text> : null}
             </View>
           ) : null}
@@ -344,8 +273,8 @@ function Factoring({ reload }: { reload: () => void }) {
             <RowS>No brokers hauled for yet — as soon as you book a load, the broker appears here with a factor/direct switch.</RowS>
           ) : (
             <View>
-              <Text style={{ fontFamily: w[800], fontSize: 16, lineHeight: 24.8, color: p.ink, marginBottom: 4 }}>🎛 Per-broker control — full freedom</Text>
-              <RowS style={{ marginTop: 0, lineHeight: 20, marginBottom: 8 }}>Choose which brokers pay your FACTOR and which pay YOU directly. ⚠ Use “direct” only if your factoring contract is non-exclusive AND that broker never got an NOA from your factor — otherwise keep them on factor.</RowS>
+              <Text style={{ fontFamily: w[800], fontSize: 16, lineHeight: 24.8, color: p.ink, marginBottom: 4 }}>Per-broker control</Text>
+              <RowS style={{ marginTop: 0, lineHeight: 20, marginBottom: 8 }}>Choose which brokers pay your FACTOR and which pay YOU directly. Use “direct” only if your factoring contract is non-exclusive AND that broker never got an NOA from your factor — otherwise keep them on factor.</RowS>
               {brokers.map((b) => {
                 const direct = b.mode === 'direct';
                 return (
@@ -359,13 +288,14 @@ function Factoring({ reload }: { reload: () => void }) {
                         size="sm"
                         ghost
                         style={{ minWidth: 132 }}
-                        title={direct ? '→ Switch to factor' : '→ Switch to direct'}
+                        icon="refresh"
+                        title={direct ? 'Switch to factor' : 'Switch to direct'}
                         disabled={busy === 'b' + b.org_id}
                         onPress={async () => {
                           setBusy('b' + b.org_id);
                           try {
                             await rpc('carrier_factoring_broker_set', { p_broker: b.org_id, p_direct: !direct });
-                            toast((b.name || 'Broker') + ' → ' + (!direct ? 'DIRECT to your bank' : 'via ' + ((bl.d && bl.d.factoring_company) || 'factor')) + ' — the broker was notified.', 'success', '🎛 Switched');
+                            toast((b.name || 'Broker') + ' → ' + (!direct ? 'DIRECT to your bank' : 'via ' + ((bl.d && bl.d.factoring_company) || 'factor')) + ' — the broker was notified.', 'success', 'Switched');
                             reload();
                           } catch (e) {
                             setBusy('');
@@ -374,7 +304,7 @@ function Factoring({ reload }: { reload: () => void }) {
                         }}
                       />
                     </View>
-                    <Tag bg={direct ? 'rgba(34,197,94,0.15)' : 'rgba(139,92,246,0.18)'} fg={direct ? ok : violet} style={{ marginTop: 7 }}>{direct ? '🏛 pays YOU directly' : '🏦 pays your FACTOR'}</Tag>
+                    <Tag icon="bank" plain bg={direct ? 'rgba(34,197,94,0.15)' : 'rgba(139,92,246,0.18)'} fg={direct ? ok : violet} style={{ marginTop: 7 }}>{direct ? 'pays you directly' : 'pays your factor'}</Tag>
                   </View>
                 );
               })}
@@ -386,9 +316,60 @@ function Factoring({ reload }: { reload: () => void }) {
       {on ? (
         <View style={{ marginTop: 10 }}>
           <RowS style={{ lineHeight: 20.6 }}>Leaving your factor? Upload their signed RELEASE LETTER under Documents → Factoring NOA, then tap below — until the release, brokers must keep paying the factor.</RowS>
-          <CpBtn ghost title="↩ I left my factoring company — file the release" disabled={busy === 'release'} onPress={release} style={{ marginTop: 7, alignSelf: 'stretch' }} />
+          <CpBtn ghost icon="logout" title="I left my factor — file the release" disabled={busy === 'release'} onPress={release} style={{ marginTop: 7, alignSelf: 'stretch' }} />
           {msg ? <Text style={err}>{msg}</Text> : null}
         </View>
+      ) : null}
+    </View>
+  );
+}
+
+const NOA_LINE: Record<string, string> = {
+  pending: 'NOA under LoadBoot review — brokers already see your factor’s details, marked “verification pending”',
+  verified: 'NOA verified — every broker pays your factor, never your bank',
+  rejected: 'NOA rejected — fix it and resubmit',
+  released: 'Factoring released — brokers pay your own bank again',
+  none: 'Not using factoring — brokers pay your bank on file directly',
+};
+
+/** Money in: where broker money lands (your bank, or your factor). The forms open as a sheet. */
+function BrokersPay({ reload }: { reload: () => void }) {
+  const { x } = useCp();
+  const [open, setOpen] = useState(false);
+  const [pp, setPp] = useState<Row | null | undefined>(() => peekRpc<Row>('cc_my_payment_profile'));
+  useEffect(() => {
+    let on = true;
+    soft<Row | null>(rpcCached('cc_my_payment_profile'), null).then((v) => on && setPp(v));
+    return () => {
+      on = false;
+    };
+  }, []);
+  const status: string = (pp && pp.noa_status) || 'none';
+  const on = !!(pp && pp.factoring_noa);
+  const fr: Row = (pp && pp.factor_remit) || {};
+  const ok = x('ok', '#4ade80'), gold = x('gold', '#fbbf24');
+  const tone: [string, string] = status === 'verified' ? ['rgba(139,92,246,0.18)', x('violet', '#c4b5fd')] : status === 'pending' ? ['rgba(245,158,11,0.16)', gold] : status === 'rejected' ? ['rgba(239,68,68,0.14)', x('danger', '#f87171')] : ['rgba(34,197,94,0.14)', ok];
+  return (
+    <CpCard>
+      <IconHead icon="bank" tone={TONE.violet} title="Where brokers pay" sub="Your bank or your factor" right={pp === undefined ? null : <Tag plain bg={tone[0]} fg={tone[1]}>{on ? status.charAt(0).toUpperCase() + status.slice(1) : 'Direct'}</Tag>} />
+      {pp === undefined ? (
+        <View style={{ gap: 9 }}><Skel h={11} w="92%" r={5} /><Skel h={11} w="70%" r={5} /></View>
+      ) : (
+        <View>
+          <RowT>{on ? (pp && pp.factoring_company) || 'Your factor' : 'Your bank on file'}</RowT>
+          <RowS style={{ lineHeight: 20 }}>{NOA_LINE[status] || NOA_LINE.none}</RowS>
+          {on && !fr.has_ach ? (
+            <Note tone="amber" style={{ marginTop: 8, paddingVertical: 9, paddingHorizontal: 12 }}>
+              <RowS style={{ marginTop: 0, color: gold }}>Action needed: your factor’s ACH details are missing, so settlements cannot be paid electronically.</RowS>
+            </Note>
+          ) : null}
+          <CpBtn size="sm" ghost icon={on ? 'cog' : 'handshake'} title={on ? 'Manage factoring' : 'Set up factoring'} onPress={() => setOpen(true)} style={{ marginTop: 10, alignSelf: 'stretch' }} />
+        </View>
+      )}
+      {open ? (
+        <Sheet title="Factoring — how brokers pay you" onClose={() => setOpen(false)}>
+          <FactoringBody reload={() => (setOpen(false), reload())} />
+        </Sheet>
       ) : null}
     </CpCard>
   );
@@ -405,13 +386,13 @@ function PacketSheet({ pk, onClose }: { pk: Row; onClose: () => void }) {
   );
   const b = { fontFamily: w[700], fontSize: 16, lineHeight: 24.8, color: p.ink };
   return (
-    <Sheet title={'📦 Factoring packet — ' + ((pk.trip && pk.trip.origin) || '') + ' → ' + ((pk.trip && pk.trip.destination) || '')} onClose={onClose}>
+    <Sheet title={'Factoring packet — ' + ((pk.trip && pk.trip.origin) || '') + ' → ' + ((pk.trip && pk.trip.destination) || '')} onClose={onClose}>
       <View>
         {pk.factor ? (
           <Note tone="violet" style={{ marginBottom: 10 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
               <Icon name="bank" size={15} color={p.ink} />
-              <Text style={[b, { flex: 1 }]}>{(pk.factor.company || 'Your factor') + (pk.factor.noa_status === 'verified' ? ' · NOA verified ✓' : ' · NOA ' + (pk.factor.noa_status || ''))}</Text>
+              <Text style={[b, { flex: 1 }]}>{(pk.factor.company || 'Your factor') + (pk.factor.noa_status === 'verified' ? ' · NOA verified' : ' · NOA ' + (pk.factor.noa_status || ''))}</Text>
             </View>
             {li('Send the bundle to: ' + (pk.factor.remittance_email || 'your factor') + (pk.factor.advance_pct ? ' · advance ~' + pk.factor.advance_pct + '%' : '') + ' · broker pays them in ' + (pk.factor.terms_days_broker || '30') + ' days')}
           </Note>
@@ -430,10 +411,10 @@ function PacketSheet({ pk, onClose }: { pk: Row; onClose: () => void }) {
           <Tag icon="check" bg="rgba(34,197,94,0.15)" fg={x('ok', '#4ade80')} style={{ marginBottom: 10 }}>Packet complete — fund-ready</Tag>
         )}
         <Text style={b}>In this packet (collected automatically during the trip):</Text>
-        {li('🧾 Invoice ' + ((pk.invoice && pk.invoice.invoice_no) || '—') + (pk.invoice ? ' · $' + Number(pk.invoice.gross || 0).toLocaleString('en-US') : ''))}
-        {li('✍ Executed rate confirmation: ' + (pk.rate_confirmation ? 'on file (signed by the broker' + (pk.rate_confirmation.submitted_at ? ' ' + dstr(pk.rate_confirmation.submitted_at) : '') + ')' : 'not yet'))}
-        {(pk.documents || []).map((d: Row, i: number) => li('📄 ' + (d.kind || '').replace(/_/g, ' ').toUpperCase() + ' — ' + (d.file_name || '') + ' · ' + dstr(d.uploaded_at) + ' (open it from the trip’s documents)', i))}
-        {li('🛰 GPS proof: ' + ((pk.gps_proof && pk.gps_proof.note) || ''))}
+        {li('Invoice ' + ((pk.invoice && pk.invoice.invoice_no) || '—') + (pk.invoice ? ' · $' + Number(pk.invoice.gross || 0).toLocaleString('en-US') : ''))}
+        {li('Executed rate confirmation: ' + (pk.rate_confirmation ? 'on file (signed by the broker' + (pk.rate_confirmation.submitted_at ? ' ' + dstr(pk.rate_confirmation.submitted_at) : '') + ')' : 'not yet'))}
+        {(pk.documents || []).map((d: Row, i: number) => li((d.kind || '').replace(/_/g, ' ').toUpperCase() + ' — ' + (d.file_name || '') + ' · ' + dstr(d.uploaded_at) + ' (open it from the trip’s documents)', i))}
+        {li('GPS proof: ' + ((pk.gps_proof && pk.gps_proof.note) || ''))}
         <Note tone="blue" style={{ marginTop: 10, borderRadius: 10, paddingVertical: 9, paddingHorizontal: 12 }}>
           <RowS style={{ marginTop: 0, lineHeight: 20.6 }}>{pk.how_to_fund || ''}</RowS>
         </Note>
@@ -501,7 +482,7 @@ function PayPanel({ inv, pi, reload }: { inv: Row; pi: Row; reload: () => void }
             accessibilityLabel="Copy the transfer memo"
             onPress={() => Clipboard.setStringAsync(inv.invoice_no || '').then(() => setCopied(true), () => {})}
             style={{ borderRadius: 99, backgroundColor: '#FC5305', paddingVertical: 7, paddingHorizontal: 16 }}>
-            <Text style={{ fontFamily: w[800], fontSize: 14.4, letterSpacing: 0.58, color: '#fff' }}>{(copied ? '✓ copied — ' : '') + (inv.invoice_no || '')}</Text>
+            <Text style={{ fontFamily: w[800], fontSize: 14.4, letterSpacing: 0.58, color: '#fff' }}>{(copied ? 'Copied — ' : '') + (inv.invoice_no || '')}</Text>
           </Pressable>
         </View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
@@ -512,7 +493,7 @@ function PayPanel({ inv, pi, reload }: { inv: Row; pi: Row; reload: () => void }
         {rules ? (
           <View style={{ marginBottom: 8 }}>
             <Pressable accessibilityRole="button" accessibilityState={{ expanded: rulesOpen }} onPress={() => setRulesOpen(!rulesOpen)} style={{ flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 4 }}>
-              <Text style={{ fontFamily: w[700], fontSize: 12.48, color: p.ink2 }}>{rulesOpen ? '▾' : '▸'}</Text>
+              <Icon name={rulesOpen ? 'chevD' : 'chevR'} size={14} color={p.ink2} sw={2} />
               <Icon name="docs" size={15} color={p.ink2} />
               <RowS style={{ marginTop: 0, fontFamily: w[700] }}>Payment rules</RowS>
             </Pressable>
@@ -523,10 +504,10 @@ function PayPanel({ inv, pi, reload }: { inv: Row; pi: Row; reload: () => void }
           <Field placeholder="Transfer reference / confirmation #" value={ref} onChangeText={setRef} />
         </InlineForm>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 6 }}>
-          <CpBtn size="sm" ghost title="Choose File" onPress={() => pickFile().then((f) => f && (setFile(f), setMsg('')), (e) => setMsg(errOf(e, 'Could not read that file.')))} />
+          <CpBtn size="sm" ghost icon="folder" title="Choose file" onPress={() => pickFile().then((f) => f && (setFile(f), setMsg('')), (e) => setMsg(errOf(e, 'Could not read that file.')))} />
           <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: w[400], fontSize: 13.6, color: p.ink }}>{file ? file.name : 'No file chosen'}</Text>
         </View>
-        <CpBtn title={busy ? 'Sending…' : 'I have paid — submit receipt'} disabled={busy} onPress={send} style={{ marginTop: 10, alignSelf: 'stretch' }} />
+        <CpBtn icon="upload" title={busy ? 'Sending…' : 'I have paid — submit receipt'} disabled={busy} onPress={send} style={{ marginTop: 10, alignSelf: 'stretch' }} />
         {msg ? <RowS style={{ marginTop: 4 }}>{msg}</RowS> : null}
       </View>
     </View>
@@ -535,7 +516,7 @@ function PayPanel({ inv, pi, reload }: { inv: Row; pi: Row; reload: () => void }
 
 type Drawer = { k: 'dispute' } | { k: 'disputed' } | { k: 'payload' } | { k: 'paytext'; t: string } | { k: 'verifying' } | { k: 'pay'; pi: Row } | null;
 
-function Invoice({ i, reload, onPacket }: { i: Row; reload: () => void; onPacket: (pk: Row) => void }) {
+function Invoice({ i, reload, onPacket, auto }: { i: Row; reload: () => void; onPacket: (pk: Row) => void; /** counts up each time the card above asks this invoice to open its pay flow */ auto?: number }) {
   const { x } = useCp();
   const { ov } = useCarrier();
   const { session } = useAuth();
@@ -579,27 +560,34 @@ function Invoice({ i, reload, onPacket }: { i: Row; reload: () => void; onPacket
     }
     setSending(false);
   };
-  const acts: ReactNode[] = [
-    <CpBtn key="pdf" size="sm" fit fill={['#0883F7']} title="⬇ PDF" style={full} onPress={() => openInvoicePdf({ ...i, __carrier: ov.carrier || 'Your company', __email: session?.user.email || '' })} />,
-  ];
+  // "Pay now" on the card above opens this invoice's own pay flow
+  const payRef = useRef(pay);
+  useEffect(() => void (payRef.current = pay));
+  useEffect(() => {
+    if (auto) payRef.current();
+  }, [auto]);
+  const acts: ReactNode[] = [];
+  if (i.status === 'sent') acts.push(<CpBtn key="pay" size="sm" fit icon="card" fill={['#16a34a']} shadow="0px 8px 18px -10px rgba(22,163,74,0.55)" title="Pay now" style={full} onPress={pay} />);
+  acts.push(
+    <CpBtn key="pdf" size="sm" fit ghost icon="download" title="PDF" style={full} onPress={() => openInvoicePdf({ ...i, __carrier: ov.carrier || 'Your company', __email: session?.user.email || '' })} />,
+  );
   if (i.trip_id)
     acts.push(
-      <CpBtn key="pk" size="sm" fit ghost title="📦 Factoring packet" style={full} onPress={() => rpc<Row>('carrier_factoring_packet', { p_trip: i.trip_id }).then((pk) => onPacket(pk || {}), (e) => toast(errOf(e, 'Could not load the packet.'), 'urgent', 'Packet'))} />,
+      <CpBtn key="pk" size="sm" fit ghost icon="box" title="Packet" style={full} onPress={() => rpc<Row>('carrier_factoring_packet', { p_trip: i.trip_id }).then((pk) => onPacket(pk || {}), (e) => toast(errOf(e, 'Could not load the packet.'), 'urgent', 'Packet'))} />,
     );
-  if (i.status === 'sent') acts.push(<CpBtn key="pay" size="sm" fit fill={['#16a34a']} title="💳 Pay now" style={full} onPress={pay} />);
-  if (i.status === 'sent' || i.status === 'paid') acts.push(<CpBtn key="dis" size="sm" fit ghost title="Dispute" style={full} onPress={() => setDw(dw ? null : { k: 'dispute' })} />);
+  if (i.status === 'sent' || i.status === 'paid') acts.push(<CpBtn key="dis" size="sm" fit ghost icon="alert" title="Dispute" style={full} onPress={() => setDw(dw ? null : { k: 'dispute' })} />);
   return (
     <Item>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-        <View style={{ flexShrink: 1 }}>
-          <RowT>{i.invoice_no}</RowT>
-          <RowS>{'Fee ' + money(i.fee) + ' · gross ' + money(i.gross)}</RowS>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <RowT>{i.invoice_no + (i.lane ? ' · ' + i.lane : '')}</RowT>
+          <RowS>{'Fee ' + money(i.fee) + ' · on ' + money(i.gross) + ' gross' + (i.status === 'sent' && i.due_at ? ' · due ' + dstr(i.due_at) : '')}</RowS>
         </View>
         <StatusPill status={i.status} />
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
         {acts.map((a, k) => (
-          <View key={k} style={k % 2 ? actR : actL}>
+          <View key={k} style={half}>
             {a}
           </View>
         ))}
@@ -607,57 +595,148 @@ function Invoice({ i, reload, onPacket }: { i: Row; reload: () => void; onPacket
       {dw?.k === 'dispute' ? (
         <InlineForm>
           <Field placeholder="Reason for dispute" value={reason} onChangeText={setReason} />
-          <CpBtn size="sm" title={sending ? 'Sending…' : 'Send'} disabled={sending} onPress={sendDispute} style={{ alignSelf: 'stretch' }} />
+          <CpBtn size="sm" icon="send" title={sending ? 'Sending…' : 'Send dispute'} disabled={sending} onPress={sendDispute} style={{ alignSelf: 'stretch' }} />
         </InlineForm>
       ) : dw?.k === 'disputed' ? (
-        <RowS style={{ color: '#16a34a' }}>✓ Dispute opened</RowS>
+        <Tag icon="check" plain bg="rgba(34,197,94,0.14)" fg={x('ok', '#4ade80')} style={{ marginTop: 8 }}>Dispute opened</Tag>
       ) : dw?.k === 'payload' ? (
         <Muted>Loading payment instructions…</Muted>
       ) : dw?.k === 'paytext' ? (
         <RowS>{dw.t}</RowS>
       ) : dw?.k === 'verifying' ? (
-        <Tag bg="rgba(245,158,11,0.16)" fg={x('gold', '#fbbf24')} plain style={{ marginTop: 6, borderRadius: 14 }}>⏳ Receipt uploaded — LoadBoot is verifying. This invoice flips to PAID once confirmed.</Tag>
+        <Tag bg="rgba(245,158,11,0.16)" fg={x('gold', '#fbbf24')} plain style={{ marginTop: 6, borderRadius: 14 }}>Receipt uploaded — LoadBoot is verifying. This invoice flips to PAID once confirmed.</Tag>
       ) : dw?.k === 'pay' ? (
         <PayPanel inv={i} pi={dw.pi} reload={reload} />
       ) : null}
     </Item>
   );
 }
-/** the action grid: a narrow left column (PDF, Pay now) and a wider right one (Factoring packet, Dispute), so every label fits on one line and the columns line up */
-const actL = { width: '39%' } as const;
-const actR = { flexGrow: 1, flexBasis: '55%' } as const;
+/** the action grid: two equal columns, so every icon + label fits on one line and the columns line up */
+const half = { flexGrow: 1, flexBasis: '46%' } as const;
 const full = { alignSelf: 'stretch', paddingHorizontal: 8 } as const;
 
-function FeeInvoices({ rows, reload }: { rows: Row[]; reload: () => void }) {
+/** the Fees tab: what is open right now (pay, statement), then one invoice per delivered load */
+function Fees({ rows, reload }: { rows: Row[]; reload: () => void }) {
+  const { p, x } = useCp();
   const [all, setAll] = useState(false);
   const [packet, setPacket] = useState<Row | null>(null);
-  // on a phone the web lists what is due plus the three newest; the rest sit behind one button
+  const [stmt, setStmt] = useState(false);
+  const [auto, setAuto] = useState<{ id: string; n: number } | null>(null);
+  // what is due plus the three newest; the rest sit behind one button
   const vis = all ? rows : rows.filter((i, k) => i.status === 'sent' || k < 3);
   const hid = rows.length - vis.length;
+  const due = rows.filter((i) => i.status === 'sent');
+  const dueAmt = due.reduce((a, i) => a + (Number(i.fee) || 0), 0);
+  // the oldest one first: by its due date when the invoice carries one, else by when it was made
+  const first = due.length ? [...due].sort((a, b) => String(a.due_at || a.created_at || '').localeCompare(String(b.due_at || b.created_at || '')))[0] : null;
+  const warn = x('gold', '#fbbf24'), ok = x('ok', '#4ade80');
   return (
-    <CpCard>
-      <IconHead icon="receipt" title="LoadBoot fee invoices" sub="the flat 5% dispatch fee — nothing else" />
-      <Note tone="blue" style={{ marginBottom: 10 }}>
-        <RowS style={{ marginTop: 0, lineHeight: 21.2 }}>What these are: every time a load DELIVERS, LoadBoot auto-issues an invoice for its flat 5% service fee (e.g. $1,175 gross → $59). This is the ONLY thing you ever pay LoadBoot — broker freight money is separate and tracked under 📥 Money in. DUE = pay within 15 days (💳 Pay now → transfer to the details shown → attach receipt → LoadBoot verifies → PAID). Factored carriers: this fee comes from YOUR account, not your factor.</RowS>
-      </Note>
-      {rows.length ? (
-        <View>
-          {vis.map((i, k) => (
-            <Invoice key={i.id || k} i={i} reload={reload} onPacket={setPacket} />
-          ))}
-          {hid > 0 ? <CpBtn size="sm" ghost title={'Show ' + hid + ' older invoice' + (hid === 1 ? '' : 's')} onPress={() => setAll(true)} style={{ marginTop: 4, alignSelf: 'stretch' }} /> : null}
+    <>
+      <CpCard>
+        <IconHead icon="receipt" tone={TONE.orange} title="Due to LoadBoot" sub="What is open right now" />
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 12 }}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={{ fontFamily: w[800], fontSize: 30, lineHeight: 34, letterSpacing: -0.9, color: dueAmt > 0 ? warn : ok }}>{money(dueAmt)}</Text>
+            <RowS>{due.length ? due.length + ' invoice' + (due.length === 1 ? '' : 's') + (first && first.due_at ? ' · oldest due ' + dstr(first.due_at) : '') : 'Nothing to pay — you are all settled'}</RowS>
+          </View>
+          {rows.length ? (
+            <View style={{ width: 118 }}>
+              <FeeBars rows={rows} />
+              <Text style={{ fontFamily: w[400], fontSize: 11, color: p.ink2, textAlign: 'right', marginTop: 2 }}>{'last ' + Math.min(10, rows.length) + ' fees'}</Text>
+            </View>
+          ) : null}
         </View>
-      ) : (
-        <Muted>No invoices yet.</Muted>
-      )}
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
+          {first ? (
+            <CpBtn size="sm" fit icon="card" fill={['#16a34a']} shadow="0px 8px 18px -10px rgba(22,163,74,0.55)" title={due.length === 1 ? 'Pay ' + money(first.fee) + ' now' : 'Pay oldest · ' + money(first.fee)} style={{ flex: 1.4 }} onPress={() => setAuto((a) => ({ id: first.id, n: (a ? a.n : 0) + 1 }))} />
+          ) : null}
+          <CpBtn size="sm" fit ghost icon="file" title="Statement" style={{ flex: 1 }} onPress={() => setStmt(true)} />
+        </View>
+        <RowS style={{ marginTop: 10, lineHeight: 19.5 }}>Each delivered load gets one invoice for the flat 5% (e.g. $1,175 gross → $59). Broker freight money is separate — see Money in. Factored carriers: this fee comes from your account, not your factor.</RowS>
+      </CpCard>
+      <CpCard>
+        <IconHead icon="docs" title="Fee invoices" sub="One per delivered load — pay, download or dispute" />
+        {rows.length ? (
+          <View>
+            {vis.map((i, k) => (
+              <Invoice key={i.id || k} i={i} reload={reload} onPacket={setPacket} auto={auto && auto.id === i.id ? auto.n : 0} />
+            ))}
+            {hid > 0 ? <CpBtn size="sm" ghost icon="chevD" title={'Show ' + hid + ' older invoice' + (hid === 1 ? '' : 's')} onPress={() => setAll(true)} style={{ marginTop: 4, alignSelf: 'stretch' }} /> : null}
+          </View>
+        ) : (
+          <Muted>No invoices yet. The first one appears when your first load delivers.</Muted>
+        )}
+      </CpCard>
       {packet ? <PacketSheet pk={packet} onClose={() => setPacket(null)} /> : null}
-    </CpCard>
+      {stmt ? <StatementSheet rows={rows} onClose={() => setStmt(false)} /> : null}
+    </>
+  );
+}
+
+// ---------------------------------------------------------------- the three numbers on top
+
+/** the page's purpose in three numbers; each opens its tab */
+function Summary({ rows, sec, onPick, round }: { rows: Row[]; sec: string; onPick: (k: string) => void; round: number }) {
+  const { p, x, dark } = useCp();
+  const [from] = useState(() => new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10)); // read once, so rendering stays pure
+  const [net, setNet] = useState<number | null | undefined>(() => {
+    const d = peekRpc<Row>('cc_carrier_earnings', { p_from: from, p_to: null });
+    return d && d.totals ? Number(d.totals.net) || 0 : undefined;
+  });
+  const [owed, setOwed] = useState<{ amt: number; n: number } | null | undefined>(undefined);
+  useEffect(() => {
+    let on = true;
+    rpcCached<Row>('cc_carrier_earnings', { p_from: from, p_to: null }).then((d) => on && setNet(d && d.totals ? Number(d.totals.net) || 0 : 0), () => on && setNet((v) => (v === undefined ? null : v)));
+    rpc<Row>('pay_due_items', {}).then(
+      (d) => {
+        const l: Row[] = ((d && d.receivables) || []).filter((r: Row) => !r.transfer_status);
+        if (on) setOwed({ amt: l.reduce((a, r) => a + (Number(r.amount) || 0), 0), n: l.length });
+      },
+      () => on && setOwed(null),
+    );
+    return () => {
+      on = false;
+    };
+  }, [from, round]);
+  const due = rows.filter((i) => i.status === 'sent');
+  const dueAmt = due.reduce((a, i) => a + (Number(i.fee) || 0), 0);
+  const val = (v: number | null | undefined) => (v === undefined ? '…' : v === null ? '—' : money(v));
+  const tiles: [key: string, icon: string, k: string, v: string, sub: string, tone: string, ink: string][] = [
+    ['earn', 'chart', 'NET PROFIT', val(net), 'last 30 days', TONE.ok, net != null && net < 0 ? x('danger', '#f87171') : x('ok', '#4ade80')],
+    ['in', 'inbox', 'OWED YOU', val(owed === undefined ? undefined : owed === null ? null : owed.amt), owed ? owed.n + ' payment' + (owed.n === 1 ? '' : 's') : 'from brokers', TONE.blue, p.ink],
+    ['fees', 'receipt', 'YOU OWE', money(dueAmt), due.length + ' invoice' + (due.length === 1 ? '' : 's'), TONE.orange, dueAmt > 0 ? x('gold', '#fbbf24') : p.ink],
+  ];
+  return (
+    <View style={{ flexDirection: 'row', gap: 8 }}>
+      {tiles.map(([k, ic, lbl, v, sub, tone, ink]) => {
+        const on = sec === k;
+        return (
+          <Pressable
+            key={k}
+            accessibilityRole="button"
+            accessibilityLabel={lbl.toLowerCase() + ' ' + v + ', ' + sub + '. Opens that tab.'}
+            onPress={() => onPick(k)}
+            style={({ pressed }) => ({ flex: 1, minWidth: 0, borderRadius: 16, borderWidth: on ? 1.5 : 1, borderColor: on ? tone : dark ? 'rgba(255,255,255,0.09)' : '#E3E8EF', backgroundColor: dark ? '#121A2B' : '#FFFFFF', paddingVertical: 10, paddingLeft: 12, paddingRight: 8, overflow: 'hidden', opacity: pressed ? 0.88 : 1 })}>
+            <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: 3, backgroundColor: tone }} />
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+              <Icon name={ic} size={12} color={tone} sw={2.2} />
+              <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: w[800], fontSize: 9.6, letterSpacing: 0.4, color: x('ink3', '#7f92b3') }}>{lbl}</Text>
+            </View>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontFamily: w[800], fontSize: 19, lineHeight: 25, letterSpacing: -0.5, color: ink, marginTop: 2 }}>{v}</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: w[400], fontSize: 11, color: p.ink2 }}>{sub}</Text>
+              <Icon name="chevR" size={12} color={x('ink3', '#7f92b3')} sw={2} />
+            </View>
+          </Pressable>
+        );
+      })}
+    </View>
   );
 }
 
 // ---------------------------------------------------------------- the page
 
-// what the Finance page shows on arrival (Earnings, 30 days, is the default section) — fetched together on the first visit
+// what the Finance page shows on arrival (Earnings, 30 days, is the default tab) — fetched together on the first visit
 const FIN_READS = (): [string, Record<string, unknown>?][] => [
   ['cc_carrier_earnings', { p_from: new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10), p_to: null }],
   ['cc_my_payment_profile'],
@@ -673,8 +752,21 @@ export default function Finance() {
   const [pulling, setPulling] = useState(false);
   const [sec, setSec] = useState(() => takeFinanceSection() || 'earn');
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
-  const secY = useRef(0);
   const reload = useCallback(() => setRound((n) => n + 1), []);
+  // slide tabs: a clear sideways swipe on the cards moves to the next / previous tab (an up-down drag still scrolls)
+  const [swipe] = useState(() =>
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dx) > 28 && Math.abs(g.dx) > Math.abs(g.dy) * 2.2,
+      onPanResponderTerminationRequest: () => true,
+      onPanResponderRelease: (_e, g) => {
+        if (Math.abs(g.dx) < 64) return;
+        setSec((cur) => {
+          const i = SECS.findIndex((q) => q[0] === cur) + (g.dx < 0 ? 1 : -1);
+          return i >= 0 && i < SECS.length ? SECS[i][0] : cur;
+        });
+      },
+    }),
+  );
   useEffect(() => {
     let on = true;
     // the first visit waits (at most 2.5 s) for the cards on screen too, so the page lands as one piece
@@ -710,34 +802,30 @@ export default function Finance() {
       </View>
     );
   const rows = st.rows;
-  const jump = (s: string) => {
-    setSec(s);
-    scroll.current?.scrollTo({ y: Math.max(0, secY.current - 8), animated: true });
-  };
+  const why = (SECS.find((q) => q[0] === sec) || SECS[0])[3];
   return (
     <ScrollView ref={scroll} contentContainerStyle={{ padding: 14, paddingBottom: 28, gap: 14 }} keyboardShouldPersistTaps="handled" refreshControl={refresh}>
       <FadeIn style={{ gap: 14 }}>
-      <SecTabs sec={sec} onPick={setSec} />
-      <BookIntro key={'bi' + round} jump={jump} />
-      <View key={sec + round} ref={tourRefFor('fin-summary')} collapsable={false} onLayout={(e) => (secY.current = e.nativeEvent.layout.y)} style={{ gap: 14 }}>
+      <Summary rows={rows} sec={sec} onPick={setSec} round={round} />
+      <SecTabs sec={sec} onPick={setSec} dot={rows.some((i) => i.status === 'sent') ? 'fees' : undefined} />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, marginTop: -2 }}>
+        <Icon name="info" size={14} color="#0883F7" sw={2} />
+        <Text style={{ flex: 1, fontFamily: w[700], fontSize: 12.8, lineHeight: 17, color: p.ink2 }}>{why}</Text>
+      </View>
+      <View key={sec + round} ref={tourRefFor('fin-summary')} collapsable={false} style={{ gap: 14 }} {...swipe.panHandlers}>
         {sec === 'earn' ? (
           <EarningsHub />
         ) : sec === 'in' ? (
           <>
             <PayFlight reload={reload} />
-            <CashCard rows={rows} />
-            <StatusCard rows={rows} />
-            <StatementCard rows={rows} />
+            <BrokersPay reload={reload} />
           </>
+        ) : sec === 'fees' ? (
+          <Fees rows={rows} reload={reload} />
         ) : sec === 'cost' ? (
-          <>
-            <FuelImport reload={reload} />
-            <Expenses />
-            <FeesChart rows={rows} />
-          </>
+          <Expenses reload={reload} />
         ) : sec === 'acct' ? (
           <>
-            <BooksBenefits />
             <QboCard reload={reload} />
             <AcctExport />
           </>
@@ -750,8 +838,6 @@ export default function Finance() {
           <Payroll />
         )}
       </View>
-      <Factoring key={'fc' + round} reload={reload} />
-      <FeeInvoices key={'fi' + round} rows={rows} reload={reload} />
       </FadeIn>
     </ScrollView>
   );
