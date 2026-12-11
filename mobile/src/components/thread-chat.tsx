@@ -3,7 +3,7 @@
 // Same server calls (dispatcher_thread_list / _send / _mark_read; a send the conduct guard refuses is filed with
 // contact_guard_report like the web), same bubbles, day separators, grouping, ET times + tick, reply-to quotes
 // (tap to jump), optimistic send with Retry / Delete, the 4000-character guard, the kept draft, empty-state chips,
-// the read-only bar and the 20-second poll while the screen is up.
+// the read-only bar and the 20-second poll while the screen is up. "Translate" under a message others wrote (bl_ui_0650).
 // Different on purpose: the box follows the app's light/dark theme (the web desk always asks for its dark one).
 import * as Linking from 'expo-linking';
 import { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
@@ -13,10 +13,12 @@ import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, 
 import { File, Paths } from 'expo-file-system';
 import Svg, { Path } from 'react-native-svg';
 
+import { Sheet } from '@/components/cpx';
 import { Glyph } from '@/components/glyph';
 import { rpc } from '@/lib/carrier';
 import { pickDoc, snapDoc, type Picked } from '@/lib/documents';
 import { joinM4a } from '@/lib/m4a-join';
+import { MSG_LANGS, msgLangName, msgLangReady, msgLangSet, threadTranslate } from '@/lib/msg-lang';
 import { ATT_MAX, mmss, pickThreadPhotos, threadMediaUrl, uploadThreadFile, VOICE_MAX_S, type Att } from '@/lib/thread-media';
 import { keepLocal, peekLocal } from '@/lib/rcache';
 import { useCp, w } from '@/theme/cp';
@@ -27,6 +29,8 @@ const TZ = 'America/New_York';
 const TZL = 'ET';
 
 type Msg = { id: string; role: string; body: string; attachments?: Att[] | null; guard?: 'pending' | 'removed' | null; _files?: Picked[] | null; _paths?: { path: string; name: string; dur?: number; wave?: string }[] | null; at?: string; by?: string; mine?: boolean | null; reply_to?: { id: string; by?: string; body?: string; role?: string } | null; _state?: 'sending' | 'failed'; _err?: string | null; _replyId?: string | null };
+// bl_ui_0650 — one message's translation, as the web's `tr` map
+type Tr = { st: 'load' | 'ok' | 'same' | 'err'; text?: string; src?: string; lang?: string; show?: boolean; err?: string };
 
 function fmt(d: Date, opts: Intl.DateTimeFormatOptions) {
   try {
@@ -108,6 +112,11 @@ export function ThreadChat({ assignmentId, height = 380, fill, quick, placeholde
   const [recPaused, setRecPaused] = useState(false);
   const [recPrev, setRecPrev] = useState<{ uri: string; dur: number; wave: string | null; key: number } | null>(null); // the paused note, playable
   const [jump, setJump] = useState(false);
+  // bl_ui_0650: Translate. canTr = the server has it; lang = my reading language; pick = the message waiting for the language sheet
+  const [canTr, setCanTr] = useState(false);
+  const [lang, setLang] = useState<string | null>(null);
+  const [tr, setTr] = useState<Record<string, Tr>>({});
+  const [pick, setPick] = useState<Msg | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
 
   const list = useRef<ScrollViewInstance>(null);
@@ -152,6 +161,42 @@ export function ThreadChat({ assignmentId, height = 380, fill, quick, placeholde
     },
     [assignmentId, onLoaded],
   );
+
+  useEffect(() => {
+    let on = true;
+    msgLangReady().then((r) => {
+      if (!on) return;
+      setCanTr(r.ok);
+      setLang(r.lang);
+    });
+    return () => {
+      on = false;
+    };
+  }, []);
+  const runTr = async (m: Msg, lg: string) => {
+    const had = tr[m.id];
+    if (had?.st === 'load') return;
+    if (had?.st === 'ok' && had.lang === lg) {
+      setTr((o) => ({ ...o, [m.id]: { ...had, show: true } }));
+      return;
+    }
+    setTr((o) => ({ ...o, [m.id]: { st: 'load' } }));
+    const r = await threadTranslate(m.id, lg);
+    if (!alive.current) return;
+    const next: Tr = !r.ok ? { st: 'err', err: r.error || 'Could not translate right now. Try again.' } : r.same || String(r.text).trim() === String(m.body).trim() ? { st: 'same', lang: lg } : { st: 'ok', text: r.text, src: r.src, lang: lg, show: true };
+    setTr((o) => ({ ...o, [m.id]: next }));
+  };
+  const translate = (m: Msg, change?: boolean) => {
+    if (!lang || change) setPick(m);
+    else runTr(m, lang);
+  };
+  const onLang = (lg: string) => {
+    const m = pick;
+    setPick(null);
+    if (lg !== lang) setTr({});
+    setLang(lg);
+    if (m) runTr(m, lg);
+  };
 
   useEffect(() => {
     alive.current = true;
@@ -454,6 +499,12 @@ export function ThreadChat({ assignmentId, height = 380, fill, quick, placeholde
     const q = m.reply_to;
     const showName = !cont && (!mine || m.role === 'staff');
     const canReply = !m._state && !readOnly && m.id && !String(m.id).startsWith('tmp-');
+    // Translate: text other people wrote (not my own messages, not a voice note or a photo on its own)
+    const canT = canTr && !mine && !m._state && !!m.id && !String(m.id).startsWith('tmp-') && !!String(m.body || '').trim();
+    const t = canT ? tr[m.id] : undefined;
+    const shown = !!t && t.st === 'ok' && !!t.show;
+    const trInk = dark ? '#4aa8ff' : '#0883F7';
+    const big = !!t && /^(pa|hi|ur)$/.test(t.lang || '');
     kids.push(
       <View key={m.id} onLayout={(e) => (rows.current[m.id] = e.nativeEvent.layout.y)} style={{ maxWidth: '88%', alignSelf: mine ? 'flex-end' : 'flex-start', alignItems: mine ? 'flex-end' : 'flex-start', marginTop: cont ? 2 : 8 }}>
         {showName ? (
@@ -474,14 +525,41 @@ export function ThreadChat({ assignmentId, height = 380, fill, quick, placeholde
             </Pressable>
           ) : null}
           {m.attachments && m.attachments.length ? <Atts list={m.attachments} ink={ink} mine={mine} onView={setView} initial={(sender(m).trim()[0] || '•').toUpperCase()} color={ROLE_COLOR[m.role] || ROLE_COLOR.system} dark={dark} halo={failed ? '#fee2e2' : mine ? '#0883F7' : c.them} /> : null}
-          {m.body ? <Text style={{ fontFamily: w[400], fontSize: 14, lineHeight: 20.3, color: ink }}>{rich(m.body, ink)}</Text> : null}
+          {shown && t ? (
+            <>
+              <Text style={{ fontFamily: w[700], fontSize: 11, color: trInk, marginBottom: 3 }}>{'🌐 Translated' + (t.src ? ' from ' + t.src : '')}</Text>
+              <Text style={{ fontFamily: w[400], fontSize: big ? 15 : 14, lineHeight: big ? 24.75 : 22.4, color: ink, writingDirection: t.lang === 'ur' ? 'rtl' : 'auto' }}>{rich(t.text || '', ink)}</Text>
+              <View style={{ flexDirection: 'row', gap: 12, marginTop: 4 }}>
+                <Text accessibilityRole="button" suppressHighlighting onPress={() => setTr((o) => ({ ...o, [m.id]: { ...t, show: false } }))} style={{ fontFamily: w[700], fontSize: 11.5, color: trInk }}>See original</Text>
+                <Text accessibilityRole="button" suppressHighlighting onPress={() => translate(m, true)} style={{ fontFamily: w[700], fontSize: 11.5, color: trInk }}>Change language</Text>
+              </View>
+            </>
+          ) : m.body ? (
+            <Text style={{ fontFamily: w[400], fontSize: 14, lineHeight: 20.3, color: ink }}>{rich(m.body, ink)}</Text>
+          ) : null}
           <Text style={{ alignSelf: 'flex-end', fontFamily: w[400], fontSize: 10.5, color: ink, opacity: 0.72, marginTop: 2 }}>{time + (cont ? '' : ' ' + TZL) + tick}</Text>
         </View>
-        {canReply ? (
-          <Pressable accessibilityRole="button" accessibilityLabel="Reply to this message" hitSlop={6} onPress={() => { setReply(m); input.current?.focus(); }} style={{ paddingVertical: 2, paddingHorizontal: 8, opacity: 0.85 }}>
-            <Text style={{ fontFamily: w[700], fontSize: 11.5, color: c.mut }}>↩ Reply</Text>
-          </Pressable>
+        {(canT && !shown && t?.st !== 'same') || canReply ? (
+          <View style={{ flexDirection: 'row', gap: 4, marginTop: 2, marginHorizontal: 2 }}>
+            {canT && !shown && t?.st !== 'same' ? (
+              <Pressable accessibilityRole="button" accessibilityLabel="Translate this message" hitSlop={6} disabled={t?.st === 'load'} onPress={() => translate(m)} style={{ paddingVertical: 2, paddingHorizontal: 8, opacity: 0.85 }}>
+                <Text style={{ fontFamily: w[700], fontSize: 11.5, color: trInk }}>{t?.st === 'load' ? '🌐 Translating…' : '🌐 Translate'}</Text>
+              </Pressable>
+            ) : null}
+            {canReply ? (
+              <Pressable accessibilityRole="button" accessibilityLabel="Reply to this message" hitSlop={6} onPress={() => { setReply(m); input.current?.focus(); }} style={{ paddingVertical: 2, paddingHorizontal: 8, opacity: 0.85 }}>
+                <Text style={{ fontFamily: w[700], fontSize: 11.5, color: c.mut }}>↩ Reply</Text>
+              </Pressable>
+            ) : null}
+          </View>
         ) : null}
+        {t?.st === 'same' ? (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 3, marginHorizontal: 8 }}>
+            <Text style={{ fontFamily: w[400], fontSize: 11.5, color: c.mut }}>{'Already in ' + msgLangName(t.lang || '') + '.'}</Text>
+            <Text accessibilityRole="button" suppressHighlighting onPress={() => translate(m, true)} style={{ fontFamily: w[700], fontSize: 11.5, color: trInk }}>Change language</Text>
+          </View>
+        ) : null}
+        {t?.st === 'err' ? <Text style={{ fontFamily: w[400], fontSize: 11.5, color: '#dc2626', marginTop: 3, marginHorizontal: 6 }}>{t.err}</Text> : null}
         {/* bl_disp_0647: a dispatcher's attachment is held until the conduct guard has read it (sender + staff see this) */}
         {m.guard ? (
           <Text style={{ fontFamily: w[400], fontSize: 11.5, color: m.guard === 'pending' ? c.mut : '#dc2626', marginTop: 3, marginHorizontal: 6 }}>
@@ -660,6 +738,7 @@ export function ThreadChat({ assignmentId, height = 380, fill, quick, placeholde
           ) : null}
         </>
       )}
+      {pick ? <MsgLangSheet current={lang} cta="Translate" onClose={() => setPick(null)} onPicked={onLang} /> : null}
       {/* a photo, full screen. The holder is always mounted (iOS: never mount a Modal as a conditional child) */}
       <View collapsable={false}>
         <Modal visible={!!view} transparent animationType="fade" statusBarTranslucent onRequestClose={() => setView(null)}>
@@ -672,6 +751,54 @@ export function ThreadChat({ assignmentId, height = 380, fill, quick, placeholde
         </Modal>
       </View>
     </View>
+  );
+}
+
+/** the language list — pickMsgLang() in app/shared/thread-chat.js. Saves the pick, then hands it back. (Sheet keeps its own holder view.) */
+export function MsgLangSheet({ current, cta = 'Save', onClose, onPicked }: { current: string | null; cta?: string; onClose: () => void; onPicked: (lang: string) => void }) {
+  const { dark } = useCp();
+  const [sel, setSel] = useState<string | null>(current);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const mut = dark ? '#8ea3c2' : '#64748b';
+  const save = async () => {
+    if (!sel || busy) return;
+    setBusy(true);
+    setErr('');
+    try {
+      await msgLangSet(sel);
+      onPicked(sel);
+    } catch (e: any) {
+      setBusy(false);
+      setErr((e && e.message) || 'Could not save. Try again.');
+    }
+  };
+  return (
+    <Sheet title="Translate messages into" onClose={onClose}>
+      <Text style={{ fontFamily: w[400], fontSize: 12.5, color: mut, marginTop: -8 }}>Picked once, kept for your account. Change it any time.</Text>
+      <View accessibilityRole="radiogroup" style={{ marginHorizontal: -20 }}>
+        {MSG_LANGS.map(([code, own, en]) => {
+          const on = code === sel;
+          return (
+            <Pressable key={code} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={en || own} onPress={() => setSel(code)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 9, paddingHorizontal: 20, backgroundColor: on ? (dark ? 'rgba(8,131,247,0.18)' : '#eff6ff') : 'transparent' }}>
+              <View style={{ width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: on ? '#0883F7' : dark ? 'rgba(255,255,255,0.28)' : '#cbd5e1', backgroundColor: on ? '#0883F7' : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+                {on ? (
+                  <Svg width={13} height={13} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={3.2} strokeLinecap="round" strokeLinejoin="round">
+                    <Path d="M5 12.5l4.5 4.5L19 7.5" />
+                  </Svg>
+                ) : null}
+              </View>
+              <Text style={{ fontFamily: w[800], fontSize: 15, color: dark ? '#eaf1fb' : '#0f1f33' }}>{own}</Text>
+              {en ? <Text style={{ marginLeft: 'auto', fontFamily: w[400], fontSize: 12.5, color: mut }}>{en}</Text> : null}
+            </Pressable>
+          );
+        })}
+      </View>
+      {err ? <Text style={{ fontFamily: w[400], fontSize: 12.5, color: '#dc2626' }}>{err}</Text> : null}
+      <Pressable accessibilityRole="button" disabled={!sel || busy} onPress={save} style={({ pressed }) => ({ height: 46, borderRadius: 12, backgroundColor: '#FC5305', alignItems: 'center', justifyContent: 'center', opacity: !sel || busy ? 0.45 : pressed ? 0.9 : 1 })}>
+        <Text style={{ fontFamily: w[800], fontSize: 15, color: '#fff' }}>{cta}</Text>
+      </Pressable>
+    </Sheet>
   );
 }
 

@@ -561,7 +561,7 @@ function Desk({ pulling, onPull }: { round: number; pulling: boolean; onPull: ()
       </Pressable>
     );
     thread = (
-      <ACard icon="chat" title="Shared thread" sub={'You · ' + fname + ' · LoadBoot'} badge={<View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>{d.thread && d.thread.unread ? pill(d.thread.unread + ' new', 'blue') : null}{fsBtn}</View>}>
+      <ACard icon="chat" title="Shared thread" sub={'You · ' + fname + ' · LoadBoot'} badge={<View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>{d.thread && d.thread.unread ? <View accessibilityLabel={d.thread.unread + ' new messages'} style={{ minWidth: 22, height: 22, paddingHorizontal: 6, borderRadius: 11, backgroundColor: '#EF4444', alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontFamily: w[800], fontSize: 12, lineHeight: 16, color: '#fff' }}>{d.thread.unread > 99 ? '99+' : String(d.thread.unread)}</Text></View> : null}{fsBtn}</View>}>
         <ThreadChat
           key={'card' + chatKey}
           assignmentId={a.assignment_id}

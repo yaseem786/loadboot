@@ -12,7 +12,7 @@ if (mode === 'acct') Object.assign(RPC, ACCT);
 // SMS opt-in sheet (sms-optin.js): smserr = the server refuses the yes (number replied STOP)
 if (mode === 'sms' || mode === 'smserr') { RPC.sms_consent_self_state = { has_number: true, number: '+18155550142', answered: false, consented: false }; RPC.sms_consent_set_self = mode === 'smserr' ? { ok: false, error: 'This number replied STOP to an earlier message. Text START to +1 469-253-7575 to turn messages back on.' } : { ok: true, consent: true }; }
 if (mode === 'mfa') user.factors = [{ id: 'f1', friendly_name: 'Phone', factor_type: 'totp', status: 'verified', created_at: '2026-11-01T00:00:00Z', updated_at: '2026-11-01T00:00:00Z' }];
-if (mode === 'disp') Object.assign(RPC, DISP);
+if (mode === 'disp' || mode === 'tr') Object.assign(RPC, DISP);
 if (mode === 'dispw') Object.assign(RPC, DISPW);
 if (mode === 'prof') Object.assign(RPC, PROF);
 if (mode === 'profn') Object.assign(RPC, PROFN);
@@ -531,6 +531,35 @@ if (/^confirm/.test(mode)) {
     await page.getByText('Request a change', { exact: true }).click(); await page.waitForTimeout(300);
   }
   await tall(mode + '-0', mode === 'disp' ? 6400 : 3600);
+} else if (mode === 'tr') {
+  // Translate a message (bl_ui_0650; web twin: STEPS=./steps34.mjs node web.mjs disp <off|on> '#dispatcher'): no language
+  // picked yet; thread-translate answers Punjabi for m2/m4 and "same" for m5.
+  const PA = { m2: 'ਸਤ ਸ੍ਰੀ ਅਕਾਲ Sam — ਮੈਂ Ali ਹਾਂ। ਕੱਲ੍ਹ T-101 ਕਿੱਥੇ ਖਾਲੀ ਹੋਵੇਗਾ, ਤੇ ਕਿੰਨੇ ਵਜੇ?', m4: 'Dallas → Memphis ਬੁੱਕ ਹੋ ਗਿਆ, $1,850 (452 mi)। RC ਮਨਜ਼ੂਰੀ ਲਈ LoadBoot ਕੋਲ ਹੈ: https://loadboot.com/rc/8812' };
+  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
+  const json = (r, b) => r.request().method() === 'OPTIONS' ? r.fulfill({ status: 204, headers: cors }) : r.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify(b) });
+  let lang = null;
+  await page.route('**/rest/v1/rpc/msg_lang_get', (r) => json(r, lang));
+  await page.route('**/rest/v1/rpc/msg_lang_set', (r) => { lang = JSON.parse(r.request().postData() || '{}').p_lang; console.log('msg_lang_set', lang); return json(r, { lang }); });
+  await page.route('**/functions/v1/thread-translate', (r) => {
+    if (r.request().method() === 'OPTIONS') return json(r, null);
+    const b = JSON.parse(r.request().postData() || '{}'); console.log('thread-translate', b.message_id, b.lang);
+    return json(r, b.message_id === 'm5' ? { ok: true, text: 'x', src: 'Punjabi', same: true } : PA[b.message_id] ? { ok: true, text: PA[b.message_id], src: 'English', cached: false } : { ok: false, error: 'Could not translate right now. Try again.' });
+  });
+  const shot = async (n) => { await page.waitForTimeout(450); await page.screenshot({ path: out('tr-' + n) }); };
+  await page.getByLabel('Menu').click(); await page.waitForTimeout(700);
+  await page.getByText('Dispatcher', { exact: true }).last().click(); await page.waitForTimeout(3000);
+  await page.getByText('Messages', { exact: true }).first().click(); await page.waitForTimeout(1200);
+  const T = page.getByLabel('Translate this message');
+  console.log('translate buttons', await T.count(), '(3 = every message the others wrote, none on mine / system)');
+  await T.first().scrollIntoViewIfNeeded(); await shot('1-thread');
+  await T.first().click(); await shot('2-sheet');
+  await page.getByText('ਪੰਜਾਬੀ', { exact: true }).click(); await shot('3-picked');
+  await page.getByText('Translate', { exact: true }).last().click(); await page.waitForTimeout(700); await shot('4-translated');
+  await page.getByText('See original', { exact: true }).click(); await shot('5-original');
+  await T.first().click(); await page.waitForTimeout(300);   // kept: no second call
+  await T.last().click(); await page.waitForTimeout(500); await shot('6-same');   // m5: already in my language
+  await T.first().click(); await page.waitForTimeout(500); await shot('7-two');   // m4: one tap, no sheet
+  await page.getByText('Change language', { exact: true }).first().click(); await shot('8-change');
 } else if (mode === 'mfa') {
   // 0.6 Two-factor check (web twin: STEPS=./steps26.mjs node web.mjs mfa <off|on>)
   await page.screenshot({ path: out('mfa') });
