@@ -731,3 +731,16 @@ All gates green after each edit: ESM 103, BUILD OK, AUDIT 0 FAIL.
 - 15 Oct: 0476 part 1 (one anchor replace on the live definition) re-run on STAGING and PROD; persona now "LoadBoot
   Support", no personal name. Anon SECDEF 36 prod (names = baseline) / 35 staging. The line in
   migrations/bl_voice_0483_riley_call_plans.sql is corrected too, so a re-run cannot bring Riley back.
+
+## WhatsApp composer keeps focus + scroll after send; dispatcher post pickup date in the origin's time zone (bl_wa_0651 / bl_disp_0651, 11 Dec 2026)
+- `app/shared/dialer-wa.js` `send()` / `sendFile()`: each `paint()` rebuilt the panel, so `.lbd-body` came back at the top and
+  the message box lost focus (live-chat complaint). The panel scroll is put back after both repaints and the box is
+  refocused with `preventScroll`. The box now empties as the message leaves; a failed message is put back.
+- `app_private.disp_pickup_today(origin)` = today in the origin state's zone (`us_state_tz`, Pacific fallback). Used by
+  `disp_post_normalise` (was UTC `current_date`: today's pickup was "in the past" from 7 pm ET), `disp_posts_expire`
+  and, for dispatcher-sourced loads only, `cc_pocket_available_loads`. Server-side, so web and native behave the same.
+- DB: STAGING applied + tested 11 Dec (helper 8 cases incl. DST, normalise today/yesterday, carrier list runs; anon SECDEF 35).
+  PROD: not applied yet — waiting for the owner's go-ahead.
+- Not touched, same UTC `current_date` on pickup_date: cc_partner_post_load family (cc_decide_partner_load,
+  cc_partner_offer_send, cc_partner_update_pickup, cc_partner_load_review), cc_pocket_book_load, cc_request_book_load,
+  cc_carrier_best_loads, cc_dispatch_plan, cc_load_advisor, dev_api_loads, get_public_load_opportunities, cron_expired_load_nag.
