@@ -623,16 +623,34 @@ textarea.cc-input { resize:vertical; font-family:inherit; }
 
 /* ===== Sidebar collapse (desktop) + mobile drawer ===== */
 .cc-collapse-btn { margin-right: 6px; flex: none; }
-.cc-shell.cc-collapsed { grid-template-columns: 66px 1fr; }
-.cc-shell.cc-collapsed .cc-side { padding: 16px 8px; }
-.cc-shell.cc-collapsed .cc-nav a { justify-content: center; padding: 11px 0; }
-.cc-shell.cc-collapsed .cc-nav a span,
-.cc-shell.cc-collapsed .cc-nav a .cc-badge-count,
-.cc-shell.cc-collapsed .cc-nav-group,
+/* 10 Dec 2026 — collapsed rail redone. The old rule hid every <span> in a nav link, and the icon IS a span
+   (.cc-ico), so the collapsed menu showed no icons at all, only the active pill; the wordmark also ran out of
+   the 66px column. Now: a 72px icon rail, every icon in a 44px tile on the same centre line as the logo mark,
+   group names become hairlines, badges become dots, and the link's title gives the name on hover. */
+.cc-shell { transition: grid-template-columns .2s cubic-bezier(.2,.8,.2,1); }
+.cc-shell.cc-collapsed { grid-template-columns: 72px 1fr; }
+.cc-shell.cc-collapsed .cc-side { padding: 14px 0 16px; align-items: stretch; overflow-x: hidden; scrollbar-width: none; }
+.cc-shell.cc-collapsed .cc-side::-webkit-scrollbar { display: none; }
+.cc-shell.cc-collapsed .cc-brand { padding: 14px 0 12px; margin: -14px 0 6px; display: flex; justify-content: center; position: sticky; top: -14px; z-index: 2; background: #0b1424; border-bottom-color: rgba(255,255,255,.07); }   /* the mark stays put while the icons scroll */
+.cc-shell.cc-collapsed .cc-brandrow { justify-content: center; gap: 0 !important; }
+.cc-shell.cc-collapsed .cc-brandrow > span + span { display: none !important; }   /* the wordmark carries an inline display */
 .cc-shell.cc-collapsed .cc-brand-tag,
 .cc-shell.cc-collapsed .cc-brandtxt,
 .cc-shell.cc-collapsed .cc-env { display: none; }
-.cc-shell.cc-collapsed .cc-brand { padding: 8px 0; display: flex; justify-content: center; }
+.cc-shell.cc-collapsed .cc-brandrow > span:first-child { width: 44px; height: 44px; display: grid !important; place-items: center; border-radius: 12px; background: rgba(255,255,255,.06); box-shadow: inset 0 0 0 1px rgba(255,255,255,.07); }
+.cc-shell.cc-collapsed .cc-nav-group { font-size: 0; padding: 0; height: 1px; margin: 8px 20px; background: rgba(255,255,255,.08); }
+.cc-shell.cc-collapsed .cc-side > div:first-of-type + div .cc-nav-group { display: none; }
+.cc-shell.cc-collapsed .cc-nav { align-items: center; gap: 4px; }
+.cc-shell.cc-collapsed .cc-nav a { position: relative; width: 44px; height: 44px; padding: 0; gap: 0; justify-content: center; border-radius: 12px; flex: none; }
+.cc-shell.cc-collapsed .cc-nav a > span:not(.cc-ico):not(.cc-badge-count),
+.cc-shell.cc-collapsed .cc-nav a .cc-nav-chev { display: none; }
+.cc-shell.cc-collapsed .cc-nav a .cc-ico { display: inline-flex; color: #9fb0cf; }
+.cc-shell.cc-collapsed .cc-nav a .cc-ico svg { width: 20px; height: 20px; }
+.cc-shell.cc-collapsed .cc-nav a:hover .cc-ico, .cc-shell.cc-collapsed .cc-nav a.active .cc-ico { color: #fff; }
+.cc-shell.cc-collapsed .cc-nav a .cc-badge-count { position: absolute; top: 7px; right: 7px; margin: 0; min-width: 9px; width: 9px; height: 9px; padding: 0; font-size: 0; border-radius: 50%; box-shadow: 0 0 0 2px #0e1830; }
+.cc-shell.cc-collapsed .cc-nav a .cc-badge-count[hidden] { display: none; }
+.cc-shell.cc-collapsed .cc-nav-parent { align-items: center; }
+.cc-shell.cc-collapsed .cc-nav-sub { margin: 4px 0 0; padding: 0; border: 0; align-items: center; gap: 4px; }
 
 @media (max-width: 900px) {
   .cc-shell { grid-template-columns: 1fr; }
@@ -642,8 +660,21 @@ textarea.cc-input { resize:vertical; font-family:inherit; }
   .cc-shell.cc-side-open .cc-side { transform: translateX(0); box-shadow: 0 0 0 100vmax rgba(2,6,23,.45); }
   .cc-shell.cc-collapsed .cc-side { padding: 16px 14px; }
   .cc-shell.cc-collapsed .cc-nav a { justify-content: flex-start; padding: 9px 11px; }
-  .cc-shell.cc-collapsed .cc-nav a span, .cc-shell.cc-collapsed .cc-nav-group,
-  .cc-shell.cc-collapsed .cc-brandtxt, .cc-shell.cc-collapsed .cc-env { display: revert; }
+  .cc-shell.cc-collapsed .cc-nav a > span:not(.cc-ico):not(.cc-badge-count),
+  .cc-shell.cc-collapsed .cc-brandtxt, .cc-shell.cc-collapsed .cc-brand-tag, .cc-shell.cc-collapsed .cc-env { display: revert; }
+  /* phones and tablets: the menu is a drawer, never an icon rail - undo the rail */
+  .cc-shell.cc-collapsed .cc-brandrow > span + span { display: inline-flex !important; }
+  .cc-shell.cc-collapsed .cc-side { align-items: stretch; overflow-x: visible; scrollbar-width: thin; }
+  .cc-shell.cc-collapsed .cc-brand { padding: 14px 10px 16px; margin: 2px 2px 8px; display: block; position: static; background: none; }
+  .cc-shell.cc-collapsed .cc-brandrow { justify-content: flex-start; gap: 8px !important; }
+  .cc-shell.cc-collapsed .cc-brandrow > span:first-child { width: auto; height: auto; display: block !important; background: none; box-shadow: none; }
+  .cc-shell.cc-collapsed .cc-nav-group { font-size: .66rem; padding: 14px 11px 5px; height: auto; margin: 0; background: none; display: block !important; }
+  .cc-shell.cc-collapsed .cc-nav { align-items: stretch; gap: 2px; }
+  .cc-shell.cc-collapsed .cc-nav a { width: auto; height: auto; gap: 11px; border-radius: 10px; }
+  .cc-shell.cc-collapsed .cc-nav a .cc-nav-chev { display: inline-flex; }
+  .cc-shell.cc-collapsed .cc-nav a .cc-badge-count { position: static; width: auto; height: auto; min-width: 0; padding: 1px 7px; font-size: .68rem; border-radius: 99px; box-shadow: none; margin-left: auto; }
+  .cc-shell.cc-collapsed .cc-nav-parent { align-items: stretch; }
+  .cc-shell.cc-collapsed .cc-nav-sub { margin: 2px 0 4px 13px; padding-left: 10px; border-left: 1px solid rgba(255,255,255,.09); align-items: stretch; gap: 2px; }
   .cc-top { padding-left: 12px; }
 }
 
