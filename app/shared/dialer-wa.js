@@ -424,17 +424,46 @@ export function createWaPanel(ctx) {
     });
   }
 
+  // bl_wa_0651 - sending calls paint() twice (busy, then the reloaded thread) and each one builds a new
+  // panel: the scrolling .lbd-body came back at the top and the message box was a new, unfocused element,
+  // so the dispatcher had to scroll back down and click into the box after every message. The panel's
+  // scroll position is put back after each repaint and the box gets its focus (and caret) back.
+  const bodyOf = () => { const r = rootOf(); return r ? r.querySelector('.lbd-body') : null; };
+  function paintKeep(top) {
+    const put = () => { const b = bodyOf(); if (b && b.scrollTop !== top) b.scrollTop = top; };
+    put(); requestAnimationFrame(put);
+  }
+  function focusBox() {
+    const r = rootOf(); const ta = r && S.waId ? r.querySelector('#lbd-wa') : null;
+    if (!ta) return;
+    const a = document.activeElement;      // the dispatcher has moved on to another field: leave them there
+    if (a && a !== document.body && a !== ta && !r.contains(a)) return;
+    try { ta.focus({ preventScroll: true }); } catch (_) { ta.focus(); }
+    try { const n = ta.value.length; ta.setSelectionRange(n, n); } catch (_) {}
+    growTa(ta);
+  }
+
   async function send(payload) {
     if (S.waBusy) return;
     if (S.waReply && !payload.reply_to) payload.reply_to = S.waReply.id;   // bl_wa_0532
-    S.waBusy = true; paint();
+    const b0 = bodyOf(); let top = b0 ? b0.scrollTop : 0;
+    // the box empties as the message leaves, so what is typed meanwhile is the next message; a message
+    // that did not go is put back in front of it.
+    const sent = payload.body ? S.waDraft : '';
+    if (sent) S.waDraft = '';
+    let ok = false;
+    S.waBusy = true; paint(); paintKeep(top); focusBox();
     try {
       const r = await api.waSend(payload);
-      if (r && r.ok) { S.waDraft = ''; S.waTpl = null; S.waVars = []; if (payload.reply_to) { dropReply(); if (r.quote_local) toast('Sent. The quote shows in LoadBoot only — WhatsApp could not attach it to your own earlier message.'); } }
+      ok = !!(r && r.ok);
+      if (ok) { S.waTpl = null; S.waVars = []; if (payload.reply_to) { dropReply(); if (r.quote_local) toast('Sent. The quote shows in LoadBoot only — WhatsApp could not attach it to your own earlier message.'); } }
       else toast((r && r.error) || 'Could not send that message.');
     } catch (e) { toast((e && e.message) || 'Could not send that message.'); }
+    if (!ok && sent) S.waDraft = S.waDraft ? sent + ' ' + S.waDraft : sent;
     S.waBusy = false;
+    const b1 = bodyOf(); if (b1) top = b1.scrollTop;
     await loadThread(false);
+    paintKeep(top); focusBox();
   }
 
   function threadRow(t, showOwner) {
@@ -463,7 +492,8 @@ export function createWaPanel(ctx) {
     if (!file) return;
     if (file.size > 16 * 1024 * 1024) { toast('That file is larger than 16 MB.'); return; }
     if (S.waBusy) return;
-    S.waBusy = true; paint();
+    const b0 = bodyOf(); let top = b0 ? b0.scrollTop : 0;   // bl_wa_0651 - same as send()
+    S.waBusy = true; paint(); paintKeep(top);
     try {
       const up = await api.waUploadMedia(threadId, file);
       const r = await api.waSend({ thread_id: threadId, reply_to: S.waReply ? S.waReply.id : undefined, media: { ...up, voice: !!voice, caption: voice ? '' : (S.waDraft || '') } });
@@ -471,7 +501,10 @@ export function createWaPanel(ctx) {
       else toast((r && r.error) || 'That attachment could not be sent.');
     } catch (e) { toast((e && e.message) || 'That attachment could not be sent.'); }
     S.waBusy = false;
+    const b1 = bodyOf(); if (b1) top = b1.scrollTop;
     await loadThread(false);
+    paintKeep(top);
+    if (!voice) focusBox();      // a voice note was sent by a button: no keyboard is raised on a phone
   }
 
   // bl_wa_0383 — a picked file no longer flies off on the spot. It waits in a preview strip and the
