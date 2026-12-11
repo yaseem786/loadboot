@@ -33,7 +33,7 @@ create or replace function app_private.lc_alerts_resolve(p_conv uuid, p_reset bo
  returns void
  language plpgsql
  security definer
- set search_path to 'app_private, public'
+ set search_path to app_private, public
 as $function$
 begin
   update app_private.notifications
@@ -53,7 +53,7 @@ create or replace function app_private.trg_lc_alerts_on_staff_msg()
  returns trigger
  language plpgsql
  security definer
- set search_path to 'app_private, public'
+ set search_path to app_private, public
 as $function$
 begin
   perform app_private.lc_alerts_resolve(new.conversation_id, true);
@@ -70,7 +70,7 @@ create or replace function app_private.trg_lc_alerts_on_conv_change()
  returns trigger
  language plpgsql
  security definer
- set search_path to 'app_private, public'
+ set search_path to app_private, public
 as $function$
 begin
   if new.status = 'closed' and old.status is distinct from 'closed' then
@@ -91,7 +91,7 @@ create or replace function app_private.lc_sla_alert()
  returns jsonb
  language plpgsql
  security definer
- set search_path to 'app_private, public'
+ set search_path to app_private, public
 as $function$
 declare r record; n int := 0; v_subj text; v_html text; v_mins int; v_wait text; v_step int; v_key text; v_tpl text;
         c_steps constant int[] := array[10, 60, 240, 1440];   -- minutes waited before reminder 1, 2, 3, 4
@@ -157,7 +157,7 @@ create or replace function app_private.lc_unanswered_alert(p_limit integer defau
  returns jsonb
  language plpgsql
  security definer
- set search_path to 'app_private, public'
+ set search_path to app_private, public
 as $function$
 begin
   return app_private.lc_sla_alert();
@@ -168,7 +168,7 @@ create or replace function app_private.lc_housekeep()
  returns jsonb
  language plpgsql
  security definer
- set search_path to 'app_private, public'
+ set search_path to app_private, public
 as $function$
 declare v_closed int; v_human int; v_jobs int;
 begin
