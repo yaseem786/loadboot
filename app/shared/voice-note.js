@@ -47,6 +47,8 @@ export const VN_CSS = `
 .vn-sp{display:none;min-width:40px;height:26px;padding:0 9px;border:0;border-radius:13px;background:rgba(100,116,139,.28);color:var(--vn-ink,inherit);
   font:800 12.5px/26px Inter,system-ui,sans-serif;cursor:pointer;font-variant-numeric:tabular-nums}
 .vn.live .vn-av,.vn.live .vn-mic{display:none}.vn.live .vn-sp{display:block}
+.vn.bare{flex:1;width:auto;min-width:0;gap:6px;padding:0}.vn.bare .vn-mid{padding-top:0}.vn.bare .vn-side{display:none}
+.vn.bare>.vn-t{flex:none;min-width:36px;font-weight:800;font-size:14px;line-height:18px;opacity:1}
 `;
 
 let cssIn = false;
@@ -129,11 +131,12 @@ const RATES = [1, 1.5, 2];
  *   initial / color / photo   the avatar on the right (photo wins)
  *   preload  fetch the audio now, so the length shows before the first play (WhatsApp notes carry no length)
  *   mine     my own note (its mic takes the bubble's colour; it is never "unheard")
+ *   bare     the recorder's paused preview: no avatar / speed pill, the clock on the right, never "heard"
  */
 export function voiceNote(o) {
   css();
   const el = (tag, cls, html) => { const x = document.createElement(tag); if (cls) x.className = cls; if (html != null) x.innerHTML = html; return x; };
-  const root = el('div', 'vn' + (o.mine ? ' mine' : heardSet().has(o.id) ? ' heard' : ''));
+  const root = el('div', 'vn' + (o.bare ? ' bare' : o.mine ? ' mine' : heardSet().has(o.id) ? ' heard' : ''));
   const play = el('button', 'vn-play', PLAY); play.type = 'button'; play.setAttribute('aria-label', 'Play voice note');
   const mid = el('div', 'vn-mid'); const wave = el('div', 'vn-wave'); const dot = el('span', 'vn-dot'); const t = el('div', 'vn-t');
   const real = waveFromHex(o.wave) || waveFromHex(waveCache()[o.id]);
@@ -144,13 +147,13 @@ export function voiceNote(o) {
     try { const hex = await measureWave(await (await fetch(src)).blob()); const hs = waveFromHex(hex); if (!hs) return; waveKeep(o.id, hex); hs.forEach((v, i) => { if (bars[i]) bars[i].style.height = hpx(v); }); } catch (_) {}
   };
   wave.appendChild(dot); wave.setAttribute('role', 'slider'); wave.setAttribute('aria-label', 'Voice note position'); wave.tabIndex = -1;
-  mid.append(wave, t);
+  mid.append(wave); if (!o.bare) mid.append(t);
   const side = el('div', 'vn-side'); const av = el('div', 'vn-av');
   if (o.photo) { const im = el('img'); im.alt = ''; im.src = o.photo; av.appendChild(im); } else av.textContent = (o.initial || '•').slice(0, 2).toUpperCase();
   av.style.background = o.color || '#64748b';
   const mic = el('span', 'vn-mic', MIC); const sp = el('button', 'vn-sp'); sp.type = 'button'; sp.setAttribute('aria-label', 'Playback speed');
   side.append(av, mic, sp);
-  root.append(play, mid, side);
+  root.append(play, mid, o.bare ? t : side);
 
   let au = null; let total = Number(o.dur) || 0; let pos = 0; let dragging = false;
   const fmtRate = () => (rate === 1.5 ? '1.5×' : rate + '×');
@@ -196,7 +199,7 @@ export function voiceNote(o) {
       current = api; a.playbackRate = rate;
       if (total > 0 && a.currentTime >= total - 0.05) a.currentTime = 0;
       await a.play();
-      if (!o.mine) { markHeard(o.id); root.classList.add('heard'); }
+      if (!o.mine && !o.bare) { markHeard(o.id); root.classList.add('heard'); }
     } catch (e) { t.textContent = 'Cannot play'; if (o.onError) o.onError(e); }
   }
   const api = { el: root, pause: () => { if (au && !au.paused) au.pause(); }, setRate: (r) => { if (au) au.playbackRate = r; sp.textContent = fmtRate(); } };

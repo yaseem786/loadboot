@@ -257,9 +257,10 @@ export function threadChat(opts) {
     const mr = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
     const chunks = []; const clock = E('b', null, '0:00');
     rec = { mr, stream, acc: 0, since: Date.now(), send: false };
-    mr.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+    let fed = null;   // resolves when the next piece of audio has arrived (requestData on pause)
+    mr.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); if (fed) { fed(); fed = null; } };
     mr.onstop = async () => {
-      clearInterval(rec.iv); stream.getTracks().forEach((t) => t.stop());
+      clearInterval(rec.iv); stream.getTracks().forEach((t) => t.stop()); if (rec.prev) rec.prev.pause();
       const dur = recSecs(); const go = rec.send; rec = null; recUi(false);
       if (!go || dur < 0.7) return;
       const mt = (mr.mimeType || type || 'audio/webm').split(';')[0];
@@ -270,19 +271,35 @@ export function threadChat(opts) {
     rec.iv = setInterval(() => { const s = recSecs(); clock.textContent = mmss(s); if (s >= VOICE_MAX_S) recStop(true); }, 250);
     const bars = []; for (let i = 0; i < 22; i++) bars.push(E('i', { style: 'animation-delay:' + (i * 60) + 'ms' }));
     const pauseBtn = E('button', { class: 'rb', type: 'button', 'aria-label': 'Pause recording', title: 'Pause' }, svg(IC.pause, 18));
+    // Pause → listen → resume (11 Dec 2026, WhatsApp): while paused, what was recorded so far is a playable note in the
+    // strip (the same player as the bubbles); the mic carries on recording into the SAME note.
+    const dot = E('span', { class: 'rd' }); const wv = E('span', { class: 'rw' }, bars); const live = [dot, clock, wv];
+    const showLive = () => { if (rec && rec.prev) { rec.prev.pause(); rec.prev.el.remove(); rec.prev = null; } live.forEach((x) => { x.style.display = ''; }); };
+    async function showPrev() {
+      const me = rec; if (!me || typeof me.mr.requestData !== 'function') return;
+      await new Promise((ok) => { fed = ok; try { me.mr.requestData(); } catch (_) { ok(); } setTimeout(ok, 1200); });
+      if (rec !== me || me.since || !chunks.length) return;
+      const blob = new Blob(chunks, { type: (me.mr.mimeType || type || 'audio/webm').split(';')[0] });
+      const wave = await measureWave(blob);
+      if (rec !== me || me.since) return;
+      me.prev = voiceNote({ id: 'draft-' + me.t0, url: URL.createObjectURL(blob), dur: me.acc, wave, bare: true });
+      live.forEach((x) => { x.style.display = 'none'; }); recBox.insertBefore(me.prev.el, pauseBtn);
+    }
     pauseBtn.onclick = () => {
       if (!rec) return;
       try {
         if (rec.since) { rec.mr.pause(); rec.acc += (Date.now() - rec.since) / 1000; rec.since = 0; }
-        else { rec.mr.resume(); rec.since = Date.now(); }
+        else { showLive(); rec.mr.resume(); rec.since = Date.now(); }
       } catch (_) { return; }
       const on = !rec.since; recBox.classList.toggle('off', on);
       pauseBtn.replaceChildren(svg(on ? IC.mic : IC.pause, 18)); pauseBtn.setAttribute('aria-label', on ? 'Resume recording' : 'Pause recording'); pauseBtn.title = on ? 'Resume' : 'Pause';
+      if (on) showPrev();
     };
     if (typeof mr.pause !== 'function') pauseBtn.style.display = 'none';
+    rec.t0 = Date.now();
     recBox.classList.remove('off');
     recBox.replaceChildren(E('button', { class: 'rb del', type: 'button', 'aria-label': 'Delete the recording', title: 'Delete', onClick: () => recStop(false) }, svg(IC.trash, 19)),
-      E('span', { class: 'rd' }), clock, E('span', { class: 'rw' }, bars), pauseBtn);
+      dot, clock, wv, pauseBtn);
     recUi(true); mr.start(200);
   }
   function recStop(sendIt) { if (!rec) return; rec.send = sendIt; try { rec.mr.stop(); } catch (_) {} }

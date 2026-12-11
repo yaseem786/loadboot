@@ -10,11 +10,13 @@ import { useCallback, useEffect, useRef, useState, type ComponentRef, type React
 import { Image } from 'expo-image';
 import { Animated, AppState, Easing, Modal, Platform, Pressable, ScrollView, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
 import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus, useAudioRecorder } from 'expo-audio';
+import { File, Paths } from 'expo-file-system';
 import Svg, { Path } from 'react-native-svg';
 
 import { Glyph } from '@/components/glyph';
 import { rpc } from '@/lib/carrier';
 import { pickDoc, snapDoc, type Picked } from '@/lib/documents';
+import { joinM4a } from '@/lib/m4a-join';
 import { ATT_MAX, mmss, pickThreadPhotos, threadMediaUrl, uploadThreadFile, VOICE_MAX_S, type Att } from '@/lib/thread-media';
 import { keepLocal, peekLocal } from '@/lib/rcache';
 import { useCp, w } from '@/theme/cp';
@@ -99,8 +101,12 @@ export function ThreadChat({ assignmentId, height = 380, fill, quick, placeholde
   const [recOn, setRecOn] = useState(false);
   const [recS, setRecS] = useState(0);
   // t0 = started (0 = not recording); acc = seconds already recorded before the last pause; since = when the current stretch began (0 = paused)
-  const rec = useRef<{ t0: number; acc: number; since: number; iv: ReturnType<typeof setInterval> | null; busy: boolean; db: number[] }>({ t0: 0, acc: 0, since: 0, iv: null, busy: false, db: [] });
+  // Pause → listen → resume (11 Dec 2026, WhatsApp): on the phone a pause FINISHES the current piece (`segs`, with its
+  // length in `lens`) so it can be played back; resume starts a new piece; send joins the pieces into one .m4a (m4a-join).
+  // `open` = the recorder holds a piece that is not finished yet.
+  const rec = useRef<{ t0: number; acc: number; since: number; iv: ReturnType<typeof setInterval> | null; busy: boolean; db: number[]; segs: string[]; lens: number[]; open: boolean }>({ t0: 0, acc: 0, since: 0, iv: null, busy: false, db: [], segs: [], lens: [], open: false });
   const [recPaused, setRecPaused] = useState(false);
+  const [recPrev, setRecPrev] = useState<{ uri: string; dur: number; wave: string | null; key: number } | null>(null); // the paused note, playable
   const [jump, setJump] = useState(false);
   const [flash, setFlash] = useState<string | null>(null);
 
@@ -206,40 +212,115 @@ export function ThreadChat({ assignmentId, height = 380, fill, quick, placeholde
   };
   // voice note: start / pause / stop. A note under 0.7 s, or a cancelled one, is dropped (as the web). Paused time is not counted.
   const recSecs = () => rec.current.acc + (rec.current.since ? (Date.now() - rec.current.since) / 1000 : 0);
-  const recPause = () => {
+  // finish the piece the recorder holds and keep it under our own name (the next piece must not overwrite it)
+  const recCut = async () => {
+    const r = rec.current;
+    if (!r.open) return;
+    r.open = false;
+    try {
+      await recorder.stop();
+    } catch {}
+    const uri = recorder.uri;
+    if (!uri) return;
+    try {
+      const keep = new File(Paths.cache, 'vn-part-' + Date.now() + '-' + r.segs.length + '.m4a');
+      await new File(uri).copy(keep);
+      r.segs.push(keep.uri);
+    } catch {
+      r.segs.push(uri);
+    }
+    r.lens.push(r.acc - r.lens.reduce((a, b) => a + b, 0));
+  };
+  // all pieces → one file (one piece: itself)
+  const recJoin = async (): Promise<string> => {
+    const r = rec.current;
+    if (r.segs.length === 1) return r.segs[0];
+    const parts = await Promise.all(r.segs.map((u) => new File(u).bytes()));
+    const out = new File(Paths.cache, 'vn-note-' + Date.now() + '.m4a');
+    out.create({ overwrite: true });
+    await out.write(joinM4a(parts));
+    return out.uri;
+  };
+  const SPLIT = Platform.OS !== 'web'; // the browser preview keeps the plain pause (its recorder writes webm)
+  const recPause = async () => {
     const r = rec.current;
     if (!r.t0 || r.busy) return;
+    r.busy = true;
     try {
       if (r.since) {
         recorder.pause();
         r.acc += (Date.now() - r.since) / 1000;
         r.since = 0;
         setRecPaused(true);
+        if (SPLIT) {
+          await recCut();
+          await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => {}); // play back on the loudspeaker
+          try {
+            const uri = await recJoin();
+            if (rec.current.t0) setRecPrev({ uri, dur: Math.round(r.acc * 10) / 10, wave: waveHexFromDb(r.db), key: Date.now() });
+          } catch {}
+        }
       } else {
+        setRecPrev(null); // stops the playback
+        if (SPLIT && !r.open) {
+          await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+          await recorder.prepareToRecordAsync();
+          r.open = true;
+        }
         recorder.record();
         r.since = Date.now();
         setRecPaused(false);
       }
-    } catch {}
+    } catch (e: any) {
+      setAttErr((e && e.message) || 'Could not continue the recording.');
+    } finally {
+      r.busy = false;
+    }
   };
   const recStop = async (sendIt: boolean) => {
     const r = rec.current;
     if (!r.t0 || r.busy) return;
     r.busy = true;
     if (r.iv) clearInterval(r.iv);
-    const dur = Math.min(VOICE_MAX_S, recSecs());
+    r.acc = recSecs();
+    r.since = 0;
+    const dur = Math.min(VOICE_MAX_S, r.acc);
     r.t0 = 0;
     setRecOn(false);
     setRecPaused(false);
-    try {
-      await recorder.stop();
-    } catch {}
+    setRecPrev(null);
+    let uri: string | null = null;
+    let pieces: { uri: string; dur: number }[] = [];
+    if (SPLIT) {
+      await recCut();
+      if (sendIt && r.segs.length) {
+        try {
+          uri = await recJoin();
+        } catch {
+          pieces = r.segs.map((u, i) => ({ uri: u, dur: r.lens[i] || 0 })); // could not join: send every piece, lose nothing
+        }
+      }
+    } else {
+      try {
+        await recorder.stop();
+      } catch {}
+      uri = recorder.uri;
+    }
+    r.open = false;
+    r.segs = [];
+    r.lens = [];
     setAudioModeAsync({ allowsRecording: false }).catch(() => {});
-    const uri = recorder.uri;
     r.busy = false;
-    if (!sendIt || dur < 0.7 || !uri) return;
+    if (!sendIt || dur < 0.7) return;
     const wave = waveHexFromDb(r.db); // the loudness measured while recording
-    const f: Picked & { dur: number; wave: string | null } = { uri, name: 'voice-' + Date.now() + (Platform.OS === 'web' ? '.webm' : '.m4a'), size: 0, type: Platform.OS === 'web' ? 'audio/webm' : 'audio/mp4', dur: Math.round(dur * 10) / 10, wave };
+    if (uri) pieces = [{ uri, dur }];
+    for (const pc of pieces) {
+      if (pc.dur < 0.7 && pieces.length > 1) continue;
+      await sendVoice(pc.uri, pc.dur, pieces.length > 1 ? null : wave);
+    }
+  };
+  const sendVoice = async (uri: string, sec: number, wave: string | null) => {
+    const f: Picked & { dur: number; wave: string | null } = { uri, name: 'voice-' + Date.now() + (Platform.OS === 'web' ? '.webm' : '.m4a'), size: 0, type: Platform.OS === 'web' ? 'audio/webm' : 'audio/mp4', dur: Math.round(sec * 10) / 10, wave };
     if (Platform.OS === 'web') {
       try {
         const b = await (await fetch(uri)).blob();
@@ -248,7 +329,7 @@ export function ThreadChat({ assignmentId, height = 380, fill, quick, placeholde
         f.type = (b.type || 'audio/webm').split(';')[0];
       } catch {}
     }
-    const m: Msg = { id: 'tmp-' + Date.now(), role: role || 'carrier', body: '', _files: [f], attachments: [{ kind: 'audio', _uri: uri, dur: f.dur, wave }], at: new Date().toISOString(), mine: true, _state: 'sending', _replyId: reply ? reply.id : null, reply_to: reply ? { id: reply.id, by: sender(reply), body: reply.body, role: reply.role } : null };
+    const m: Msg = { id: 'tmp-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6), role: role || 'carrier', body: '', _files: [f], attachments: [{ kind: 'audio', _uri: uri, dur: f.dur, wave }], at: new Date().toISOString(), mine: true, _state: 'sending', _replyId: reply ? reply.id : null, reply_to: reply ? { id: reply.id, by: sender(reply), body: reply.body, role: reply.role } : null };
     setPending((ps) => [...ps, m]);
     setReply(null);
     near.current = true;
@@ -268,6 +349,10 @@ export function ThreadChat({ assignmentId, height = 380, fill, quick, placeholde
       rec.current.acc = 0;
       rec.current.since = rec.current.t0;
       rec.current.db = [];
+      rec.current.segs = [];
+      rec.current.lens = [];
+      rec.current.open = true;
+      setRecPrev(null);
       setRecS(0);
       setRecPaused(false);
       setRecOn(true);
@@ -516,9 +601,18 @@ export function ThreadChat({ assignmentId, height = 380, fill, quick, placeholde
                 <Pressable accessibilityRole="button" accessibilityLabel="Delete the recording" hitSlop={6} onPress={() => recStop(false)} style={({ pressed }) => ({ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
                   <Glyph name="trash" size={20} color="#dc2626" sw={2} />
                 </Pressable>
-                <RecDot paused={recPaused} />
-                <Text style={{ minWidth: 38, fontFamily: w[800], fontSize: 15, color: c.inInk, fontVariant: ['tabular-nums'] }}>{mmss(recS)}</Text>
-                <RecWave paused={recPaused} />
+                {recPaused && recPrev ? (
+                  // paused: what was recorded so far, playable (WhatsApp); the mic on the right carries on recording
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <VoiceNote key={recPrev.key} id={'draft-' + recPrev.key} src={recPrev.uri} dur={recPrev.dur} wave={recPrev.wave} mine={false} bare initial="" color="" dark={dark} halo={c.bg} />
+                  </View>
+                ) : (
+                  <>
+                    <RecDot paused={recPaused} />
+                    <Text style={{ minWidth: 38, fontFamily: w[800], fontSize: 15, color: c.inInk, fontVariant: ['tabular-nums'] }}>{mmss(recS)}</Text>
+                    <RecWave paused={recPaused} />
+                  </>
+                )}
                 <Pressable accessibilityRole="button" accessibilityLabel={recPaused ? 'Resume recording' : 'Pause recording'} hitSlop={6} onPress={recPause} style={({ pressed }) => ({ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
                   {recPaused ? <MicIcon size={19} color={c.mut} /> : <Glyph name="pause" size={18} color={c.mut} sw={2} />}
                 </Pressable>
@@ -700,11 +794,12 @@ function MicIcon({ size, color, halo }: { size: number; color: string; halo?: st
   );
 }
 
-function VoiceNote({ id, src, dur, wave, mine, initial, color, dark, halo }: { id: string; src?: string; dur?: number | null; wave?: string | null; mine: boolean; initial: string; color: string; dark: boolean; halo: string }) {
+// bare = the recorder's paused preview: no avatar / speed pill, the clock on the right, never marked "heard"
+function VoiceNote({ id, src, dur, wave, mine, initial, color, dark, halo, bare }: { id: string; src?: string; dur?: number | null; wave?: string | null; mine: boolean; initial: string; color: string; dark: boolean; halo: string; bare?: boolean }) {
   const player = useAudioPlayer(src ? { uri: src } : null);
   const st = useAudioPlayerStatus(player);
   const [token] = useState(() => ({}));
-  const [heard, setHeard] = useState(() => mine || heardList().includes(id));
+  const [heard, setHeard] = useState(() => mine || !!bare || heardList().includes(id));
   const [rate, setRate] = useState(vnRate);
   const [drag, setDrag] = useState<number | null>(null); // 0..1 while a finger is on the wave
   const width = useRef(1);
@@ -749,13 +844,13 @@ function VoiceNote({ id, src, dur, wave, mine, initial, color, dark, halo }: { i
   const at = (x: number) => Math.max(0, Math.min(1, x / width.current));
   const clock = drag != null ? drag * total : live ? st.currentTime : total;
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, width: 262, maxWidth: '100%', paddingTop: 3, paddingBottom: 1 }}>
+    <View style={bare ? { flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1, minWidth: 0 } : { flexDirection: 'row', alignItems: 'center', gap: 8, width: 262, maxWidth: '100%', paddingTop: 3, paddingBottom: 1 }}>
       <Pressable accessibilityRole="button" accessibilityLabel={st.playing ? 'Pause voice note' : 'Play voice note'} disabled={!src} onPress={toggle} hitSlop={6} style={({ pressed }) => ({ width: 36, height: 36, alignItems: 'center', justifyContent: 'center', opacity: !src ? 0.35 : pressed ? 0.6 : 0.9 })}>
         <Svg width={30} height={30} viewBox="0 0 24 24">
           {st.playing ? <Path d="M7.2 4.5h2.4a1.2 1.2 0 0 1 1.2 1.2v12.6a1.2 1.2 0 0 1-1.2 1.2H7.2A1.2 1.2 0 0 1 6 18.3V5.7a1.2 1.2 0 0 1 1.2-1.2z M15 4.5h2.4a1.2 1.2 0 0 1 1.2 1.2v12.6a1.2 1.2 0 0 1-1.2 1.2H15a1.2 1.2 0 0 1-1.2-1.2V5.7A1.2 1.2 0 0 1 15 4.5z" fill={ink} /> : <Path d="M8 5.14v13.72a1 1 0 0 0 1.52.85l10.6-6.86a1 1 0 0 0 0-1.7L9.52 4.29A1 1 0 0 0 8 5.14z" fill={ink} />}
         </Svg>
       </Pressable>
-      <View style={{ flex: 1, minWidth: 0, gap: 3, paddingTop: 14 }}>
+      <View style={{ flex: 1, minWidth: 0, gap: 3, paddingTop: bare ? 0 : 14 }}>
         <View onLayout={(e) => (width.current = Math.max(1, e.nativeEvent.layout.width))} style={{ height: 28, flexDirection: 'row', alignItems: 'center', gap: 2 }}>
           {bars.map((v, i) => (
             <View key={i} style={{ flex: 1, maxWidth: 3.5, height: Math.round(4 + v * 22), borderRadius: 3, backgroundColor: i < k ? on : off }} />
@@ -777,8 +872,11 @@ function VoiceNote({ id, src, dur, wave, mine, initial, color, dark, halo }: { i
             onResponderTerminate={() => setDrag(null)}
           />
         </View>
-        <Text style={{ fontFamily: w[400], fontSize: 11, lineHeight: 13, color: ink, opacity: 0.72, fontVariant: ['tabular-nums'] }}>{mmss(clock)}</Text>
+        {bare ? null : <Text style={{ fontFamily: w[400], fontSize: 11, lineHeight: 13, color: ink, opacity: 0.72, fontVariant: ['tabular-nums'] }}>{mmss(clock)}</Text>}
       </View>
+      {bare ? (
+        <Text style={{ minWidth: 36, fontFamily: w[800], fontSize: 14, color: ink, fontVariant: ['tabular-nums'] }}>{mmss(clock)}</Text>
+      ) : (
       <View style={{ width: 46, height: 46, alignItems: 'center', justifyContent: 'center' }}>
         {live ? (
           <Pressable accessibilityRole="button" accessibilityLabel="Playback speed" onPress={speed} hitSlop={6} style={({ pressed }) => ({ minWidth: 40, height: 26, paddingHorizontal: 9, borderRadius: 13, backgroundColor: mine ? 'rgba(255,255,255,0.24)' : 'rgba(100,116,139,0.28)', alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}>
@@ -795,6 +893,7 @@ function VoiceNote({ id, src, dur, wave, mine, initial, color, dark, halo }: { i
           </>
         )}
       </View>
+      )}
     </View>
   );
 }
