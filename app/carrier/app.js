@@ -7550,9 +7550,10 @@ function tripStepper(status) {
       + '.fin-ib{width:40px;height:40px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;flex:none;cursor:pointer;border:1px solid ' + LN + ';background:transparent;color:inherit}'
       + '.fin-x{width:32px;height:32px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;flex:none;cursor:pointer;border:1px solid ' + LN + ';background:transparent;color:inherit}'
       + '.fin-add{margin-top:10px;padding:12px;border-radius:12px;background:rgba(148,163,184,.08)}.fin-add-r{display:flex;gap:8px;align-items:center;margin-bottom:8px}.fin-add .cp-in{margin:0;min-width:0}.fin-add .cp-btn{margin:0;width:100%}'
+      + '.fin-form{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin-top:10px;max-width:560px}.fin-form .r{display:flex;gap:8px;align-items:flex-end}.fin-form .r>*{flex:1;min-width:0}.fin-form .cp-in{margin:0;width:100%;min-width:0;max-width:none;box-sizing:border-box}.fin-form input[type=date].cp-in{padding-left:10px;padding-right:6px}.fin-form .cp-btn{margin:0;width:100%}.fin-form label{display:block;font-size:.78rem;font-weight:700;margin-bottom:4px;color:var(--lbc-x-ink2,#9fb0cc)}'
       + '.fin-bars{display:flex;align-items:flex-end;gap:3px;height:38px;width:130px}.fin-bars i{flex:1;background:#0883F7;border-radius:2px 2px 0 0;min-height:3px}'
       + '@media(max-width:640px){.cp-kpis{grid-template-columns:repeat(2,1fr)!important}.cp-grid{display:block!important}.cp-grid>*{margin-bottom:12px}'
-      + '.fin-acts .cp-btn{flex:1 1 46%}.fin-stack .cp-btn{flex:1 1 100%}.finsum{gap:8px}.finsum .cp-card{padding:9px 8px 9px 13px}.finsum .fs-v{font-size:1.08rem}.finsum .fs-k{font-size:.58rem;letter-spacing:.04em}.finsum .fs-s{font-size:.68rem}}';
+      + '.fin-acts .cp-btn{flex:1 1 46%}.fin-stack .cp-btn{flex:1 1 100%}.fin-form{max-width:none}.fin-wide{width:100%}.finsum{gap:8px}.finsum .cp-card{padding:9px 8px 9px 13px}.finsum .fs-v{font-size:1.08rem}.finsum .fs-k{font-size:.58rem;letter-spacing:.04em}.finsum .fs-s{font-size:.68rem}}';
     document.head.appendChild(st);
   }
   // ---------- 🧾 TAX CENTER — per diem, deadlines, Schedule C (the pieces owner-ops always miss) ----------
@@ -7952,7 +7953,7 @@ function tripStepper(status) {
       let pr; try { pr = await payrollList(); } catch (e) { mount(payrollCard, [finHead('users', FT.violet, 'Payroll', 'Owed to drivers, and paid'), h('div', { class: 'cp-muted' }, (e && e.message) || 'Could not load.')]); return; }
       pr = pr || {}; const entries = Array.isArray(pr.entries) ? pr.entries : [];
       const name = h('input', { class: 'cp-in', placeholder: 'Employee name' });
-      const role = h('input', { class: 'cp-in', placeholder: 'Role (optional)' });
+      const role = h('input', { class: 'cp-in', placeholder: 'Role' });
       const type = h('select', { class: 'cp-in' }, [['salary', 'Salary'], ['hourly', 'Hourly'], ['per_mile', 'Per mile'], ['percentage', 'Percentage'], ['bonus', 'Bonus'], ['reimbursement', 'Reimbursement']].map(([v, l]) => h('option', { value: v }, l)));
       const amt = h('input', { class: 'cp-in', type: 'number', placeholder: 'Amount $' });
       const pend = h('input', { class: 'cp-in', type: 'date' });
@@ -7970,12 +7971,12 @@ function tripStepper(status) {
             h('div', { style: 'min-width:0' }, [h('div', { class: 'cp-row-t' }, e.employee_name + (e.role ? ' · ' + e.role : '')), h('div', { class: 'cp-row-s', style: 'text-transform:capitalize' }, [(e.pay_type || '').replace(/_/g, ' '), e.period_end].filter(Boolean).join(' · '))]),
             h('b', { class: 'fin-amt', style: e.paid ? 'color:var(--lb-green,#16a34a)' : '' }, money(e.amount)),
           ]),
-          h('div', { style: 'display:flex;gap:8px;align-items:center;justify-content:flex-end;margin-top:8px' }, [
-            h('button', { class: 'cp-btn cp-btn-sm ghost', style: 'margin:0', onClick: async () => { try { await payrollMarkPaid(e.id, !e.paid); renderPayroll(); } catch (x) {} } }, e.paid ? ib('check', 'Paid') : 'Mark paid'),
+          h('div', { class: 'fin-acts', style: 'align-items:center;flex-wrap:nowrap' }, [
+            h('button', { class: 'cp-btn cp-btn-sm ghost', onClick: async () => { try { await payrollMarkPaid(e.id, !e.paid); renderPayroll(); } catch (x) {} } }, e.paid ? ib('check', 'Paid') : 'Mark paid'),
             h('button', { class: 'fin-x', 'aria-label': 'Delete', title: 'Delete', onClick: async () => { if (!confirm('Delete this payroll entry?')) return; try { await payrollDelete(e.id); renderPayroll(); } catch (x) {} } }, icon('x', 14)),
           ]),
         ]))) : h('div', { class: 'cp-muted' }, 'No payroll entries yet. Add your team’s pay below.'),
-        h('div', { class: 'cp-inlineform', style: 'margin-top:8px;flex-wrap:wrap' }, [name, role, type, amt, pend, add]),
+        h('div', { class: 'fin-form fin-add' }, [h('div', { class: 'r' }, [name, role]), h('div', { class: 'r' }, [type, amt]), pend, add]),
       ]);
     }
     renderPayroll();
@@ -7985,9 +7986,9 @@ function tripStepper(status) {
     const expMonth = h('input', { class: 'cp-in', type: 'month', value: new Date().toISOString().slice(0, 7), style: 'max-width:160px;margin:0' });
     async function renderExpenses() {
       let d; try { d = await expenseList(expMonth.value || null); } catch (e) { mount(expCard, [finHead('card', FT.orange, 'Expenses', 'Log a cost in 30 seconds'), h('div', { class: 'cp-muted' }, (e && e.message) || 'Could not load expenses.')]); return; }
-      const cat = h('select', { class: 'cp-in', style: 'margin:0;max-width:150px' }, CATS.map(([v, l]) => h('option', { value: v }, l)));
-      const amt = h('input', { class: 'cp-in', type: 'number', step: '0.01', placeholder: '$', style: 'margin:0;max-width:110px' });
-      const nt = h('input', { class: 'cp-in', placeholder: 'Note (optional)', style: 'margin:0;flex:1;min-width:120px' });
+      const cat = h('select', { class: 'cp-in', 'aria-label': 'Category' }, CATS.map(([v, l]) => h('option', { value: v }, l)));
+      const amt = h('input', { class: 'cp-in', type: 'number', step: '0.01', placeholder: '$ 0.00' });
+      const nt = h('input', { class: 'cp-in', placeholder: 'Note (optional)' });
       const add = h('button', { class: 'cp-btn cp-btn-sm', onClick: async (ev) => {
         if (!amt.value || Number(amt.value) <= 0) { lbToast('Enter an amount.', 'warning'); return; }
         ev.currentTarget.disabled = true;
@@ -8001,7 +8002,7 @@ function tripStepper(status) {
         finHead('card', FT.orange, 'Expenses', 'Log a cost in 30 seconds', h('button', { class: 'fin-ib', 'aria-label': 'Import a fuel-card statement', title: 'Import a fuel-card statement', onClick: () => openFuelImport9() }, icon('upload', 18))),
         h('div', { style: 'display:flex;justify-content:space-between;align-items:center;gap:10px' }, [expMonth, h('b', { style: 'font-size:1.25rem' }, money(d.total || 0))]),
         catChips,
-        h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px' }, [cat, amt, nt, add]),
+        h('div', { class: 'fin-form' }, [h('div', { class: 'r' }, [cat, h('div', { style: 'flex:none;width:120px' }, amt)]), nt, add]),
         (d.rows && d.rows.length) ? h('div', { style: 'margin-top:6px' }, d.rows.slice(0, 20).map(x => h('div', { class: 'cp-row' }, [
           h('div', null, [h('div', { class: 'cp-row-t' }, (CATS.find(c => c[0] === x.category) || ['', x.category])[1] + ' · ' + money(x.amount)),
             h('div', { class: 'cp-row-s' }, String(x.incurred_on) + (x.note ? ' · ' + x.note : ''))]),
@@ -8023,9 +8024,9 @@ function tripStepper(status) {
     qSel.value = q0;
     async function renderIfta() {
       let d; try { d = await iftaSummary(qSel.value); } catch (e) { mount(iftaCard, h('div', { class: 'cp-muted' }, (e && e.message) || 'Could not load IFTA.')); return; }
-      const stIn = h('input', { class: 'cp-in', placeholder: 'State (TX)', maxlength: '2', style: 'margin:0;max-width:90px;text-transform:uppercase' });
-      const miIn = h('input', { class: 'cp-in', type: 'number', placeholder: 'Miles', style: 'margin:0;max-width:110px' });
-      const gaIn = h('input', { class: 'cp-in', type: 'number', step: '0.1', placeholder: 'Gallons (opt)', style: 'margin:0;max-width:130px' });
+      const stIn = h('input', { class: 'cp-in', placeholder: 'State', maxlength: '2', style: 'text-transform:uppercase' });
+      const miIn = h('input', { class: 'cp-in', type: 'number', placeholder: 'Miles' });
+      const gaIn = h('input', { class: 'cp-in', type: 'number', step: '0.1', placeholder: 'Gallons' });
       const add = h('button', { class: 'cp-btn cp-btn-sm', onClick: async (ev) => {
         const st = stIn.value.trim().toUpperCase();
         if (!/^[A-Z]{2}$/.test(st)) { lbToast('2-letter state code (e.g. TX).', 'warning'); return; }
@@ -8036,11 +8037,11 @@ function tripStepper(status) {
       } }, ib('check', 'Save state'));
       mount(iftaCard, [
         finHead('pin', FT.blue, 'IFTA — state miles', 'Is my quarter ready to file?'),
+        h('div', { class: 'cp-row-s', style: 'margin-bottom:10px;line-height:1.55' }, 'Log miles per state each quarter. Setting a state to 0 removes it. This is your filing worksheet — not tax advice.'),
         h('div', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' }, [qSel,
           h('b', null, Number(d.total_miles || 0).toLocaleString() + ' mi'),
           d.avg_mpg ? h('span', { class: 'cpx-chip' }, d.avg_mpg + ' avg MPG') : null].filter(Boolean)),
-        h('div', { class: 'cp-row-s', style: 'margin-top:6px' }, 'Log miles per state each quarter. Setting a state to 0 removes it. This is your filing worksheet — not tax advice.'),
-        h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px' }, [stIn, miIn, gaIn, add]),
+        h('div', { class: 'fin-form' }, [h('div', { class: 'r' }, [h('div', { style: 'flex:none;width:84px' }, stIn), miIn, gaIn]), add]),
         (d.rows && d.rows.length) ? h('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;margin-top:8px' },
           d.rows.map(r => h('span', { class: 'cpx-chip', title: 'Tap Save with 0 miles to remove', style: 'cursor:pointer', onClick: () => { stIn.value = r.state; miIn.value = r.miles; gaIn.value = r.gallons || ''; } },
             r.state + ' · ' + Number(r.miles).toLocaleString() + ' mi' + (r.gallons ? ' · ' + r.gallons + ' gal' : '')))) : h('div', { class: 'cp-muted' }, 'No states logged for this quarter yet.'),
@@ -8142,8 +8143,8 @@ function tripStepper(status) {
 
     // 📤 QuickBooks / accounting export — CSVs QuickBooks and any bookkeeper can import
     const acctExportCard9 = (() => {
-      const from9 = h('input', { class: 'cp-in', type: 'date', style: 'max-width:160px' });
-      const to9 = h('input', { class: 'cp-in', type: 'date', style: 'max-width:160px' });
+      const from9 = h('input', { class: 'cp-in', type: 'date', 'aria-label': 'From' });
+      const to9 = h('input', { class: 'cp-in', type: 'date', 'aria-label': 'To' });
       const msg9 = h('div', { class: 'cp-row-s', style: 'margin-top:6px' });
       const dl9 = (name9, header9, rows9) => {
         const csv9 = [header9.join(',')].concat(rows9.map((r9) => header9.map((h9) => '"' + String(r9[h9.toLowerCase().replace(/ /g, '_')] ?? '').replace(/"/g, '""') + '"').join(','))).join('\n');
@@ -8151,7 +8152,7 @@ function tripStepper(status) {
       };
       return h('div', { class: 'cp-card' }, [finHead('download', FT.blue, 'Export for your accountant', 'Three clean CSVs: invoices, expenses, payments'),
         h('div', { class: 'cp-row-s', style: 'margin-bottom:8px;line-height:1.6' }, 'Revenue (invoices with gross, fee and net), every expense, and confirmed payments. Import into QuickBooks (File → Import), Wave or Xero, or hand them to your accountant.'),
-        h('div', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' }, [h('span', { class: 'cp-row-s' }, 'From'), from9, h('span', { class: 'cp-row-s' }, 'to'), to9,
+        h('div', { class: 'fin-form' }, [h('div', { class: 'r' }, [h('div', null, [h('label', null, 'From'), from9]), h('div', null, [h('label', null, 'To'), to9])]),
           h('button', { class: 'cp-btn cp-btn-sm', onClick: async (ev9) => { const b9 = ev9.currentTarget; b9.disabled = true;
             try {
               const d9 = await carrierAccountingExport(from9.value || null, to9.value || null);
@@ -8213,18 +8214,16 @@ function tripStepper(status) {
         } }, [icon('refresh',15),' Sync now']);
         if (st9 && st9.connected) {
           mount(host9, [finHead('refresh', '#2CA01C', 'QuickBooks', 'Books that keep themselves', h('span', { class: 'cp-pill', style: 'flex:none;background:rgba(34,197,94,.15);color:var(--lbc-x-ok,#4ade80);font-weight:800' }, ib('check', 'Connected', 13))),
-            h('div', { style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap' }, [
-              h('b', null, st9.company || 'Connected'),
-              syncBtn9,
-            ]),
+            h('div', { class: 'cp-row-t' }, st9.company || 'Connected'),
             h('div', { class: 'cp-row-s', style: 'margin-top:6px;line-height:1.6' }, 'Pushes your delivered-freight invoices (customer = broker) and every expense into QuickBooks, and pulls back which invoices got PAID there. ' + (st9.synced || 0) + ' records synced' + (st9.paid_in_qbo ? ' · ' + st9.paid_in_qbo + ' marked paid in QBO' : '') + (st9.last_sync_note ? ' · last sync: ' + st9.last_sync_note : '') + '.'),
+            h('div', { class: 'fin-acts', style: 'margin-top:12px' }, syncBtn9),
           ]);
         } else {
           const tg9 = (t9) => h('span', { class: 'cp-pill', style: 'background:rgba(34,197,94,.15);color:var(--lbc-x-ok,#4ade80)' }, ib('check', t9, 13));
           mount(host9, [finHead('refresh', '#2CA01C', 'QuickBooks Online', 'Books that keep themselves'),
             h('div', { class: 'cp-row-s', style: 'line-height:1.65' }, 'Connect once. Every delivered load becomes an invoice in YOUR QuickBooks, every expense lands as a purchase, and when the broker pays, the paid status flows back. No CSVs, no double entry.'),
             h('div', { class: 'fin-tags', style: 'margin-bottom:6px' }, [tg9('Invoices auto-push'), tg9('Expenses auto-push'), tg9('Paid status pulls back')]),
-            h('button', { class: 'cp-btn', style: 'background:#2CA01C', onClick: async (ev9) => { const b9 = ev9.currentTarget; b9.disabled = true;
+            h('button', { class: 'cp-btn fin-wide', style: 'background:#2CA01C', onClick: async (ev9) => { const b9 = ev9.currentTarget; b9.disabled = true;
               try { const u9 = await qboAuthUrl(location.origin + '/app/qbo.html'); location.href = u9.url; }
               catch (e9) { b9.disabled = false; lbToast((e9 && e9.message) || 'Could not start.', 'urgent', 'QuickBooks'); }
             } }, ib('refresh', 'Connect QuickBooks')),

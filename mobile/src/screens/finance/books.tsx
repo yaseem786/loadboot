@@ -126,11 +126,14 @@ export function Expenses({ reload }: { reload: () => void }) {
           ))}
         </View>
       ) : null}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 8 }}>
-        <Select title="Category" value={cat} onChange={setCat} options={CATS} style={{ width: 150 }} />
-        <Field placeholder="$" keyboardType="decimal-pad" value={amt} onChangeText={setAmt} style={{ width: 110 }} />
-        <Field placeholder="Note (optional)" value={note} onChangeText={setNote} style={{ flex: 1, minWidth: 120 }} />
-        <CpBtn size="sm" icon="plus" title="Add expense" disabled={busy} onPress={add} style={{ flexGrow: 1 }} />
+      {/* one rule for every form on this page: fields in even rows across the card, the action on its own full-width row */}
+      <View style={{ gap: 8, marginTop: 10 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Select title="Category" value={cat} onChange={setCat} options={CATS} style={{ flex: 1, minWidth: 0 }} />
+          <Field placeholder="$ 0.00" keyboardType="decimal-pad" value={amt} onChangeText={setAmt} style={{ width: 110 }} />
+        </View>
+        <Field placeholder="Note (optional)" value={note} onChangeText={setNote} />
+        <CpBtn size="sm" icon="plus" title="Add expense" disabled={busy} onPress={add} style={{ alignSelf: 'stretch' }} />
       </View>
       {d.rows && d.rows.length ? (
         <View style={{ marginTop: 6 }}>
@@ -218,13 +221,11 @@ export function QboCard({ reload }: { reload: () => void }) {
     return (
       <CpCard>
         <IconHead icon="refresh" tone="#2CA01C" title="QuickBooks" sub="Books that keep themselves" right={<Tag icon="check" plain bg="rgba(34,197,94,0.15)" fg={x('ok', '#4ade80')}>Connected</Tag>} />
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
-          {s.company ? <RowT style={{ flexShrink: 1 }}>{s.company}</RowT> : null}
-          <CpBtn size="sm" icon="refresh" title={busy ? 'Syncing…' : 'Sync now'} disabled={busy} onPress={sync} />
-        </View>
-        <RowS style={{ marginTop: 6, lineHeight: 20 }}>
+        {s.company ? <RowT>{s.company}</RowT> : null}
+        <RowS style={{ marginTop: 4, lineHeight: 20 }}>
           {'Pushes your delivered-freight invoices (customer = broker) and every expense into QuickBooks, and pulls back which invoices got PAID there. ' + (s.synced || 0) + ' records synced' + (s.paid_in_qbo ? ' · ' + s.paid_in_qbo + ' marked paid in QBO' : '') + (s.last_sync_note ? ' · last sync: ' + s.last_sync_note : '') + '.'}
         </RowS>
+        <CpBtn size="sm" icon="refresh" title={busy ? 'Syncing…' : 'Sync now'} disabled={busy} onPress={sync} style={{ marginTop: 12, alignSelf: 'stretch' }} />
       </CpCard>
     );
   return (
@@ -280,13 +281,17 @@ export function AcctExport() {
     <CpCard>
       <IconHead icon="download" title="Export for your accountant" sub="Three clean CSVs: invoices, expenses, payments" />
       <RowS style={{ marginTop: 0, marginBottom: 8, lineHeight: 20 }}>Revenue (invoices with gross, fee and net), every expense, and confirmed payments. Import into QuickBooks (File → Import), Wave or Xero, or hand them to your accountant.</RowS>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
-        <RowS style={{ marginTop: 0 }}>From</RowS>
-        <DateField past label="From" value={from} onChange={setFrom} style={{ width: 160 }} />
-        <RowS style={{ marginTop: 0 }}>to</RowS>
-        <DateField past label="To" value={to} onChange={setTo} style={{ width: 160 }} />
-        <CpBtn size="sm" icon="download" title={busy ? 'Exporting…' : 'Export CSVs'} disabled={busy} onPress={run} style={{ flexGrow: 1 }} />
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <RowS style={{ marginTop: 0, marginBottom: 4, fontFamily: w[700] }}>From</RowS>
+          <DateField past label="From" value={from} onChange={setFrom} />
+        </View>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <RowS style={{ marginTop: 0, marginBottom: 4, fontFamily: w[700] }}>To</RowS>
+          <DateField past label="To" value={to} onChange={setTo} />
+        </View>
       </View>
+      <CpBtn size="sm" icon="download" title={busy ? 'Exporting…' : 'Export CSVs'} disabled={busy} onPress={run} style={{ marginTop: 10, alignSelf: 'stretch' }} />
       {msg ? <RowS style={{ marginTop: 6 }}>{msg}</RowS> : null}
     </CpCard>
   );
@@ -433,11 +438,13 @@ export function Ifta() {
         <Text style={{ fontFamily: w[700], fontSize: 16, color: p.ink }}>{Number(d.total_miles || 0).toLocaleString('en-US') + ' mi'}</Text>
         {d.avg_mpg ? <Chip>{d.avg_mpg + ' avg MPG'}</Chip> : null}
       </View>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 8 }}>
-        <Field placeholder="State (TX)" maxLength={2} autoCapitalize="characters" value={state} onChangeText={(v) => setState(v.toUpperCase())} style={{ width: 90 }} />
-        <Field placeholder="Miles" keyboardType="number-pad" value={mi} onChangeText={setMi} style={{ width: 110 }} />
-        <Field placeholder="Gallons (opt)" keyboardType="decimal-pad" value={ga} onChangeText={setGa} style={{ width: 130 }} />
-        <CpBtn size="sm" icon="check" title="Save state" disabled={busy} onPress={save} style={{ flexGrow: 1 }} />
+      <View style={{ gap: 8, marginTop: 10 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Field placeholder="State" maxLength={2} autoCapitalize="characters" value={state} onChangeText={(v) => setState(v.toUpperCase())} style={{ width: 76 }} />
+          <Field placeholder="Miles" keyboardType="number-pad" value={mi} onChangeText={setMi} style={{ flex: 1, minWidth: 0 }} />
+          <Field placeholder="Gallons" keyboardType="decimal-pad" value={ga} onChangeText={setGa} style={{ flex: 1, minWidth: 0 }} />
+        </View>
+        <CpBtn size="sm" icon="check" title="Save state" disabled={busy} onPress={save} style={{ alignSelf: 'stretch' }} />
       </View>
       {d.rows && d.rows.length ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
@@ -506,8 +513,8 @@ export function Payroll() {
                 </View>
                 <Text style={{ fontFamily: w[700], fontSize: 16, color: e.paid ? '#16a34a' : p.ink }}>{money(e.amount)}</Text>
               </View>
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 8 }}>
-                <CpBtn size="sm" ghost icon={e.paid ? 'check' : undefined} title={e.paid ? 'Paid' : 'Mark paid'} onPress={() => rpc('cc_payroll_mark_paid', { p_id: e.id, p_paid: !e.paid }).then(again, () => {})} />
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <CpBtn size="sm" ghost icon={e.paid ? 'check' : undefined} title={e.paid ? 'Paid' : 'Mark paid'} style={{ flex: 1 }} onPress={() => rpc('cc_payroll_mark_paid', { p_id: e.id, p_paid: !e.paid }).then(again, () => {})} />
                 <XBtn onPress={() => ask('Delete this payroll entry?', 'Delete', () => rpc('cc_payroll_delete', { p_id: e.id }).then(again, () => {}))} />
               </View>
             </CpRow>
@@ -517,10 +524,14 @@ export function Payroll() {
         <Muted>No payroll entries yet. Add your team’s pay below.</Muted>
       )}
       <InlineForm style={{ marginTop: 8 }}>
-        <Field placeholder="Employee name" value={f.name} onChangeText={(v) => setF({ ...f, name: v })} />
-        <Field placeholder="Role (optional)" value={f.role} onChangeText={(v) => setF({ ...f, role: v })} />
-        <Select title="Pay type" value={f.type} onChange={(v) => setF({ ...f, type: v })} options={PAY_TYPES} />
-        <Field placeholder="Amount $" keyboardType="decimal-pad" value={f.amt} onChangeText={(v) => setF({ ...f, amt: v })} />
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <Field placeholder="Employee name" value={f.name} onChangeText={(v) => setF({ ...f, name: v })} style={{ flex: 1.3, minWidth: 0 }} />
+          <Field placeholder="Role" value={f.role} onChangeText={(v) => setF({ ...f, role: v })} style={{ flex: 1, minWidth: 0 }} />
+        </View>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <Select title="Pay type" value={f.type} onChange={(v) => setF({ ...f, type: v })} options={PAY_TYPES} style={{ flex: 1.3, minWidth: 0 }} />
+          <Field placeholder="Amount $" keyboardType="decimal-pad" value={f.amt} onChangeText={(v) => setF({ ...f, amt: v })} style={{ flex: 1, minWidth: 0 }} />
+        </View>
         <DateField past label="Period end" value={f.end} onChange={(v) => setF({ ...f, end: v })} />
         <CpBtn size="sm" icon="plus" title="Add pay entry" disabled={busy} onPress={add} style={{ alignSelf: 'stretch' }} />
       </InlineForm>
