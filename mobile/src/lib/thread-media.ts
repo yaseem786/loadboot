@@ -6,7 +6,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { bytesOf, type Picked } from '@/lib/documents';
 import { supabase } from '@/lib/supabase';
 
-export type Att = { path?: string; kind: 'image' | 'audio' | 'file'; mime?: string; size?: number; name?: string; dur?: number | null; /** a file still on this phone (not sent yet) */ _uri?: string };
+export type Att = { path?: string; kind: 'image' | 'audio' | 'file'; mime?: string; size?: number; name?: string; dur?: number | null; /** the note's real wave: 32 hex characters (bl_ui_0649) */ wave?: string | null; /** a file still on this phone (not sent yet) */ _uri?: string };
 export const ATT_MAX = 4;
 const FILE_MAX = 12 * 1024 * 1024;
 const EXT: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/heic': 'heic', 'image/heif': 'heif', 'application/pdf': 'pdf',

@@ -15,7 +15,7 @@
 import { dispatcherThreadList, dispatcherThreadSend, dispatcherThreadMarkRead } from './api.js';
 import { getClient } from './supabaseClient.js';
 import { getUser } from './session.js';
-import { voiceNote } from './voice-note.js';   // bl_ui_0648 — the one WhatsApp-style voice player (native twin: VoiceNote in thread-chat.tsx)
+import { voiceNote, measureWave } from './voice-note.js';   // bl_ui_0648 — the one WhatsApp-style voice player (native twin: VoiceNote in thread-chat.tsx)
 
 // ---- bl_thread_0646: photos, files and voice notes. Private bucket `thread-media`, path <assignment>/<my uid>/<file>;
 // the server checks every path again when the message is sent, and only the people of the thread can read a file.
@@ -258,13 +258,14 @@ export function threadChat(opts) {
     const chunks = []; const clock = E('b', null, '0:00');
     rec = { mr, stream, acc: 0, since: Date.now(), send: false };
     mr.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
-    mr.onstop = () => {
+    mr.onstop = async () => {
       clearInterval(rec.iv); stream.getTracks().forEach((t) => t.stop());
       const dur = recSecs(); const go = rec.send; rec = null; recUi(false);
       if (!go || dur < 0.7) return;
       const mt = (mr.mimeType || type || 'audio/webm').split(';')[0];
       const blob = new Blob(chunks, { type: mt });
-      post('', [{ file: new File([blob], 'voice', { type: mt }), kind: 'audio', url: URL.createObjectURL(blob), dur }]);
+      const wave = await measureWave(blob);   // bl_ui_0649: the note's real shape, sent with it
+      post('', [{ file: new File([blob], 'voice', { type: mt }), kind: 'audio', url: URL.createObjectURL(blob), dur, wave }]);
     };
     rec.iv = setInterval(() => { const s = recSecs(); clock.textContent = mmss(s); if (s >= VOICE_MAX_S) recStop(true); }, 250);
     const bars = []; for (let i = 0; i < 22; i++) bars.push(E('i', { style: 'animation-delay:' + (i * 60) + 'ms' }));
@@ -407,7 +408,7 @@ export function threadChat(opts) {
     const key = a.path || a._url;
     const had = key && players.get(key); if (had) return had.el;
     const mine = isMine(m);
-    const p = voiceNote({ id: key, dur: a.dur, mine, initial: (sender(m).trim()[0] || '•'), color: mine ? 'rgba(255,255,255,.24)' : (ROLE_COLOR[m.role] || ROLE_COLOR.system),
+    const p = voiceNote({ id: key, dur: a.dur, wave: a.wave, mine, initial: (sender(m).trim()[0] || '•'), color: mine ? 'rgba(255,255,255,.24)' : (ROLE_COLOR[m.role] || ROLE_COLOR.system),
       url: a._url || null, getUrl: () => mediaUrl(a.path) });
     if (key) players.set(key, p);
     return p.el;
@@ -443,7 +444,7 @@ export function threadChat(opts) {
   async function deliver(m) {
     try {
       // upload first (once - a Retry reuses the paths), then the message names the files
-      if (m._files && !m._paths) { const ps = []; for (const a of m._files) ps.push({ path: await mediaUpload(id, a.file), name: a.name || '', dur: a.dur || null }); m._paths = ps; }
+      if (m._files && !m._paths) { const ps = []; for (const a of m._files) ps.push({ path: await mediaUpload(id, a.file), name: a.name || '', dur: a.dur || null, wave: a.wave || null }); m._paths = ps; }
       const r = await dispatcherThreadSend(id, m.body, { replyTo: m._replyId || null, dept: m._dept || null, attachments: m._paths || null });
       if (r && r.error) throw new Error(r.error);
       pending = pending.filter((x) => x !== m);
@@ -465,7 +466,7 @@ export function threadChat(opts) {
       _replyId: replyTo ? replyTo.id : null, _dept: staff ? deptSel.value : null,
       by: staff ? deptLabel(deptSel.value) : undefined,
       _files: files && files.length ? files : null,
-      attachments: files && files.length ? files.map((a) => ({ kind: a.kind, _url: a.url, name: a.name, dur: a.dur, size: a.file.size })) : null,
+      attachments: files && files.length ? files.map((a) => ({ kind: a.kind, _url: a.url, name: a.name, dur: a.dur, wave: a.wave, size: a.file.size })) : null,
       reply_to: replyTo ? { id: replyTo.id, by: replyTo.by, body: replyTo.body || 'Attachment', role: replyTo.role } : null };
     pending.push(m); if (body) ta.value = ''; setReply(null); grow(); sync(); paint(); toBottom(); if (body) ta.focus();
     deliver(m);

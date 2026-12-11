@@ -11,8 +11,9 @@
 //   • the wave fills as it plays; tap or drag on the wave to jump
 //   • speed 1× → 1.5× → 2× (kept for the next note, like WhatsApp)
 //   • the mic is green until you have played that note once, then blue
-// The wave is drawn from the note's id (the same note always has the same wave); it is not the audio's
-// real loudness, which is not stored with the message.
+// The wave is the note's REAL loudness (bl_ui_0649): the recorder measures it and sends it with the note as
+// `wave` (32 hex characters, 0 = silence … f = loudest). A note without one (older notes, WhatsApp notes) gets an
+// id-seeded wave first, then its real one once the audio has loaded here (measured from the file, kept per browser).
 //
 // Colours come from CSS variables, so each chat sets its own: --vn-on (played bars + dot), --vn-off
 // (unplayed bars), --vn-ink (play button + time).
@@ -69,6 +70,43 @@ export function waveFor(seed, n = BARS) {
   });
 }
 
+// ---- the real wave (bl_ui_0649) - the same code is in mobile/src/components/thread-chat.tsx
+// dB samples (any number, -160…0) → 32 hex characters: each bar is the loudest sample in its slice, mapped from
+// -50 dB (silent) to 0 dB, then scaled so the loudest bar is f. All silence → null (keep the seeded wave).
+export function waveHexFromDb(db, n = BARS) {
+  const xs = (db || []).filter((v) => typeof v === 'number' && isFinite(v)).map((v) => Math.max(0, Math.min(1, (v + 50) / 50)));
+  if (!xs.length) return null;
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    if (xs.length >= n) { let m = 0; for (let j = Math.floor(i * xs.length / n); j < Math.max(Math.floor((i + 1) * xs.length / n), Math.floor(i * xs.length / n) + 1); j++) m = Math.max(m, xs[j]); out.push(m); }
+    else { const f = xs.length === 1 ? 0 : i * (xs.length - 1) / (n - 1); const lo = Math.floor(f); const hi = Math.min(xs.length - 1, lo + 1); out.push(xs[lo] + (xs[hi] - xs[lo]) * (f - lo)); }
+  }
+  const top = Math.max(...out); if (top < 0.05) return null;
+  return out.map((v) => Math.round((v / top) * 15).toString(16)).join('');
+}
+/** 32 hex characters → bar heights 0.12…1, or null when it is not a wave */
+export function waveFromHex(h) {
+  if (typeof h !== 'string' || !/^[0-9a-f]{32}$/.test(h)) return null;
+  return [...h].map((c) => 0.12 + 0.88 * (parseInt(c, 16) / 15));
+}
+/** a recorded or downloaded audio file → its wave (32 hex), measured in 50 ms windows; null if it cannot be decoded */
+export async function measureWave(blob) {
+  try {
+    const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext; if (!OAC || !blob) return null;
+    const buf = await new OAC(1, 44100, 44100).decodeAudioData(await blob.arrayBuffer());
+    const d = buf.getChannelData(0); const w = Math.max(1, Math.round(buf.sampleRate * 0.05)); const db = [];
+    for (let i = 0; i < d.length; i += w) { let q = 0; const e = Math.min(d.length, i + w); for (let j = i; j < e; j++) q += d[j] * d[j]; const rms = Math.sqrt(q / (e - i)); db.push(rms > 0 ? 20 * Math.log10(rms) : -160); }
+    return waveHexFromDb(db);
+  } catch (_) { return null; }
+}
+// waves measured here for notes that came without one (WhatsApp, older notes), so they show at once next time
+const WAVE_KEY = 'lb_vn_wave';
+function waveCache() { try { return JSON.parse(localStorage.getItem(WAVE_KEY) || '{}') || {}; } catch (_) { return {}; } }
+function waveKeep(id, hex) {
+  if (!id || !hex) return;
+  try { const c = waveCache(); delete c[id]; c[id] = hex; const ks = Object.keys(c); for (const k of ks.slice(0, Math.max(0, ks.length - 300))) delete c[k]; localStorage.setItem(WAVE_KEY, JSON.stringify(c)); } catch (_) {}
+}
+
 // "heard" = this browser has played the note at least once (WhatsApp's green → blue mic)
 const HEARD_KEY = 'lb_vn_heard';
 function heardSet() { try { return new Set(JSON.parse(localStorage.getItem(HEARD_KEY) || '[]')); } catch (_) { return new Set(); } }
@@ -83,10 +121,11 @@ try { rate = Number(sessionStorage.getItem('lb_vn_rate')) || 1; } catch (_) {}
 const RATES = [1, 1.5, 2];
 
 /**
- * voiceNote({ id, url, getUrl, dur, initial, color, photo, mine, onError })
+ * voiceNote({ id, url, getUrl, dur, wave, initial, color, photo, mine, onError })
  *   id       stable id (path / message id) — seeds the wave and remembers "heard"
  *   url | getUrl   the audio, or an async function that returns it (signed URLs are fetched on first play)
  *   dur      seconds, if known (shown before the file has loaded)
+ *   wave     the note's real wave (32 hex, sent by the recorder); without it the wave is measured from the audio here
  *   initial / color / photo   the avatar on the right (photo wins)
  *   preload  fetch the audio now, so the length shows before the first play (WhatsApp notes carry no length)
  *   mine     my own note (its mic takes the bubble's colour; it is never "unheard")
@@ -97,7 +136,13 @@ export function voiceNote(o) {
   const root = el('div', 'vn' + (o.mine ? ' mine' : heardSet().has(o.id) ? ' heard' : ''));
   const play = el('button', 'vn-play', PLAY); play.type = 'button'; play.setAttribute('aria-label', 'Play voice note');
   const mid = el('div', 'vn-mid'); const wave = el('div', 'vn-wave'); const dot = el('span', 'vn-dot'); const t = el('div', 'vn-t');
-  const heights = waveFor(o.id); const bars = heights.map((v) => { const b = el('i'); b.style.height = Math.round(4 + v * 22) + 'px'; wave.appendChild(b); return b; });
+  const real = waveFromHex(o.wave) || waveFromHex(waveCache()[o.id]);
+  const hpx = (v) => Math.round(4 + v * 22) + 'px';
+  const bars = (real || waveFor(o.id)).map((v) => { const b = el('i'); b.style.height = hpx(v); wave.appendChild(b); return b; });
+  // no real wave yet: measure the audio once it is fetched (blob: URLs and storage links both read with fetch)
+  const measure = real ? null : async (src) => {
+    try { const hex = await measureWave(await (await fetch(src)).blob()); const hs = waveFromHex(hex); if (!hs) return; waveKeep(o.id, hex); hs.forEach((v, i) => { if (bars[i]) bars[i].style.height = hpx(v); }); } catch (_) {}
+  };
   wave.appendChild(dot); wave.setAttribute('role', 'slider'); wave.setAttribute('aria-label', 'Voice note position'); wave.tabIndex = -1;
   mid.append(wave, t);
   const side = el('div', 'vn-side'); const av = el('div', 'vn-av');
@@ -137,7 +182,8 @@ export function voiceNote(o) {
       a.addEventListener('play', () => { icon(true); live(true); });
       a.addEventListener('pause', () => { icon(false); if (current === api) current = null; });
       a.addEventListener('ended', () => { icon(false); live(false); pos = 0; draw(); if (current === api) current = null; });
-      a.src = src; au = a; return a;
+      a.src = src; au = a; if (measure) measure(src);
+      return a;
     })().finally(() => { loading = null; play.classList.remove('load'); play.disabled = false; });
     return loading;
   }

@@ -24,7 +24,7 @@ const ROLE_COLOR: Record<string, string> = { dispatcher: '#0883F7', carrier: '#0
 const TZ = 'America/New_York';
 const TZL = 'ET';
 
-type Msg = { id: string; role: string; body: string; attachments?: Att[] | null; guard?: 'pending' | 'removed' | null; _files?: Picked[] | null; _paths?: { path: string; name: string; dur?: number }[] | null; at?: string; by?: string; mine?: boolean | null; reply_to?: { id: string; by?: string; body?: string; role?: string } | null; _state?: 'sending' | 'failed'; _err?: string | null; _replyId?: string | null };
+type Msg = { id: string; role: string; body: string; attachments?: Att[] | null; guard?: 'pending' | 'removed' | null; _files?: Picked[] | null; _paths?: { path: string; name: string; dur?: number; wave?: string }[] | null; at?: string; by?: string; mine?: boolean | null; reply_to?: { id: string; by?: string; body?: string; role?: string } | null; _state?: 'sending' | 'failed'; _err?: string | null; _replyId?: string | null };
 
 function fmt(d: Date, opts: Intl.DateTimeFormatOptions) {
   try {
@@ -95,11 +95,11 @@ export function ThreadChat({ assignmentId, height = 380, fill, quick, placeholde
   const [view, setView] = useState<string | null>(null); // a photo opened full screen
   const [attErr, setAttErr] = useState('');
   // voice note (expo-audio): tap the mic, talk, tap send — the same flow as the web's MediaRecorder box
-  const recorder = useAudioRecorder({ ...RecordingPresets.HIGH_QUALITY, numberOfChannels: 1, bitRate: 64000 });
+  const recorder = useAudioRecorder({ ...RecordingPresets.HIGH_QUALITY, numberOfChannels: 1, bitRate: 64000, isMeteringEnabled: true }); // metering: the note's real wave (bl_ui_0649)
   const [recOn, setRecOn] = useState(false);
   const [recS, setRecS] = useState(0);
   // t0 = started (0 = not recording); acc = seconds already recorded before the last pause; since = when the current stretch began (0 = paused)
-  const rec = useRef<{ t0: number; acc: number; since: number; iv: ReturnType<typeof setInterval> | null; busy: boolean }>({ t0: 0, acc: 0, since: 0, iv: null, busy: false });
+  const rec = useRef<{ t0: number; acc: number; since: number; iv: ReturnType<typeof setInterval> | null; busy: boolean; db: number[] }>({ t0: 0, acc: 0, since: 0, iv: null, busy: false, db: [] });
   const [recPaused, setRecPaused] = useState(false);
   const [jump, setJump] = useState(false);
   const [flash, setFlash] = useState<string | null>(null);
@@ -168,8 +168,8 @@ export function ThreadChat({ assignmentId, height = 380, fill, quick, placeholde
     try {
       // upload first (once - a Retry reuses the paths), then the message names the files
       if (m._files && !m._paths) {
-        const ps: { path: string; name: string; dur?: number }[] = [];
-        for (const f of m._files) ps.push({ path: await uploadThreadFile(assignmentId, f), name: f.name || '', ...((f as any).dur ? { dur: (f as any).dur } : {}) });
+        const ps: { path: string; name: string; dur?: number; wave?: string }[] = [];
+        for (const f of m._files) ps.push({ path: await uploadThreadFile(assignmentId, f), name: f.name || '', ...((f as any).dur ? { dur: (f as any).dur } : {}), ...((f as any).wave ? { wave: (f as any).wave } : {}) });
         m._paths = ps;
       }
       const p: Record<string, unknown> = { p_assignment: assignmentId, p_body: m.body };
@@ -238,7 +238,8 @@ export function ThreadChat({ assignmentId, height = 380, fill, quick, placeholde
     const uri = recorder.uri;
     r.busy = false;
     if (!sendIt || dur < 0.7 || !uri) return;
-    const f: Picked & { dur: number } = { uri, name: 'voice-' + Date.now() + (Platform.OS === 'web' ? '.webm' : '.m4a'), size: 0, type: Platform.OS === 'web' ? 'audio/webm' : 'audio/mp4', dur: Math.round(dur * 10) / 10 };
+    const wave = waveHexFromDb(r.db); // the loudness measured while recording
+    const f: Picked & { dur: number; wave: string | null } = { uri, name: 'voice-' + Date.now() + (Platform.OS === 'web' ? '.webm' : '.m4a'), size: 0, type: Platform.OS === 'web' ? 'audio/webm' : 'audio/mp4', dur: Math.round(dur * 10) / 10, wave };
     if (Platform.OS === 'web') {
       try {
         const b = await (await fetch(uri)).blob();
@@ -247,7 +248,7 @@ export function ThreadChat({ assignmentId, height = 380, fill, quick, placeholde
         f.type = (b.type || 'audio/webm').split(';')[0];
       } catch {}
     }
-    const m: Msg = { id: 'tmp-' + Date.now(), role: role || 'carrier', body: '', _files: [f], attachments: [{ kind: 'audio', _uri: uri, dur: f.dur }], at: new Date().toISOString(), mine: true, _state: 'sending', _replyId: reply ? reply.id : null, reply_to: reply ? { id: reply.id, by: sender(reply), body: reply.body, role: reply.role } : null };
+    const m: Msg = { id: 'tmp-' + Date.now(), role: role || 'carrier', body: '', _files: [f], attachments: [{ kind: 'audio', _uri: uri, dur: f.dur, wave }], at: new Date().toISOString(), mine: true, _state: 'sending', _replyId: reply ? reply.id : null, reply_to: reply ? { id: reply.id, by: sender(reply), body: reply.body, role: reply.role } : null };
     setPending((ps) => [...ps, m]);
     setReply(null);
     near.current = true;
@@ -266,12 +267,19 @@ export function ThreadChat({ assignmentId, height = 380, fill, quick, placeholde
       rec.current.t0 = Date.now();
       rec.current.acc = 0;
       rec.current.since = rec.current.t0;
+      rec.current.db = [];
       setRecS(0);
       setRecPaused(false);
       setRecOn(true);
       rec.current.iv = setInterval(() => {
         const sec = recSecs();
         setRecS(sec);
+        if (rec.current.since) {
+          try {
+            const lv = recorder.getStatus().metering; // dB, -160 (silence) … 0
+            if (typeof lv === 'number' && isFinite(lv)) rec.current.db.push(lv);
+          } catch {}
+        }
         if (sec >= VOICE_MAX_S) recStop(true);
       }, 250);
     } catch (e: any) {
@@ -600,7 +608,7 @@ function Atts({ list, ink, mine, onView, initial, color, dark, halo }: { list: A
           })}
         </View>
       ) : null}
-      {rest.filter((a) => a.kind === 'audio').map((a, i) => <VoiceNote key={(a.path || a._uri || '') + i} id={a.path || a._uri || 'voice'} src={src(a)} dur={a.dur} mine={mine} initial={initial} color={color} dark={dark} halo={halo} />)}
+      {rest.filter((a) => a.kind === 'audio').map((a, i) => <VoiceNote key={(a.path || a._uri || '') + i} id={a.path || a._uri || 'voice'} src={src(a)} dur={a.dur} wave={a.wave} mine={mine} initial={initial} color={color} dark={dark} halo={halo} />)}
       {rest.filter((a) => a.kind !== 'audio').map((a, i) => (
         <Pressable key={(a.path || '') + i} accessibilityRole="button" onPress={() => { const u = src(a); if (u) Linking.openURL(u); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: 8, paddingHorizontal: 10, borderRadius: 10, backgroundColor: mine ? 'rgba(255,255,255,0.2)' : 'rgba(148,163,184,0.2)', minWidth: 190 }}>
           <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: mine ? 'rgba(255,255,255,0.25)' : '#0883F7', alignItems: 'center', justifyContent: 'center' }}>
@@ -619,8 +627,37 @@ function Atts({ list, ink, mine, onView, initial, color, dark, halo }: { list: A
 // ---- bl_ui_0648: the WhatsApp-style voice note — the native twin of app/shared/voice-note.js. Change both together.
 //   [ ▶ ]  ▂▅▇▃▆█▅▂▃ ●▂▃▅▂   [ avatar + mic ]     (while playing: a 1× / 1.5× / 2× pill instead of the avatar)
 // Tap or drag on the wave to jump; one note plays at a time; the mic is green until you have played the note once.
-// The wave comes from the note's path with the web's formula, so the same note has the same wave everywhere.
+// The wave is the note's REAL loudness (bl_ui_0649): measured while recording and sent with the note as `wave`
+// (32 hex, 0 = silence … f = loudest). A note without one (older notes) gets the web's id-seeded wave.
 const VN_BARS = 32;
+/** dB samples (-160…0) → 32 hex characters; the same formula as waveHexFromDb in app/shared/voice-note.js */
+export function waveHexFromDb(db: number[], n = VN_BARS): string | null {
+  const xs = (db || []).filter((v) => typeof v === 'number' && isFinite(v)).map((v) => Math.max(0, Math.min(1, (v + 50) / 50)));
+  if (!xs.length) return null;
+  const out: number[] = [];
+  for (let i = 0; i < n; i++) {
+    if (xs.length >= n) {
+      const a = Math.floor((i * xs.length) / n);
+      const b = Math.max(Math.floor(((i + 1) * xs.length) / n), a + 1);
+      let m = 0;
+      for (let j = a; j < b; j++) m = Math.max(m, xs[j]);
+      out.push(m);
+    } else {
+      const f = xs.length === 1 ? 0 : (i * (xs.length - 1)) / (n - 1);
+      const lo = Math.floor(f);
+      const hi = Math.min(xs.length - 1, lo + 1);
+      out.push(xs[lo] + (xs[hi] - xs[lo]) * (f - lo));
+    }
+  }
+  const top = Math.max(...out);
+  if (top < 0.05) return null;
+  return out.map((v) => Math.round((v / top) * 15).toString(16)).join('');
+}
+/** 32 hex characters → bar heights 0.12…1, or null */
+export function waveFromHex(h?: string | null): number[] | null {
+  if (typeof h !== 'string' || !/^[0-9a-f]{32}$/.test(h)) return null;
+  return [...h].map((c) => 0.12 + 0.88 * (parseInt(c, 16) / 15));
+}
 export function waveFor(seed: string, n = VN_BARS) {
   let h = 2166136261;
   const str = String(seed || 'voice');
@@ -663,7 +700,7 @@ function MicIcon({ size, color, halo }: { size: number; color: string; halo?: st
   );
 }
 
-function VoiceNote({ id, src, dur, mine, initial, color, dark, halo }: { id: string; src?: string; dur?: number | null; mine: boolean; initial: string; color: string; dark: boolean; halo: string }) {
+function VoiceNote({ id, src, dur, wave, mine, initial, color, dark, halo }: { id: string; src?: string; dur?: number | null; wave?: string | null; mine: boolean; initial: string; color: string; dark: boolean; halo: string }) {
   const player = useAudioPlayer(src ? { uri: src } : null);
   const st = useAudioPlayerStatus(player);
   const [token] = useState(() => ({}));
@@ -671,7 +708,7 @@ function VoiceNote({ id, src, dur, mine, initial, color, dark, halo }: { id: str
   const [rate, setRate] = useState(vnRate);
   const [drag, setDrag] = useState<number | null>(null); // 0..1 while a finger is on the wave
   const width = useRef(1);
-  const [bars] = useState(() => waveFor(id));
+  const [bars] = useState(() => waveFromHex(wave) || waveFor(id));
   const total = st.duration > 0 ? st.duration : dur || 0;
   const live = st.playing || st.currentTime > 0.05;
   const pct = drag != null ? drag : total > 0 ? Math.min(1, st.currentTime / total) : 0;
