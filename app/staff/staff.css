@@ -569,7 +569,6 @@ body.sp-modal-open{overflow:hidden}
 .sp-rc-stat.red b{color:#b91c1c}
 .sp-seg button.hot i{color:#b91c1c}
 .sp-rc-list{list-style:none;margin:0;padding:0}
-.sp-rc-list .sp-rc,.sp-rc-head{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) minmax(0,1.5fr) 150px auto 76px;gap:14px;align-items:center}
 .sp-rc-head{padding:0 10px 6px;font-size:.66rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#94a3b8}
 .sp-rc-head span:last-child{text-align:right}
 .sp-rc{padding:11px 10px;margin:0;border-radius:11px;border-top:1px solid #eef2f7;cursor:pointer;position:relative}
@@ -593,22 +592,6 @@ body.sp-modal-open{overflow:hidden}
 .sp-rc-t b{display:block;font-size:.82rem;font-weight:700;color:var(--sp-ink);font-variant-numeric:tabular-nums}
 .sp-rc-t small{font-size:.72rem;color:var(--sp-mute);font-variant-numeric:tabular-nums}
 .sp-rcard .sp-hc-day{padding-left:10px}
-/* each row is its own card, the time sits inside it, and the layout follows the card's own width (never the screen's),
-   so nothing spills out or scrolls sideways (owner 12 Dec 2026) */
-.sp-rcard{container-type:inline-size;min-width:0}
-.sp-rc-list .sp-rc{background:#fff;border:1px solid #eef2f7;border-radius:12px;padding:11px 14px;margin:0 0 8px;min-width:0}
-.sp-rc-list .sp-rc:hover,.sp-rc-list .sp-rc:focus-visible{background:#f8fafc;border-color:#dbe3ee}
-.sp-rc-list .sp-rc.urgent{border-color:#fecaca}
-.sp-rc-list .sp-rc > *{min-width:0}
-.sp-rc-head{padding:0 15px 6px}
-@container (max-width:1080px){
-  .sp-rc-head{display:none}
-  .sp-rc-list .sp-rc{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"who t" "path path" "res res" "now act";gap:8px 12px}
-  .sp-rc-who{grid-area:who}.sp-rc-t{grid-area:t}.sp-rc-path{grid-area:path}.sp-rc-res{grid-area:res}.sp-rc-now{grid-area:now}.sp-rc-act{grid-area:act;flex-wrap:wrap}
-  .sp-rc-stats{grid-template-columns:1fr 1fr}
-  .sp-rc-stat:nth-child(3){border-left:0}
-  .sp-rc-stat:nth-child(n+3){border-top:1px solid #eef2f7}
-}
 
 /* Action buttons: one tidy group, same height, primary on the right */
 .sp-act,.sp-rc-act{display:flex;align-items:center;gap:6px;flex-wrap:nowrap;justify-content:flex-end}
@@ -626,3 +609,58 @@ body.sp-modal-open{overflow:hidden}
 .sp-ab.ok:hover{background:#dcfce7}
 .sp-ch-pill{height:26px;box-sizing:border-box}
 @media (max-width:640px){.sp-act,.sp-rc-act{flex-wrap:wrap}}
+
+/* ───────── Recent calls, one tidy system (owner 12 Dec 2026) ─────────
+   Every row is a card with three zones: who called on the left, what happened in the middle, and where it stands
+   (status, time, buttons) as one aligned block on the right. One tag size everywhere. Layout follows the card's width. */
+.sp-rcard{container-type:inline-size;min-width:0}
+.sp-rcard .sp-rc-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-bottom:1px solid #eef2f7}
+.sp-rcard .sp-rc-stat{display:flex;align-items:baseline;gap:8px;padding:12px 20px;border-left:1px solid #eef2f7;border-top:0;min-width:0}
+.sp-rcard .sp-rc-stat:first-child{border-left:0}
+.sp-rcard .sp-rc-stat b{display:inline;font-size:1.15rem;line-height:1}
+.sp-rcard .sp-rc-stat small{font-size:.74rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sp-rcard .sp-seg{display:inline-flex;gap:2px;margin:0 0 12px;padding:3px;border-radius:10px;background:#f1f5f9;max-width:100%;overflow-x:auto}
+.sp-rcard .sp-seg button{flex:none;padding:6px 12px;font-size:.78rem;border-radius:8px}
+.sp-rc-list{list-style:none;margin:0;padding:0}
+.sp-rc-list .sp-hc-day{padding:12px 4px 6px;border:0}
+.sp-rc-list .sp-hc-day:first-child{padding-top:2px}
+.sp-rc-list .sp-rc{display:grid;grid-template-columns:minmax(170px,220px) minmax(0,1fr) auto;grid-template-areas:"who mid side";gap:18px;align-items:center;
+  background:#fff;border:1px solid #e8edf3;border-radius:12px;padding:12px 14px;margin:0 0 6px;min-width:0;position:relative;cursor:pointer;
+  transition:border-color .15s,box-shadow .15s,background .15s}
+.sp-rc-list .sp-rc:hover,.sp-rc-list .sp-rc:focus-visible{border-color:#cfd8e3;box-shadow:0 4px 14px -8px rgba(15,23,42,.25);outline:none}
+.sp-rc-list .sp-rc.urgent{border-color:#fecaca;background:#fffbfb}
+.sp-rc-list .sp-rc.urgent::before{content:"";position:absolute;left:-1px;top:12px;bottom:12px;width:3px;border-radius:0 3px 3px 0;background:#dc2626}
+.sp-rc-list .sp-rc > *{min-width:0}
+.sp-rc-who{grid-area:who;display:flex;align-items:center;gap:10px}
+.sp-rc-wm small{display:block;margin-top:1px;font-size:.74rem;color:var(--sp-mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sp-rc-mid{grid-area:mid;display:flex;flex-direction:column;gap:5px}
+.sp-rc-path{display:flex;align-items:center;flex-wrap:wrap;gap:4px}
+.sp-rc-arrow{color:#cbd5e1;font-size:.8rem;font-weight:800;line-height:1}
+.sp-rc-list .sp-rc-res{margin:0;font-size:.84rem;line-height:1.4;color:#334155;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sp-rc-list .sp-rc-res span{display:inline;-webkit-line-clamp:unset;overflow:visible}
+.sp-rc-due{font-size:.74rem;font-weight:700;color:#92400e;margin-left:4px}
+.sp-rc-side{grid-area:side;display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.sp-rc-meta{display:flex;align-items:center;gap:10px}
+.sp-rc-time{font-size:.8rem;font-weight:700;color:var(--sp-ink);font-variant-numeric:tabular-nums;white-space:nowrap;min-width:62px;text-align:right}
+.sp-rc-side .sp-rc-act{display:flex;gap:6px;flex-wrap:nowrap;justify-content:flex-end}
+.sp-rc-side .sp-ab{height:30px;padding:0 11px;font-size:.76rem}
+/* one tag style and size inside the rows: the path, the test mark and the status */
+.sp-rc-list .sp-hc-who,.sp-rc-list .sp-hc-tag,.sp-rc-list .sp-ch-pill{display:inline-flex;align-items:center;gap:5px;height:22px;box-sizing:border-box;padding:0 8px;
+  border-radius:6px;font-size:.7rem;font-weight:700;letter-spacing:0;text-transform:none;line-height:1;white-space:nowrap}
+.sp-rc-list .sp-ch-pill::before{width:6px;height:6px}
+.sp-rc-list .sp-ch-pill.grey{background:#f1f5f9;color:#475569}
+.sp-rc-list .sp-hc-who.cb{background:#fee2e2;color:#b91c1c}
+.sp-rc-list .sp-hc-who.agent{background:#e0efff;color:#0b63c4}
+@container (max-width:720px){
+  .sp-rcard .sp-rc-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .sp-rcard .sp-rc-stat:nth-child(3){border-left:0}
+  .sp-rcard .sp-rc-stat:nth-child(n+3){border-top:1px solid #eef2f7}
+  .sp-rc-list .sp-rc{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"who side" "mid mid";gap:10px 14px;align-items:start}
+  .sp-rc-list .sp-rc-res{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+}
+@container (max-width:460px){
+  .sp-rc-list .sp-rc{grid-template-columns:minmax(0,1fr);grid-template-areas:"who" "mid" "side"}
+  .sp-rc-side{align-items:stretch}
+  .sp-rc-meta{justify-content:space-between}
+  .sp-rc-side .sp-rc-act{flex-wrap:wrap;justify-content:flex-start}
+}

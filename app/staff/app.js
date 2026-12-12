@@ -592,26 +592,31 @@ function drawDay() {
     const k = (c.caller && c.caller.kind) || 'new', S2 = standing(c), J = journey(c);
     const tk = c.answered_at ? secs(c.answered_at, c.ended_at) : null;
     const open = () => openCallCard(c.id);
+    const sub = [(c.caller && c.caller.tag) || KIND_NAME[k] || 'Caller', tk != null ? fmtDur(tk) + ' talk' : null].filter(Boolean).join(' \u00b7 ');
+    const act = cbButtons(c);
     return el('li', { class: 'sp-rc' + (S2.tone === 'red' ? ' urgent' : ''), onClick: open, tabindex: '0', onKeydown: (e) => { if (e.key === 'Enter' && e.target === e.currentTarget) open(); } }, [
       el('div', { class: 'sp-rc-who' }, [
         el('span', { class: 'sp-hc-k ' + (k === 'new' || k === 'private' ? 'new' : 'known'), 'aria-hidden': 'true' }, KIND_I[k] || 'N'),
         el('div', { class: 'sp-rc-wm' }, [
           el('div', { class: 'sp-hc-name' }, [el('b', null, nm(c)), c.is_test ? el('span', { class: 'sp-hc-tag' }, 'Test') : null]),
-          el('small', null, (c.caller && c.caller.tag) || KIND_NAME[k] || 'Caller'),
+          el('small', null, sub),
         ]),
       ]),
-      el('div', { class: 'sp-rc-path', 'aria-label': 'Spoke with' }, J.length ? J.map((s, i) => [i ? el('span', { class: 'sp-rc-arrow', 'aria-hidden': 'true' }, '›') : null, el('span', { class: 'sp-hc-who ' + s[0] }, s[1])]).flat() : el('span', { class: 'sp-rc-dim' }, 'Nobody')),
-      el('div', { class: 'sp-rc-res' }, [el('span', { title: result(c) }, result(c)),
-        c.callback_at && c.callback_status !== 'done' ? el('em', null, 'Callback ' + fmtWhen(c.callback_at)) : null]),
-      el('div', { class: 'sp-rc-now' }, el('span', { class: 'sp-ch-pill ' + S2.tone }, S2.label)),
-      el('div', { class: 'sp-rc-act' }, cbButtons(c)),
-      el('div', { class: 'sp-rc-t' }, [el('b', null, new Date(c.started_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })),
-        el('small', null, tk != null ? fmtDur(tk) + ' talk' : 'with Riley')]),
+      el('div', { class: 'sp-rc-mid' }, [
+        el('div', { class: 'sp-rc-path', 'aria-label': 'Spoke with' }, J.length ? J.map((s, i) => [i ? el('span', { class: 'sp-rc-arrow', 'aria-hidden': 'true' }, '\u203a') : null, el('span', { class: 'sp-hc-who ' + s[0] }, s[1])]).flat() : el('span', { class: 'sp-rc-dim' }, 'Nobody')),
+        el('p', { class: 'sp-rc-res', title: result(c) }, [result(c),
+          c.callback_at && c.callback_status !== 'done' ? el('span', { class: 'sp-rc-due' }, '\u00b7 Callback ' + fmtWhen(c.callback_at)) : null]),
+      ]),
+      el('div', { class: 'sp-rc-side' }, [
+        el('div', { class: 'sp-rc-meta' }, [el('span', { class: 'sp-ch-pill ' + S2.tone }, S2.label),
+          el('span', { class: 'sp-rc-time' }, new Date(c.started_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }))]),
+        act.length ? el('div', { class: 'sp-rc-act' }, act) : null,
+      ]),
     ]);
   };
   const TABS = [['all', 'All', () => true], ['act', 'Needs action', needsAct], ['mine', 'Mine', (c) => c.agent_id === me.id && !!c.answered_at],
     ['riley', 'Riley', (c) => c.handled_by === 'riley' || c.queue_state === 'taken'], ['cb', 'Callbacks', (c) => !!c.callback_status]];
-  const listOf = (rows) => { const out = [el('li', { class: 'sp-rc-head', 'aria-hidden': 'true' }, ['Caller', 'Spoke with', 'What came of it', 'Where it stands', '', 'Time'].map(x => el('span', null, x)))]; let last = null;
+  const listOf = (rows) => { const out = []; let last = null;
     rows.forEach(c => { const dk = dayKey(c.started_at); if (dk !== last) { out.push(el('li', { class: 'sp-hc-day' }, dayName(c.started_at))); last = dk; } out.push(callRow(c)); });
     return el('ul', { class: 'sp-rc-list' }, out); };
   const nAct = lr.filter(needsAct).length;
