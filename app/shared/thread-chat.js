@@ -10,9 +10,10 @@
 //   • optimistic send with Retry, draft kept per thread, 4000-char guard
 //   • polls while visible, marks read, "new messages" jump when scrolled up
 //   • reply to a specific message (quote shown on the bubble, tap it to jump) — bl_thread_0569
+//   • "Translate" under a message others wrote: each user picks a reading language once — bl_ui_0650
 //   • Command Center picks a department; staff messages read "LoadBoot Support", "LoadBoot Billing", …
 // Plain DOM only — no dependency on any portal's h()/el() helper.
-import { dispatcherThreadList, dispatcherThreadSend, dispatcherThreadMarkRead } from './api.js';
+import { dispatcherThreadList, dispatcherThreadSend, dispatcherThreadMarkRead, msgLangGet, msgLangSet, threadTranslate } from './api.js';
 import { getClient } from './supabaseClient.js';
 import { getUser } from './session.js';
 import { voiceNote, measureWave } from './voice-note.js';   // bl_ui_0648 — the one WhatsApp-style voice player (native twin: VoiceNote in thread-chat.tsx)
@@ -152,6 +153,26 @@ function injectCss() {
 .tc-rbar .q{flex:1;min-width:0;border-left:3px solid #0883F7;padding:3px 9px;background:var(--tc-bg);border-radius:8px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .tc-rbar button{border:0;background:none;color:var(--tc-mut);font-size:18px;line-height:1;cursor:pointer;padding:2px 4px}
 .tc-dept{flex:none;height:40px;border:1px solid var(--tc-line);border-radius:20px;padding:0 10px;font:inherit;font-size:12.5px;font-weight:700;background:var(--tc-bg);color:#FC5305;max-width:185px}
+.tc-acts{display:flex;gap:4px;margin:2px 2px 0}
+.tc-act.tr{color:#0883F7}.tc-act.tr:disabled{cursor:default}
+.tc-trtag{display:flex;align-items:center;gap:5px;font-size:11px;font-weight:700;color:#0883F7;margin-bottom:3px;white-space:normal}
+.tc-trtext{line-height:1.6}.tc-trtext.big{font-size:15px;line-height:1.65}
+.tc-trlinks{display:flex;gap:12px;margin-top:4px;white-space:normal}
+.tc-trlinks button,.tc-trnote button{border:0;background:none;padding:0;font:inherit;font-size:11.5px;font-weight:700;color:#0883F7;cursor:pointer}
+.tc-trnote{font-size:11.5px;color:var(--tc-mut);margin:3px 8px 0;display:flex;gap:10px;flex-wrap:wrap}
+.tc[data-theme=dark] .tc-act.tr,.tc[data-theme=dark] .tc-trtag,.tc[data-theme=dark] .tc-trlinks button,.tc[data-theme=dark] .tc-trnote button{color:#4aa8ff}
+.tc-lbg{position:fixed;inset:0;z-index:2147483600;background:rgba(11,18,32,.55);display:flex;align-items:center;justify-content:center;padding:16px}
+.tc-lsh{width:100%;max-width:400px;max-height:calc(100dvh - 32px);overflow:auto;background:#fff;color:#0f1f33;border-radius:18px;padding:16px 0 18px;box-shadow:0 30px 80px -20px rgba(0,0,0,.5);--l-mut:#64748b;--l-on:#eff6ff;--l-ring:#cbd5e1}
+.tc-lsh[data-theme=dark]{background:#101A2E;color:#eaf1fb;--l-mut:#8ea3c2;--l-on:rgba(8,131,247,.18);--l-ring:rgba(255,255,255,.28)}
+.tc-lgrab{display:none;width:40px;height:5px;border-radius:3px;background:var(--l-ring);margin:-6px auto 10px}
+.tc-lsh h3{margin:0 18px 2px;font-size:17px;font-weight:800}.tc-lsh p{margin:0 18px 10px;color:var(--l-mut);font-size:12.5px}
+.tc-lrow{display:flex;align-items:center;gap:12px;width:100%;padding:9px 18px;border:0;background:none;color:inherit;font:inherit;font-size:15px;cursor:pointer;text-align:left}
+.tc-lrow b{font-weight:800}.tc-lrow span{margin-left:auto;color:var(--l-mut);font-size:12.5px}
+.tc-lrow i{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;border:2px solid var(--l-ring);flex:none;box-sizing:border-box;color:transparent}
+.tc-lrow[aria-checked=true]{background:var(--l-on)}.tc-lrow[aria-checked=true] i{border-color:#0883F7;background:#0883F7;color:#fff}
+.tc-lgo{display:block;width:calc(100% - 36px);margin:12px 18px 0;height:46px;border:0;border-radius:12px;background:#FC5305;color:#fff;font:inherit;font-weight:800;font-size:15px;cursor:pointer}.tc-lgo:disabled{opacity:.45;cursor:default}
+.tc-lerr{margin:8px 18px 0;color:#dc2626;font-size:12.5px}.tc-lerr:empty{display:none}
+@media (max-width:640px){.tc-lbg{align-items:flex-end;padding:0}.tc-lsh{max-width:none;border-radius:22px 22px 0 0;padding-bottom:calc(18px + env(safe-area-inset-bottom))}.tc-lgrab{display:block}}
 .tc-ro{padding:10px 14px;font-size:12.5px;color:var(--tc-mut);background:var(--tc-in);border-top:1px solid var(--tc-line);text-align:center}
 @media (max-width:640px){.tc-row{max-width:88%}.tc-hint{display:none}.tc-dept{max-width:118px;font-size:11.5px}}
 `;
@@ -189,6 +210,45 @@ function dayLabel(d, tz) {
 const SEND_SVG = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4 20-7z"/></svg>';
 const touch = () => { try { return window.matchMedia('(pointer: coarse)').matches; } catch (_) { return false; } };
 
+// ---- bl_ui_0650: translate a message. One reading language per user (server: user_msg_lang), asked once.
+// [code, the language's own name, its English name]
+export const MSG_LANGS = [['en', 'English', ''], ['pa', 'ਪੰਜਾਬੀ', 'Punjabi'], ['ur-Latn', 'Roman Urdu', 'Urdu in English letters'], ['ur', 'اردو', 'Urdu'], ['hi', 'हिन्दी', 'Hindi'], ['es', 'Español', 'Spanish'], ['ru', 'Русский', 'Russian'], ['uk', 'Українська', 'Ukrainian'], ['uz', 'Oʻzbekcha', 'Uzbek']];
+const langName = (code) => { const l = MSG_LANGS.find((x) => x[0] === code); return l ? l[1] : code; };
+let myLang;          // undefined = the server has no translate (or not asked yet) · null = not picked · 'pa', …
+let langAsk = null;  // the one msg_lang_get of this page
+function msgLangReady() {
+  if (!langAsk) langAsk = msgLangGet().then((v) => { myLang = v || null; return true; }, () => { langAsk = null; myLang = undefined; return false; });
+  return langAsk;
+}
+/** the language list (bottom sheet on a phone, centred dialog on a desk). Saves the pick → the code, or null if closed. */
+export function pickMsgLang(opts) {
+  injectCss();
+  const o = Object.assign({ theme: 'light', cta: 'Save' }, opts || {});
+  return new Promise((done) => {
+    let pick = myLang || null; let busy = false;
+    const err = E('div', { class: 'tc-lerr', role: 'alert' });
+    const go = E('button', { class: 'tc-lgo', type: 'button', disabled: !pick }, o.cta);
+    const rows = MSG_LANGS.map(([code, own, en]) => E('button', { class: 'tc-lrow', type: 'button', role: 'radio', 'aria-checked': String(code === pick), lang: code,
+      onClick: () => { pick = code; rows.forEach((r) => r.setAttribute('aria-checked', String(r === row(code)))); go.disabled = false; } }, [E('i', null, svg('M5 12.5l4.5 4.5L19 7.5', 13)), E('b', null, own), en ? E('span', null, en) : null]));
+    const row = (code) => rows[MSG_LANGS.findIndex((x) => x[0] === code)];
+    const sheet = E('div', { class: 'tc-lsh', 'data-theme': o.theme, role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Translate messages into' }, [E('div', { class: 'tc-lgrab' }),
+      E('h3', null, 'Translate messages into'), E('p', null, 'Picked once, kept for your account. Change it any time.'), E('div', { role: 'radiogroup' }, rows), err, go]);
+    const bg = E('div', { class: 'tc-lbg' }, sheet);
+    const prev = document.body.style.overflow;
+    const shut = (v) => { bg.remove(); document.body.style.overflow = prev; document.removeEventListener('keydown', key, true); done(v); };
+    const key = (e) => { if (e.key === 'Escape') { e.stopPropagation(); shut(null); } };
+    bg.addEventListener('click', (e) => { if (e.target === bg) shut(null); });
+    go.addEventListener('click', async () => {
+      if (!pick || busy) return; busy = true; go.disabled = true; err.textContent = '';
+      try { const r = await msgLangSet(pick); if (r && r.error) throw new Error(r.error); myLang = pick; shut(pick); }
+      catch (e) { busy = false; go.disabled = false; err.textContent = (e && e.message) || 'Could not save. Try again.'; }
+    });
+    document.addEventListener('keydown', key, true);
+    document.body.style.overflow = 'hidden'; document.body.appendChild(bg);
+    (pick ? row(pick) : rows[0]).focus();
+  });
+}
+
 /**
  * threadChat({ assignmentId, theme, height, placeholder, chips, emptyText, poll, tz, tzLabel, onSent, onLoaded })
  * → { el, refresh, focus, destroy }
@@ -200,6 +260,28 @@ export function threadChat(opts) {
   const dkey = 'tc-draft:' + id;
   let msgs = []; let pending = []; let lastId = null; let viewerRole = null; let status = 'active'; let timer = null; let dead = false; let loading = false;
   let replyTo = null; // { id, by, body } of the message being answered
+  // bl_ui_0650: message id -> { st: 'load' | 'ok' | 'same' | 'err', text, src, lang, show, err }
+  const tr = new Map(); let canTr = false;
+  msgLangReady().then((ok) => { if (ok && !dead) { canTr = true; if (list.dataset.painted) paint(); } });
+  async function translate(m, change) {
+    let lang = myLang;
+    if (!lang || change) {
+      const p = await pickMsgLang({ theme: o.theme, cta: 'Translate' });
+      if (!p || dead) return;
+      if (p !== lang) tr.clear();
+      lang = p;
+    }
+    const had = tr.get(m.id);
+    if (had && had.st === 'ok') { had.show = true; paint(); return; }
+    if (had && had.st === 'load') return;
+    tr.set(m.id, { st: 'load' }); paint();
+    let r = null; try { r = await threadTranslate(m.id, lang); } catch (_) {}
+    if (dead) return;
+    if (!r || !r.ok) tr.set(m.id, { st: 'err', err: (r && r.error) || 'Could not translate right now. Try again.' });
+    else if (r.same || String(r.text).trim() === String(m.body).trim()) tr.set(m.id, { st: 'same', lang });
+    else tr.set(m.id, { st: 'ok', text: r.text, src: r.src, lang, show: true });
+    paint();
+  }
 
   const head = E('div', { class: 'tc-head' });
   const list = E('div', { class: 'tc-list', role: 'log', 'aria-live': 'polite', style: 'height:' + o.height + ';max-height:' + o.height }, E('div', { class: 'tc-empty' }, 'Loading messages…'));
@@ -370,10 +452,22 @@ export function threadChat(opts) {
         [E('b', { style: mine ? '' : 'color:' + (ROLE_COLOR[q.role] || ROLE_COLOR.system) }, q.by || 'Message'), snippet(q.body, 160)]) : null;
       const showName = !cont && (!mine || m.role === 'staff');
       const canReply = !m._state && !readOnly() && m.id && !String(m.id).startsWith('tmp-');
+      // Translate: text other people wrote (not my own messages, not a voice note or a photo on its own)
+      const canT = canTr && !mine && !m._state && m.id && !String(m.id).startsWith('tmp-') && !!String(m.body || '').trim();
+      const t = canT ? tr.get(m.id) : null; const shown = !!t && t.st === 'ok' && t.show;
       const row = E('div', { class: 'tc-row' + (mine ? ' me' : '') + (cont ? ' cont' : '') + (m._state === 'failed' ? ' failed' : ''), 'data-mid': m.id }, [
         showName ? E('div', { class: 'tc-name', style: 'color:' + (ROLE_COLOR[m.role] || ROLE_COLOR.system) }, sender(m) + (m.role === 'dispatcher' ? ' · dispatcher' : m.role === 'carrier' ? ' · carrier' : '')) : null,
-        E('div', { class: 'tc-b' }, (quote ? [quote] : []).concat(attNodes(m), m.body ? richText(m.body) : [], [meta])),
-        canReply ? E('button', { class: 'tc-act', type: 'button', 'aria-label': 'Reply to this message', onClick: () => setReply(m) }, '↩ Reply') : null,
+        E('div', { class: 'tc-b' }, (quote ? [quote] : []).concat(attNodes(m), shown ? [
+          E('div', { class: 'tc-trtag' }, '🌐 Translated' + (t.src ? ' from ' + t.src : '')),
+          E('div', { class: 'tc-trtext' + (/^(pa|hi|ur)$/.test(t.lang) ? ' big' : ''), dir: 'auto', lang: t.lang }, richText(t.text)),
+          E('div', { class: 'tc-trlinks' }, [E('button', { type: 'button', onClick: () => { t.show = false; paint(); } }, 'See original'), E('button', { type: 'button', onClick: () => translate(m, true) }, 'Change language')]),
+        ] : m.body ? richText(m.body) : [], [meta])),
+        (canT && !shown && (!t || t.st !== 'same')) || canReply ? E('div', { class: 'tc-acts' }, [
+          canT && !shown && (!t || t.st !== 'same') ? E('button', { class: 'tc-act tr', type: 'button', disabled: !!t && t.st === 'load', 'aria-label': 'Translate this message', onClick: () => translate(m) }, t && t.st === 'load' ? '🌐 Translating…' : '🌐 Translate') : null,
+          canReply ? E('button', { class: 'tc-act', type: 'button', 'aria-label': 'Reply to this message', onClick: () => setReply(m) }, '↩ Reply') : null,
+        ]) : null,
+        t && t.st === 'same' ? E('div', { class: 'tc-trnote' }, ['Already in ' + langName(t.lang) + '.', E('button', { type: 'button', onClick: () => translate(m, true) }, 'Change language')]) : null,
+        t && t.st === 'err' ? E('div', { class: 'tc-fail' }, t.err) : null,
         // bl_disp_0647: a dispatcher's attachment is held until the conduct guard has read it (sender + staff see this)
         m.guard ? E('div', { class: 'tc-fail', style: m.guard === 'pending' ? 'color:#64748b' : '' }, m.guard === 'pending'
           ? '🔎 Checking the attachment — the carrier sees it once it passes LoadBoot\'s conduct check.'

@@ -626,6 +626,16 @@ export const ccDispatcherCommissionStatus = (id, status, note) => rpc('cc_dispat
 export const ccDispatcherCommissionList = (user) => rpc('cc_dispatcher_commission_list', { p_user: user ?? null });
 // ---- bl_disp_0300 hardening — reads, acks, pause, queue, payout ----
 export const dispatcherThreadMarkRead = (assignment) => rpc('dispatcher_thread_mark_read', { p_assignment: assignment });
+// ---- bl_ui_0650 — translate a message in the dispatcher thread. msgLangGet throws where the server does not have
+// the feature yet (the chat then shows no "Translate"); threadTranslate always answers { ok, text, src, same } | { ok:false, error }.
+export const msgLangGet = () => rpc('msg_lang_get', {});
+export const msgLangSet = (lang) => rpc('msg_lang_set', { p_lang: lang });
+export async function threadTranslate(messageId, lang) {
+  const sb = await getClient();
+  const { data, error } = await sb.functions.invoke('thread-translate', { body: { message_id: messageId, lang } });
+  if (error || !data) return { ok: false, error: 'Could not translate right now. Try again.' };
+  return data;
+}
 export const ccDispatcherQueue = () => rpc('cc_dispatcher_queue', {});
 export const ccDispatcherCommissionPay = (ids, p) => rpc('cc_dispatcher_commission_pay', { p_ids: ids, p: p ?? {} });
 export const carrierMyDispatcherBookings = (limit) => rpc('carrier_my_dispatcher_bookings', { p_limit: limit ?? 100 });

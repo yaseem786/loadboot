@@ -180,7 +180,7 @@ const CSS = `
 .dx-tab.on{background:linear-gradient(135deg,#0883F7,#1257C9);color:#fff;font-weight:800}.dx-tab.on .g{color:#fff}
 .dx-tab em{position:absolute;top:-5px;right:-11px;min-width:16px;height:16px;border-radius:8px;padding:0 4px;display:grid;place-items:center;background:#EF4444;font-weight:800;font-size:9.5px;font-style:normal;color:#fff;box-sizing:border-box}
 .dx-tab em.o{background:#FC5305}
-.dx-panel{display:grid;gap:13px;margin-top:13px}
+.dx-panel{display:grid;grid-template-columns:minmax(0,1fr);gap:13px;margin-top:13px}
 .dx-head{display:flex;align-items:baseline;justify-content:space-between;margin:7px 2px -4px}
 .dx-head b{font-weight:800;font-size:16px;letter-spacing:-.2px;color:var(--lbc-x-ink,#fff)}.dx-head span{font-weight:600;font-size:11.5px;color:var(--lbc-x-ink3,#8ea2c3)}
 .dx-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
@@ -381,7 +381,7 @@ export async function renderDispatcherDesk(host) {
     const fsBtn = chatFullScreenButton(() => chatFullScreen(chat, { name: dp.name || 'Your LoadBoot dispatcher', initials: initials(dp.name), sub: 'You · ' + (dp.first_name || 'your dispatcher') + ' · LoadBoot',
       links: [waDigits ? { href: 'https://wa.me/' + waDigits, label: 'WhatsApp', icon: 'chat' } : null, released && c.phone ? { href: 'tel:' + c.phone, label: 'Call', icon: 'phone' } : null] }));
     thread = card('Shared thread', 'You · ' + (dp.first_name || 'your dispatcher') + ' · LoadBoot', h('div', { class: 'dd-body' }, [chatSlot]),
-      h('div', { style: 'display:flex;align-items:center;gap:8px' }, [d.thread && d.thread.unread ? pill(d.thread.unread + ' new', 'blue') : null, fsBtn].filter(Boolean)));
+      h('div', { style: 'display:flex;align-items:center;gap:8px' }, [d.thread && d.thread.unread ? h('span', { title: d.thread.unread + ' new', 'aria-label': d.thread.unread + ' new messages', style: 'flex:none;min-width:22px;height:22px;padding:0 6px;box-sizing:border-box;border-radius:11px;background:#EF4444;color:#fff;font-weight:800;font-size:12px;line-height:22px;text-align:center' }, d.thread.unread > 99 ? '99+' : String(d.thread.unread)) : null, fsBtn].filter(Boolean)));
     manage = card('Manage ' + (dp.first_name || 'your dispatcher'), 'Pause bookings any time, or ask LoadBoot for a different dispatcher', h('div', { class: 'dd-body' }, [
       h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, [pauseBtn, chgBtn]),
       chgHost,

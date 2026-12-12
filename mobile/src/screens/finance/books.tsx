@@ -1,14 +1,15 @@
-// The Costs, Accounting, Taxes and Payroll sections of Finance — native copies of these cards in
-// app/carrier/app.js: fuel card import (:7960), expenses (:7772), "Dispatch fees over time" (:7871),
-// "Your books, done for you" (:8011), QuickBooks Online (:7985), accounting export (:7937),
-// tax centre (taxCenter :7289), IFTA state miles (:7812) and payroll (:7736).
-// Web → native: <input type=month> → a list of months; alert() → toast; confirm() → ask().
+// The Costs, Books, Taxes and Payroll tabs of Finance (app/carrier/app.js): expenses (with the fuel-card CSV
+// import behind a button), QuickBooks Online, accounting export, tax centre, IFTA state miles and payroll;
+// plus the small fee bars the Fees tab shows.
+// 11 Dec 2026 (owner's ask: every card has a purpose): the fuel import is a button on Expenses, the
+// "Your books, done for you" advert is the not-connected text of the QuickBooks card, "Dispatch fees over
+// time" is the bars on the Fees tab's first card. Web → native: <input type=month> → a list of months.
 import { useCallback, useEffect, useState } from 'react';
 import { Linking, Text, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
-import { CardHead, CpBtn, CpCard, Grad, Icon, money, RowS, RowT } from '@/components/cp';
-import { Chip, Field, Row as CpRow, Select } from '@/components/cpx';
+import { CpBtn, CpCard, Icon, money, RowS, RowT } from '@/components/cp';
+import { Chip, Field, Row as CpRow, Select, Sheet } from '@/components/cpx';
 import { Dashed, InlineForm, Muted, Note, Tag, XBtn } from '@/components/cpk';
 import { alertToast, toast } from '@/components/toast';
 import { rpc } from '@/lib/carrier';
@@ -17,7 +18,7 @@ import { ENV } from '@/lib/env';
 import { errOf, fuelRows, pickCsv, saveText, soft, toCsv, type CsvPick, type Row } from '@/lib/finance';
 import { supabase } from '@/lib/supabase';
 import { ask } from '@/screens/fleet/access';
-import { IconHead } from '@/screens/finance/money-in';
+import { HeadBtn, IconHead, TONE } from '@/screens/finance/money-in';
 import { DateField } from '@/screens/post-truck';
 import { useCp, w } from '@/theme/cp';
 
@@ -28,7 +29,7 @@ const useRound = () => {
 
 // ---------------------------------------------------------------- ⛽ Fuel card import
 
-export function FuelImport({ reload }: { reload: () => void }) {
+function FuelImport({ reload, onClose }: { reload: () => void; onClose: () => void }) {
   const { p } = useCp();
   const [file, setFile] = useState<CsvPick | null>(null);
   const [msg, setMsg] = useState('');
@@ -38,8 +39,8 @@ export function FuelImport({ reload }: { reload: () => void }) {
     setBusy(true);
     try {
       const r = await rpc<Row>('carrier_fuel_import', { p_rows: fuelRows(file.text) });
-      setMsg('✓ Imported ' + (r.imported || 0) + ' fuel purchases — $' + Number(r.total || 0).toLocaleString('en-US') + ' added to expenses.');
-      toast('Fuel statement imported — your P&L and cost-per-mile just got sharper.', 'success', '⛽ Imported');
+      setMsg('Imported ' + (r.imported || 0) + ' fuel purchases — $' + Number(r.total || 0).toLocaleString('en-US') + ' added to expenses.');
+      toast('Fuel statement imported — your P&L and cost-per-mile just got sharper.', 'success', 'Imported');
       reload();
     } catch (e) {
       setMsg(errOf(e, 'Import failed.'));
@@ -47,22 +48,23 @@ export function FuelImport({ reload }: { reload: () => void }) {
     setBusy(false);
   };
   return (
-    <CpCard>
-      <CardHead title="⛽ Fuel card import" sub="EFS · Comdata · WEX statement CSV → expenses" />
-      <RowS style={{ marginTop: 0, marginBottom: 8, lineHeight: 20 }}>Export the transactions CSV from your fuel-card portal and drop it here — each purchase lands as a fuel expense (feeds your P&L and cost-per-mile). Columns auto-detected: date, amount, location.</RowS>
+    <Sheet title="Import a fuel-card statement" onClose={onClose}>
+      <View>
+      <RowS style={{ marginTop: 0, marginBottom: 10, lineHeight: 20 }}>EFS · Comdata · WEX. Export the transactions CSV from your fuel-card portal and choose it here — each purchase lands as a fuel expense (feeds your P&L and cost-per-mile). Columns auto-detected: date, amount, location.</RowS>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
-        <CpBtn size="sm" ghost title="Choose File" onPress={() => pickCsv().then((f) => f && (setFile(f), setMsg('')), (e) => setMsg(errOf(e, 'Could not read that file.')))} />
+        <CpBtn size="sm" ghost icon="folder" title="Choose file" onPress={() => pickCsv().then((f) => f && (setFile(f), setMsg('')), (e) => setMsg(errOf(e, 'Could not read that file.')))} />
         <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: w[400], fontSize: 13.6, color: p.ink }}>{file ? file.name : 'No file chosen'}</Text>
       </View>
-      <CpBtn size="sm" title="Import statement" disabled={busy} onPress={run} style={{ marginTop: 8 }} />
+      <CpBtn icon="upload" title={busy ? 'Importing…' : 'Import statement'} disabled={busy} onPress={run} style={{ marginTop: 12, alignSelf: 'stretch' }} />
       {msg ? <RowS style={{ marginTop: 6 }}>{msg}</RowS> : null}
-    </CpCard>
+      </View>
+    </Sheet>
   );
 }
 
 // ---------------------------------------------------------------- 💳 Expenses
 
-const CATS: [string, string][] = [['fuel', '⛽ Fuel'], ['tolls', '🛣 Tolls'], ['maintenance', '🔧 Maintenance'], ['insurance', '🛡 Insurance'], ['lumper', '📦 Lumper'], ['parking', '🅿 Parking'], ['permits', '📋 Permits'], ['other', '💳 Other']];
+const CATS: [string, string][] = [['fuel', 'Fuel'], ['tolls', 'Tolls'], ['maintenance', 'Maintenance'], ['insurance', 'Insurance'], ['lumper', 'Lumper'], ['parking', 'Parking'], ['permits', 'Permits'], ['other', 'Other']];
 const MONTHS = (() => {
   const out: [string, string][] = [];
   const d = new Date();
@@ -73,8 +75,9 @@ const MONTHS = (() => {
   return out;
 })();
 
-export function Expenses() {
+export function Expenses({ reload }: { reload: () => void }) {
   const { p } = useCp();
+  const [fuel, setFuel] = useState(false);
   const [month, setMonth] = useState(new Date().toISOString().slice(0, 7));
   const [st, setSt] = useState<{ d?: Row; err?: string }>({});
   const [round, again] = useRound();
@@ -89,7 +92,13 @@ export function Expenses() {
       on = false;
     };
   }, [month, round]);
-  if (!st.d) return <CpCard>{st.err ? <Muted>{st.err}</Muted> : <View style={{ height: 40 }} />}</CpCard>;
+  if (!st.d)
+    return (
+      <CpCard>
+        <IconHead icon="card" tone={TONE.orange} title="Expenses" sub="Log a cost in 30 seconds" />
+        {st.err ? <Muted>{st.err}</Muted> : <View style={{ gap: 9 }}><Skel h={11} w="92%" r={5} /><Skel h={11} w="70%" r={5} /></View>}
+      </CpCard>
+    );
   const d = st.d;
   const byCat: Row = d.by_category || {};
   const add = async () => {
@@ -105,16 +114,10 @@ export function Expenses() {
   };
   return (
     <CpCard>
-      <View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-          <Icon name="card" size={15} color={p.ink} />
-          <RowT style={{ flexShrink: 1 }}>{'Expenses — ' + (d.month || '')}</RowT>
-        </View>
-        <RowS>Log fuel, tolls & costs on the go. Month total feeds your real cost per mile.</RowS>
-      </View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 }}>
-        <Select title="Month" value={month} onChange={setMonth} options={MONTHS} style={{ width: 160 }} />
-        <Text style={{ fontFamily: w[700], fontSize: 19.2, color: p.ink }}>{money(d.total || 0)}</Text>
+      <IconHead icon="card" tone={TONE.orange} title="Expenses" sub="Log a cost in 30 seconds" right={<HeadBtn icon="upload" label="Import a fuel-card statement" onPress={() => setFuel(true)} />} />
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+        <Select title="Month" value={month} onChange={setMonth} options={MONTHS} style={{ width: 170 }} />
+        <Text accessibilityLabel={'Month total ' + money(d.total || 0)} style={{ fontFamily: w[800], fontSize: 22, letterSpacing: -0.5, color: p.ink }}>{money(d.total || 0)}</Text>
       </View>
       {Object.keys(byCat).length ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8, marginBottom: 2 }}>
@@ -123,11 +126,14 @@ export function Expenses() {
           ))}
         </View>
       ) : null}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 8 }}>
-        <Select title="Category" value={cat} onChange={setCat} options={CATS} style={{ width: 150 }} />
-        <Field placeholder="$" keyboardType="decimal-pad" value={amt} onChangeText={setAmt} style={{ width: 110 }} />
-        <Field placeholder="Note (optional)" value={note} onChangeText={setNote} style={{ flex: 1, minWidth: 120 }} />
-        <CpBtn size="sm" title="+ Add" disabled={busy} onPress={add} />
+      {/* one rule for every form on this page: fields in even rows across the card, the action on its own full-width row */}
+      <View style={{ gap: 8, marginTop: 10 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Select title="Category" value={cat} onChange={setCat} options={CATS} style={{ flex: 1, minWidth: 0 }} />
+          <Field placeholder="$ 0.00" keyboardType="decimal-pad" value={amt} onChangeText={setAmt} style={{ width: 110 }} />
+        </View>
+        <Field placeholder="Note (optional)" value={note} onChangeText={setNote} />
+        <CpBtn size="sm" icon="plus" title="Add expense" disabled={busy} onPress={add} style={{ alignSelf: 'stretch' }} />
       </View>
       {d.rows && d.rows.length ? (
         <View style={{ marginTop: 6 }}>
@@ -144,59 +150,38 @@ export function Expenses() {
       ) : (
         <Muted>No expenses logged this month yet.</Muted>
       )}
+      <CpBtn size="sm" ghost icon="upload" title="Import a fuel-card statement (CSV)" onPress={() => setFuel(true)} style={{ marginTop: 10, alignSelf: 'stretch' }} />
+      {fuel ? <FuelImport onClose={() => setFuel(false)} reload={() => (setFuel(false), again(), reload())} /> : null}
     </CpCard>
   );
 }
 
-// ---------------------------------------------------------------- Dispatch fees over time (miniBars)
+// ---------------------------------------------------------------- fee bars (the Fees tab's first card)
 
-export function FeesChart({ rows }: { rows: Row[] }) {
+/** the newest fees as small bars, oldest first */
+export function FeeBars({ rows, n = 10, height = 36 }: { rows: Row[]; n?: number; height?: number }) {
   const { x } = useCp();
-  const series = rows.slice(0, 14).reverse().map((i) => Number(i.fee) || 0);
+  const series = rows.slice(0, n).reverse().map((i) => Number(i.fee) || 0);
+  if (!series.length) return null;
   const max = Math.max(1, ...series);
-  const W = 100, H = 40, n = series.length || 1, gap = 1.6, bw = (W - gap * (n - 1)) / n;
+  const W = 100, H = 40, cnt = series.length, gap = 3, bw = (W - gap * (cnt - 1)) / cnt;
   return (
-    <CpCard>
-      <CardHead title="Dispatch fees over time" />
-      {series.length ? (
-        <Svg viewBox={'0 0 ' + W + ' ' + H} preserveAspectRatio="none" width="100%" height={84}>
-          <Defs>
-            <LinearGradient id="cpg" x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor="#0883F7" />
-              <Stop offset="1" stopColor={x('link', '#93c5fd')} />
-            </LinearGradient>
-          </Defs>
-          {series.map((v, i) => {
-            const hh = (v / max) * (H - 4);
-            return <Rect key={i} x={i * (bw + gap)} y={H - hh} width={bw} height={Math.max(hh, 0.8)} rx={1} fill="url(#cpg)" />;
-          })}
-        </Svg>
-      ) : (
-        <Muted>No data yet.</Muted>
-      )}
-    </CpCard>
+    <Svg accessibilityLabel={'Your last ' + cnt + ' fees'} viewBox={'0 0 ' + W + ' ' + H} preserveAspectRatio="none" width="100%" height={height}>
+      <Defs>
+        <LinearGradient id="cpg" x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor="#0883F7" />
+          <Stop offset="1" stopColor={x('link', '#93c5fd')} />
+        </LinearGradient>
+      </Defs>
+      {series.map((v, i) => {
+        const hh = (v / max) * (H - 4);
+        return <Rect key={i} x={i * (bw + gap)} y={H - hh} width={bw} height={Math.max(hh, 1.5)} rx={1.5} fill="url(#cpg)" />;
+      })}
+    </Svg>
   );
 }
 
-// ---------------------------------------------------------------- 📒 Accounting
-
-export function BooksBenefits() {
-  const { p, x } = useCp();
-  const ok = x('ok', '#4ade80');
-  return (
-    <View style={{ borderRadius: 18, borderWidth: 1.5, borderColor: 'rgba(8,131,247,0.35)', padding: 18, overflow: 'hidden', backgroundColor: p.card[0] }}>
-      <Grad colors={['rgba(8,131,247,0.12)', 'rgba(34,197,94,0.08)']} angle={120} />
-      <Text style={{ fontFamily: w[800], fontSize: 16.32, lineHeight: 25.3, color: p.ink, marginBottom: 6 }}>📒 Your books, done for you</Text>
-      <RowS style={{ marginTop: 0, lineHeight: 21.2 }}>Every delivered load becomes an invoice in YOUR QuickBooks automatically. Every expense lands as a Purchase. When the broker pays, paid-status flows back. Zero manual bookkeeping — your accountant gets ready books.</RowS>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
-        <Tag bg="rgba(34,197,94,0.15)" fg={ok}>✓ Invoices auto-push</Tag>
-        <Tag bg="rgba(34,197,94,0.15)" fg={ok}>✓ Expenses auto-push</Tag>
-        <Tag bg="rgba(34,197,94,0.15)" fg={ok}>✓ Paid-status pull-back</Tag>
-        <Tag bg="rgba(8,131,247,0.15)" fg={x('link', '#7cc0ff')}>⬇ CSV export for any accountant</Tag>
-      </View>
-    </View>
-  );
-}
+// ---------------------------------------------------------------- Books
 
 export function QboCard({ reload }: { reload: () => void }) {
   const { x } = useCp();
@@ -213,7 +198,7 @@ export function QboCard({ reload }: { reload: () => void }) {
   if (!('s' in st))
     return (
       <CpCard>
-        <CardHead title="🟢 QuickBooks Online" sub="two-way sync" />
+        <IconHead icon="refresh" tone="#2CA01C" title="QuickBooks Online" sub="Books that keep themselves" />
         <View style={{ gap: 9 }}><Skel h={11} w="92%" r={5} /><Skel h={11} w="70%" r={5} /><Skel h={11} w="85%" r={5} /></View>
       </CpCard>
     );
@@ -225,7 +210,7 @@ export function QboCard({ reload }: { reload: () => void }) {
       const r = await fetch(ENV.supabaseUrl + '/functions/v1/qbo-sync', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: ENV.supabaseKey, Authorization: 'Bearer ' + (data.session?.access_token || '') }, body: '{}' });
       const j: Row = await r.json();
       if (!j.ok) throw new Error(j.error || 'Sync failed');
-      toast('✓ Synced — ' + (j.note || j.invoices + ' invoices, ' + j.expenses + ' expenses'), 'success', '🟢 QuickBooks');
+      toast('Synced — ' + (j.note || j.invoices + ' invoices, ' + j.expenses + ' expenses'), 'success', 'QuickBooks');
       reload();
     } catch (e) {
       toast(errOf(e, 'Sync failed.'), 'urgent', 'QuickBooks');
@@ -235,23 +220,28 @@ export function QboCard({ reload }: { reload: () => void }) {
   if (s && s.connected)
     return (
       <CpCard>
-        <CardHead title="🟢 QuickBooks Online" sub="connected" />
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
-          <Tag bg="rgba(34,197,94,0.15)" fg={x('ok', '#4ade80')}>{'✓ ' + (s.company || 'Connected')}</Tag>
-          <CpBtn size="sm" title={busy ? 'Syncing…' : '🔄 Sync now'} disabled={busy} onPress={sync} />
-        </View>
-        <RowS style={{ marginTop: 6, lineHeight: 20 }}>
+        <IconHead icon="refresh" tone="#2CA01C" title="QuickBooks" sub="Books that keep themselves" right={<Tag icon="check" plain bg="rgba(34,197,94,0.15)" fg={x('ok', '#4ade80')}>Connected</Tag>} />
+        {s.company ? <RowT>{s.company}</RowT> : null}
+        <RowS style={{ marginTop: 4, lineHeight: 20 }}>
           {'Pushes your delivered-freight invoices (customer = broker) and every expense into QuickBooks, and pulls back which invoices got PAID there. ' + (s.synced || 0) + ' records synced' + (s.paid_in_qbo ? ' · ' + s.paid_in_qbo + ' marked paid in QBO' : '') + (s.last_sync_note ? ' · last sync: ' + s.last_sync_note : '') + '.'}
         </RowS>
+        <CpBtn size="sm" icon="refresh" title={busy ? 'Syncing…' : 'Sync now'} disabled={busy} onPress={sync} style={{ marginTop: 12, alignSelf: 'stretch' }} />
       </CpCard>
     );
   return (
     <CpCard>
-      <CardHead title="🟢 QuickBooks Online" sub="two-way sync" />
-      <RowS style={{ marginTop: 0, marginBottom: 8, lineHeight: 20.6 }}>Connect once — LoadBoot pushes your freight invoices and expenses straight into QuickBooks and pulls payment status back. No CSVs, no double entry.</RowS>
+      <IconHead icon="refresh" tone="#2CA01C" title="QuickBooks Online" sub="Books that keep themselves" />
+      <RowS style={{ marginTop: 0, lineHeight: 20.6 }}>Connect once. Every delivered load becomes an invoice in your QuickBooks, every expense lands as a purchase, and when the broker pays, the paid status flows back. No CSVs, no double entry.</RowS>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10, marginBottom: 12 }}>
+        {['Invoices auto-push', 'Expenses auto-push', 'Paid status pulls back'].map((t) => (
+          <Tag key={t} icon="check" plain bg="rgba(34,197,94,0.15)" fg={x('ok', '#4ade80')}>{t}</Tag>
+        ))}
+      </View>
       <CpBtn
         fill={['#2CA01C']}
-        title="🟢 Connect QuickBooks"
+        icon="refresh"
+        shadow="0px 8px 18px -10px rgba(44,160,28,0.55)"
+        title="Connect QuickBooks"
         disabled={busy}
         onPress={async () => {
           setBusy(true);
@@ -281,7 +271,7 @@ export function AcctExport() {
       await saveText('loadboot-invoices.csv', toCsv(['Date', 'Invoice_No', 'Lane', 'Gross', 'Fee', 'Net', 'Status', 'Paid_Date'], d.invoices || []));
       await saveText('loadboot-expenses.csv', toCsv(['Date', 'Category', 'Amount', 'Note'], d.expenses || []));
       await saveText('loadboot-payments.csv', toCsv(['Date', 'Kind', 'Direction', 'Amount', 'Ref'], d.payments || []));
-      setMsg('✓ 3 CSVs downloaded — invoices, expenses, payments.');
+      setMsg('3 CSVs downloaded — invoices, expenses, payments.');
     } catch (e) {
       setMsg(errOf(e, 'Export failed.'));
     }
@@ -289,15 +279,19 @@ export function AcctExport() {
   };
   return (
     <CpCard>
-      <IconHead icon="upload" title="Accounting export" sub="QuickBooks-compatible CSVs — invoices, expenses, payments" />
-      <RowS style={{ marginTop: 0, marginBottom: 8, lineHeight: 20 }}>Download your books as clean CSVs: revenue (invoices with gross/fee/net), every expense, and confirmed payments. Import directly into QuickBooks (File → Import), Wave, Xero or hand to your accountant.</RowS>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
-        <RowS style={{ marginTop: 0 }}>From</RowS>
-        <DateField past label="From" value={from} onChange={setFrom} style={{ width: 160 }} />
-        <RowS style={{ marginTop: 0 }}>to</RowS>
-        <DateField past label="To" value={to} onChange={setTo} style={{ width: 160 }} />
-        <CpBtn size="sm" title="⬇ Export CSVs" disabled={busy} onPress={run} />
+      <IconHead icon="download" title="Export for your accountant" sub="Three clean CSVs: invoices, expenses, payments" />
+      <RowS style={{ marginTop: 0, marginBottom: 8, lineHeight: 20 }}>Revenue (invoices with gross, fee and net), every expense, and confirmed payments. Import into QuickBooks (File → Import), Wave or Xero, or hand them to your accountant.</RowS>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <RowS style={{ marginTop: 0, marginBottom: 4, fontFamily: w[700] }}>From</RowS>
+          <DateField past label="From" value={from} onChange={setFrom} />
+        </View>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <RowS style={{ marginTop: 0, marginBottom: 4, fontFamily: w[700] }}>To</RowS>
+          <DateField past label="To" value={to} onChange={setTo} />
+        </View>
       </View>
+      <CpBtn size="sm" icon="download" title={busy ? 'Exporting…' : 'Export CSVs'} disabled={busy} onPress={run} style={{ marginTop: 10, alignSelf: 'stretch' }} />
       {msg ? <RowS style={{ marginTop: 6 }}>{msg}</RowS> : null}
     </CpCard>
   );
@@ -354,13 +348,16 @@ export function TaxCenter() {
   const sec = { fontFamily: w[800], fontSize: 12.48, lineHeight: 19.34, color: p.ink2 };
   return (
     <CpCard>
-      <IconHead icon="receipt" title={'Tax centre — ' + yr} sub="estimates only · not tax advice" />
+      <IconHead icon="clipboard" title={'Tax centre — ' + yr} sub="What to set aside and what to deduct · estimates, not tax advice" />
       <Note tone="green" style={{ borderRadius: 12, paddingVertical: 12, paddingHorizontal: 14, marginBottom: 10 }}>
-        <Text style={{ fontFamily: w[800], fontSize: 16, lineHeight: 24.8, color: ok }}>{'🛏 Per diem — ' + d.nights + ' nights away'}</Text>
+        <Text style={{ fontFamily: w[800], fontSize: 16, lineHeight: 24.8, color: ok }}>{'Per diem — ' + d.nights + ' nights away'}</Text>
         <Text style={{ fontFamily: w[800], fontSize: 25.6, lineHeight: 39.7, color: ok, marginVertical: 2 }}>{'$' + Math.round(d.nights * PD_RATE * PD_PCT).toLocaleString('en-US')}</Text>
         <RowS>{d.nights + ' nights × $' + PD_RATE + '/day × 80% deductible. Most owner-ops leave this on the table — your GPS trip records ARE the proof.'}</RowS>
       </Note>
-      <Text style={[sec, { marginTop: 10, marginBottom: 2 }]}>📅 Deadlines</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 10, marginBottom: 2 }}>
+        <Icon name="clock" size={15} color={p.ink2} />
+        <Text style={sec}>Deadlines</Text>
+      </View>
       {DL.map(([dt, what], i) => (
         <Dashed key={dt} k={dt} sub={what} v={i === nextI ? 'NEXT UP' : ''} color={i === nextI ? x('gold', '#fbbf24') : x('ink3', '#7f92b3')} />
       ))}
@@ -411,7 +408,13 @@ export function Ifta() {
       on = false;
     };
   }, [q, round]);
-  if (!st.d) return <CpCard>{st.err ? <Muted>{st.err}</Muted> : <View style={{ height: 40 }} />}</CpCard>;
+  if (!st.d)
+    return (
+      <CpCard>
+        <IconHead icon="pin" title="IFTA — state miles" sub="Is my quarter ready to file?" />
+        {st.err ? <Muted>{st.err}</Muted> : <View style={{ gap: 9 }}><Skel h={11} w="92%" r={5} /><Skel h={11} w="70%" r={5} /></View>}
+      </CpCard>
+    );
   const d = st.d;
   const save = async () => {
     const s = state.trim().toUpperCase();
@@ -428,20 +431,20 @@ export function Ifta() {
   };
   return (
     <CpCard>
-      <View>
-        <RowT>⛽ IFTA — state miles</RowT>
-        <RowS>Log miles per state each quarter. Setting a state to 0 removes it. This is your filing worksheet — not tax advice.</RowS>
-      </View>
+      <IconHead icon="pin" title="IFTA — state miles" sub="Is my quarter ready to file?" />
+      <RowS style={{ marginTop: 0 }}>Log miles per state each quarter. Setting a state to 0 removes it. This is your filing worksheet — not tax advice.</RowS>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 10 }}>
         <Select title="Quarter" value={q} onChange={setQ} options={QUARTERS} style={{ width: 130 }} />
         <Text style={{ fontFamily: w[700], fontSize: 16, color: p.ink }}>{Number(d.total_miles || 0).toLocaleString('en-US') + ' mi'}</Text>
         {d.avg_mpg ? <Chip>{d.avg_mpg + ' avg MPG'}</Chip> : null}
       </View>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 8 }}>
-        <Field placeholder="State (TX)" maxLength={2} autoCapitalize="characters" value={state} onChangeText={(v) => setState(v.toUpperCase())} style={{ width: 90 }} />
-        <Field placeholder="Miles" keyboardType="number-pad" value={mi} onChangeText={setMi} style={{ width: 110 }} />
-        <Field placeholder="Gallons (opt)" keyboardType="decimal-pad" value={ga} onChangeText={setGa} style={{ width: 130 }} />
-        <CpBtn size="sm" title="Save" disabled={busy} onPress={save} />
+      <View style={{ gap: 8, marginTop: 10 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Field placeholder="State" maxLength={2} autoCapitalize="characters" value={state} onChangeText={(v) => setState(v.toUpperCase())} style={{ width: 76 }} />
+          <Field placeholder="Miles" keyboardType="number-pad" value={mi} onChangeText={setMi} style={{ flex: 1, minWidth: 0 }} />
+          <Field placeholder="Gallons" keyboardType="decimal-pad" value={ga} onChangeText={setGa} style={{ flex: 1, minWidth: 0 }} />
+        </View>
+        <CpBtn size="sm" icon="check" title="Save state" disabled={busy} onPress={save} style={{ alignSelf: 'stretch' }} />
       </View>
       {d.rows && d.rows.length ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
@@ -463,7 +466,7 @@ export function Ifta() {
 const PAY_TYPES: [string, string][] = [['salary', 'Salary'], ['hourly', 'Hourly'], ['per_mile', 'Per mile'], ['percentage', 'Percentage'], ['bonus', 'Bonus'], ['reimbursement', 'Reimbursement']];
 
 export function Payroll() {
-  const { p } = useCp();
+  const { p, x } = useCp();
   const [st, setSt] = useState<{ d?: Row; err?: string }>({});
   const [round, again] = useRound();
   const [f, setF] = useState({ name: '', role: '', type: 'salary', amt: '', end: '' });
@@ -478,7 +481,7 @@ export function Payroll() {
   if (!st.d)
     return (
       <CpCard>
-        <CardHead title="Payroll" />
+        <IconHead icon="users" tone={TONE.violet} title="Payroll" sub="Owed to drivers, and paid" />
         {st.err ? <Muted>{st.err}</Muted> : <View style={{ gap: 9 }}><Skel h={11} w="92%" r={5} /><Skel h={11} w="70%" r={5} /><Skel h={11} w="85%" r={5} /></View>}
       </CpCard>
     );
@@ -497,19 +500,21 @@ export function Payroll() {
   };
   return (
     <CpCard>
-      <CardHead title="Payroll" sub={money(pr.unpaid) + ' unpaid'} />
+      <IconHead icon="users" tone={TONE.violet} title="Payroll" sub="Owed to drivers, and paid" right={<Tag plain bg={Number(pr.unpaid) > 0 ? 'rgba(245,158,11,0.16)' : 'rgba(34,197,94,0.15)'} fg={Number(pr.unpaid) > 0 ? x('gold', '#fbbf24') : x('ok', '#4ade80')}>{money(pr.unpaid) + ' unpaid'}</Tag>} />
       <RowS style={{ marginTop: 0 }}>{'Total ' + money(pr.total) + ' · paid ' + money(pr.paid) + ' · unpaid ' + money(pr.unpaid) + ' — ' + (pr.basis || '')}</RowS>
       {entries.length ? (
         <View>
           {entries.map((e) => (
-            <CpRow key={e.id} style={{ flexWrap: 'nowrap' }}>
-              <View style={{ flex: 1 }}>
-                <RowT>{e.employee_name + (e.role ? ' · ' + e.role : '')}</RowT>
-                <RowS style={{ textTransform: 'capitalize' }}>{[(e.pay_type || '').replace(/_/g, ' '), e.period_end].filter(Boolean).join(' · ')}</RowS>
+            <CpRow key={e.id} style={{ flexDirection: 'column', flexWrap: 'nowrap', alignItems: 'stretch', gap: 8 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <RowT>{e.employee_name + (e.role ? ' · ' + e.role : '')}</RowT>
+                  <RowS style={{ textTransform: 'capitalize' }}>{[(e.pay_type || '').replace(/_/g, ' '), e.period_end].filter(Boolean).join(' · ')}</RowS>
+                </View>
+                <Text style={{ fontFamily: w[700], fontSize: 16, color: e.paid ? '#16a34a' : p.ink }}>{money(e.amount)}</Text>
               </View>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <Text style={{ fontFamily: w[700], fontSize: 16, color: e.paid ? '#16a34a' : p.ink }}>{money(e.amount)}</Text>
-                <CpBtn size="sm" ghost title={e.paid ? 'Paid ✓' : 'Mark paid'} onPress={() => rpc('cc_payroll_mark_paid', { p_id: e.id, p_paid: !e.paid }).then(again, () => {})} />
+                <CpBtn size="sm" ghost icon={e.paid ? 'check' : undefined} title={e.paid ? 'Paid' : 'Mark paid'} style={{ flex: 1 }} onPress={() => rpc('cc_payroll_mark_paid', { p_id: e.id, p_paid: !e.paid }).then(again, () => {})} />
                 <XBtn onPress={() => ask('Delete this payroll entry?', 'Delete', () => rpc('cc_payroll_delete', { p_id: e.id }).then(again, () => {}))} />
               </View>
             </CpRow>
@@ -519,12 +524,16 @@ export function Payroll() {
         <Muted>No payroll entries yet. Add your team’s pay below.</Muted>
       )}
       <InlineForm style={{ marginTop: 8 }}>
-        <Field placeholder="Employee name" value={f.name} onChangeText={(v) => setF({ ...f, name: v })} />
-        <Field placeholder="Role (optional)" value={f.role} onChangeText={(v) => setF({ ...f, role: v })} />
-        <Select title="Pay type" value={f.type} onChange={(v) => setF({ ...f, type: v })} options={PAY_TYPES} />
-        <Field placeholder="Amount $" keyboardType="decimal-pad" value={f.amt} onChangeText={(v) => setF({ ...f, amt: v })} />
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <Field placeholder="Employee name" value={f.name} onChangeText={(v) => setF({ ...f, name: v })} style={{ flex: 1.3, minWidth: 0 }} />
+          <Field placeholder="Role" value={f.role} onChangeText={(v) => setF({ ...f, role: v })} style={{ flex: 1, minWidth: 0 }} />
+        </View>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <Select title="Pay type" value={f.type} onChange={(v) => setF({ ...f, type: v })} options={PAY_TYPES} style={{ flex: 1.3, minWidth: 0 }} />
+          <Field placeholder="Amount $" keyboardType="decimal-pad" value={f.amt} onChangeText={(v) => setF({ ...f, amt: v })} style={{ flex: 1, minWidth: 0 }} />
+        </View>
         <DateField past label="Period end" value={f.end} onChange={(v) => setF({ ...f, end: v })} />
-        <CpBtn size="sm" title="Add" disabled={busy} onPress={add} style={{ alignSelf: 'stretch' }} />
+        <CpBtn size="sm" icon="plus" title="Add pay entry" disabled={busy} onPress={add} style={{ alignSelf: 'stretch' }} />
       </InlineForm>
     </CpCard>
   );

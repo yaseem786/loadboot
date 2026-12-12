@@ -12,7 +12,7 @@ if (mode === 'acct') Object.assign(RPC, ACCT);
 // SMS opt-in sheet (sms-optin.js): smserr = the server refuses the yes (number replied STOP)
 if (mode === 'sms' || mode === 'smserr') { RPC.sms_consent_self_state = { has_number: true, number: '+18155550142', answered: false, consented: false }; RPC.sms_consent_set_self = mode === 'smserr' ? { ok: false, error: 'This number replied STOP to an earlier message. Text START to +1 469-253-7575 to turn messages back on.' } : { ok: true, consent: true }; }
 if (mode === 'mfa') user.factors = [{ id: 'f1', friendly_name: 'Phone', factor_type: 'totp', status: 'verified', created_at: '2026-11-01T00:00:00Z', updated_at: '2026-11-01T00:00:00Z' }];
-if (mode === 'disp') Object.assign(RPC, DISP);
+if (mode === 'disp' || mode === 'tr') Object.assign(RPC, DISP);
 if (mode === 'dispw') Object.assign(RPC, DISPW);
 if (mode === 'prof') Object.assign(RPC, PROF);
 if (mode === 'profn') Object.assign(RPC, PROFN);
@@ -294,22 +294,35 @@ if (/^confirm/.test(mode)) {
   await page.getByText('Save truck', { exact: true }).click(); await page.waitForTimeout(1000);
   await tall('fleet-truck-refused');
 } else if (mode === 'finance') {
-  // Finance (web twin: steps8.mjs): the six sections, an open trip statement, the cost model, the pay panel, the packet popup
+  // Finance (web twin: steps8.mjs): the three numbers on top, the seven tabs, an open trip statement, the cost model,
+  // factoring, the statement, the pay panel, the packet popup
   const tall = async (n, h = 9000) => { await page.setViewportSize({ width: 360, height: h }); await page.waitForTimeout(900); await page.screenshot({ path: out(n) }); await page.setViewportSize({ width: 360, height: 780 }); await page.waitForTimeout(300); };
+  const shut = async () => { await page.getByLabel('Close').last().click().catch(() => {}); await page.waitForTimeout(600); };
   await page.mouse.click(309, 745); await page.waitForTimeout(400); // the dev-only error strip of the browser preview covers the bottom bar
   await page.getByLabel('Menu').first().click(); await page.waitForTimeout(800);
   await page.getByText('Finance', { exact: true }).last().click(); await page.waitForTimeout(5000);
+  await page.screenshot({ path: out('fin-top') });
   await page.getByText('Chicago, IL → Nashville, TN').first().click().catch(() => {}); await page.waitForTimeout(500);
-  await page.getByText('⚙ Cost model').click().catch(() => {}); await page.waitForTimeout(800);
   await tall('fin-earn');
-  for (const [k, lbl] of [['in', 'Money in'], ['cost', 'Costs'], ['acct', 'Accounting'], ['tax', 'Taxes'], ['pay', 'Payroll']]) {
+  await page.getByLabel('My cost model').click(); await page.waitForTimeout(1200);
+  await page.screenshot({ path: out('fin-costmodel') }); await shut();
+  for (const [k, lbl] of [['in', 'Money in'], ['fees', 'Fees'], ['cost', 'Costs'], ['tax', 'Taxes'], ['pay', 'Payroll'], ['acct', 'Books']]) {
     await page.getByRole('tab', { name: lbl }).click(); await page.waitForTimeout(1800);
+    await page.screenshot({ path: out('fin-' + k + '-top') });
     await tall('fin-' + k);
   }
-  await page.getByText('💳 Pay now', { exact: true }).first().click(); await page.waitForTimeout(1500);
-  await page.getByText('Dispute', { exact: true }).nth(1).click().catch(() => {}); await page.waitForTimeout(500);
+  await page.getByLabel(/owed you/i).click(); await page.waitForTimeout(1500); // a top number opens its tab
+  await page.getByText(/^(Manage|Set up) factoring$/).first().click(); await page.waitForTimeout(1500);
+  await tall('fin-factoring', 2600); await shut();
+  await page.getByRole('tab', { name: 'Costs' }).click(); await page.waitForTimeout(1500);
+  await page.getByLabel('Import a fuel-card statement').first().click(); await page.waitForTimeout(1000);
+  await page.screenshot({ path: out('fin-fuel') }); await shut();
+  await page.getByRole('tab', { name: 'Fees' }).click(); await page.waitForTimeout(1500);
+  await page.getByText('Statement', { exact: true }).click(); await page.waitForTimeout(1200);
+  await page.screenshot({ path: out('fin-statement') }); await shut();
+  await page.getByText(/^Pay (oldest|\$)/).first().click(); await page.waitForTimeout(1800); // the card's button opens that invoice's own pay flow
   await tall('fin-paynow');
-  await page.getByText('📦 Factoring packet', { exact: true }).first().click(); await page.waitForTimeout(1200);
+  await page.getByText('Packet', { exact: true }).first().click(); await page.waitForTimeout(1200);
   await tall('fin-packet', 1400);
 } else if (mode === 'docs') {
   // Documents (web twin: steps9.mjs): the page, My uploads open, the Resubmit sheet, the W-9 wizard (1–2), the agreement, the FMCSA sheet
@@ -518,6 +531,35 @@ if (/^confirm/.test(mode)) {
     await page.getByText('Request a change', { exact: true }).click(); await page.waitForTimeout(300);
   }
   await tall(mode + '-0', mode === 'disp' ? 6400 : 3600);
+} else if (mode === 'tr') {
+  // Translate a message (bl_ui_0650; web twin: STEPS=./steps34.mjs node web.mjs disp <off|on> '#dispatcher'): no language
+  // picked yet; thread-translate answers Punjabi for m2/m4 and "same" for m5.
+  const PA = { m2: 'ਸਤ ਸ੍ਰੀ ਅਕਾਲ Sam — ਮੈਂ Ali ਹਾਂ। ਕੱਲ੍ਹ T-101 ਕਿੱਥੇ ਖਾਲੀ ਹੋਵੇਗਾ, ਤੇ ਕਿੰਨੇ ਵਜੇ?', m4: 'Dallas → Memphis ਬੁੱਕ ਹੋ ਗਿਆ, $1,850 (452 mi)। RC ਮਨਜ਼ੂਰੀ ਲਈ LoadBoot ਕੋਲ ਹੈ: https://loadboot.com/rc/8812' };
+  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
+  const json = (r, b) => r.request().method() === 'OPTIONS' ? r.fulfill({ status: 204, headers: cors }) : r.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify(b) });
+  let lang = null;
+  await page.route('**/rest/v1/rpc/msg_lang_get', (r) => json(r, lang));
+  await page.route('**/rest/v1/rpc/msg_lang_set', (r) => { lang = JSON.parse(r.request().postData() || '{}').p_lang; console.log('msg_lang_set', lang); return json(r, { lang }); });
+  await page.route('**/functions/v1/thread-translate', (r) => {
+    if (r.request().method() === 'OPTIONS') return json(r, null);
+    const b = JSON.parse(r.request().postData() || '{}'); console.log('thread-translate', b.message_id, b.lang);
+    return json(r, b.message_id === 'm5' ? { ok: true, text: 'x', src: 'Punjabi', same: true } : PA[b.message_id] ? { ok: true, text: PA[b.message_id], src: 'English', cached: false } : { ok: false, error: 'Could not translate right now. Try again.' });
+  });
+  const shot = async (n) => { await page.waitForTimeout(450); await page.screenshot({ path: out('tr-' + n) }); };
+  await page.getByLabel('Menu').click(); await page.waitForTimeout(700);
+  await page.getByText('Dispatcher', { exact: true }).last().click(); await page.waitForTimeout(3000);
+  await page.getByText('Messages', { exact: true }).first().click(); await page.waitForTimeout(1200);
+  const T = page.getByLabel('Translate this message');
+  console.log('translate buttons', await T.count(), '(3 = every message the others wrote, none on mine / system)');
+  await T.first().scrollIntoViewIfNeeded(); await shot('1-thread');
+  await T.first().click(); await shot('2-sheet');
+  await page.getByText('ਪੰਜਾਬੀ', { exact: true }).click(); await shot('3-picked');
+  await page.getByText('Translate', { exact: true }).last().click(); await page.waitForTimeout(700); await shot('4-translated');
+  await page.getByText('See original', { exact: true }).click(); await shot('5-original');
+  await T.first().click(); await page.waitForTimeout(300);   // kept: no second call
+  await T.last().click(); await page.waitForTimeout(500); await shot('6-same');   // m5: already in my language
+  await T.first().click(); await page.waitForTimeout(500); await shot('7-two');   // m4: one tap, no sheet
+  await page.getByText('Change language', { exact: true }).first().click(); await shot('8-change');
 } else if (mode === 'mfa') {
   // 0.6 Two-factor check (web twin: STEPS=./steps26.mjs node web.mjs mfa <off|on>)
   await page.screenshot({ path: out('mfa') });
