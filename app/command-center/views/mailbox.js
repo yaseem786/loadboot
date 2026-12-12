@@ -374,7 +374,8 @@ function createMailbox(host) {
     if (!root.isConnected) return;
     if (MOBILE()) { root.style.height = ''; return; }
     const top = root.getBoundingClientRect().top + window.scrollY;
-    root.style.height = Math.max(420, window.innerHeight - top) + 'px';
+    const h = Math.max(420, window.innerHeight - top) + 'px';
+    if (root.style.height !== h) root.style.height = h;
   };
   requestAnimationFrame(fit);
   window.addEventListener('resize', fit);
@@ -388,6 +389,7 @@ function createMailbox(host) {
 
   // Refresh counts while the mailbox is visible. Keep the current selection and
   // scrollable pages stable, and refresh both the counts and list on return.
+  const fitTick = setInterval(fit, 1000);   // something above the mailbox (a banner, the splash) can change height after load
   const ping = setInterval(() => { if (root.isConnected && S.thread && document.visibilityState === 'visible') pingViewing(S.thread); }, 30000);
   async function pingViewing(key) {
     let r; try { r = await mailViewing(key); } catch (_) { return; }
@@ -404,7 +406,7 @@ function createMailbox(host) {
   document.addEventListener('visibilitychange', refreshVisible);
 
   function destroy() {
-    clearInterval(poll); clearInterval(ping);
+    clearInterval(poll); clearInterval(ping); clearInterval(fitTick);
     window.removeEventListener('resize', fit);
     window.removeEventListener('scroll', onScroll);
     document.removeEventListener('keydown', onKey);
@@ -785,9 +787,10 @@ function createMailbox(host) {
     fab.hidden = !!composer;
     const body = el('div', { class: 'gm-list', role: 'grid', 'aria-label': folderTitle() });
     if (!S.listLoaded) {
-      mount(body, el('div', { class: 'gm-empty' }, 'Loading…'));
+      body.setAttribute('aria-busy', 'true');
+      mount(body, Array.from({ length: 9 }, () => el('div', { class: 'gm-sk', 'aria-hidden': 'true' }, [el('i'), el('i'), el('i'), el('i')])));
     } else if (S.listError) {
-      mount(body, el('div', { class: 'gm-empty' }, [S.listError, ' ', el('button', { type: 'button', class: 'gm-linkbtn', onClick: () => reloadAll() }, 'Try again')]));
+      mount(body, stateBox('info', 'Could not load this list', S.listError, el('button', { type: 'button', class: 'gm-statebtn', onClick: () => reloadAll() }, [ic('refresh', 16), 'Try again']), 'err'));
     } else if (S.label && S.stats && !boxList().some(b => b.mailbox === S.label)) {
       mount(body, el('div', { class: 'gm-empty' }, ['You do not have access to ' + S.label + '. ',
         el('button', { type: 'button', class: 'gm-linkbtn', onClick: () => goBox('') }, 'Go to All inboxes')]));
@@ -795,8 +798,10 @@ function createMailbox(host) {
       mount(body, el('div', { class: 'gm-empty' }, ['No conversations match this sender filter. ',
         el('button', { type: 'button', class: 'gm-linkbtn', onClick: () => nav({ role: '', thread: null }) }, 'Show everyone')]));
     } else if (!S.threads.length) {
-      mount(body, el('div', { class: 'gm-empty' }, S.q ? 'No messages matched your search.'
-        : S.label ? 'Nothing in ' + folderTitle() + '.' : (EMPTY_TEXT[S.folder] || 'No conversations.')));
+      const fdef = FOLDERS.concat(MORE_FOLDERS, WORK_VIEWS).find(x => x.id === S.folder);
+      mount(body, S.q ? stateBox('search', 'No results', 'No messages matched your search.')
+        : stateBox(WORK_IDS.includes(S.folder) ? 'check' : (fdef ? fdef.ic : 'inbox'), WORK_IDS.includes(S.folder) && S.folder !== 'done' ? 'All clear' : 'Nothing here',
+            S.label ? 'Nothing in ' + folderTitle() + '.' : (EMPTY_TEXT[S.folder] || 'No conversations.')));
     } else {
       mount(body, S.threads.map(t => listRow(t)));
     }
@@ -817,6 +822,12 @@ function createMailbox(host) {
       const bar = mainHost.querySelector('.gm-boxbar');
       if (bar) bar.scrollLeft = boxesLeft;
     }
+  }
+
+  // One shape for the list's empty / error states: icon, a short title, one sentence, an optional button.
+  function stateBox(icName, title, text, action, cls) {
+    return el('div', { class: 'gm-state' + (cls ? ' ' + cls : ''), role: cls === 'err' ? 'alert' : null }, [
+      el('span', { class: 'gm-state-ic' }, ic(icName, 26)), el('b', null, title), el('p', null, text), action || null]);
   }
 
   // bl_mail_0577: who sent it — one chip per sender role with its unread count; a click filters the list.
@@ -913,27 +924,28 @@ function createMailbox(host) {
     const showBox = !S.label && t.mailbox && boxList().length > 1;
     const fromCell = el('div', { class: 'gm-from' }, [
       el('span', { class: 'gm-from-t' }, senderLabel(t)),
-      showBox ? boxTag(t.mailbox) : null,   // phones: the tag rides on the sender line
       count > 1 ? el('span', { class: 'gm-count' }, String(count)) : null,
       t.has_draft ? el('span', { class: 'gm-draft' }, 'Draft') : null,
       t.has_failed ? el('span', { class: 'gm-draft', title: 'A message in this conversation was not delivered — open it to see why' }, 'Not delivered') : null,   // bl_mail_0640
     ]);
+    // 10 Dec 2026 redesign: the chips no longer sit in front of the subject (which made every subject start at a
+    // different place and get cut). They have their own cell, most urgent first; it is cut on the right when narrow.
     const chips = [];
     const role = String(t.sender_role || '');
-    if (t.has_in && role && !['internal', 'system', 'unknown'].includes(role)) chips.push(el('span', { class: 'gm-wk r-' + role, title: 'Sender: ' + role + (t.org_name ? ' · ' + t.org_name : '') }, t.org_name ? role + ' · ' + t.org_name : role));
     if (t.reply_due_at) chips.push(el('span', { class: 'gm-wk due l' + Number(t.sla_level || 0), title: 'Reply by ' + fmtDateTime(t.reply_due_at) + (t.urgency ? ' · ' + t.urgency : '') + (t.urgency_reason ? ' — ' + t.urgency_reason : '') }, (t.urgency === 'urgent' ? 'URGENT · ' : '') + dueText(t.reply_due_at)));
+    if (t.viewing) chips.push(el('span', { class: 'gm-wk view', title: t.viewing + ' has this open' }, t.viewing.split('@')[0] + ' is reading'));
     if (t.follow_up) chips.push(el('span', { class: 'gm-wk fu', title: 'No reply yet. Consider following up.' }, 'follow up'));
+    if (t.has_in && role && !['internal', 'system', 'unknown'].includes(role)) chips.push(el('span', { class: 'gm-wk r-' + role, title: 'Sender: ' + role + (t.org_name ? ' · ' + t.org_name : '') }, t.org_name ? role + ' · ' + t.org_name : role));
     if (t.work_status === 'waiting' && S.folder !== 'waiting') chips.push(el('span', { class: 'gm-wk wait' }, 'waiting on them'));
     if (t.owner_name && t.owner_id && !(S.owners || []).some(o => o.me && o.id === t.owner_id)) chips.push(el('span', { class: 'gm-wk own', title: 'Owner' }, '@' + String(t.owner_name).split('@')[0]));
-    if (t.viewing) chips.push(el('span', { class: 'gm-wk view', title: t.viewing + ' has this open' }, t.viewing.split('@')[0] + ' is reading'));
     if (showBox) chips.push(boxTag(t.mailbox));
     if (t.folder === 'system' && S.folder !== 'updates' && t.mail_class) chips.push(el('span', { class: 'gm-chip amber' }, String(t.mail_class).replace(/_/g, ' ')));
     if (t.snoozed_until && S.folder === 'snoozed') chips.push(el('span', { class: 'gm-chip blue' }, 'until ' + listDate(t.snoozed_until)));
     const mid = el('div', { class: 'gm-mid' }, [
-      ...chips,
       el('span', { class: 'gm-subj' }, subject),
-      snippet ? el('span', { class: 'gm-snip' }, ' - ' + snippet) : null,
+      snippet ? el('span', { class: 'gm-snip' }, snippet) : null,
     ]);
+    const tagsCell = el('div', { class: 'gm-tags' }, chips);
     const hover = el('div', { class: 'gm-hover' }, [
       S.canDraft && S.folder !== 'trash' ? (t.archived ? ib('unarchive', 'Move to Inbox', () => act([key], 'unarchive')) : ib('archive', 'Archive', () => act([key], 'archive'))) : null,
       S.canSend ? (S.folder === 'trash' ? ib('unarchive', 'Restore', () => act([key], 'untrash')) : ib('trash', 'Delete', () => act([key], 'trash'))) : null,
@@ -953,7 +965,7 @@ function createMailbox(host) {
       el('div', { class: 'gm-c-cb' }, cb),
       el('div', { class: 'gm-c-star' }, star),
       el('div', { class: 'gm-c-av' }, av),
-      fromCell, mid,
+      fromCell, mid, tagsCell,
       el('div', { class: 'gm-date', title: fmtDateTime(t.last_at) }, listDate(t.last_at)),
       hover,
     ]);
@@ -1142,7 +1154,7 @@ function createMailbox(host) {
     }
     // Gmail: the newest message and anything unread are open; older read ones are folded.
     const shown = S.msgs.filter(m => m.status !== 'draft');
-    shown.forEach((m, i) => { if (i === shown.length - 1 || (m.direction === 'in' && !m.read_at) || shown.length <= 2) S.expanded.add(m.id); });
+    shown.forEach((m, i) => { if (i === shown.length - 1 || (m.direction === 'in' && !m.read_at) || shown.length <= 2 || m.status === 'failed') S.expanded.add(m.id); });   // a message that was not delivered opens too, so Send again is never hidden in a folded card
     const draft = S.msgs.find(m => m.status === 'draft' && m.mail_class !== 'compose');
     if (draft) S.reply = { mode: 'reply', html: draft.body_html || '', draftId: draft.id, savedAt: draft.created_at, dirty: false,
       atts: (Array.isArray(draft.attachments) ? draft.attachments : []).filter(a => a && a.path).map(a => Object.assign({}, a)), gone: [] };
@@ -1580,7 +1592,7 @@ function createMailbox(host) {
       mount(bodyHost, el('div', { class: 'gm-plain' }, d.text || '(empty message)'));
     }
     // bl_mail_0643: a message that was not delivered can be queued again as it is (same gates as a first send).
-    const resend = isOut && m.status === 'failed' && S.canSend ? el('button', { type: 'button', class: 'gm-draft', style: 'cursor:pointer;margin-left:6px', title: 'Send this same message again', onClick: async (e) => {
+    const resend = isOut && m.status === 'failed' && S.canSend ? el('button', { type: 'button', class: 'gm-resend', title: 'Send this same message again', onClick: async (e) => {
       e.stopPropagation();
       const btn = e.currentTarget;
       const ok = await askConfirm('Send this message again?', {
@@ -2627,6 +2639,90 @@ html.gm-lock,html.gm-lock body{overflow:hidden}
   .gm-mid .gm-boxtag{display:none}
   .gm-from .gm-boxtag{display:inline-flex;font-size:11px;line-height:16px;padding:0 6px 0 5px;margin-left:6px;font-weight:500}
 }
+
+/* ── 10 Dec 2026 redesign: two-line rows, calmer filter bars, real loading / empty / error states ── */
+.gm-main{box-shadow:0 1px 2px rgba(15,23,42,.05),0 0 0 1px rgba(15,23,42,.04)}
+.gm-tb{border-bottom:1px solid var(--gm-line)}
+.gm-list{overscroll-behavior:contain}
+.gm-row{grid-template-columns:34px 32px minmax(0,1fr) auto;grid-template-rows:22px 22px;grid-template-areas:"cb star from date" "cb star mid tags";column-gap:0;row-gap:2px;height:auto;padding:8px 18px 8px 12px;
+  background:#fff;transition:background .12s}
+.gm-row.unread{background:#fff;box-shadow:inset 3px 0 0 var(--gm-blue)}
+.gm-row:hover{background:#f5f8fc;box-shadow:none;z-index:auto}
+.gm-row.unread:hover{box-shadow:inset 3px 0 0 var(--gm-blue)}
+.gm-row:focus-visible{box-shadow:inset 3px 0 0 var(--gm-blue),inset 0 0 0 1px #a8c7fa}
+.gm-row.sel,.gm-row.sel:hover{background:#e8f0fe}
+.gm-c-cb{grid-area:cb;display:flex;align-items:center}.gm-c-star{grid-area:star;display:flex;align-items:center}
+.gm-c-cb,.gm-c-star{grid-row:1 / span 2}
+.gm-from{grid-area:from;padding-right:16px;gap:8px;color:#3c4043;font-size:14px}
+.gm-row.unread .gm-from{color:#1f1f1f}
+.gm-from-t{flex:0 1 auto;min-width:0}
+.gm-count{flex:none}
+.gm-draft{flex:none;font-size:12px;font-weight:600;background:#fce8e6;color:#b3261e;border-radius:9px;padding:0 7px;line-height:18px}
+.gm-mid{grid-area:mid;padding-right:16px;color:#3c4043;font-size:13.5px}
+.gm-row.unread .gm-subj{font-weight:600}
+.gm-subj{color:#1f1f1f}
+.gm-snip{margin-left:8px}
+.gm-snip::before{content:"";display:inline-block;width:3px;height:3px;border-radius:50%;background:#bdc1c6;vertical-align:middle;margin-right:8px}
+.gm-tags{grid-area:tags;display:flex;align-items:center;justify-content:flex-end;gap:6px;min-width:0;max-width:46vw;overflow:hidden;white-space:nowrap}
+.gm-tags>*{flex:none;margin-right:0}
+.gm-date{grid-area:date;align-self:center;font-variant-numeric:tabular-nums}
+.gm-wk{font-size:11.5px;line-height:19px;padding:0 7px;border-radius:6px;font-weight:600}
+.gm-wk.due{font-variant-numeric:tabular-nums}
+.gm-hover{top:6px;bottom:6px;right:10px;background:#f5f8fc;border-radius:20px;padding-left:4px;box-shadow:-14px 0 12px -4px #f5f8fc}
+.gm-row.sel .gm-hover{background:#e8f0fe;box-shadow:-14px 0 12px -4px #e8f0fe}
+.gm-row:hover .gm-tags{visibility:hidden}
+.gm-boxbar{flex-wrap:nowrap;padding:8px 16px}
+.gm-bxp{flex:none;height:30px;padding:0 12px 0 10px}
+.gm-bxp-read{display:none}
+.gm-rolebar{flex:none;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:8px 16px;border-bottom:1px solid var(--gm-line);align-items:center}
+.gm-rolebar::-webkit-scrollbar{display:none}
+.gm-rolep{flex:none;height:26px;font-size:12.5px;border-radius:13px;transition:background .12s,border-color .12s}
+.gm-rolep:hover{background:#f5f8fc;border-color:#c4c7c5}
+.gm-rolep.active{background:#1f1f1f;border-color:#1f1f1f;color:#fff}
+.gm-rolep.active .gm-rolep-n{background:rgba(255,255,255,.22);color:#fff}
+.gm-sortp{border-color:transparent;color:var(--gm-mut)}
+.gm-wbans{margin:0 16px 4px 72px}
+.gm-sk{display:grid;grid-template-columns:34px 32px minmax(0,1fr) 80px;grid-template-rows:22px 22px;row-gap:2px;align-items:center;padding:8px 18px 8px 12px;border-bottom:1px solid var(--gm-line)}
+.gm-sk i{display:block;height:11px;border-radius:6px;background:linear-gradient(90deg,#edf0f4 25%,#f6f8fa 37%,#edf0f4 63%);background-size:400% 100%;animation:gm-sk 1.3s ease infinite}
+.gm-sk i:nth-child(1){grid-column:3;grid-row:1;width:min(180px,40%)}.gm-sk i:nth-child(2){grid-column:4;grid-row:1;justify-self:end;width:56px}
+.gm-sk i:nth-child(3){grid-column:3;grid-row:2;width:min(520px,82%)}.gm-sk i:nth-child(4){grid-column:1 / span 2;grid-row:1 / span 2;width:18px;height:18px;border-radius:4px;margin-left:0}
+@keyframes gm-sk{0%{background-position:100% 0}100%{background-position:0 0}}
+.gm-state{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:6px;padding:64px 24px;min-height:60%;color:var(--gm-mut)}
+.gm-state-ic{width:60px;height:60px;border-radius:18px;background:#f1f4f9;color:#5f6368;display:grid;place-items:center;margin-bottom:8px}
+.gm-state.err .gm-state-ic{background:#fce8e6;color:#b3261e}
+.gm-state b{font:500 16px/22px "Google Sans",Roboto,Arial,sans-serif;color:var(--gm-ink)}
+.gm-state p{margin:0;max-width:440px;font-size:13.5px;line-height:1.55}
+.gm-statebtn{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 16px;margin-top:10px;border-radius:18px;border:1px solid #c4c7c5;background:#fff;color:var(--gm-blue);font:500 14px "Google Sans",Roboto,Arial,sans-serif;cursor:pointer}
+.gm-statebtn:hover{background:#f5f8fc}
+.gm-resend{display:inline-flex;align-items:center;height:22px;margin-left:8px;padding:0 10px;border-radius:11px;border:1px solid #b3261e;background:#fff;color:#b3261e;font:600 12px/1 Roboto,Arial,sans-serif;cursor:pointer;vertical-align:middle}
+.gm-resend:hover{background:#b3261e;color:#fff}.gm-resend:disabled{opacity:.6;cursor:default}
+@media (min-width:781px){
+  .gm:not(.rail-collapsed) .gm-boxbar{display:none}
+  .gm:not(.rail-collapsed) .gm-boxbar-wrap{border-bottom:0}
+  .gm:not(.rail-collapsed) .gm-boxban{margin-top:12px}
+}
+@media (max-width:780px){
+  .gm-main{box-shadow:none}
+  .gm-tb{border-bottom:0}
+  .gm-row{grid-template-columns:52px minmax(0,1fr) auto 28px;grid-template-rows:auto;grid-template-areas:"av from date date" "av subj subj star" "av snip snip star" "av tags tags tags";column-gap:0;row-gap:0;padding:10px 16px}
+  .gm-date{padding-left:8px}
+  .gm-row.unread,.gm-row.unread:hover{box-shadow:none}
+  .gm-row:hover{background:#fff}
+  .gm-c-star{grid-area:star;grid-row:2 / span 2;justify-self:end;align-self:center}
+  .gm-from{padding-right:0;gap:6px}
+  .gm-from-t{min-width:0;flex:0 1 auto}
+  .gm-snip{margin-left:0}.gm-snip::before{display:none}
+  .gm-tags{justify-content:flex-start;max-width:none;margin-top:5px;visibility:visible!important}
+  .gm-tags:empty{display:none}
+  .gm-tags .gm-boxtag{display:inline-flex;margin-right:0}
+  .gm-rolebar{padding:4px 12px 8px;border-bottom:0}
+  .gm-wbans{margin:0 16px 4px}
+  .gm-sk{grid-template-columns:52px minmax(0,1fr) 56px;padding:12px 16px}
+  .gm-sk i:nth-child(1){grid-column:2}.gm-sk i:nth-child(2){grid-column:3}.gm-sk i:nth-child(3){grid-column:2}
+  .gm-sk i:nth-child(4){grid-column:1;width:40px;height:40px;border-radius:50%}
+  .gm-state{padding:48px 24px}
+}
+@media (prefers-reduced-motion:reduce){.gm-sk i{animation:none}.gm-row{transition:none}}
 `));
 }
 

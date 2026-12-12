@@ -6,17 +6,20 @@ const REF = 'snslhvmkjusozgjelghi';
 // reuse the canned data block from web.mjs
 const block = src.slice(src.indexOf('const b64'), src.indexOf('const mode'));
 const { RPC, user, session, DOCS_REQS, DOCS_ROWS, ONB_PROFILE, ONB_PREFS, ONB_FMCSA, ACCT, SETT, RATE, REIN, DISP, DISPW, PROF, PROFN, FMCSA_ROWS, MKT, SUP, SAFE, ALERTS, DRV } = await (new Function(block.replace(/const (RPC|user|session|b64|now|jwt|soon|day|DOCS_REQS|DOCS_ROWS|ONB_PROFILE|ONB_PREFS|ONB_FMCSA|ACCT|SETT|RATE|REIN|DISP_READY|DISP_PROGRAM|DISPW|DISP|PROFN|PROF|FMCSA_ROWS|MKT|SUP|SAFE|ALERTS|DRV)\b/g, 'var $1') + '; return { RPC, user, session, DOCS_REQS, DOCS_ROWS, ONB_PROFILE, ONB_PREFS, ONB_FMCSA, ACCT, SETT, RATE, REIN, DISP, DISPW, PROF, PROFN, FMCSA_ROWS, MKT, SUP, SAFE, ALERTS, DRV };'))();
+const SENT = []; // every RPC the walk made: [name, body]
 const mode = process.argv[2] || 'auth'; const theme = process.argv[3] || 'off';
-if (mode === 'acct') Object.assign(RPC, ACCT);
+if (mode === 'acct' || mode === 'mlang') Object.assign(RPC, ACCT);
 // SMS opt-in sheet (sms-optin.js): smserr = the server refuses the yes (number replied STOP)
 if (mode === 'sms' || mode === 'smserr') { RPC.sms_consent_self_state = { has_number: true, number: '+18155550142', answered: false, consented: false }; RPC.sms_consent_set_self = mode === 'smserr' ? { ok: false, error: 'This number replied STOP to an earlier message. Text START to +1 469-253-7575 to turn messages back on.' } : { ok: true, consent: true }; }
 if (mode === 'mfa') user.factors = [{ id: 'f1', friendly_name: 'Phone', factor_type: 'totp', status: 'verified', created_at: '2026-11-01T00:00:00Z', updated_at: '2026-11-01T00:00:00Z' }];
-if (mode === 'disp') Object.assign(RPC, DISP);
+if (mode === 'disp' || mode === 'tr') Object.assign(RPC, DISP);
 if (mode === 'dispw') Object.assign(RPC, DISPW);
+if (mode === 'dispw' && process.env.HOLD) RPC.carrier_dispatcher_desk = { ...RPC.carrier_dispatcher_desk, dispatch_hold: { since: '2026-12-01T15:00:00Z', reason: process.env.HOLD === 'noreason' ? null : 'We could not reach you by phone or WhatsApp since Nov 28. Confirm your truck is ready to run.' } }; // bl_disp_0654: HOLD=1 | HOLD=noreason
 if (mode === 'prof') Object.assign(RPC, PROF);
 if (mode === 'profn') Object.assign(RPC, PROFN);
 if (mode === 'fleet') { RPC.cc_pocket_trucks = []; RPC.cc_pocket_drivers = []; }
 if (mode === 'docs' || mode === 'scan') { RPC.cc_pocket_compliance = DOCS_REQS; RPC.cc_pocket_get_profile = { company: 'TRUCKING ENTERPRISE INC', legal_owner_name: 'Sam Carter' }; RPC.cc_carrier_agreement_signature = null; } // no fleet yet: the Post button shows the "add your truck and driver first" gate
+if (mode === 'onb' && process.env.NEW) { Object.keys(ONB_PROFILE).forEach((k) => delete ONB_PROFILE[k]); ONB_PROFILE.contact_name = 'Sam Carter'; Object.keys(ONB_PREFS).forEach((k) => delete ONB_PREFS[k]); RPC.cc_pocket_trucks = []; RPC.cc_pocket_drivers = []; }
 if (mode === 'onb') { RPC.cc_pocket_overview = { ...RPC.cc_pocket_overview, onboarding_stage: 'pending' }; RPC.cc_carrier_dashboard = { ...RPC.cc_carrier_dashboard, account: { onboarding_complete: false, onboarding_stage: 'pending' } }; RPC.cc_pocket_compliance = DOCS_REQS; RPC.cc_pocket_get_profile = ONB_PROFILE; RPC.cc_get_dispatch_prefs = ONB_PREFS; }
 // Premium pass (7 Dec 2026): prem = a brand-new carrier (0 trucks, 0 drivers, nothing verified), premb = an established one.
 const STRONG = [['lanes', 15], ['home_base', 15], ['equipment', 15], ['rate_floor', 10], ['home_time', 10], ['load_size', 10], ['facility', 10], ['weekends', 5], ['boards', 10]];
@@ -101,6 +104,7 @@ await page.route('**/*', async (route) => {
     if (u.pathname.startsWith('/auth/v1/factors') && route.request().method() === 'POST') return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify({ id: 'f-1', type: 'totp', totp: { qr_code: 'data:image/svg+xml;utf-8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="white"/><rect x="1" y="1" width="3" height="3"/><rect x="6" y="1" width="3" height="3"/><rect x="1" y="6" width="3" height="3"/><rect x="5" y="5" width="1" height="1"/><rect x="7" y="7" width="2" height="2"/></svg>', secret: 'G6W2KSLU53LPKZCVOA7XU5GXQA2LMHYC', uri: 'otpauth://totp/LoadBoot:sam%40newroad.com?secret=G6W2KSLU53LPKZCVOA7XU5GXQA2LMHYC&issuer=LoadBoot' } }) });
     if (u.pathname.startsWith('/auth/v1/factors')) return route.fulfill({ headers: cors, contentType: 'application/json', body: '[]' });
     const m = u.pathname.match(/\/rest\/v1\/rpc\/(.+)$/);
+    if (m) SENT.push([m[1], route.request().postData()]);
     if (m && process.env.RPCLOG && /update_my_carrier_profile|cc_set_my_business|cc_carrier_request_reverify|cc_driver_(update|doc)/.test(m[1])) console.log('RPC', m[1], route.request().postData());
     if (m && process.env.SLOW) await new Promise((r) => setTimeout(r, 300 + Math.random() * 1200)); // a phone network, not localhost
     // Alerts: the mark-read calls change the canned list, so the re-read after a swipe / "Mark all read" shows them read
@@ -290,23 +294,46 @@ if (/^confirm/.test(mode)) {
   await tall('fleet-truck-hotshot');
   await page.getByText('Save truck', { exact: true }).click(); await page.waitForTimeout(1000);
   await tall('fleet-truck-refused');
+} else if (mode === 'feebtn') {
+  // Fee invoices: PDF · Packet · Dispute on one line (web twin: steps36.mjs) — mode name must not start with "inv" (the invite walks take those)
+  await page.mouse.click(309, 745); await page.waitForTimeout(400);
+  await page.getByLabel('Menu').first().click(); await page.waitForTimeout(800);
+  await page.getByText('Finance', { exact: true }).last().click(); await page.waitForTimeout(5000);
+  await page.getByRole('tab', { name: 'Fees' }).click(); await page.waitForTimeout(1800);
+  const box = async (t) => { const out = []; for (const el of await page.getByRole('button', { name: t, exact: true }).all()) { const q = await el.boundingBox(); if (q) out.push(Math.round(q.width) + 'w@' + Math.round(q.y)); } return t + ' ' + out.join(','); };
+  await page.getByRole('button', { name: 'PDF', exact: true }).first().scrollIntoViewIfNeeded(); await page.mouse.wheel(0, 200); await page.waitForTimeout(600);
+  console.log([await box('Pay now'), await box('PDF'), await box('Packet'), await box('Dispute')].join(' | '));
+  await page.screenshot({ path: out('feebtn') });
 } else if (mode === 'finance') {
-  // Finance (web twin: steps8.mjs): the six sections, an open trip statement, the cost model, the pay panel, the packet popup
+  // Finance (web twin: steps8.mjs): the three numbers on top, the seven tabs, an open trip statement, the cost model,
+  // factoring, the statement, the pay panel, the packet popup
   const tall = async (n, h = 9000) => { await page.setViewportSize({ width: 360, height: h }); await page.waitForTimeout(900); await page.screenshot({ path: out(n) }); await page.setViewportSize({ width: 360, height: 780 }); await page.waitForTimeout(300); };
+  const shut = async () => { await page.getByLabel('Close').last().click().catch(() => {}); await page.waitForTimeout(600); };
   await page.mouse.click(309, 745); await page.waitForTimeout(400); // the dev-only error strip of the browser preview covers the bottom bar
   await page.getByLabel('Menu').first().click(); await page.waitForTimeout(800);
   await page.getByText('Finance', { exact: true }).last().click(); await page.waitForTimeout(5000);
+  await page.screenshot({ path: out('fin-top') });
   await page.getByText('Chicago, IL → Nashville, TN').first().click().catch(() => {}); await page.waitForTimeout(500);
-  await page.getByText('⚙ Cost model').click().catch(() => {}); await page.waitForTimeout(800);
   await tall('fin-earn');
-  for (const [k, lbl] of [['in', 'Money in'], ['cost', 'Costs'], ['acct', 'Accounting'], ['tax', 'Taxes'], ['pay', 'Payroll']]) {
+  await page.getByLabel('My cost model').click(); await page.waitForTimeout(1200);
+  await page.screenshot({ path: out('fin-costmodel') }); await shut();
+  for (const [k, lbl] of [['in', 'Money in'], ['fees', 'Fees'], ['cost', 'Costs'], ['tax', 'Taxes'], ['pay', 'Payroll'], ['acct', 'Books']]) {
     await page.getByRole('tab', { name: lbl }).click(); await page.waitForTimeout(1800);
+    await page.screenshot({ path: out('fin-' + k + '-top') });
     await tall('fin-' + k);
   }
-  await page.getByText('💳 Pay now', { exact: true }).first().click(); await page.waitForTimeout(1500);
-  await page.getByText('Dispute', { exact: true }).nth(1).click().catch(() => {}); await page.waitForTimeout(500);
+  await page.getByLabel(/owed you/i).click(); await page.waitForTimeout(1500); // a top number opens its tab
+  await page.getByText(/^(Manage|Set up) factoring$/).first().click(); await page.waitForTimeout(1500);
+  await tall('fin-factoring', 2600); await shut();
+  await page.getByRole('tab', { name: 'Costs' }).click(); await page.waitForTimeout(1500);
+  await page.getByLabel('Import a fuel-card statement').first().click(); await page.waitForTimeout(1000);
+  await page.screenshot({ path: out('fin-fuel') }); await shut();
+  await page.getByRole('tab', { name: 'Fees' }).click(); await page.waitForTimeout(1500);
+  await page.getByText('Statement', { exact: true }).click(); await page.waitForTimeout(1200);
+  await page.screenshot({ path: out('fin-statement') }); await shut();
+  await page.getByText(/^Pay (oldest|\$)/).first().click(); await page.waitForTimeout(1800); // the card's button opens that invoice's own pay flow
   await tall('fin-paynow');
-  await page.getByText('📦 Factoring packet', { exact: true }).first().click(); await page.waitForTimeout(1200);
+  await page.getByText('Packet', { exact: true }).first().click(); await page.waitForTimeout(1200);
   await tall('fin-packet', 1400);
 } else if (mode === 'docs') {
   // Documents (web twin: steps9.mjs): the page, My uploads open, the Resubmit sheet, the W-9 wizard (1–2), the agreement, the FMCSA sheet
@@ -506,6 +533,17 @@ if (/^confirm/.test(mode)) {
 } else if (mode === 'disp' || mode === 'dispw') {
   // Dispatcher (web twin: steps15.mjs): through the drawer; disp = assigned + released, dispw = approved and overdue
   const tall = async (n, h) => { await page.setViewportSize({ width: 360, height: h }); await page.waitForTimeout(1500); await page.screenshot({ path: out(n) }); await page.setViewportSize({ width: 360, height: 780 }); await page.waitForTimeout(500); };
+  if (process.env.HOLD) { // bl_disp_0654 (web twin: steps37.mjs): the dashboard card, then the tab's hero
+    const c = page.getByText('Dispatch on hold', { exact: true }); console.log('dashboard card says on hold:', await c.count());
+    if (await c.count()) { await c.first().scrollIntoViewIfNeeded(); await page.mouse.wheel(0, 120); await page.waitForTimeout(500); await page.screenshot({ path: out('hold-card' + (process.env.HOLD === 'noreason' ? '-noreason' : '')) }); }
+    await page.getByLabel('Menu').click(); await page.waitForTimeout(700);
+    await page.getByText('Dispatcher', { exact: true }).last().click(); await page.waitForTimeout(3000);
+    await page.screenshot({ path: out('hold-' + (process.env.HOLD === 'noreason' ? 'noreason' : 'top')) });
+    console.log('ON HOLD:', await page.getByText('ON HOLD', { exact: true }).count(), '· being matched:', await page.getByText(/yours is being matched|TAKING LONGER|ASSIGNING/).count(), '(must be 0)');
+    page.on('popup', (p) => console.log('opens', decodeURIComponent(p.url()).slice(0, 140)));
+    await page.getByText('Activate on WhatsApp', { exact: true }).click(); await page.waitForTimeout(800);
+    await browser.close(); process.exit(0);
+  }
   await page.getByLabel('Menu').click(); await page.waitForTimeout(700);
   await page.getByText('Dispatcher', { exact: true }).last().click(); await page.waitForTimeout(3000);
   await page.screenshot({ path: out(mode + '-top') });
@@ -515,6 +553,35 @@ if (/^confirm/.test(mode)) {
     await page.getByText('Request a change', { exact: true }).click(); await page.waitForTimeout(300);
   }
   await tall(mode + '-0', mode === 'disp' ? 6400 : 3600);
+} else if (mode === 'tr') {
+  // Translate a message (bl_ui_0650; web twin: STEPS=./steps34.mjs node web.mjs disp <off|on> '#dispatcher'): no language
+  // picked yet; thread-translate answers Punjabi for m2/m4 and "same" for m5.
+  const PA = { m2: 'ਸਤ ਸ੍ਰੀ ਅਕਾਲ Sam — ਮੈਂ Ali ਹਾਂ। ਕੱਲ੍ਹ T-101 ਕਿੱਥੇ ਖਾਲੀ ਹੋਵੇਗਾ, ਤੇ ਕਿੰਨੇ ਵਜੇ?', m4: 'Dallas → Memphis ਬੁੱਕ ਹੋ ਗਿਆ, $1,850 (452 mi)। RC ਮਨਜ਼ੂਰੀ ਲਈ LoadBoot ਕੋਲ ਹੈ: https://loadboot.com/rc/8812' };
+  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
+  const json = (r, b) => r.request().method() === 'OPTIONS' ? r.fulfill({ status: 204, headers: cors }) : r.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify(b) });
+  let lang = null;
+  await page.route('**/rest/v1/rpc/msg_lang_get', (r) => json(r, lang));
+  await page.route('**/rest/v1/rpc/msg_lang_set', (r) => { lang = JSON.parse(r.request().postData() || '{}').p_lang; console.log('msg_lang_set', lang); return json(r, { lang }); });
+  await page.route('**/functions/v1/thread-translate', (r) => {
+    if (r.request().method() === 'OPTIONS') return json(r, null);
+    const b = JSON.parse(r.request().postData() || '{}'); console.log('thread-translate', b.message_id, b.lang);
+    return json(r, b.message_id === 'm5' ? { ok: true, text: 'x', src: 'Punjabi', same: true } : PA[b.message_id] ? { ok: true, text: PA[b.message_id], src: 'English', cached: false } : { ok: false, error: 'Could not translate right now. Try again.' });
+  });
+  const shot = async (n) => { await page.waitForTimeout(450); await page.screenshot({ path: out('tr-' + n) }); };
+  await page.getByLabel('Menu').click(); await page.waitForTimeout(700);
+  await page.getByText('Dispatcher', { exact: true }).last().click(); await page.waitForTimeout(3000);
+  await page.getByText('Messages', { exact: true }).first().click(); await page.waitForTimeout(1200);
+  const T = page.getByLabel('Translate this message');
+  console.log('translate buttons', await T.count(), '(3 = every message the others wrote, none on mine / system)');
+  await T.first().scrollIntoViewIfNeeded(); await shot('1-thread');
+  await T.first().click(); await shot('2-sheet');
+  await page.getByText('ਪੰਜਾਬੀ', { exact: true }).click(); await shot('3-picked');
+  await page.getByText('Translate', { exact: true }).last().click(); await page.waitForTimeout(700); await shot('4-translated');
+  await page.getByText('See original', { exact: true }).click(); await shot('5-original');
+  await T.first().click(); await page.waitForTimeout(300);   // kept: no second call
+  await T.last().click(); await page.waitForTimeout(500); await shot('6-same');   // m5: already in my language
+  await T.first().click(); await page.waitForTimeout(500); await shot('7-two');   // m4: one tap, no sheet
+  await page.getByText('Change language', { exact: true }).first().click(); await shot('8-change');
 } else if (mode === 'mfa') {
   // 0.6 Two-factor check (web twin: STEPS=./steps26.mjs node web.mjs mfa <off|on>)
   await page.screenshot({ path: out('mfa') });
@@ -617,6 +684,28 @@ if (/^confirm/.test(mode)) {
   await page.getByText('Cancel', { exact: true }).click(); await page.waitForTimeout(600);
   await page.getByText('Hazmat & team', { exact: true }).first().click(); await page.waitForTimeout(1200);
   await page.screenshot({ path: out('det-ops') });
+} else if (mode === 'mlang') {
+  // Account → Message language (web twin: steps35.mjs). `NOLANG=1` = a server without msg_lang_get: no row.
+  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
+  const json = (r, b, status = 200) => r.request().method() === 'OPTIONS' ? r.fulfill({ status: 204, headers: cors }) : r.fulfill({ status, headers: cors, contentType: 'application/json', body: JSON.stringify(b) });
+  let lang = null; const off = !!process.env.NOLANG;
+  await page.route('**/rest/v1/rpc/msg_lang_get', (r) => off ? json(r, { code: 'PGRST202', message: 'Could not find the function public.msg_lang_get' }, 404) : json(r, lang));
+  await page.route('**/rest/v1/rpc/msg_lang_set', (r) => { lang = JSON.parse(r.request().postData() || '{}').p_lang; console.log('msg_lang_set', lang); return json(r, { lang }); });
+  const shot = async (n) => { await page.waitForTimeout(450); await page.screenshot({ path: out('mlang-' + n) }); };
+  await page.getByLabel('Menu').click(); await page.waitForTimeout(900);
+  await page.getByLabel('Open your account').click(); await page.waitForTimeout(3500);
+  const row = page.getByText('Message language', { exact: true });
+  console.log('row shown:', (await row.count()) > 0, off ? '(must be false)' : '(must be true)');
+  if (!off) {
+    await row.scrollIntoViewIfNeeded(); await page.mouse.wheel(0, 160); await shot('1-row');
+    console.log('sub:', await page.getByText('Translate dispatcher messages into your language', { exact: true }).count());
+    await page.getByText('Choose', { exact: true }).click(); await shot('2-sheet');
+    await page.getByText('ਪੰਜਾਬੀ', { exact: true }).click();
+    await page.getByText('Save', { exact: true }).last().click(); await page.waitForTimeout(700); await shot('3-saved');
+    console.log('sub after save:', await page.getByText('Messages translate into ਪੰਜਾਬੀ', { exact: true }).count(), '· Change button:', await page.getByText('Change', { exact: true }).count());
+    await page.getByText('Change', { exact: true }).last().click(); await shot('4-change');
+    console.log('ticked on reopen:', await page.evaluate(() => [...document.querySelectorAll('[role=radio]')].map((r) => r.getAttribute('aria-label') + ':' + r.getAttribute('aria-checked')).join(' ')));
+  }
 } else if (mode === 'acct') {
   // Account (web twin: steps11.mjs): the page, the dispatch form open, the payout sheet, the auto-pay confirm
   const tall = async (n, h) => { await page.setViewportSize({ width: 360, height: h }); await page.waitForTimeout(1200); await page.screenshot({ path: out(n) }); await page.setViewportSize({ width: 360, height: 780 }); await page.waitForTimeout(500); };
@@ -650,34 +739,53 @@ if (/^confirm/.test(mode)) {
   await page.getByText('Save changes', { exact: true }).click(); await page.waitForTimeout(700);
   await page.screenshot({ path: out('acct-prof') });
 } else if (mode === 'onb') {
-  // Onboarding (web twin: steps10.mjs): every step walked with Save & continue, the FMCSA result, factoring "interested", the done card
+  // Onboarding v2 (web twin: steps10.mjs). NEW=1 = a brand-new carrier (only the name on file): MC typed, FMCSA fills the
+  // company / phone / home base / trucks; then every step walked with Save & continue, two refused continues, the
+  // review with the pre-filled Add truck / Add driver forms, and the done card.
   const tall = async (n, h = 3200) => { await page.setViewportSize({ width: 360, height: h }); await page.waitForTimeout(900); await page.screenshot({ path: out(n) }); await page.setViewportSize({ width: 360, height: 780 }); await page.waitForTimeout(300); };
   page.on('dialog', (d) => d.accept());
   const close = page.getByLabel('Close').first(); if (await close.count()) { await close.click().catch(() => {}); }
-  const go = async () => { await page.getByText('Save & continue', { exact: true }).click(); await page.waitForTimeout(2500); };
+  const go = async () => { await page.getByText(/^(Save|Verify) & continue$/).click(); await page.waitForTimeout(2500); };
   await page.screenshot({ path: out('onb-dash') });
-  await page.getByText('Fix now →', { exact: true }).first().click(); await page.waitForTimeout(3500); // lands on the Documents step (the web's lb:onb:jump = 4)
-  await page.screenshot({ path: out('onb-jump') });
-  for (let i = 0; i < 4; i++) { await page.getByText('Back', { exact: true }).click(); await page.waitForTimeout(700); }
-  await tall('onb-0', 1600);
+  if (process.env.DASHONLY) { console.log((await page.locator('body').innerText()).slice(0, 1500)); await browser.close(); process.exit(0); }
+  if (process.env.NEW) { await page.getByText('Resume onboarding →', { exact: true }).first().click(); await page.waitForTimeout(3500); }
+  else {
+    await page.getByText('Fix now →', { exact: true }).first().click(); await page.waitForTimeout(3500); // lands on the Documents step (the web's lb:onb:jump = 4)
+    await page.screenshot({ path: out('onb-jump') });
+    for (let i = 0; i < 4; i++) { await page.getByText('Back', { exact: true }).click(); await page.waitForTimeout(700); }
+  }
+  if (process.env.NEW) { await page.getByLabel('MC number').fill('1234567'); }
+  await tall('onb-0', 1500);
   await page.getByText('Verify with FMCSA', { exact: true }).click(); await page.waitForTimeout(2000);
-  await tall('onb-0v', 1800);
-  await go(); await tall('onb-1', 1800);
+  await tall('onb-0v', 1700);
+  await go(); await tall('onb-1', 1900);
+  if (process.env.NEW) {
+    await go(); await page.screenshot({ path: out('onb-1-refused') }); // no equipment yet → the toast
+    await page.getByText('Dry Van', { exact: true }).click(); await page.getByText('500 mi', { exact: true }).click(); await page.getByText('I drive', { exact: true }).click(); await page.waitForTimeout(400);
+    await tall('onb-1b', 1900);
+  }
   await go(); await tall('onb-2', 3600);
-  await page.getByLabel('Factoring', { exact: true }).click(); await page.waitForTimeout(600);
   await page.getByText('Recommend me a factoring partner', { exact: true }).click(); await page.waitForTimeout(600);
-  await page.getByPlaceholder('Tap to see our recommended list').click(); await page.waitForTimeout(500);
   await tall('onb-2i', 2400);
-  await page.getByLabel('Factoring', { exact: true }).click(); await page.waitForTimeout(600);
   await page.getByText('I use factoring', { exact: true }).click(); await page.waitForTimeout(600);
+  if (process.env.NEW) await page.getByLabel('Factoring company').fill('OTR Capital');
   await go(); await page.screenshot({ path: out('onb-2-refused') }); // remit-to missing → the toast
   await page.getByPlaceholder('exactly as the factor wrote it').fill('OTR Capital LLC');
   await page.getByLabel('Factor’s bank *').fill('JPMorgan Chase');
-  await go(); await tall('onb-3', 1800);
+  await tall('onb-2f', 3600);
+  await go(); await tall('onb-3', 1900);
+  if (process.env.NEW) { await page.getByText('$2.25', { exact: true }).click(); await page.getByText('Texas', { exact: true }).click(); await page.getByText('Southeast', { exact: true }).click(); await page.waitForTimeout(400); await tall('onb-3b', 1900); }
   await go(); await tall('onb-4', 7000);
   await go(); await page.screenshot({ path: out('onb-4-refused') }); // required documents still missing → the toast
   RPC.cc_pocket_compliance = { ...DOCS_REQS, requirements: DOCS_REQS.requirements.map((r) => ({ ...r, status: r.mandatory ? 'pending' : r.status })) };
-  await go(); await tall('onb-5', 1800);
+  await go(); await tall('onb-5', 2100);
+  console.log('saved:', JSON.stringify(SENT.filter((c) => /update_my_carrier_profile|cc_prefs_save_section|cc_set_dispatch_prefs/.test(c[0])).slice(-8)).slice(0, 3000));
+  if (process.env.NEW) {
+    await page.getByText('Add truck', { exact: true }).first().click(); await page.waitForTimeout(1500); await tall('onb-5-truck', 2600);
+    await page.getByLabel('Close').last().click(); await page.waitForTimeout(600);
+    await page.getByText('Add driver', { exact: true }).first().click(); await page.waitForTimeout(1500); await tall('onb-5-driver', 1400);
+    await page.getByLabel('Close').last().click(); await page.waitForTimeout(600);
+  }
   await page.getByText('Submit for review', { exact: true }).click(); await page.waitForTimeout(2000);
   await tall('onb-done', 1200);
 } else if (mode === 'fleetpage') {

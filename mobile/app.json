@@ -64,7 +64,7 @@
         "expo-camera",
         {
           "cameraPermission": "LoadBoot uses the camera to scan and photograph your documents — proof of delivery, bills of lading, receipts and compliance papers.",
-          "microphonePermission": false,
+          "microphonePermission": "LoadBoot uses the microphone only when you tap the mic button to record a voice note for your dispatcher.",
           "recordAudioAndroid": false
         }
       ],
@@ -73,10 +73,18 @@
         {
           "photosPermission": "LoadBoot lets you choose a photo or document from your phone to upload.",
           "cameraPermission": "LoadBoot uses the camera to scan and photograph your documents — proof of delivery, bills of lading, receipts and compliance papers.",
-          "microphonePermission": false
+          "microphonePermission": "LoadBoot uses the microphone only when you tap the mic button to record a voice note for your dispatcher."
         }
       ],
       "expo-document-picker",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "LoadBoot uses the microphone only when you tap the mic button to record a voice note for your dispatcher.",
+          "enableBackgroundPlayback": false,
+          "enableBackgroundRecording": false
+        }
+      ],
       [
         "expo-notifications",
         {
@@ -95,6 +103,12 @@
       "eas": {
         "projectId": "6a4e3749-e89c-4c3a-b0db-9a1fa9513cd1"
       }
+    },
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/6a4e3749-e89c-4c3a-b0db-9a1fa9513cd1"
     }
   }
 }

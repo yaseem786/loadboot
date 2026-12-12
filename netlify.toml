@@ -3,7 +3,7 @@
 # the repo root and are NOT published — Netlify serves /site only.
 [build]
   command = "python3 build_site.py"
-  # 4 Dec 2026: skip builds for pushes that touch only docs/, mobile/ or claude/ (hooks and manual deploys always build).
+  # 4 Dec 2026: skip builds for pushes that touch only docs/, mobile/, claude/, migrations/ or supabase/ (hooks and manual deploys always build).
   # Logic, reasons and the tests it passed: netlify-ignore.sh
   ignore = "bash ./netlify-ignore.sh"
   publish = "site"

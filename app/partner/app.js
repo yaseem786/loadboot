@@ -24,6 +24,31 @@ import { shipperVerificationPage, shipperBrokersPage, shipperLaneCard } from './
 // bl_ship_0499: the two-lane shipper UI shows only when the database has the 0491+ shipper functions (cc_partner_overview then
 // returns shipper_stage). On a database without them (prod before the rollout) a shipper keeps the previous UI instead of errors.
 const shipV2 = (ov) => !!(ov && ov.kind === 'shipper' && ov.shipper_stage);
+// bl_disp_0653: "today" for a pickup = today's date in the pickup state's own time zone — the same rule the database
+// uses (app_private.disp_pickup_today / us_state_tz; no US state at the end of the place -> Pacific). The browser's
+// UTC date called today's pickup "in the past" from 7 pm Eastern. The server still has the final word.
+const LB_STATE_TZ = (() => {
+  const m = {};
+  const put = (tz, list) => list.split(',').forEach((s) => { m[s] = tz; });
+  put('America/New_York', 'CT,DE,DC,FL,GA,IN,KY,ME,MD,MA,MI,NH,NJ,NY,NC,OH,PA,RI,SC,VT,VA,WV');
+  put('America/Chicago', 'AL,AR,IL,IA,KS,LA,MN,MS,MO,NE,ND,OK,SD,TN,TX,WI');
+  put('America/Phoenix', 'AZ');
+  put('America/Denver', 'CO,ID,MT,NM,UT,WY');
+  put('America/Los_Angeles', 'CA,NV,OR,WA');
+  put('America/Anchorage', 'AK');
+  put('Pacific/Honolulu', 'HI');
+  return m;
+})();
+const pickupToday = (place) => {
+  const st = (String(place || '').match(/(?:^|[\s,])([A-Za-z]{2})\.?\s*(?:[0-9]{5}(?:-[0-9]{4})?)?\s*$/) || [])[1];
+  const tz = LB_STATE_TZ[String(st || '').toUpperCase()] || 'America/Los_Angeles';
+  try {
+    const o = {};
+    new Intl.DateTimeFormat('en-US', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' })
+      .formatToParts(new Date()).forEach((x) => { o[x.type] = x.value; });
+    return o.year + '-' + o.month + '-' + o.day;
+  } catch (_) { return new Date(Date.now() - 8 * 3600000).toISOString().slice(0, 10); }
+};
 import { partnerTrustStatus, partnerShipperStatus } from '../shared/api.js';
 import { renderMarketWidget } from '../shared/market-widget.js';
 import {
@@ -2250,7 +2275,7 @@ async function brokerDash(user, ov) {
         })(),
       ].filter(Boolean));
       try {
-        const today = new Date().toISOString().slice(0, 10);
+        const today = pickupToday(w.origin || (w.o_state ? 'x, ' + w.o_state : ''));
         body.querySelectorAll('input').forEach(i9 => { if (i9.type === 'date') i9.min = today; });
         if (w.__drive_hours) {
           const nStops9 = Array.isArray(w.stops) ? w.stops.filter((sp) => sp && sp.lat).length : 0;
@@ -2800,7 +2825,7 @@ async function brokerDash(user, ov) {
         if (w.sched_del === 'Appointment' && !(w.del_appt || '').trim()) m1.push('delivery appointment time');
         if (m1.length) { err.textContent = 'Required: ' + m1.join(', ') + '.'; plFlag([]); return; }
         if (w.delivery_date < w.pickup_date) { err.textContent = 'Delivery date cannot be before the pickup date.'; return; }
-        const tod9 = new Date().toISOString().slice(0, 10);
+        const tod9 = pickupToday(w.origin);
         if (w.pickup_date < tod9) { err.textContent = 'Pickup date is in the past.'; return; }
         const rng9 = (v9) => (String(v9).match(/(\d{2}:\d{2})\u2013(\d{2}:\d{2})/) || []).slice(1);
         if (w.sched_pu === 'FCFS') { const [f9, t9] = rng9(w.pickup_window); if (f9 && t9 && t9 <= f9) { err.textContent = 'Pickup window: \u201cto\u201d must be after \u201cfrom\u201d.'; return; } }

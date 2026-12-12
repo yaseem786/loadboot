@@ -260,7 +260,7 @@ export function renderShell(root, user, flags) {
     const makeLink = (item, isSub) => {
       const badge = el('span', { class: 'cc-badge-count', hidden: true });
       badgeEls[item.path] = item.badge ? badge : null;
-      const a = el('a', { href: '#' + item.path, dataset: { path: item.path }, hidden: !visible(item), class: isSub ? 'cc-nav-sub-link' : '' },
+      const a = el('a', { href: '#' + item.path, title: item.label, dataset: { path: item.path }, hidden: !visible(item), class: isSub ? 'cc-nav-sub-link' : '' },   // title: the name on hover when the rail is collapsed to icons
         [icon(item.icon, 18), el('span', null, item.label), item.badge ? badge : '']);
       linkEls[item.path] = a;
       return a;
@@ -404,6 +404,8 @@ export function renderShell(root, user, flags) {
     } else {
       shell.classList.toggle('cc-collapsed');
       try { localStorage.setItem('cc-collapsed', shell.classList.contains('cc-collapsed') ? '1' : '0'); } catch (_) {}
+      // keep the current screen's icon in sight when the rail changes width
+      setTimeout(() => { try { const act = shell.querySelector('.cc-side .cc-nav a.active'); if (act) act.scrollIntoView({ block: 'nearest' }); } catch (_) {} }, 220);
     }
   };
   // close the mobile drawer when a nav link is tapped

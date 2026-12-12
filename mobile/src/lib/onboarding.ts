@@ -52,10 +52,11 @@ export const onbJump = (n: number | null) => {
 };
 
 /** pocketSaveProfile → update_my_carrier_profile (every argument sent, as shared/api.js :1199 does) */
-export function saveProfile(f: Prof) {
+export function saveProfile(f: Prof, dpf?: Prefs | null) {
+  const num = (v?: string) => (v && !isNaN(Number(v)) && Number(v) > 0 ? Number(v) : null);
   return rpc('update_my_carrier_profile', {
     p_company: f.company, p_contact_name: f.contact_name, p_phone: f.phone, p_mc: f.mc, p_dot: f.dot, p_truck_count: f.truck_count, p_home_base: f.home_base,
-    p_radius_miles: f.radius_miles ? Number(f.radius_miles) : null, p_equipment_types: f.equipment_types.length ? f.equipment_types : null, p_min_rpm: null, p_max_deadhead: null,
+    p_radius_miles: f.radius_miles ? Number(f.radius_miles) : null, p_equipment_types: f.equipment_types.length ? f.equipment_types : null, p_min_rpm: num(dpf?.min_rpm), p_max_deadhead: num(dpf?.max_deadhead_miles),
     p_avoid_states: null, p_weekend_ok: f.weekend_ok === true || f.weekend_ok === false ? f.weekend_ok : null, p_hazmat: !!f.hazmat, p_owner_drives: f.owner_drives || null,
     p_contact_method: f.contact_method, p_whatsapp: f.whatsapp, p_factoring_status: f.factoring_status, p_factoring_company: f.factoring_company,
   });
@@ -65,13 +66,13 @@ export function saveProfile(f: Prof) {
 export async function savePrefs(dpf: Prefs, f: Prof) {
   const missing: string[] = [];
   if (!dpf.min_rpm || isNaN(Number(dpf.min_rpm)) || Number(dpf.min_rpm) <= 0) missing.push('minimum rate ($/mi)');
-  const eq = dpf.preferred_equipment.split(',').map((x) => x.trim()).filter(Boolean);
+  // equipment is asked once, in step 2; dispatch prefs take the same list
+  const eq = f.equipment_types.length ? f.equipment_types.slice() : dpf.preferred_equipment.split(',').map((x) => x.trim()).filter(Boolean);
   const ln = dpf.preferred_lanes.split(',').map((x) => x.trim()).filter(Boolean);
-  if (!eq.length && f.equipment_types.length) eq.push(...f.equipment_types);
   if (!eq.length) missing.push('preferred equipment');
   if (!ln.length) missing.push('preferred lanes / regions');
   if (missing.length) throw new Error('Required: ' + missing.join(', ') + '.');
-  await rpc('cc_set_dispatch_prefs', { p: { min_rpm: dpf.min_rpm, preferred_equipment: eq, preferred_lanes: ln, max_deadhead_miles: dpf.max_deadhead_miles || null, home_base: (dpf.home_base || f.home_base || '').trim() || null, haul_types: dpf.haul_types || [] } });
+  await rpc('cc_set_dispatch_prefs', { p: { min_rpm: dpf.min_rpm, preferred_equipment: eq, preferred_lanes: ln, max_deadhead_miles: dpf.max_deadhead_miles || null, home_base: (f.home_base || dpf.home_base || '').trim() || null, haul_types: dpf.haul_types || [] } });
 }
 
 type Say = (msg: string, tone: string, title: string) => void;
@@ -96,12 +97,13 @@ export async function saveBank(f: Prof, say: Say) {
   }
   if (!factoring && !someBank) throw new Error('Add your bank account for payouts (or select factoring above).');
   if (!allBank) throw new Error('Please complete all bank fields.');
-  if (!/^\d{9}$/.test(f.routing_number.trim())) throw new Error('Routing number must be 9 digits.');
+  const aba = f.routing_number.replace(/[\s-]/g, ''); // a typed "110 000 000" or "110-000-000" is still 9 digits
+  if (!/^\d{9}$/.test(aba)) throw new Error('Routing number must be 9 digits (you typed ' + aba.replace(/\D/g, '').length + ').');
   if (!f.legal_owner_name.trim()) throw new Error('Add the legal owner name — the person or entity the IRS has on file. On your W-9 that is Line 1, and it is usually the owner rather than the company. We ask now so your W-9 is not rejected later.');
   try {
     await rpc('cc_set_legal_owner', { p_name: f.legal_owner_name.trim() });
   } catch {}
-  await rpc('cc_set_my_payment_profile', { p: { bank_name: f.bank_name.trim(), account_title: f.account_title.trim(), account_number: f.account_number.trim(), routing_number: f.routing_number.trim(), payment_method: 'ach' } });
+  await rpc('cc_set_my_payment_profile', { p: { bank_name: f.bank_name.trim(), account_title: f.account_title.trim(), account_number: f.account_number.trim(), routing_number: aba, payment_method: 'ach' } });
   say('Bank account added — one more document is now required: Bank Verification (voided check or bank letter). It has been added to your Documents checklist.', 'action', 'Bank verification required');
 }
 
@@ -110,4 +112,74 @@ export function onbDocTypes(hazmat: boolean): [string, string][] {
   return ([['w9', 'W-9'], ['authority', 'Operating authority'], ['insurance', 'Insurance / COI'], ['mcs150', 'MCS-150 (Biennial Update)'], ['safety', 'FMCSA Safety Rating'], ['noa', 'Notice of assignment (factoring)'], ['agreement', 'Signed agreement']] as [string, string][])
     .concat(hazmat ? [['hazmat_reg', 'PHMSA Hazmat Registration'], ['hazmat_h', 'CDL Hazmat (H) Endorsement'], ['hazmat_coi', 'Hazmat Insurance COI']] : [])
     .concat([['bank_check', 'Bank verification (voided check / letter)'], ['other', 'Other']]);
+}
+
+// ---------------------------------------------------------------- onboarding v2 (10 Dec 2026, owner's ask)
+// "Ask once": every answer is written to each place that needs it, so no later screen asks for it again.
+
+/** the line under each step's title — what the answers are used for */
+export const STEP_SUB = [
+  'Type your MC or DOT — we pull your company details from FMCSA.',
+  'Tell us once. It fills your profile, your load matching and your truck posts.',
+  'Where the money goes after every delivered load.',
+  'Your dispatcher and the AI Pilot only send loads that fit these.',
+  'Upload once — reused in every broker packet.',
+  'One last look. Everything here is already saved.',
+];
+export const STEP_ICON = ['shield', 'truck', 'wallet', 'nav', 'file', 'check'];
+/** "How far do you run?" — one question for how they run AND the search radius (10 Dec 2026; web twin in app/carrier/app.js) */
+export const HAUL: [string, string, string][] = [['local', 'Local', 'up to 250 mi'], ['regional', 'Regional', '250–800 mi'], ['otr', 'OTR', '800+ mi']];
+export const haulRadius = (ht: string[]) => (ht.includes('otr') ? '' : ht.includes('regional') ? '800' : ht.includes('local') ? '250' : '');
+export const RPM_QUICK = ['1.75', '2.00', '2.25', '2.50', '3.00'];
+export const DEADHEAD = ['50', '100', '150', '250'];
+export const REGIONS = ['Texas', 'Southeast', 'Midwest', 'Northeast', 'Southwest', 'West Coast', 'All 48 states'];
+
+const title = (s: string) => s.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase());
+/** "123 MAIN ST, DALLAS, TX 75201" → "Dallas, TX" (FMCSA's physical address) */
+export function cityFromAddress(addr: unknown): string {
+  const m = String(addr || '').match(/([A-Za-z .'-]+),\s*([A-Za-z]{2})\s*\d{5}(-\d{4})?\s*$/);
+  if (!m) return '';
+  const city = m[1].split(',').pop()!.trim();
+  return city ? title(city) + ', ' + m[2].toUpperCase() : '';
+}
+/** what an FMCSA answer fills in: the patch and the keys it filled (shown as "From FMCSA") */
+export function fmcsaPatch(r: any, f: Prof): { patch: Partial<Prof>; keys: string[] } {
+  const cr = (r && (r.carrier || r.result)) || r || {};
+  const patch: Partial<Prof> = {};
+  const keys: string[] = [];
+  const nm = cr.legalName || cr.legal_name || cr.dbaName || cr.name;
+  if (nm) (patch.company = String(nm)), keys.push('company');
+  if (cr.phone && !f.phone.trim()) (patch.phone = String(cr.phone)), keys.push('phone');
+  if (cr.mcNumber) patch.mc = String(cr.mcNumber).replace(/\D/g, '');
+  if (cr.dotNumber) patch.dot = String(cr.dotNumber);
+  const city = cityFromAddress(cr.physicalAddress);
+  if (city && !f.home_base.trim()) (patch.home_base = city), keys.push('home_base');
+  const pu = Number(cr.powerUnits);
+  if (pu > 0 && !f.truck_count.trim()) (patch.truck_count = String(pu)), keys.push('truck_count');
+  return { patch, keys };
+}
+/** answers one step gives the next: WhatsApp = phone, account title = company, dispatch equipment = your equipment */
+export function carryForward(f: Prof, dpf: Prefs): { f: Partial<Prof>; dpf: Partial<Prefs>; keys: string[] } {
+  const pf: Partial<Prof> = {}, pd: Partial<Prefs> = {}, keys: string[] = [];
+  if (!f.whatsapp.trim() && f.phone.trim()) (pf.whatsapp = f.phone.trim()), keys.push('whatsapp');
+  if (!f.account_title.trim() && f.company.trim()) (pf.account_title = f.company.trim()), keys.push('account_title');
+  if (!dpf.preferred_equipment.trim() && f.equipment_types.length) (pd.preferred_equipment = f.equipment_types.join(', ')), keys.push('preferred_equipment');
+  return { f: pf, dpf: pd, keys };
+}
+/** step 2's answers → the dispatch match profile, so the dashboard's "match strength" card does not ask them again */
+export async function syncMatching(f: Prof) {
+  const soft = (pr: Promise<unknown>) => pr.catch(() => {});
+  const hb: Record<string, unknown> = { home_base: f.home_base.trim() };
+  if (f.radius_miles && Number(f.radius_miles) > 0) hb.operating_radius_miles = Number(f.radius_miles);
+  await soft(rpc('cc_prefs_save_section', { p_section: 'home_base', p: hb }));
+  if (f.equipment_types.length) await soft(rpc('cc_prefs_save_section', { p_section: 'equipment', p: { preferred_equipment: f.equipment_types } }));
+  if (f.weekend_ok === true || f.weekend_ok === false) await soft(rpc('cc_prefs_save_section', { p_section: 'weekends', p: { weekend_ok: f.weekend_ok } }));
+}
+/** the first truck / driver forms open already filled from the wizard's answers (no id = a new row) */
+export function truckPrefill(f: Prof, dpf: Prefs) {
+  const [city, st] = f.home_base.split(',').map((s) => s.trim());
+  return { unit_no: '', equipment: f.equipment_types[0] || '', domicile_city: city || '', domicile_state: (st || '').slice(0, 2).toUpperCase(), max_radius_miles: f.radius_miles || '', min_rpm: dpf.min_rpm || '', hazmat_placarded: !!f.hazmat };
+}
+export function driverPrefill(f: Prof) {
+  return f.owner_drives === 'employed' ? null : { name: f.contact_name, phone: f.phone };
 }

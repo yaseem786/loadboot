@@ -27,7 +27,8 @@
       },
       "env": {
         "EXPO_PUBLIC_LB_ENV": "staging"
-      }
+      },
+      "channel": "preview"
     },
     "prod-apk": {
       "distribution": "internal",
@@ -36,7 +37,8 @@
       },
       "env": {
         "EXPO_PUBLIC_LB_ENV": "production"
-      }
+      },
+      "channel": "beta"
     }
   }
 }

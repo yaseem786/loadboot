@@ -56,6 +56,8 @@ async function sendApns(tok: string, title: string, body: string, url: string, t
   // Apple's own word (BadDeviceToken on both servers = a dead token, DeviceTokenNotForTopic = wrong APNS_BUNDLE_ID) goes on the receipt.
   return { ok: false, status, reason: "apns " + (reason || status), dead: status === 410 || (status === 400 && ["BadDeviceToken", "DeviceTokenNotForTopic", "Unregistered"].includes(reason)) };
 }
+// A VAPID key as web-push wants it: URL-safe base64, no padding, no quotes or white space around it.
+const vapidKey = (v?: string | null): string => (v ?? "").trim().replace(/^["']+|["']+$/g, "").replace(/\s+/g, "").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 type Row = { id: number; title: string; body: string | null; url: string | null; tag: string | null; label?: string; subs: { endpoint: string; p256dh: string; auth: string; rk?: string }[] };
 // bl_comm_0632: each device's answer goes back to svc_push_done as subs[{rk, ok, status, reason}] -> app_private.push_deliveries.
 
@@ -70,8 +72,16 @@ Deno.serve(async (req: Request) => {
     if (!cr.ok) return json({ error: "claim failed", status: cr.status }, cr.status === 403 || cr.status === 401 ? 403 : 502);
     const rows: Row[] = await cr.json();
     if (!rows.length) return json({ ok: true, rows: 0 });
-    const pub = Deno.env.get("VAPID_PUBLIC_KEY"), priv = Deno.env.get("VAPID_PRIVATE_KEY");
-    if (pub && priv) webpush.setVapidDetails(Deno.env.get("VAPID_SUBJECT") || "mailto:support@loadboot.com", pub, priv);
+    // 10 Dec 2026: the VAPID secrets are cleaned before use (a pasted key with "=" padding, quotes, a line break or the
+    // +/ alphabet made web-push throw "Vapid public key must be a URL safe Base 64", and because that happened before
+    // the loop the whole run answered 500 and NO device was reached, native phones included; every push_outbox row
+    // since October died that way). If the keys are still not usable, only the web-push devices are skipped, with the reason.
+    const pub = vapidKey(Deno.env.get("VAPID_PUBLIC_KEY")), priv = vapidKey(Deno.env.get("VAPID_PRIVATE_KEY"));
+    let webReady = false, webWhy = "web push not configured";
+    if (pub && priv) {
+      try { webpush.setVapidDetails(Deno.env.get("VAPID_SUBJECT") || "mailto:support@loadboot.com", pub, priv); webReady = true; }
+      catch (e) { webWhy = "web push keys not valid: " + String((e as Error)?.message ?? e); console.error("[push-worker]", webWhy); }
+    }
     const results = await Promise.all(rows.map(async (r) => {
       const url = r.url || "/app/investor/"; const tag = r.tag || `lb-${r.id}`;
       const payload = JSON.stringify({ title: r.title, body: r.body || "", url, tag, icon: "/icon-192.png" });
@@ -82,7 +92,7 @@ Deno.serve(async (req: Request) => {
         try {
           if (s.endpoint.startsWith(APNS_PREFIX)) { const a = await sendApns(s.endpoint.slice(APNS_PREFIX.length), r.title, r.body || "", url, tag); note(s, a.ok, a.status, a.ok ? undefined : (a.reason || "apns refused")); if (a.ok) sent++; else { failed++; if (a.dead) dead.push(s.endpoint); } return; }
           if (s.endpoint.startsWith(FCM_PREFIX)) { const f = await sendFcm(s.endpoint.slice(FCM_PREFIX.length), r.title, r.body || "", url, tag, s.p256dh === "fcm2", { rk: s.rk, ack: ACK_URL, label: r.label }); note(s, f.ok, f.status, f.detail ? `${f.reason}: ${f.detail}` : f.reason); if (f.ok) sent++; else { failed++; if (f.dead) dead.push(s.endpoint); } return; }
-          if (!pub || !priv) { failed++; note(s, false, 0, "web push not configured"); return; }
+          if (!webReady) { failed++; note(s, false, 0, webWhy); return; }
           await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL: 86400, urgency: "high", topic: tag.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 32) });
           sent++; note(s, true);
         } catch (e) { failed++; const st = (e as { statusCode?: number })?.statusCode; note(s, false, st, "web push " + (st || "error")); if (st === 404 || st === 410) dead.push(s.endpoint); }

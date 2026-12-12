@@ -56,7 +56,7 @@ export function dispatchHoldPanel(orgId) {
   function paint(r) {
     const mode = STATE[r.mode] ? r.mode : (r.held ? 'hold' : 'open');
     const st = STATE[mode];
-    const inp = el('input', { placeholder: 'Reason (internal) — e.g. owner not responding, profile incomplete', value: mode === 'open' ? '' : (r.reason || ''), style: 'flex:1;min-width:200px;font:inherit;font-size:12.5px;padding:6px 10px;border:1px solid #cbd5e1;border-radius:8px' });
+    const inp = el('input', { placeholder: 'Reason — the carrier reads these exact words in their Dispatcher tab', value: mode === 'open' ? '' : (r.reason || ''), style: 'flex:1;min-width:200px;font:inherit;font-size:12.5px;padding:6px 10px;border:1px solid #cbd5e1;border-radius:8px' });
     const btn = (m, label, color, bg) => mode === m ? null
       : el('button', { type: 'button', style: BTN + color + ';background:' + bg + ';color:' + color, onClick: () => run(m, m === 'open' ? null : inp.value) }, label);
     mount(host, [
@@ -66,12 +66,17 @@ export function dispatchHoldPanel(orgId) {
         mode !== 'open' ? el('span', null, (r.reason ? r.reason + ' · ' : '') + (r.set_by_name ? r.set_by_name + ' · ' : '') + (r.set_at ? day(r.set_at) : '')) : null,
       ]),
       el('div', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px' }, [
-        mode === 'open' ? inp : null,
+        inp,
+        mode !== 'open' && !legacy ? el('button', { type: 'button', style: BTN + '#334155;background:#f8fafc;color:#334155', onClick: () => run(mode, inp.value) }, 'Save reason') : null,
         btn('open', 'Publish to dispatchers', '#15803d', '#f0fdf4'),
         btn('hold', 'Hold (visible, locked)', '#b45309', '#fffbeb'),
         legacy ? null : btn('hidden', 'Hide from dispatchers', '#b91c1c', '#fef2f2'),
       ]),
       el('div', { style: 'margin-top:6px;color:#64748b' }, st.help + ' A current assignment is not affected.'),
+      // bl_disp_0654: the carrier now reads the hold (and this reason) in their Dispatcher tab, with a WhatsApp button to get activated
+      mode === 'open' ? el('div', { style: 'margin-top:4px;color:#64748b' }, 'On Hold or Hide the carrier sees “On hold” in their Dispatcher tab, with the reason you write here, and is asked to WhatsApp LoadBoot.')
+        : r.carrier_visible ? el('div', { style: 'margin-top:4px;color:#15803d;font-weight:700' }, 'The carrier sees “On hold” and this reason in their Dispatcher tab.')
+        : el('div', { style: 'margin-top:4px;color:#b45309;font-weight:700' }, 'The carrier sees “On hold” WITHOUT a reason — this one was written as an internal note. Rewrite it for the carrier and press Save reason to show it.'),
     ]);
   }
 

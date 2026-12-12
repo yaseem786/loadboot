@@ -106,6 +106,22 @@ h1, h2, h3, h4 { color: #eaf1fb; }
 .cp-input { background: #0c1628; border-color: rgba(255,255,255,.14); color: #eaf1fb; }
 .cp-input:focus { border-color: #3b9dff; box-shadow: 0 0 0 3px rgba(8,131,247,.22); }
 .cp-wiz-bar { background: rgba(255,255,255,.08); }
+/* Onboarding v2 */
+.ob2-sec-t, .ob2-lbl, .ob2-choice-b b, .ob2-count button, .ob2-count-n, .ob2-kv b, .ob2-need-t { color: #e8eefb; }
+.ob2-sub, .ob2-choice-b small, .ob2-rate span, .ob2-kv span { color: #9fb0c9; }
+.ob2-sec { background: rgba(255,255,255,.035); border-color: rgba(255,255,255,.10); }
+.ob2-sec-ic { background: rgba(59,157,255,.16); color: #5fb0ff; }
+.ob2-auto { color: #34d399; }
+.ob2-choice { background: rgba(255,255,255,.03); border-color: rgba(255,255,255,.10); }
+.ob2-choice:hover { background: rgba(255,255,255,.06); }
+.ob2-chips .cp-chip2:hover:not(.on) { background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.18); }
+.ob2-choice.on { background: rgba(8,131,247,.16); }
+.ob2-choice-ic { background: rgba(255,255,255,.07); color: #b9c6db; }
+.ob2-radio { border-color: rgba(255,255,255,.25); }
+.ob2-count button { background: rgba(255,255,255,.05); border-color: rgba(255,255,255,.12); }
+.ob2-note, .ob2-fm { background: rgba(255,255,255,.03); border-color: rgba(255,255,255,.10); }
+.ob2-kv, .ob2-need { border-top-color: rgba(255,255,255,.10); }
+.ob2-kv b.miss { color: #f87171; }
 
 /* ---------- notifications ---------- */
 .cp-notif.unread { background: rgba(8,131,247,.1); }

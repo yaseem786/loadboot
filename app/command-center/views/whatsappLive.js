@@ -14,7 +14,8 @@
 import { el, mount } from '../../shared/ui/dom.js';
 import { icon } from '../../shared/ui/icons.js';
 import { openDrawer } from '../../shared/ui/components.js';
-import { waVoiceFile } from '../../shared/wa-opus.js';   // bl_wa_0378 - Chrome records webm; WhatsApp needs ogg
+import { waVoiceFile } from '../../shared/wa-opus.js';
+import { voiceNote } from '../../shared/voice-note.js';   // bl_ui_0648 — the one WhatsApp-style voice player   // bl_wa_0378 - Chrome records webm; WhatsApp needs ogg
 import { ccWaOverview, ccWaAssign, ccWaThreadSet, ccWaTemplateSet, ccWaTemplatesSync, ccWaTemplateSubmit, ccWaNotifyAssigned, ccDialerConfigSet, ccWaMessageHide, ccWaTemplateHide, waThread, waSend, waMediaBlob, waStart, waUploadMedia } from '../../shared/api.js';
 import { humanizeError, toast } from '../../shared/errors.js';
 import { clipboardToWa, waRender, wrapSelection, prefixLines, WA_FORMAT_CSS } from '../../shared/wa-format.js';   // bl_wa_0571 — rich paste, toolbar, formatted bubbles
@@ -250,8 +251,8 @@ const CSS = `
 .wx-bub.med .wx-meta{margin-right:4px}
 .wx-img{max-width:330px;width:100%;max-height:340px;border-radius:6px;display:block;cursor:zoom-in;object-fit:cover;min-height:60px;background:rgba(11,20,26,.06)}
 .wx-ph{width:240px;height:120px;border-radius:6px;display:grid;place-items:center;background:rgba(11,20,26,.06);font-size:12px;color:var(--sb);white-space:normal;text-align:center;padding:8px}
-.wx-aud{width:260px;height:40px;display:block}
 .wx-vn{font-size:11.5px;color:var(--sb);display:flex;gap:4px;align-items:center;padding:2px 4px}
+.wx .vn{--vn-on:#00a884;--vn-off:rgba(102,119,129,.38);--vn-ink:#667781;--vn-halo:#fff;padding:4px 4px 0}.wx-mr.out .vn{--vn-halo:var(--out)}
 .wx-doc{display:flex;gap:10px;align-items:center;background:rgba(11,20,26,.05);border:0;border-radius:6px;padding:10px 12px;cursor:pointer;min-width:230px;color:var(--tx);font:500 14px ${FONT};text-align:left;white-space:normal}
 .wx-doc .wx-i{color:#e74c3c}
 .wx-doc small{display:block;font-weight:400;color:var(--sb);margin-top:2px;font-size:11.5px}
@@ -360,7 +361,7 @@ const CSS = `
   .wx-mr{padding:0 6px}
   .wx-bub{max-width:86%;font-size:15px;line-height:20px}
   .wx-img{max-width:260px}
-  .wx-aud{width:220px}
+
   .wx-note{font-size:12px;margin:4px 8px 10px}
   .wx-down{bottom:84px;right:12px}
   .wx-comp{padding:6px 6px calc(8px + env(safe-area-inset-bottom,0px))}
@@ -1071,7 +1072,23 @@ export async function renderWhatsappLive(host) {
     return sv(two ? 'ticks' : 'tick', 16, 'tk' + (m.status === 'read' ? ' rd' : ''));
   }
   function stick() { if (built && built.stick) built.body.scrollTop = built.body.scrollHeight; }
-  function mediaEl(m) {
+  // bl_ui_0648 — voice notes and audio play in the shared WhatsApp-style player (wave, drag, 1×/1.5×/2×). Kept per
+  // message, so a note that is playing keeps playing when the chat is drawn again.
+  const vnPlayers = new Map();
+  function voiceEl(m, t) {
+    const had = vnPlayers.get(m.id); if (had) return had.el;
+    const out = m.direction === 'outbound';
+    const n = t ? tName(t) : '';
+    let ini = 'L', col = '#00a884';
+    if (!out) {
+      ini = n.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '•';
+      let hh = 0; for (let i = 0; i < n.length; i++) hh = (hh * 31 + n.charCodeAt(i)) >>> 0;
+      col = AVC[hh % AVC.length];
+    }
+    const p = voiceNote({ id: 'wa:' + m.id, mine: out, initial: ini, color: col, getUrl: () => mediaUrl(m.id), preload: true });
+    vnPlayers.set(m.id, p); return p.el;
+  }
+  function mediaEl(m, t) {
     const kind = m.media_kind || '', mime = m.mime || '';
     // bl_wa_0507 — a reaction is not a file: show "👍 reacted to: …" instead of a dead Attachment card.
     if (kind === 'reaction') return el('div', { class: 'wx-ph', style: 'font-size:13px' }, [
@@ -1084,11 +1101,7 @@ export async function renderWhatsappLive(host) {
         .catch((e) => img.replaceWith(el('div', { class: 'wx-ph' }, (e && e.message) || 'Photo unavailable')));
       return img;
     }
-    if (kind === 'audio' || kind === 'voice' || mime.startsWith('audio/')) {
-      const au = el('audio', { class: 'wx-aud', controls: 'controls', preload: 'none' });
-      mediaUrl(m.id).then((u) => { au.src = u; }).catch(() => au.replaceWith(el('div', { class: 'wx-ph' }, 'Audio unavailable')));
-      return el('div', null, [m.voice ? el('div', { class: 'wx-vn' }, [sv('mic', 14), 'Voice message']) : null, au]);
-    }
+    if (kind === 'audio' || kind === 'voice' || mime.startsWith('audio/')) return voiceEl(m, t);
     if (kind === 'video' || mime.startsWith('video/')) {
       const v = el('video', { class: 'wx-img', controls: 'controls', preload: 'none' });
       mediaUrl(m.id).then((u) => { v.src = u; }).catch(() => v.replaceWith(el('div', { class: 'wx-ph' }, 'Video unavailable')));
@@ -1215,7 +1228,7 @@ export async function renderWhatsappLive(host) {
       const out = m.direction === 'outbound', fail = m.status === 'failed';
       const tail = !prev || prev.direction !== m.direction;
       prev = m;
-      const media = m.has_media ? mediaEl(m) : null;
+      const media = m.has_media ? mediaEl(m, t) : null;
       const bub = el('div', { class: 'wx-bub' + (fail ? ' fail' : '') + (media ? ' med' : '') + (m.hidden ? ' hid' : ''),
         onDblclick: () => setReply(m),
         onContextmenu: (e) => { e.preventDefault(); showMenu(msgItems(m), e.clientX, e.clientY, bub); } }, [

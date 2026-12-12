@@ -1,5 +1,9 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 
+// v36 — INACTIVE USDOT IS REPORTED, NOT HIDDEN (10 Dec 2026). `registrationStatus` is now set on every path:
+// census status_code and QCMobile statusCode (A/I/P -> active/inactive/pending; QC wins when both answer,
+// it is live), and SAFER's "USDOT Status" no longer reads "INACTIVE" as active. The carrier onboarding
+// screen (web lbFmcsaScreen, native fmcsaScreen) blocks registrationStatus === "inactive".
 // v35 — ONE MC, SEVERAL USDOT RECORDS. A lookup by MC asked the census for `$limit=1` and QCMobile's
 // /docket-number for its list, and both took whichever row came FIRST. FMCSA keeps old registrations:
 // MC-322572 (Total Quality Logistics) carries USDOT 739918, an inactive 1998 carrier registration, AND
@@ -67,6 +71,21 @@ const CARGO: Record<string, string> = { crgo_genfreight: "General freight", crgo
 
 function addr(st?: string, ci?: string, stt?: string, z?: string) { const p = [st, [ci, stt].filter(Boolean).join(", "), z].filter(Boolean); return p.length ? p.join(", ") : null; }
 
+// v36: USDOT registration status. Census / QCMobile code: A = active, I = inactive, P = pending.
+function censusStatus(code: unknown): string {
+  const k = String(code ?? "").trim().toUpperCase();
+  return k === "A" ? "active" : k === "I" ? "inactive" : k === "P" ? "pending" : "unknown";
+}
+// v36: SAFER's "USDOT Status" text. Before v36 this was `.includes("ACTIVE")`, and "INACTIVE" contains
+// "ACTIVE" - so an inactive USDOT read from SAFER was reported ACTIVE.
+function usdotStatusOf(text: unknown): string {
+  const t = String(text ?? "").toUpperCase();
+  if (!t.trim()) return "unknown";
+  if (/\bINACTIVE\b|NOT\s+ACTIVE/.test(t)) return "inactive";
+  if (/\bACTIVE\b/.test(t)) return "active";
+  return "unknown";
+}
+
 // v35: of several census rows for one docket, the ACTIVE registration wins, then the newest MCS-150.
 function pickCensusRow(rows: any[]): any {
   const rank = (r: any) => [String(r.status_code || "").toUpperCase() === "A" ? 1 : 0, String(r.mcs150_date || ""), String(r.add_date || "")];
@@ -92,7 +111,7 @@ async function fromSocrata(dot: string, mc: string) {
     mcActive: null,
     allowedToOperate: null,
     authority: "unknown", authorityVerified: false,
-    registrationStatus: registered ? "active" : "inactive",
+    registrationStatus: registered ? "active" : censusStatus(c.status_code),
     authorityType: null, operationClassification: c.carrier_operation || null,
     carrierClassification: c.classdef || null,
     entityType: "CARRIER", safetyRating: "none", recordableCrashRate: c.recordable_crash_rate ?? null,
@@ -124,6 +143,7 @@ async function fromQC(webKey: string, dot: string, mc: string) {
     legalName: c.legalName ?? c.dbaName ?? null, dbaName: c.dbaName ?? null, dotNumber: c.dotNumber ?? (dot ? Number(dot) : null),
     mcNumber: null,
     allowedToOperate: c.allowedToOperate ?? null,
+    registrationStatus: c.statusCode ? censusStatus(c.statusCode) : null,
     authority: "unknown", authorityVerified: false,
     entityType: c.carrierOperation?.carrierOperationDesc ?? "CARRIER", safetyRating: ratingMap(c.safetyRating),
     powerUnits: c.totalPowerUnits ?? null, drivers: c.totalDrivers ?? null, phone: c.phyPhone ?? null,
@@ -251,6 +271,8 @@ function mergeCarrier(base: any, extra: any) {
   if (extra) {
     if (extra.safetyRating && extra.safetyRating !== "none") out.safetyRating = extra.safetyRating;
     if (extra.allowedToOperate) out.allowedToOperate = extra.allowedToOperate;
+    // v36: QCMobile is live; the census file lags. When QC states the USDOT status, it wins.
+    if (extra.registrationStatus) out.registrationStatus = extra.registrationStatus;
     if (extra.oosDate) { out.outOfService = extra.outOfService; out.oosDate = extra.oosDate; }
   }
   out.authority = "unknown"; out.authorityVerified = false;
@@ -314,7 +336,7 @@ Deno.serve(async (req: Request) => {
             mcNumber: S.dockets[0] || (mc ? `MC${mc}` : null),
             mcActive: null, allowedToOperate: null,
             authority: "unknown", authorityVerified: false,
-            registrationStatus: String(S.usdotStatus || "").toUpperCase().includes("ACTIVE") ? "active" : "inactive",
+            registrationStatus: usdotStatusOf(S.usdotStatus),
             authorityType: null, operationClassification: null, carrierClassification: null,
             entityType: S.entityType || "CARRIER", safetyRating: "none", recordableCrashRate: null,
             powerUnits: S.powerUnits, truckUnits: null, busUnits: null,

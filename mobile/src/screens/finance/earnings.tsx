@@ -1,23 +1,26 @@
-// 💰 Earnings — a native copy of earningsHub() in app/carrier/app.js (:7363): net profit for 7 / 30 / 90
-// days, five KPI tiles, every trip with its own profit statement (money in, money out, per-mile tiles,
-// "+ Add" a cost or an earning to that trip) and the cost model that prices the automatic lines.
-// One thing differs from the web on purpose: the cost-model box opens under the 7d / 30d / 90d row at
-// full width (on a phone the web squeezes it into that row and it runs off the card).
+// 💰 Earnings — earningsHub() in app/carrier/app.js, as two cards (11 Dec 2026, owner's ask: each card has
+// one purpose): "Net profit" (7 / 30 / 90 days, kept-vs-costs bar, per-mile tiles, the cost model that prices
+// the automatic lines) and "Trip by trip" (every trip with its own profit statement and "Add" a cost or an
+// earning to that trip). The cost model opens as a sheet.
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { CpBtn, CpCard, Icon, RowS, RowT } from '@/components/cp';
-import { Field, Select } from '@/components/cpx';
+import { Field, Select, Sheet } from '@/components/cpx';
 import { Dashed, InlineForm, Muted, Tag, Tile } from '@/components/cpk';
 import { toast } from '@/components/toast';
 import { rpc } from '@/lib/carrier';
 import { peekRpc, rpcCached } from '@/lib/rcache';
 import { Skel } from '@/components/skeleton';
 import { dstr, errOf, type Row } from '@/lib/finance';
+import { IconHead, Seg, TONE } from '@/screens/finance/money-in';
 import { useCp, w } from '@/theme/cp';
 
-const M = (v: unknown) => '$' + Math.round(Number(v) || 0).toLocaleString('en-US');
-const M2 = (v: unknown) => (v == null ? '—' : '$' + Number(v).toFixed(2));
+const M = (v: unknown) => {
+  const n = Math.round(Number(v) || 0);
+  return (n < 0 ? '−' : '') + '$' + Math.abs(n).toLocaleString('en-US');
+};
+const M2 = (v: unknown) => (v == null ? '—' : (Number(v) < 0 ? '−' : '') + '$' + Math.abs(Number(v)).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 const neg = (v: unknown) => '−' + M2(v).slice(1);
 
 const MODEL: [string, string, string][] = [
@@ -26,7 +29,6 @@ const MODEL: [string, string, string][] = [
 ];
 
 function CostModel({ onSaved }: { onSaved: () => void }) {
-  const { x } = useCp();
   const [f, setF] = useState<Record<string, string> | null>(null);
   const [busy, setBusy] = useState<'' | 'saving' | 'saved'>('');
   useEffect(() => {
@@ -59,7 +61,7 @@ function CostModel({ onSaved }: { onSaved: () => void }) {
     }
   };
   return (
-    <View style={{ marginTop: 10, padding: 12, borderWidth: 1, borderColor: x('line', '#22314e'), borderRadius: 12 }}>
+    <View>
       <RowS style={{ marginTop: 0, marginBottom: 8 }}>These numbers drive every automatic cost line below. Set them once — every trip is priced with YOUR real costs.</RowS>
       <View style={{ gap: 9 }}>
         {MODEL.map(([lbl, k, ph]) => (
@@ -69,7 +71,7 @@ function CostModel({ onSaved }: { onSaved: () => void }) {
           </View>
         ))}
       </View>
-      <CpBtn size="sm" title={busy === 'saving' ? 'Saving…' : busy === 'saved' ? 'Saved ✓' : 'Save cost model'} disabled={busy !== ''} onPress={save} style={{ marginTop: 8 }} />
+      <CpBtn icon={busy === 'saved' ? 'check' : undefined} title={busy === 'saving' ? 'Saving…' : busy === 'saved' ? 'Saved' : 'Save cost model'} disabled={busy !== ''} onPress={save} style={{ marginTop: 12, alignSelf: 'stretch' }} />
     </View>
   );
 }
@@ -105,21 +107,22 @@ function TripRow({ pt, reload }: { pt: Row; reload: () => void }) {
   return (
     <View style={{ borderBottomWidth: 1, borderBottomColor: 'rgba(148,163,184,0.14)' }}>
       <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen(!open)} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10, paddingVertical: 10 }}>
-        <View style={{ flexShrink: 1 }}>
+        <View style={{ flex: 1, minWidth: 0 }}>
           <RowT>{(tr.origin || '—') + ' → ' + (tr.destination || '—')}</RowT>
           <RowS>{[tr.delivered_at ? dstr(tr.delivered_at) : tr.status || '', tr.miles_total ? Math.round(tr.miles_total) + ' mi' : null, mt.rpm != null ? '$' + mt.rpm + '/mi' : null].filter(Boolean).join(' · ')}</RowS>
         </View>
         <View style={{ alignItems: 'flex-end' }}>
           <Text style={{ fontFamily: w[800], fontSize: 16.8, lineHeight: 26, color: netCol }}>{M(pt.net)}</Text>
-          <Tag bg={hc[0]} fg={hc[1]} style={{ alignSelf: 'flex-end' }}>{mt.margin_pct != null ? mt.margin_pct + '% margin' : 'n/a'}</Tag>
+          <Tag plain bg={hc[0]} fg={hc[1]} style={{ alignSelf: 'flex-end' }}>{mt.margin_pct != null ? mt.margin_pct + '% margin' : 'n/a'}</Tag>
         </View>
+        <Icon name={open ? 'chevU' : 'chevD'} size={17} color={ink3} sw={2} />
       </Pressable>
       {open ? (
         <View style={{ paddingTop: 4, paddingHorizontal: 2, paddingBottom: 10 }}>
           <Text style={[cap, { color: ok, marginTop: 6 }]}>MONEY IN</Text>
           <Dashed pad={5} k="Linehaul" v={M2(rev.linehaul)} color={ok} />
           {(rev.accessorials || []).map((a: Row, i: number) => (
-            <Dashed pad={5} key={'a' + i} k={String(a.kind || '').toUpperCase()} v={M2(a.amount)} sub={a.status === 'approved' ? 'approved ✓' : a.status} color={a.status === 'approved' ? ok : ink3} />
+            <Dashed pad={5} key={'a' + i} k={String(a.kind || '').toUpperCase()} v={M2(a.amount)} sub={a.status === 'approved' ? 'approved' : a.status} color={a.status === 'approved' ? ok : ink3} />
           ))}
           {(rev.custom || []).map((c: Row) => (
             <Dashed pad={5} key={c.id} k={c.label} v={M2(c.amount)} sub={c.category} color={ok} onDel={del(c.id)} />
@@ -138,20 +141,24 @@ function TripRow({ pt, reload }: { pt: Row; reload: () => void }) {
             <Text style={{ fontFamily: w[800], fontSize: 18.4, lineHeight: 28.5, color: netCol }}>{M2(pt.net)}</Text>
           </View>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginTop: 10 }}>
-            <Tile style={{ minWidth: 88, flexBasis: 88, paddingVertical: 7, paddingHorizontal: 4, borderRadius: 10 }} k="RPM" v={mt.rpm != null ? '$' + mt.rpm : '—'} />
-            <Tile style={{ minWidth: 88, flexBasis: 88, paddingVertical: 7, paddingHorizontal: 4, borderRadius: 10 }} k="COST/MI" v={mt.cpm != null ? '$' + mt.cpm : '—'} />
-            <Tile style={{ minWidth: 88, flexBasis: 88, paddingVertical: 7, paddingHorizontal: 4, borderRadius: 10 }} k="NET/MI" v={mt.net_per_mile != null ? '$' + mt.net_per_mile : '—'} />
-            <Tile style={{ minWidth: 88, flexBasis: 88, paddingVertical: 7, paddingHorizontal: 4, borderRadius: 10 }} k="NET/HR" v={mt.net_per_hour != null ? '$' + mt.net_per_hour : '—'} />
-            <Tile style={{ minWidth: 88, flexBasis: 88, paddingVertical: 7, paddingHorizontal: 4, borderRadius: 10 }} k="BREAK-EVEN" v={mt.breakeven_rpm != null ? '$' + mt.breakeven_rpm + '/mi' : '—'} />
+            <Tile style={{ minWidth: 88, flexBasis: '30%', paddingVertical: 7, paddingHorizontal: 4, borderRadius: 10 }} k="RPM" v={mt.rpm != null ? '$' + mt.rpm : '—'} />
+            <Tile style={{ minWidth: 88, flexBasis: '30%', paddingVertical: 7, paddingHorizontal: 4, borderRadius: 10 }} k="COST/MI" v={mt.cpm != null ? '$' + mt.cpm : '—'} />
+            <Tile style={{ minWidth: 88, flexBasis: '30%', paddingVertical: 7, paddingHorizontal: 4, borderRadius: 10 }} k="NET/MI" v={mt.net_per_mile != null ? '$' + mt.net_per_mile : '—'} />
+            <Tile style={{ minWidth: 88, flexBasis: '30%', paddingVertical: 7, paddingHorizontal: 4, borderRadius: 10 }} k="NET/HR" v={mt.net_per_hour != null ? '$' + mt.net_per_hour : '—'} />
+            <Tile style={{ minWidth: 88, flexBasis: '30%', paddingVertical: 7, paddingHorizontal: 4, borderRadius: 10 }} k="BREAK-EVEN" v={mt.breakeven_rpm != null ? '$' + mt.breakeven_rpm + '/mi' : '—'} />
           </View>
           <View style={{ marginTop: 10 }}>
-            <RowS style={{ fontFamily: w[700], marginBottom: 5 }}>Add anything specific to THIS trip — tolls, scale, a repair, a bonus:</RowS>
-            <InlineForm>
-              <Select title="Cost or earning" value={dir} onChange={setDir} options={[['cost', '− Cost'], ['earning', '+ Earning']]} style={{ width: 110 }} />
-              <Select title="Category" value={cat} onChange={setCat} options={CATS.map((c) => [c, c])} style={{ width: 130 }} />
-              <Field placeholder="What was it?" value={lab} onChangeText={setLab} />
-              <Field placeholder="$" keyboardType="decimal-pad" value={amt} onChangeText={setAmt} style={{ width: 100 }} />
-              <CpBtn size="sm" title={busy ? '…' : '+ Add'} disabled={busy} onPress={add} style={{ alignSelf: 'stretch' }} />
+            <RowS style={{ fontFamily: w[700], marginBottom: 6 }}>Add a cost or an earning to this trip</RowS>
+            <InlineForm style={{ marginTop: 0 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <Seg value={dir} onChange={setDir} options={[['cost', 'Cost'], ['earning', 'Earning']]} />
+                <Select title="Category" value={cat} onChange={setCat} options={CATS.map((c) => [c, c.charAt(0).toUpperCase() + c.slice(1)])} style={{ flex: 1, minWidth: 0 }} />
+              </View>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <Field placeholder="What was it?" value={lab} onChangeText={setLab} style={{ flex: 1, minWidth: 0 }} />
+                <Field placeholder="$ 0.00" keyboardType="decimal-pad" value={amt} onChangeText={setAmt} style={{ width: 96 }} />
+              </View>
+              <CpBtn size="sm" icon="plus" title={busy ? 'Adding…' : 'Add to this trip'} disabled={busy} onPress={add} style={{ alignSelf: 'stretch' }} />
             </InlineForm>
           </View>
         </View>
@@ -168,6 +175,7 @@ export function EarningsHub() {
     return d === undefined ? {} : { d: d || {}, k: '30:0' };
   });
   const [model, setModel] = useState(false);
+  const [cm, setCm] = useState<Row | null>(null);
   const [round, setRound] = useState(0);
   const load = useCallback(() => setRound((n) => n + 1), []);
   useEffect(() => {
@@ -179,6 +187,13 @@ export function EarningsHub() {
       on = false;
     };
   }, [days, round]);
+  useEffect(() => {
+    let on = true;
+    rpc<Row>('cc_get_cost_model').then((m) => on && setCm(m || {}), () => {});
+    return () => {
+      on = false;
+    };
+  }, [round]);
 
   // an answer for an older range / round counts as still loading (the web blanks the card on every change)
   // (the kept answer for the same range stays on screen while a pull-to-refresh round fetches)
@@ -186,10 +201,7 @@ export function EarningsHub() {
   if (cur.err)
     return (
       <CpCard>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 12 }}>
-          <Icon name="finance" size={15} color={p.ink} />
-          <Text style={{ fontFamily: w[700], fontSize: 16, color: p.ink }}>Earnings</Text>
-        </View>
+        <IconHead icon="finance" tone={TONE.ok} title="Net profit" sub="Did this period pay?" />
         <Muted>{cur.err}</Muted>
       </CpCard>
     );
@@ -200,43 +212,62 @@ export function EarningsHub() {
       </CpCard>
     );
   const t: Row = cur.d.totals || {}, trips: Row[] = cur.d.trips || [];
-  const ok = x('ok', '#4ade80'), bad = x('danger', '#f87171');
-  const kt = { minWidth: 90, flexBasis: 90 };
+  const ok = x('ok', '#4ade80'), bad = x('danger', '#f87171'), ink3 = x('ink3', '#7f92b3');
+  const kt = { minWidth: 74, flexBasis: 74 };
+  const gross = Math.max(0, Number(t.gross) || 0), net = Number(t.net) || 0;
+  const kept = gross > 0 ? Math.max(0, Math.min(1, net / gross)) : 0;
+  const b = { fontFamily: w[800], color: p.ink } as const;
+  const small = { fontFamily: w[400], fontSize: 11.5, color: ink3 } as const;
+  // what the automatic cost lines are priced with — shown on the row, so the card says what its numbers rest on
+  const cmLine = cm ? [cm.truck_mpg != null ? cm.truck_mpg + ' mpg' : null, cm.fuel_price != null ? '$' + cm.fuel_price + '/gal' : null, cm.driver_pay_per_mile != null ? '$' + cm.driver_pay_per_mile + '/mi driver' : null].filter(Boolean).join(' · ') : '';
   return (
-    <CpCard>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-        <Icon name="finance" size={15} color={p.ink} />
-        <RowT style={{ fontSize: 16.8, lineHeight: 26, flexShrink: 1 }}>Earnings — every trip, A to Z</RowT>
-      </View>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 8 }}>
-        {([[7, '7d'], [30, '30d'], [90, '90d']] as [number, string][]).map(([n, lbl]) => (
-          <CpBtn key={n} size="sm" ghost={days !== n} title={lbl} onPress={() => setDays(n)} style={{ paddingVertical: 5, paddingHorizontal: 12 }} />
-        ))}
-        <CpBtn size="sm" ghost title="⚙ Cost model" onPress={() => setModel(!model)} />
-      </View>
-      {model ? <CostModel onSaved={load} /> : null}
-      <View style={{ alignItems: 'center', paddingTop: 6, paddingBottom: 12 }}>
-        <Text style={{ fontFamily: w[800], fontSize: 10.56, lineHeight: 16.4, letterSpacing: 1.27, color: x('ink3', '#7f92b3') }}>{'NET PROFIT · LAST ' + days + ' DAYS'}</Text>
-        <Text style={{ fontFamily: w[800], fontSize: 40, lineHeight: 62, letterSpacing: -0.8, color: Number(t.net) >= 0 ? ok : bad }}>{M(t.net)}</Text>
-        <RowS style={{ textAlign: 'center' }}>{M(t.gross) + ' gross − ' + M(t.costs) + ' costs · ' + (t.trip_count || 0) + ' trips · ' + Math.round(t.miles || 0).toLocaleString('en-US') + ' mi'}</RowS>
-      </View>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
-        <Tile style={kt} k="REVENUE/MI" v={t.rpm != null ? '$' + t.rpm : '—'} />
-        <Tile style={kt} k="COST/MI" v={t.cpm != null ? '$' + t.cpm : '—'} />
-        <Tile style={kt} k="NET/MI" v={t.net_per_mile != null ? '$' + t.net_per_mile : '—'} color={Number(t.net_per_mile) >= 0 ? ok : bad} />
-        <Tile style={kt} k="NET/HR" v={t.net_per_hour != null ? '$' + t.net_per_hour : '—'} />
-        <Tile style={kt} k="MARGIN" v={t.margin_pct != null ? t.margin_pct + '%' : '—'} color={t.margin_pct >= 30 ? ok : t.margin_pct >= 15 ? x('gold', '#fbbf24') : bad} />
-      </View>
-      {trips.length ? (
-        <View>
-          <RowS style={{ fontFamily: w[800], marginBottom: 2 }}>Tap any trip for its full profit statement</RowS>
-          {trips.map((pt, i) => (
-            <TripRow key={(pt.trip && pt.trip.id) || i} pt={pt} reload={load} />
-          ))}
+    <>
+      <CpCard>
+        <IconHead icon="finance" tone={TONE.ok} title="Net profit" sub="Did this period pay?" right={<Seg value={days} onChange={setDays} options={[[7, '7d'], [30, '30d'], [90, '90d']]} />} />
+        <View style={{ alignItems: 'center', paddingBottom: 4 }}>
+          <Text accessibilityLabel={'Net profit, last ' + days + ' days: ' + M(t.net)} style={{ fontFamily: w[800], fontSize: 40, lineHeight: 48, letterSpacing: -1.2, color: net >= 0 ? ok : bad }}>{M(t.net)}</Text>
+          <RowS style={{ textAlign: 'center', marginTop: 0 }}>{(t.trip_count || 0) + ' trips · ' + Math.round(t.miles || 0).toLocaleString('en-US') + ' mi'}</RowS>
         </View>
-      ) : (
-        <Muted style={{ padding: 16 }}>No trips in this period yet. Once you deliver, each trip gets its own full P&L here.</Muted>
-      )}
-    </CpCard>
+        <View style={{ flexDirection: 'row', height: 8, borderRadius: 5, overflow: 'hidden', marginTop: 10, backgroundColor: gross > 0 ? 'rgba(252,83,5,0.38)' : 'rgba(148,163,184,0.2)' }}>
+          <View style={{ width: (kept * 100 + '%') as `${number}%`, backgroundColor: ok }} />
+        </View>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8, marginTop: 5 }}>
+          <Text style={small}><Text style={b}>{M(net)}</Text> kept</Text>
+          <Text style={[small, { flexShrink: 1, textAlign: 'right' }]}><Text style={b}>{M(t.costs)}</Text> costs of <Text style={b}>{M(t.gross)}</Text> gross</Text>
+        </View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
+          <Tile style={kt} k="REV/MI" v={t.rpm != null ? '$' + t.rpm : '—'} />
+          <Tile style={kt} k="COST/MI" v={t.cpm != null ? '$' + t.cpm : '—'} />
+          <Tile style={kt} k="NET/MI" v={t.net_per_mile != null ? '$' + t.net_per_mile : '—'} color={Number(t.net_per_mile) >= 0 ? ok : bad} />
+          <Tile style={kt} k="NET/HR" v={t.net_per_hour != null ? '$' + t.net_per_hour : '—'} />
+          <Tile style={kt} k="MARGIN" v={t.margin_pct != null ? t.margin_pct + '%' : '—'} color={t.margin_pct >= 30 ? ok : t.margin_pct >= 15 ? x('gold', '#fbbf24') : bad} />
+        </View>
+        <Pressable accessibilityRole="button" accessibilityLabel="My cost model" onPress={() => setModel(true)} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12, paddingVertical: 10, paddingHorizontal: 12, minHeight: 48, borderWidth: 1, borderColor: p.ghostLine, borderRadius: 12, opacity: pressed ? 0.85 : 1 })}>
+          <Icon name="cog" size={18} color={p.ink2} sw={2} />
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={{ fontFamily: w[800], fontSize: 13.4, color: p.ink }}>My cost model</Text>
+            <Text numberOfLines={1} style={{ fontFamily: w[400], fontSize: 11.8, color: p.ink2, marginTop: 1 }}>{cmLine || 'Set your MPG, fuel price and driver pay — every trip is priced with them'}</Text>
+          </View>
+          <Icon name="chevR" size={16} color={ink3} sw={2} />
+        </Pressable>
+      </CpCard>
+      <CpCard>
+        <IconHead icon="trips" title="Trip by trip" sub="Which loads were worth it? Tap one for its full statement" />
+        {trips.length ? (
+          <View>
+            {trips.map((pt, i) => (
+              <TripRow key={(pt.trip && pt.trip.id) || i} pt={pt} reload={load} />
+            ))}
+          </View>
+        ) : (
+          <Muted>No trips in this period yet. Once you deliver, each trip gets its own full statement here.</Muted>
+        )}
+      </CpCard>
+      {model ? (
+        <Sheet title="My cost model" onClose={() => setModel(false)}>
+          <CostModel onSaved={load} />
+        </Sheet>
+      ) : null}
+    </>
   );
 }

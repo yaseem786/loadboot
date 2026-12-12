@@ -8,11 +8,13 @@
 //   carrier_dispatcher_pause(), dispatcher_thread_list/send/mark_read (all existing + 0408).
 import { carrierDispatcherDesk, carrierDispatcherChangeRequest, carrierDispatcherPause,
   carrierReportDispatcher } from '../shared/api.js';
-import { threadChat } from '../shared/thread-chat.js';   // bl_ui_0502
+import { threadChat, chatFullScreen, chatFullScreenButton } from '../shared/thread-chat.js';   // bl_ui_0502
 import { el, mount } from '../shared/ui/dom.js';
 import { icon } from '../shared/ui/icons.js';
+import { glyph } from './glyphs.js';   // the native app's icons - the assigned desk is drawn the same as mobile/src/screens/dispatcher.tsx
 
 const h = el;
+let SEG = 'home';   // which of the assigned desk's five tabs is open; kept across the re-render after Pause/Resume
 const SLA_FALLBACK = 3;
 const when = (v, o) => { if (!v) return ''; const d = new Date(v); return isNaN(d) ? '' : d.toLocaleString('en-US', o || { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); };
 const day = (v) => when(v, { weekday: 'short', month: 'short', day: 'numeric' });
@@ -120,8 +122,87 @@ const CSS = `
 .dd-wrap{container-type:inline-size}
 @container (max-width:760px){.dd-delay{grid-template-columns:1fr}.dd-grid2,.dd-cols{grid-template-columns:1fr}.dd-thread{height:260px}.dd-actions{grid-template-columns:1fr}.dd-steps{grid-template-columns:repeat(5,minmax(0,1fr))}.dd-step{font-size:.62rem}.dd-hero{padding:18px 16px}.dd-h1{font-size:1.25rem}.dd-count b{font-size:2.1rem}.dd-stats{grid-template-columns:1fr 1fr}.dd-blist{grid-template-columns:1fr}.dd-btnrow{flex-direction:column;align-items:stretch}.dd-btnrow>div{display:grid!important;grid-template-columns:1fr 1fr;gap:8px}.dd-btnrow .dd-cta{width:100%;justify-content:center}.dd-person{flex-direction:row}.dd-avatar{width:52px;height:52px;border-radius:16px;font-size:1.1rem}.dd-act .v{font-size:.78rem}.dd-row .l b{font-size:.86rem}.dd-faq p{margin-left:0}}
 @supports not (container-type:inline-size){@media (max-width:760px){.dd-grid2,.dd-cols{grid-template-columns:1fr}.dd-thread{height:260px}.dd-actions{grid-template-columns:1fr}.dd-steps{grid-template-columns:repeat(5,minmax(0,1fr))}.dd-step{font-size:.62rem}.dd-hero{padding:18px 16px}.dd-h1{font-size:1.25rem}.dd-count b{font-size:2.1rem}.dd-stats{grid-template-columns:1fr 1fr}.dd-blist{grid-template-columns:1fr}.dd-btnrow{flex-direction:column;align-items:stretch}.dd-btnrow>div{display:grid!important;grid-template-columns:1fr 1fr;gap:8px}.dd-btnrow .dd-cta{width:100%;justify-content:center}.dd-person{flex-direction:row}.dd-avatar{width:52px;height:52px;border-radius:16px;font-size:1.1rem}.dd-act .v{font-size:.78rem}.dd-row .l b{font-size:.86rem}.dd-faq p{margin-left:0}}}
+/* ---- 10 Dec 2026: the assigned desk, same as the native app (mobile/src/screens/dispatcher.tsx): navy card, five tabs, desk tiles ---- */
+.dd-wrap{--dx-card:#fff;--dx-page:#F5F7FA}
+[data-lbtheme="dark"] .dd-wrap{--dx-card:rgba(255,255,255,.045);--dx-page:#0D1C34}
+.dx-hero{position:relative;overflow:hidden;border-radius:26px;padding:16px;background:linear-gradient(150deg,#07162F 0%,#0B2A62 58%,#1257C9 100%);box-shadow:0 22px 40px -22px rgba(8,40,110,.75);color:#fff}
+.dx-hero:before{content:"";position:absolute;top:-150px;right:-130px;width:380px;height:380px;border-radius:50%;background:radial-gradient(circle,rgba(90,176,255,.45),rgba(90,176,255,0) 70%);pointer-events:none}
+.dx-hero>*{position:relative}
+.dx-top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.dx-eye{font-weight:800;font-size:10.5px;letter-spacing:1.5px;text-transform:uppercase;color:#8EC5FF}
+.dx-state{display:inline-flex;align-items:center;gap:6px;padding:4px 9px;border-radius:999px;font-weight:800;font-size:10.5px;letter-spacing:.5px;background:rgba(52,211,153,.16);color:#A7F3D0;white-space:nowrap}
+.dx-state i{width:7px;height:7px;border-radius:50%;background:#34D399}
+.dx-state.p,.dx-state.t-warn{background:rgba(245,158,11,.18);color:#FDE68A}.dx-state.p i,.dx-state.t-warn i{background:#FBBF24}
+.dx-state.t-blue{background:rgba(8,131,247,.24);color:#BFDBFE}.dx-state.t-blue i{background:#5AB0FF}
+.dx-state.t-bad{background:rgba(239,68,68,.2);color:#FECACA}.dx-state.t-bad i{background:#F87171}
+.dx-state.t-off{background:rgba(255,255,255,.12);color:#DCE8FB}.dx-state.t-off i{background:#9DB4D9}
+.dx-who{display:flex;gap:14px;align-items:center;margin-top:14px}
+.dx-ava{position:relative;flex:none;width:64px;height:64px;border-radius:50%;padding:3px;background:rgba(255,255,255,.18);box-sizing:border-box}
+.dx-ava b{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;background:linear-gradient(135deg,#0883F7,#FC5305);font-weight:800;font-size:20px;color:#fff}
+.dx-ava i{position:absolute;right:1px;bottom:1px;width:16px;height:16px;border-radius:50%;border:3px solid #0B2A62;background:#34D399;box-sizing:border-box}
+.dx-ava.p i,.dx-ava.t-warn i{background:#FBBF24}.dx-ava.t-blue i{background:#5AB0FF}.dx-ava.t-bad i{background:#F87171}.dx-ava.t-off i{background:#9DB4D9}
+.dx-ava.none b{background:rgba(3,12,30,.35);border:1.5px dashed rgba(255,255,255,.45);box-sizing:border-box}
+.dx-note{display:flex;gap:11px;margin-top:14px;padding:13px;border-radius:18px;border:1px solid rgba(255,255,255,.13);background:rgba(3,12,30,.32)}
+.dx-note .i{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:11px;background:rgba(8,131,247,.24);color:#BFDBFE}
+.dx-note.t-warn .i{background:rgba(245,158,11,.18);color:#FDE68A}.dx-note.t-bad .i{background:rgba(239,68,68,.2);color:#FECACA}.dx-note.t-off .i{background:rgba(255,255,255,.12);color:#DCE8FB}
+.dx-note b{display:block;font-weight:800;font-size:15.5px;line-height:20px;color:#fff}
+.dx-note p{margin:3px 0 0;font-size:13.4px;line-height:19.5px;color:#C4D4EE}
+.dx-hold{margin-top:14px;padding:15px;border-radius:20px;border:1px solid rgba(251,191,36,.38);background:linear-gradient(160deg,rgba(245,158,11,.16),rgba(3,12,30,.38) 62%);box-shadow:0 18px 34px -24px rgba(245,158,11,.7)}
+.dx-hold .hh{display:flex;gap:12px;align-items:center}.dx-hold .hi{flex:none;display:grid;place-items:center;width:42px;height:42px;border-radius:14px;background:rgba(245,158,11,.22);color:#FDE68A}
+.dx-hold .he{font-weight:800;font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:#FCD34D}.dx-hold .ht{margin-top:2px;font-weight:800;font-size:16.5px;line-height:21px;color:#fff}.dx-hold .hs{margin-top:2px;font-size:12px;line-height:16px;color:#9DB4D9}
+.dx-hold .hr{margin-top:13px;padding:12px 13px 12px 14px;border-radius:13px;border-left:3px solid #FBBF24;background:rgba(3,12,30,.5)}.dx-hold .hr span{display:block;font-weight:800;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:#9DB4D9}
+.dx-hold .hr p{margin:5px 0 0;font-weight:600;font-size:14.5px;line-height:21px;color:#fff;white-space:pre-wrap;overflow-wrap:anywhere}
+.dx-hold .hn{margin:12px 0 0;font-size:13px;line-height:19px;color:#C4D4EE}
+.dx-hold .hb{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:13px;padding:13px 10px;border-radius:14px;border:0;background:#16A34A;box-shadow:0 14px 26px -14px rgba(22,163,74,.95);color:#fff;font:inherit;font-weight:800;font-size:14.5px;cursor:pointer}.dx-hold .hb:hover{filter:brightness(1.08)}
+.dx-hold .hw{margin-top:8px;text-align:center;font-size:11.5px;line-height:15px;color:#9DB4D9}
+.dx-ctas{display:flex;gap:8px;margin-top:10px}
+.dx-cta{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:12px 10px;border-radius:14px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.1);color:#fff;font:inherit;font-weight:800;font-size:14px;cursor:pointer}
+.dx-cta.main{border:0;background:#0883F7;box-shadow:0 12px 24px -12px rgba(8,131,247,.95)}.dx-cta:hover{filter:brightness(1.08)}
+.dx-lockpg{display:grid;justify-items:center;gap:10px;padding:10px 0;text-align:center}
+.dx-lockpg .i{display:grid;place-items:center;width:52px;height:52px;border-radius:50%;background:rgba(8,131,247,.14);color:var(--lbc-x-link,#8ec5ff)}
+.dx-lockpg p{margin:0;max-width:520px;font-size:13.6px;line-height:20px;color:var(--lbc-x-ink2,#b9c8e2)}
+.dx-lockpg a{text-decoration:none}.dx-panel>.dd-delay{margin-top:0}
+.dx-name{display:flex;align-items:center;gap:6px;margin:0;font-weight:800;font-size:22px;line-height:27px;letter-spacing:-.4px;color:#fff}
+.dx-name span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dx-role{margin-top:2px;font-weight:500;font-size:13px;line-height:18px;color:#C4D4EE}
+.dx-since{font-size:12px;line-height:17px;color:#9DB4D9;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dx-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+.dx-chip{display:inline-flex;align-items:center;gap:4px;padding:4px 8px;border-radius:999px;font-weight:700;font-size:10.8px;background:rgba(255,255,255,.09);color:#DCE8FB}
+.dx-chip.ok{background:rgba(52,211,153,.14);color:#BBF7D0}
+.dx-nums{display:flex;margin-top:14px;border-radius:18px;border:1px solid rgba(255,255,255,.13);background:rgba(3,12,30,.32);overflow:hidden}
+.dx-num{flex:1;min-width:0;border:0;border-left:1px solid rgba(255,255,255,.12);background:none;cursor:pointer;font:inherit;padding:11px 4px;text-align:center;color:#fff}
+.dx-num:first-child{border-left:0}.dx-num:hover{background:rgba(255,255,255,.08)}
+.dx-num b{display:block;font-weight:800;font-size:19px;line-height:24px;letter-spacing:-.4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dx-num span{display:block;margin-top:1px;font-weight:600;font-size:10.5px;line-height:14px;color:#9DB4D9}
+.dx-acts{display:flex;gap:8px;margin-top:10px}
+.dx-act{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:7px;padding:11px 4px 9px;border-radius:18px;border:1px solid rgba(255,255,255,.13);background:rgba(255,255,255,.08);cursor:pointer;font:inherit;font-weight:700;font-size:11.5px;color:#fff;text-decoration:none}
+.dx-act:hover{background:rgba(255,255,255,.18)}
+.dx-act .c{position:relative;display:grid;place-items:center;width:38px;height:38px;border-radius:50%}
+.dx-act.lock{color:#9DB4D9}.dx-act.lock .c{background:rgba(255,255,255,.1)!important;box-shadow:none!important}
+.dx-act em{position:absolute;top:-5px;right:-7px;min-width:19px;height:19px;border-radius:10px;padding:0 5px;display:grid;place-items:center;background:#EF4444;border:2px solid #0C2B63;font-weight:800;font-size:10px;font-style:normal;color:#fff;box-sizing:border-box}
+.dx-hero .dd-step{color:#8EA2C3}.dx-hero .dd-step:before{background:rgba(255,255,255,.14)}
+.dx-hero .dd-step.done,.dx-hero .dd-step.now{color:#EAF1FB}
+.dx-bar{display:flex;margin-top:12px;padding:4px;border-radius:20px;border:1px solid var(--lbc-x-line,rgba(255,255,255,.1));background:var(--dx-card);box-shadow:0 10px 24px -20px rgba(15,31,51,.5)}
+.dx-tab{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 2px;border-radius:16px;border:0;background:none;cursor:pointer;font:inherit;font-weight:600;font-size:10.8px;color:var(--lbc-x-ink2,#b9c8e2)}
+.dx-tab .g{position:relative;color:var(--lbc-x-ink3,#8ea2c3)}
+.dx-tab.on{background:linear-gradient(135deg,#0883F7,#1257C9);color:#fff;font-weight:800}.dx-tab.on .g{color:#fff}
+.dx-tab em{position:absolute;top:-5px;right:-11px;min-width:16px;height:16px;border-radius:8px;padding:0 4px;display:grid;place-items:center;background:#EF4444;font-weight:800;font-size:9.5px;font-style:normal;color:#fff;box-sizing:border-box}
+.dx-tab em.o{background:#FC5305}
+.dx-panel{display:grid;grid-template-columns:minmax(0,1fr);gap:13px;margin-top:13px}
+.dx-head{display:flex;align-items:baseline;justify-content:space-between;margin:7px 2px -4px}
+.dx-head b{font-weight:800;font-size:16px;letter-spacing:-.2px;color:var(--lbc-x-ink,#fff)}.dx-head span{font-weight:600;font-size:11.5px;color:var(--lbc-x-ink3,#8ea2c3)}
+.dx-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.dx-tile{position:relative;overflow:hidden;text-align:left;padding:13px;border-radius:20px;border:1px solid var(--lbc-x-line,rgba(255,255,255,.1));background:var(--dx-card);cursor:pointer;font:inherit;transition:transform .12s;box-shadow:0 10px 24px -20px rgba(15,31,51,.5)}
+.dx-tile:active{transform:scale(.97)}
+.dx-tile.al{border-color:rgba(252,83,5,.55);background-image:linear-gradient(160deg,rgba(252,83,5,.13),rgba(252,83,5,0))}
+.dx-tile .t{display:flex;align-items:center;gap:9px;font-weight:700;font-size:12.5px;color:var(--lbc-x-ink2,#b9c8e2)}
+.dx-tile .i{display:grid;place-items:center;width:36px;height:36px;border-radius:12px;flex:none}
+.dx-tile .v{margin-top:11px;font-weight:800;font-size:22px;line-height:27px;letter-spacing:-.5px;color:var(--lbc-x-ink,#fff);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dx-tile .p{margin-top:6px;height:5px;border-radius:3px;background:rgba(148,163,184,.25);overflow:hidden}.dx-tile .p i{display:block;height:5px;border-radius:3px}
+.dx-tile .s{margin-top:2px;font-weight:500;font-size:11.3px;line-height:15px;color:var(--lbc-x-ink3,#8ea2c3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dx-tile .p+.s{margin-top:6px}.dx-tile.al .s{color:var(--lbc-x-warn,#C2410C)}
 `;
-function ensureCss() { if (document.getElementById('dd-css')) return; const s = document.createElement('style'); s.id = 'dd-css'; s.textContent = CSS; document.head.appendChild(s); }
+function ensureCss() { if (document.getElementById('dd-css2')) return; const s = document.createElement('style'); s.id = 'dd-css2'; s.textContent = CSS; document.head.appendChild(s); }
 
 const card = (title, sub, body, right) => h('div', { class: 'cp-card' }, [
   h('div', { class: 'cp-cardhead' }, [h('div', null, [h('h3', null, title), sub ? h('span', { class: 'cp-cardhead-sub' }, sub) : null].filter(Boolean)), right || null].filter(Boolean)),
@@ -200,52 +281,6 @@ export async function renderDispatcherDesk(host) {
   const steps = [['Verification', stage !== 'not_started', stage === 'not_started' || inReview], ['Approved', approved, false], ['Dispatcher assigned', !!a, approved && !a], ['Direct line released', released, !!a && !released], ['First load booked', firstLoad, released && !firstLoad]];
   const stepper = h('div', { class: 'dd-steps', role: 'list' }, steps.map((s) => h('div', { class: 'dd-step' + (s[1] ? ' done' : s[2] ? ' now' : ''), role: 'listitem' }, s[0])));
 
-  // ---------- hero ----------
-  let hero;
-  if (a) {
-    hero = h('div', { class: 'dd-hero', 'data-tour': 'disp-hero' }, [
-      h('div', { style: 'display:flex;justify-content:space-between;gap:10px;align-items:flex-start;flex-wrap:wrap' }, [
-        h('div', { class: 'dd-eyebrow' }, 'Your dedicated dispatcher'),
-        a.status === 'paused' ? pill('Paused by you', 'warn') : pill('Active', 'ok'),
-      ]),
-      h('div', { class: 'dd-person' }, [
-        h('div', { class: 'dd-avatar', 'aria-hidden': 'true' }, initials(dp.name)),
-        h('div', { style: 'flex:1;min-width:200px' }, [
-          h('h2', { class: 'dd-h1', style: 'margin-bottom:2px' }, dp.name || 'Your LoadBoot dispatcher'),
-          h('p', { class: 'dd-sub' }, ['LoadBoot dispatcher', dp.city || dp.country ? ' · ' + [dp.city, dp.country].filter(Boolean).join(', ') : '', a.assigned_at ? ' · with you since ' + day(a.assigned_at) : ''].join('')),
-          h('div', { class: 'dd-badges' }, [
-            dp.skills_test_passed ? pill('Skills test passed' + (dp.skills_test_pct ? ' · ' + dp.skills_test_pct + '%' : ''), 'ok') : null,
-            dp.id_verified ? pill('ID verified', 'ok') : null,
-            pill('LoadBoot-supervised', 'blue'),   // owner call 22 Sep: trial vs permanent is between LoadBoot and the dispatcher — never shown to the carrier
-            dp.us_hours ? pill('US hours', '') : null,
-            dp.years_exp ? pill(dp.years_exp + ' yrs US freight', '') : null,
-            dp.english_level ? pill('English · ' + dp.english_level, '') : null,
-          ].filter(Boolean)),
-        ]),
-      ]),
-      stepper,
-    ]);
-  } else if (approved) {
-    const left = sla.business_days_left; const overdue = !!sla.overdue;
-    hero = h('div', { class: 'dd-hero', 'data-tour': 'disp-hero' }, [
-      h('div', { class: 'dd-eyebrow' }, 'Dedicated dispatcher'),
-      h('h2', { class: 'dd-h1' }, overdue ? 'Your match is taking longer than ' + slaDays + ' business days' : 'Assigning your dedicated dispatcher'),
-      h('p', { class: 'dd-sub' }, overdue
-        ? 'The usual window (' + slaDays + ' business days from approval, ' + day(sla.assign_by) + ') has passed. Here is exactly why, and what happens next.'
-        : 'You are verified. A screened LoadBoot dispatcher is assigned to your trucks within ' + slaDays + ' business days of approval — you will get an e-mail and an in-app notice the moment it happens.'),
-      overdue ? delayCard(sla, d.program) : h('div', { class: 'dd-count' }, [h('b', null, String(left == null ? slaDays : left)), h('span', null, (left === 1 ? 'business day' : 'business days') + ' left · by ' + day(sla.assign_by))]),
-      stepper,
-    ]);
-  } else if (stage === 'rejected') {
-    hero = h('div', { class: 'dd-hero', 'data-tour': 'disp-hero' }, [h('div', { class: 'dd-eyebrow' }, 'Dedicated dispatcher'), h('h2', { class: 'dd-h1' }, 'Verification was not approved'), h('p', { class: 'dd-sub' }, ob.note || 'Contact support and we will tell you exactly what to fix.'), h('div', { class: 'dd-btnrow' }, [h('button', { class: 'dd-cta', onClick: () => nav('support') }, 'Talk to support')]), stepper]);
-  } else if (stage === 'info_needed') {
-    hero = h('div', { class: 'dd-hero', 'data-tour': 'disp-hero' }, [h('div', { class: 'dd-eyebrow' }, 'Dedicated dispatcher'), h('h2', { class: 'dd-h1' }, 'One thing is needed before we continue'), h('p', { class: 'dd-sub' }, ob.note || 'LoadBoot asked for a document fix — check your Documents page.'), h('div', { class: 'dd-btnrow' }, [h('button', { class: 'dd-cta', onClick: () => nav('documents') }, 'Open Documents')]), stepper]);
-  } else if (inReview) {
-    hero = h('div', { class: 'dd-hero', 'data-tour': 'disp-hero' }, [h('div', { class: 'dd-eyebrow' }, 'Dedicated dispatcher'), h('h2', { class: 'dd-h1' }, 'Verification in progress'), h('p', { class: 'dd-sub' }, 'LoadBoot is reviewing your documents (usually under 24 hours). The moment you are approved, the ' + slaDays + '-business-day clock starts and your dispatcher is assigned.'), ob.submitted_at ? h('p', { class: 'dd-sub', style: 'margin-top:6px;font-size:.8rem' }, 'Submitted ' + when(ob.submitted_at)) : null, stepper]);
-  } else {
-    hero = h('div', { class: 'dd-hero', 'data-tour': 'disp-hero' }, [h('div', { class: 'dd-eyebrow' }, 'Dedicated dispatcher'), h('h2', { class: 'dd-h1' }, 'A dedicated dispatcher is waiting for your trucks'), h('p', { class: 'dd-sub' }, 'Finish verification and LoadBoot assigns a screened, supervised dispatcher to you within ' + slaDays + ' business days. LoadBoot pays them — your only fee is the flat 5% on loads you deliver.'), h('div', { class: 'dd-btnrow' }, [h('button', { class: 'dd-cta', onClick: () => nav('onboarding') }, [icon('shield', 16), ' Start verification']), h('button', { class: 'dd-cta ghost', onClick: () => nav('documents') }, 'Upload documents')]), stepper]);
-  }
-
   // ---------- contact: WhatsApp (the LoadBoot line) in EVERY state; dispatcher line + mailbox after release ----------
   const waNum = (d.program && d.program.whatsapp) || c.whatsapp || '';
   const waDigits = String(waNum).replace(/[^\d]/g, '');
@@ -289,7 +324,8 @@ export async function renderDispatcherDesk(host) {
   const missing = ready.filter((r) => !r.done);
   const hard = missing.filter((r) => r.blocker !== false);
   const soft = missing.filter((r) => r.blocker === false);
-  const linkOf = (r) => r.link || r.tab || 'account';
+  // availability lands on the card AND opens the post form (same as the native app)
+  const linkOf = (r) => { const l = r.link || r.tab || 'account'; return l === 'dashboard/availability' || l === 'availability' ? 'dashboard/post-availability' : l; };
   const bitem = (r, i) => h('a', { class: 'dd-bitem', href: '#' + linkOf(r), onClick: (e) => { e.preventDefault(); nav(linkOf(r)); } }, [
     h('span', { class: 'n' }, String(i + 1)), h('span', { class: 'm' }, [h('b', null, r.label), h('span', null, r.detail || r.why || '')]), h('span', { class: 'go' }, 'Fix now →')]);
   const blockers = stage === 'not_started' || stage === 'rejected' ? null
@@ -324,16 +360,17 @@ export async function renderDispatcherDesk(host) {
       (d.availability_gate && d.availability_gate.assigned && !d.availability_gate.fresh) ? h('div', { class: 'dd-sec', style: 'color:' + (d.availability_gate.blocked ? '#fca5a5' : '#fcd34d') },
         (d.availability_gate.blocked ? '⛔ Your load board is hidden until you post availability' : '⚠ Post today’s availability — ' + (dp.first_name || 'your dispatcher') + ' hunts loads only for trucks you mark available')
         + ' · last post: ' + (d.availability_gate.last_label || 'never') + ' · ') : null,
-      (d.availability_gate && d.availability_gate.assigned && !d.availability_gate.fresh) ? h('a', { class: 'fix', href: '#availability', style: 'display:inline-block;margin:0 0 8px', onClick: (e) => { e.preventDefault(); nav('availability'); } }, 'Post availability →') : null,
+      (d.availability_gate && d.availability_gate.assigned && !d.availability_gate.fresh) ? h('a', { class: 'fix', href: '#availability', style: 'display:inline-block;margin:0 0 8px', onClick: (e) => { e.preventDefault(); nav('dashboard/post-availability'); } }, 'Post availability →') : null,
       h('div', { class: 'dd-cols' }, ready.map((r) => row(!!r.done, r.label, r.detail ? r.detail + ' · ' + (r.why || '') : r.why, r.link || r.tab || 'account'))),
     ]), h('div', { class: 'dd-ring', style: '--p:' + readyPct + ';width:52px;height:52px' }, h('i', { style: 'width:40px;height:40px;font-size:.78rem' }, readyPct + '%')));
   const readiness = setup; const sop = null;
 
   // ---------- thread + actions ----------
-  let thread = null;
+  let thread = null; let manage = null;
   if (a) {
     const chat = threadChat({ assignmentId: a.assignment_id, theme: 'dark', height: '380px',   // bl_ui_0502
-      placeholder: 'Message ' + (dp.first_name || 'your dispatcher') + ' — LoadBoot sees this too…',
+      placeholder: 'Message ' + (dp.first_name || 'your dispatcher') + '…',
+      quick: ['My truck is empty from ', 'What is the rate on this load?', 'Call me before booking', 'Send me the rate con', 'Driver is off this weekend'],
       emptyText: 'No messages yet. Pickup details, availability and rate questions all live here — LoadBoot reads along.',
       chips: ['My truck is empty from ', 'What is the rate on this load?', 'Call me before booking', 'Driver is off this weekend'] });
     // Pause / resume + change request (owner rule: no confirm step, only these two)
@@ -347,11 +384,16 @@ export async function renderDispatcherDesk(host) {
       const go = h('button', { class: 'dd-cta danger', onClick: async () => { go.disabled = true; try { const r = await carrierDispatcherChangeRequest(ta.value); if (r && r.error) throw new Error(r.error); mount(chgHost, h('div', { class: 'cp-row-s', style: 'margin-top:8px;color:var(--lbc-x-ok,#6ee7b7)' }, '✓ Sent to LoadBoot dispatch. We reply in the thread, usually the same day.')); } catch (e) { e2.textContent = (e && e.message) || 'Could not send.'; e2.style.display = 'block'; go.disabled = false; } } }, 'Send request');
       mount(chgHost, h('div', { style: 'margin-top:10px;padding:12px;border-radius:14px;border:1px solid rgba(239,68,68,.35);background:rgba(239,68,68,.06)' }, [h('div', { style: 'font-weight:800;color:var(--lbc-x-danger,#fca5a5);margin-bottom:6px' }, 'Ask LoadBoot for a different dispatcher'), ta, e2, h('div', { class: 'dd-btnrow' }, [go, h('button', { class: 'dd-cta ghost', onClick: () => mount(chgHost, []) }, 'Cancel')])]));
     } }, 'Request a change');
-    thread = card('Shared thread', 'You · ' + (dp.first_name || 'your dispatcher') + ' · LoadBoot', h('div', { class: 'dd-body' }, [
-      chat.el,
-      h('div', { class: 'dd-btnrow', style: 'justify-content:flex-end' }, [h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, [pauseBtn, chgBtn])]),
+    // full screen: the same chat element moves into a page-sized layer and back, so nothing reloads and the draft stays
+    const chatSlot = h('div', null, chat.el);
+    const fsBtn = chatFullScreenButton(() => chatFullScreen(chat, { name: dp.name || 'Your LoadBoot dispatcher', initials: initials(dp.name), sub: 'You · ' + (dp.first_name || 'your dispatcher') + ' · LoadBoot',
+      links: [waDigits ? { href: 'https://wa.me/' + waDigits, label: 'WhatsApp', icon: 'chat' } : null, released && c.phone ? { href: 'tel:' + c.phone, label: 'Call', icon: 'phone' } : null] }));
+    thread = card('Shared thread', 'You · ' + (dp.first_name || 'your dispatcher') + ' · LoadBoot', h('div', { class: 'dd-body' }, [chatSlot]),
+      h('div', { style: 'display:flex;align-items:center;gap:8px' }, [d.thread && d.thread.unread ? h('span', { title: d.thread.unread + ' new', 'aria-label': d.thread.unread + ' new messages', style: 'flex:none;min-width:22px;height:22px;padding:0 6px;box-sizing:border-box;border-radius:11px;background:#EF4444;color:#fff;font-weight:800;font-size:12px;line-height:22px;text-align:center' }, d.thread.unread > 99 ? '99+' : String(d.thread.unread)) : null, fsBtn].filter(Boolean)));
+    manage = card('Manage ' + (dp.first_name || 'your dispatcher'), 'Pause bookings any time, or ask LoadBoot for a different dispatcher', h('div', { class: 'dd-body' }, [
+      h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, [pauseBtn, chgBtn]),
       chgHost,
-    ]), d.thread && d.thread.unread ? pill(d.thread.unread + ' new', 'blue') : null);
+    ]));
   }
 
   // ---------- what you get + how it works ----------
@@ -399,17 +441,134 @@ export async function renderDispatcherDesk(host) {
     ]));
   }
 
-  mount(host, h('div', { class: 'dd-wrap' }, [
-    hero,
+  // ---------- the desk (same as the native app): navy card, five tabs, desk tiles - the SAME before and after assignment ----------
+  // (10 Dec 2026, owner: one design for both.) Not yet assigned, the card says plainly that no dispatcher is assigned yet,
+  // when one will be (3 business days from approval) and what to do now; WhatsApp works, the other three buttons unlock later.
+  const unread = (d.thread && d.thread.unread) || 0;
+  const paused = !!(a && a.status === 'paused');
+  const lockedTip = () => toast(a ? "Unlocks after LoadBoot's compliance check — WhatsApp and Message work now." : 'Opens the day your dispatcher is assigned — WhatsApp LoadBoot works now.');
+  // bl_disp_0654: a Carrier 360 hold / hide is no longer silent — the carrier reads it here, with the reason, and is sent to WhatsApp
+  const hold = !a && approved && d.dispatch_hold ? d.dispatch_hold : null;
+  const overdue = !a && approved && !hold && !!sla.overdue;
+  const stageWord = approved ? 'Approved' : stage === 'rejected' ? 'Not approved' : stage === 'info_needed' ? 'Fix needed' : inReview ? 'In review' : 'Not started';
+  const verifyTab = stage === 'info_needed' ? 'documents' : stage === 'rejected' ? 'support' : 'onboarding';
+  const pre = a ? null
+    : hold ? { state: 'ON HOLD', tone: 'warn', role: 'No dispatcher is being matched right now', since: 'Details below', title: '', body: '', ctas: [] }
+    : overdue ? { state: 'TAKING LONGER', tone: 'warn', role: 'Past the usual ' + slaDays + '-business-day window', since: sla.assign_by ? 'Was due ' + day(sla.assign_by) : '', title: 'Your match is taking longer than ' + slaDays + ' business days', body: 'The usual window (' + slaDays + ' business days from approval) has passed. The reason, and what happens next, is right below.', ctas: [] }
+    : approved ? { state: 'ASSIGNING', tone: 'blue', role: 'Assigned within ' + slaDays + ' business days of approval', since: sla.assign_by ? 'Due by ' + day(sla.assign_by) : '', title: 'No dispatcher yet — yours is being matched', body: 'You are verified. A screened LoadBoot dispatcher is assigned to your trucks within ' + slaDays + ' business days of approval — you will get an e-mail and an in-app notice the moment it happens. Until then, WhatsApp LoadBoot dispatch with anything.', ctas: [] }
+    : stage === 'rejected' ? { state: 'NOT APPROVED', tone: 'bad', role: 'A dispatcher is assigned only after approval', since: '', title: 'Verification was not approved', body: ob.note || 'Contact support and we will tell you exactly what to fix.', ctas: [['Talk to support', 'support', true]] }
+    : stage === 'info_needed' ? { state: 'ACTION NEEDED', tone: 'bad', role: 'Assigned within ' + slaDays + ' business days of approval', since: '', title: 'One thing is needed before we continue', body: ob.note || 'LoadBoot asked for a document fix — check your Documents page.', ctas: [['Open Documents', 'documents', true, 'doc']] }
+    : inReview ? { state: 'IN REVIEW', tone: 'warn', role: 'Assigned within ' + slaDays + ' business days of approval', since: ob.submitted_at ? 'Submitted ' + when(ob.submitted_at) : '', title: 'No dispatcher yet — verification in progress', body: 'LoadBoot is reviewing your documents (usually under 24 hours). The moment you are approved, the ' + slaDays + '-business-day clock starts and your dispatcher is assigned.', ctas: [] }
+    : { state: 'VERIFY FIRST', tone: 'off', role: 'Assigned within ' + slaDays + ' business days of approval', since: '', title: 'A dedicated dispatcher is waiting for your trucks', body: 'Finish verification and LoadBoot assigns a screened, supervised dispatcher to you within ' + slaDays + ' business days. LoadBoot pays them — your only fee is the flat 5% on loads you deliver.', ctas: [['Start verification', 'onboarding', true, 'shield'], ['Upload documents', 'documents', false]] };
+  const tone = pre ? pre.tone : paused ? 'warn' : 'ok';
+  const waLink = waDigits ? 'https://wa.me/' + waDigits + '?text=' + encodeURIComponent('Hi LoadBoot dispatch — ') : null;
+  const waPretty = /^1\d{10}$/.test(waDigits) ? '+1 (' + waDigits.slice(1, 4) + ') ' + waDigits.slice(4, 7) + '-' + waDigits.slice(7) : waNum;
+  const holdWa = () => { if (waDigits) window.open('https://wa.me/' + waDigits + '?text=' + encodeURIComponent('Hi LoadBoot — my account is on hold for dispatch. Please activate it.'), '_blank', 'noopener'); else toast('WhatsApp number not set yet.'); };
+  const panel = h('div', { class: 'dx-panel' });
+  const act = (ic, label, tint, o) => {
+    const kids = [h('span', { class: 'c', style: 'background:' + tint + ';box-shadow:0 8px 16px -8px ' + tint }, [glyph(o.locked ? 'lock' : ic, 18, o.locked ? '#9DB4D9' : '#fff', 2, 0.25), o.badge ? h('em', null, String(o.badge)) : null].filter(Boolean)), label];
+    return o.href && !o.locked ? h('a', { class: 'dx-act', href: o.href, target: /^https/.test(o.href) ? '_blank' : null, rel: 'noopener' }, kids)
+      : h('button', { class: 'dx-act' + (o.locked ? ' lock' : ''), type: 'button', onClick: o.locked && !o.tap ? lockedTip : o.onClick }, kids);
+  };
+  const num = (v, label, go) => h('button', { class: 'dx-num', type: 'button', onClick: typeof go === 'function' ? go : () => nav(go) }, [h('b', null, v), h('span', null, label)]);
+  const chips = !a ? [['ID verified', 1], ['Skills-tested', 1], ['LoadBoot-supervised', 1], ['US hours', 0], ['LoadBoot pays them', 0]] : [
+    dp.skills_test_passed ? ['Skills test ' + (dp.skills_test_pct ? dp.skills_test_pct + '%' : 'passed'), 1] : null,
+    dp.id_verified ? ['ID verified', 1] : null,
+    ['LoadBoot-supervised', 1],   // owner call 22 Sep: trial vs permanent is never shown to the carrier
+    dp.us_hours ? ['US hours', 0] : null,
+    dp.years_exp ? [dp.years_exp + ' yrs US freight', 0] : null,
+    dp.english_level ? ['English · ' + dp.english_level, 0] : null,
+  ].filter(Boolean);
+  const left = sla.business_days_left;
+  const heroCard = h('div', { class: 'dx-hero', 'data-tour': 'disp-hero' }, [
+    h('div', { class: 'dx-top' }, [h('div', { class: 'dx-eye' }, 'Your dedicated dispatcher'), h('span', { class: 'dx-state t-' + tone }, [h('i'), pre ? pre.state : paused ? 'PAUSED BY YOU' : 'ACTIVE'])]),
+    h('div', { class: 'dx-who' }, [
+      a ? h('div', { class: 'dx-ava t-' + tone, 'aria-hidden': 'true' }, [h('b', null, initials(dp.name)), h('i')])
+        : h('div', { class: 'dx-ava none t-' + tone, 'aria-hidden': 'true' }, [h('b', null, glyph('user', 26, '#C4D4EE', 1.8, 0.18)), h('i')]),
+      h('div', { style: 'flex:1;min-width:0' }, [
+        h('h2', { class: 'dx-name' }, [h('span', null, a ? dp.name || 'Your LoadBoot dispatcher' : 'Not assigned yet'), a && dp.id_verified ? glyph('shield', 17, '#6EE7B7', 2, 0.3) : null].filter(Boolean)),
+        h('div', { class: 'dx-role' }, pre ? pre.role : 'LoadBoot dispatcher'),
+        h('div', { class: 'dx-since' }, pre ? pre.since : [[dp.city, dp.country].filter(Boolean).join(', '), a.assigned_at ? 'since ' + when(a.assigned_at, { month: 'short', day: 'numeric' }) : ''].filter(Boolean).join(' · ')),
+      ]),
+    ]),
+    // bl_disp_0654: the hold card — the reason is the staff's own words from Carrier 360, shown exactly as written
+    hold ? h('div', { class: 'dx-hold' }, [
+      h('div', { class: 'hh' }, [h('span', { class: 'hi' }, glyph('alert', 21, 'currentColor', 2, 0.2)), h('div', { style: 'min-width:0' }, [h('div', { class: 'he' }, 'Account on hold'), h('div', { class: 'ht' }, 'Dispatch is on hold for your account'), hold.since ? h('div', { class: 'hs' }, 'Since ' + day(hold.since)) : null].filter(Boolean))]),
+      hold.reason ? h('div', { class: 'hr' }, [h('span', null, 'Reason from LoadBoot'), h('p', null, hold.reason)]) : null,
+      h('p', { class: 'hn' }, 'No dispatcher is matched to your trucks while the hold is on. Message LoadBoot on WhatsApp to be activated again.'),
+      h('button', { class: 'hb', type: 'button', onClick: holdWa }, [glyph('chat', 17, '#fff', 2, 0.25), 'Activate on WhatsApp']),
+      waNum ? h('div', { class: 'hw' }, waPretty + ' · a person answers') : null,
+    ].filter(Boolean))
+    : pre ? h('div', { class: 'dx-note t-' + tone }, [h('span', { class: 'i' }, glyph(pre.tone === 'bad' ? 'alert' : pre.tone === 'off' ? 'shield' : 'clock', 18, 'currentColor', 2, 0.2)), h('div', null, [h('b', null, pre.title), h('p', null, pre.body)])]) : null,
+    pre && pre.ctas.length ? h('div', { class: 'dx-ctas' }, pre.ctas.map((b2) => h('button', { class: 'dx-cta' + (b2[2] ? ' main' : ''), type: 'button', onClick: () => nav(b2[1]) }, [b2[3] ? glyph(b2[3], 15, '#fff', 2, 0.25) : null, b2[0]].filter(Boolean)))) : null,
+    h('div', { class: 'dx-chips' }, chips.map((c2) => h('span', { class: 'dx-chip' + (c2[1] ? ' ok' : '') }, [c2[1] ? glyph('check', 11, '#6EE7B7', 2.6) : null, c2[0]].filter(Boolean)))),
+    h('div', { class: 'dx-nums' }, a ? [
+      num(String(perf ? perf.loads_total || 0 : 0), 'Loads booked', 'trips'),
+      num(money(perf && perf.gross_month), 'Gross this month', 'finance'),
+      num(perf && perf.avg_rpm ? '$' + Number(perf.avg_rpm).toFixed(2) : '—', 'Avg rate / mi', 'loads'),
+    ] : hold ? [
+      num('On hold', 'Dispatch', holdWa),
+      num(hold.since ? when(hold.since, { month: 'short', day: 'numeric' }) : '—', 'Since', holdWa),
+      num(readyPct + '%', 'Your setup', () => show('setup')),
+    ] : [
+      overdue ? num(sla.delay && sla.delay.eta_days ? String(sla.delay.eta_days) : '—', 'New estimate · days', () => show('home'))
+        : approved ? num(String(left == null ? slaDays : left), left === 1 ? 'Business day left' : 'Business days left', () => show('home'))
+        : num(String(slaDays), 'Days after approval', () => show('info')),
+      approved ? num(sla.assign_by ? when(sla.assign_by, { month: 'short', day: 'numeric' }) : '—', overdue ? 'Was due' : 'Assigned by', () => show('home')) : num(stageWord, 'Verification', verifyTab),
+      num(readyPct + '%', 'Your setup', () => show('setup')),
+    ]),
+    h('div', { class: 'dx-acts' }, [
+      act('chat', 'WhatsApp', '#16A34A', waLink ? { href: waLink } : { onClick: () => toast('WhatsApp number not set yet.') }),
+      act('phone', 'Call', '#0883F7', { href: released && c.phone ? 'tel:' + c.phone : null, locked: !(released && c.phone) }),
+      act('send', 'Message', '#FC5305', a ? { onClick: () => show('chat'), badge: unread } : { onClick: () => show('chat'), locked: true, tap: true }),
+      act('mail', 'E-mail', '#7C3AED', { href: released && c.email ? 'mailto:' + c.email : null, locked: !(released && c.email) }),
+    ]),
+    steps.every((st) => st[1]) ? null : stepper,
+  ].filter(Boolean));
+
+  const tile = (ic, tint, v, label, hint, onClick, o) => h('button', { class: 'dx-tile' + (o && o.alert ? ' al' : ''), type: 'button', onClick }, [
+    h('div', { class: 't' }, [h('span', { class: 'i', style: 'background:' + tint + '22' }, glyph(ic, 18, tint, 2, 0.2)), label]),
+    h('div', { class: 'v' }, v),
+    o && o.pct != null ? h('div', { class: 'p' }, h('i', { style: 'width:' + o.pct + '%;background:' + tint })) : null,
+    h('div', { class: 's' }, hint),
+  ].filter(Boolean));
+  const gate2 = d.availability_gate; const posted = !!(gate2 && gate2.fresh);
+  const home = [
+    overdue ? delayCard(sla, d.program) : null,
     blockers,
-    contact,
-    protect,
-    stats,
-    thread,
-    setup,
-    callLog,
-    h('div', { class: 'dd-grid2' }, [youGet, how]),
+    h('div', { class: 'dx-head' }, [h('b', null, 'Your desk today'), h('span', null, 'tap to open')]),
+    h('div', { class: 'dx-tiles' }, [
+      tile('cal', posted ? '#16A34A' : '#FC5305', posted ? 'Posted' : 'Not posted', 'Availability', posted ? 'fresh · tap to update' : gate2 && gate2.last_label ? 'last posted ' + gate2.last_label : 'post so loads can be hunted', () => nav('dashboard/post-availability'), { alert: !posted }),
+      a ? tile('chat', '#FC5305', unread ? unread + ' new' : perf && perf.reply_minutes_median != null ? Math.round(perf.reply_minutes_median) + ' min' : '—', unread ? 'Messages' : 'Reply time', unread ? 'open the shared thread' : 'median · open messages', () => show('chat'), { alert: !!unread })
+        : tile('shield', approved ? '#16A34A' : '#FC5305', stageWord, 'Verification', hold ? 'done · dispatch on hold' : approved ? 'done · dispatcher next' : 'tap to continue', () => nav(verifyTab), { alert: !approved }),
+      tile('clipboard', '#0883F7', readyPct + '%', 'Setup', readyDone + ' of ' + ready.length + ' done', () => show('setup'), { pct: readyPct }),
+      a ? tile('phone', '#7C3AED', String(calls ? calls.count_30d || 0 : 0), 'Calls · 30 d', calls ? (calls.minutes_30d || 0) + ' min on the line' : 'open the call log', () => show('calls'))
+        : tile('chat', '#16A34A', 'WhatsApp', 'LoadBoot dispatch', 'a person answers', () => { if (waLink) window.open(waLink, '_blank', 'noopener'); else toast('WhatsApp number not set yet.'); }),
+      tile('bolt', '#F59E0B', 'Offers', 'Load Board', 'loads for your trucks', () => nav('loads')),
+      tile('doc', '#0EA5E9', 'Packet', 'Documents', 'insurance · W-9', () => nav('documents')),
+    ]),
+    manage,
+  ];
+  const callsPage = callLog || card('Call log', 'Calls your dispatcher makes and takes for your trucks on the LoadBoot line',
+    h('div', { class: 'cp-muted' }, a ? 'The call log opens once LoadBoot releases your dispatcher’s direct line (after the compliance check). Until then, WhatsApp and the shared thread work.'
+      : 'The call log starts once your dispatcher is assigned and LoadBoot releases their direct line. Every broker and shipper call for your trucks will show here, with duration and outcome.'));
+  // before assignment there is no thread yet: the Messages page says so and offers WhatsApp
+  const chatPage = thread || card('Shared thread', 'You · your dispatcher · LoadBoot', h('div', { class: 'dx-lockpg' }, [
+    h('span', { class: 'i' }, glyph('lock', 22, 'currentColor', 2, 0.2)),
+    h('p', null, 'Your shared thread with your dispatcher opens the day they are assigned — you, your dispatcher and LoadBoot, in one place. Until then, WhatsApp LoadBoot dispatch: a person answers.'),
+    waLink ? h('a', { class: 'dd-cta', href: waLink, target: '_blank', rel: 'noopener' }, [icon('chat', 15), ' WhatsApp LoadBoot']) : null,
   ].filter(Boolean)));
+  const pages = { home, chat: [chatPage], setup: [setup], calls: [stats, callsPage], info: [contact, protect, h('div', { class: 'dd-grid2' }, [youGet, how])] };
+  const segs = [['home', 'Overview', 'grid', 0], ['chat', 'Messages', 'chat', unread], ['setup', 'Setup', 'clipboard', hard.length], ['calls', 'Calls', 'phone', 0], ['info', a ? 'Safety' : 'About', a ? 'shield' : 'info', 0]];
+  const bar = h('div', { class: 'dx-bar', role: 'tablist' });
+  function show(k) {
+    SEG = pages[k] ? k : 'home';
+    mount(bar, segs.map((sg) => h('button', { class: 'dx-tab' + (SEG === sg[0] ? ' on' : ''), type: 'button', role: 'tab', 'aria-selected': SEG === sg[0] ? 'true' : 'false', onClick: () => show(sg[0]) }, [
+      h('span', { class: 'g' }, [glyph(sg[2], 18, 'currentColor', 2, SEG === sg[0] ? 0.3 : 0), sg[3] ? h('em', { class: sg[0] === 'setup' ? 'o' : '' }, String(sg[3])) : null].filter(Boolean)), sg[1]])));
+    mount(panel, pages[SEG].filter(Boolean));
+  }
+  show(SEG);
+  mount(host, h('div', { class: 'dd-wrap' }, [heroCard, bar, panel]));
 }
 
 function stat(k, v, s) { return h('div', { class: 'dd-stat' }, [h('div', { class: 'k' }, k), h('div', { class: 'v' }, String(v == null ? '—' : v)), s ? h('div', { class: 's' }, s) : null].filter(Boolean)); }

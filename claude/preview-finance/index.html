@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Preview — Finance page, premium (design only)</title>
+<style>
+*{box-sizing:border-box}
+:root{--bg:#F5F7FA;--card:#fff;--s2:#EEF2F7;--line:#E3E8EF;--ink:#10223B;--ink2:#4B5A6E;--ink3:#6B7788;--blue:#0883F7;--blue2:#0868C9;--or:#FC5305;--ok:#16A34A;--okT:#166534;--warnT:#B53F04;--gold:#92400E;--red:#B91C1C;--vio:#6D28D9}
+body{margin:0;background:#e9eef5;font-family:Manrope,Inter,system-ui,sans-serif;color:var(--ink);padding:30px 24px 48px;-webkit-font-smoothing:antialiased}
+h1{font-size:22px;margin:0 0 4px;text-align:center;letter-spacing:-.3px}
+.sub{color:#64748b;font-size:13.5px;text-align:center;margin:0 0 26px}
+.row{display:flex;gap:28px;justify-content:center;flex-wrap:wrap;align-items:flex-start}
+.col{display:flex;flex-direction:column;align-items:center;gap:10px}
+.cap{font-weight:800;font-size:14px}.cap span{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--blue);color:#fff;font-size:12px;margin-right:6px}
+.note{font-size:12px;color:#64748b;max-width:390px;text-align:center;line-height:1.5}
+svg.i{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none;display:block}
+
+/* ---------- phone ---------- */
+.phone{width:400px;height:868px;border-radius:44px;background:#0b1220;padding:10px;box-shadow:0 30px 60px -30px rgba(15,31,51,.55)}
+.scr{position:relative;width:100%;height:100%;border-radius:33px;overflow:hidden;background:var(--bg);display:flex;flex-direction:column}
+.bar{background:var(--card);padding:36px 16px 12px;border-bottom:1px solid var(--line)}
+.bar .t{display:flex;align-items:center;gap:10px}
+.bar .t b{font-size:19px;font-weight:800;letter-spacing:-.3px;flex:1}
+.bar .t svg{font-size:21px;color:var(--ink2)}
+.bar small{display:block;color:var(--ink3);font-size:12px;font-weight:600;margin-top:2px}
+.body{flex:1;padding:12px 12px 0;display:flex;flex-direction:column;gap:12px;overflow:hidden}
+
+/* ---------- summary strip: the page's purpose in three numbers ---------- */
+.sum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.sum a{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 10px 9px;text-decoration:none;color:inherit;position:relative;overflow:hidden}
+.sum a:before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--c)}
+.sum .k{display:flex;align-items:center;gap:5px;font-size:10px;font-weight:800;letter-spacing:.4px;color:var(--ink3);text-transform:uppercase;white-space:nowrap}
+.sum .k svg{font-size:12px;color:var(--c)}
+.sum .v{font-size:19px;font-weight:800;letter-spacing:-.5px;margin-top:3px;color:var(--cv,var(--ink))}
+.sum .s{font-size:10.5px;font-weight:600;color:var(--ink3);margin-top:1px;display:flex;align-items:center;justify-content:space-between}
+.sum .s svg{font-size:12px;color:#9aa6b6}
+.sum a.on{border-color:var(--c);box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 14%,transparent)}
+
+/* ---------- slide tabs ---------- */
+.tabsw{position:relative;margin:0 -12px}
+.tabs{display:flex;gap:7px;padding:0 12px;overflow:hidden}
+.tab{display:flex;align-items:center;gap:6px;height:40px;padding:0 13px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-size:13px;font-weight:700;color:var(--ink2);white-space:nowrap;flex:none}
+.tab svg{font-size:15px}
+.tab.on{background:var(--ink);border-color:var(--ink);color:#fff;box-shadow:0 6px 14px -6px rgba(16,34,59,.6)}
+.tab .dot{width:7px;height:7px;border-radius:50%;background:var(--or);margin-left:1px}
+.tabsw:after{content:"";position:absolute;right:0;top:0;bottom:0;width:46px;background:linear-gradient(90deg,rgba(245,247,250,0),var(--bg) 70%);pointer-events:none}
+.tabsw.l:before{content:"";position:absolute;left:0;top:0;bottom:0;width:30px;background:linear-gradient(270deg,rgba(245,247,250,0),var(--bg) 70%);z-index:1}
+.why{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;color:var(--ink2);padding:0 2px}
+.why svg{font-size:14px;color:var(--blue)}
+.why .sw{margin-left:auto;display:flex;gap:4px}.why .sw i{width:5px;height:5px;border-radius:50%;background:#c9d2de}.why .sw i.on{width:14px;border-radius:3px;background:var(--ink)}
+
+/* ---------- card ---------- */
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px}
+.ch{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.chip{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;background:color-mix(in srgb,var(--c,var(--blue)) 11%,#fff);color:var(--c,var(--blue));font-size:17px;flex:none}
+.ch .tt{flex:1;min-width:0}
+.ch b{display:block;font-size:14.5px;font-weight:800;letter-spacing:-.2px}
+.ch small{display:block;font-size:11.5px;font-weight:600;color:var(--ink3);margin-top:1px}
+.ib{width:36px;height:36px;border-radius:11px;border:1px solid var(--line);background:var(--card);display:grid;place-items:center;font-size:16px;color:var(--ink2);flex:none}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:38px;padding:0 13px;border-radius:11px;font-size:12.5px;font-weight:800;border:1px solid transparent;background:var(--blue);color:#fff;white-space:nowrap;flex:1}
+.btn svg{font-size:14.5px}
+.btn.gh{background:var(--card);border-color:var(--line);color:var(--ink)}
+.btn.ok{background:var(--ok)}
+.btn.fit{flex:none}
+.btns{display:flex;gap:7px;margin-top:10px}
+.tag{display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:800;padding:3px 8px;border-radius:999px;background:var(--tb);color:var(--tc);white-space:nowrap}
+.tag svg{font-size:11px}
+.tag.ok{--tb:rgba(22,163,74,.11);--tc:var(--okT)}.tag.warn{--tb:rgba(252,83,5,.11);--tc:var(--warnT)}.tag.gold{--tb:rgba(217,119,6,.12);--tc:var(--gold)}.tag.info{--tb:rgba(8,131,247,.1);--tc:var(--blue2)}.tag.vio{--tb:rgba(109,40,217,.1);--tc:var(--vio)}
+
+/* segmented control */
+.seg{display:flex;background:var(--s2);border-radius:10px;padding:3px;gap:2px}
+.seg span{font-size:12px;font-weight:800;color:var(--ink3);padding:5px 11px;border-radius:8px}
+.seg span.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(16,34,59,.14)}
+
+/* earnings hero */
+.hero{text-align:center;padding:4px 0 2px}
+.hero .k{font-size:10.5px;font-weight:800;letter-spacing:.6px;color:var(--ink3)}
+.hero .v{font-size:38px;font-weight:800;letter-spacing:-1.4px;color:var(--ok);line-height:1.15}
+.hero .s{font-size:11.5px;font-weight:600;color:var(--ink3)}
+.flow{display:flex;height:8px;border-radius:5px;overflow:hidden;margin:10px 0 4px;background:var(--s2)}
+.flow i{display:block;height:100%}
+.flowk{display:flex;justify-content:space-between;font-size:10.5px;font-weight:700;color:var(--ink3)}
+.flowk b{color:var(--ink)}
+.kp{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-top:12px}
+.kp div{background:var(--s2);border-radius:12px;padding:8px 4px;text-align:center}
+.kp .k{font-size:9.5px;font-weight:800;letter-spacing:.3px;color:var(--ink3)}
+.kp .v{font-size:14.5px;font-weight:800;margin-top:1px}
+
+.cm{display:flex;align-items:center;gap:10px;margin-top:12px;padding:9px 11px;border:1px solid var(--line);border-radius:12px}.cm>svg:first-child{font-size:17px;color:var(--ink2)}.cm>svg:last-child{font-size:15px;color:#9aa6b6}.cm div{flex:1;min-width:0}.cm b{display:block;font-size:12.5px;font-weight:800}.cm small{display:block;font-size:11px;font-weight:600;color:var(--ink3)}
+/* list rows */
+.li{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.ch+.li{border-top:0;padding-top:0}
+.li .m{flex:1;min-width:0}
+.li .m b{display:block;font-size:13.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.li .m small{display:block;font-size:11.5px;font-weight:600;color:var(--ink3);margin-top:1px}
+.li .r{text-align:right}
+.li .r b{display:block;font-size:14px;font-weight:800}
+.li .go{font-size:16px;color:#9aa6b6}
+.item{border:1px solid var(--line);border-radius:14px;padding:10px 11px;margin-top:8px}
+.item:first-of-type{margin-top:0}
+.item .top{display:flex;align-items:flex-start;gap:8px}
+.item .top .m{flex:1;min-width:0}
+.item .top b{font-size:13.5px;font-weight:800;display:block}
+.item .top small{font-size:11.5px;font-weight:600;color:var(--ink3);display:block;margin-top:1px}
+.item .amt{font-size:16px;font-weight:800;letter-spacing:-.3px}
+.track{display:flex;align-items:center;gap:5px;margin-top:9px;font-size:10.5px;font-weight:800;color:var(--ink3)}
+.track i{flex:1;height:4px;border-radius:2px;background:var(--s2)}.track i.on{background:var(--blue)}
+.track span.on{color:var(--blue2)}
+.bars{display:flex;align-items:flex-end;gap:3px;height:34px}
+.bars i{flex:1;border-radius:3px 3px 0 0;background:linear-gradient(#0883F7,#6CB6FA)}
+.due{display:flex;align-items:flex-end;gap:12px}
+.due .v{font-size:28px;font-weight:800;letter-spacing:-.9px;color:var(--warnT);line-height:1}
+.due small{font-size:11.5px;font-weight:600;color:var(--ink3);display:block;margin-top:3px}
+.acts{display:grid;grid-template-columns:1.2fr .8fr 1fr 1fr;gap:5px;margin-top:10px}
+.acts .btn{padding:0 4px;font-size:11.5px;height:36px;gap:4px}.acts .btn svg{font-size:13px}
+
+/* bottom nav */
+.nav{background:var(--card);border-top:1px solid var(--line);display:flex;padding:8px 6px 20px}
+.nav div{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10px;font-weight:700;color:var(--ink3)}
+.nav svg{font-size:20px}.nav .on{color:var(--blue)}
+
+/* ---------- web ---------- */
+.web{width:1180px;border-radius:14px;overflow:hidden;background:var(--bg);box-shadow:0 30px 60px -34px rgba(15,31,51,.5);border:1px solid #d5dde8}
+.chrome{height:38px;background:#dfe6ef;display:flex;align-items:center;gap:7px;padding:0 14px}
+.chrome i{width:11px;height:11px;border-radius:50%;background:#b8c3d1}
+.chrome span{margin-left:14px;background:#fff;border-radius:7px;font-size:12px;color:#64748b;padding:4px 14px;font-weight:600}
+.wl{display:flex}
+.side{width:210px;background:#10223B;color:#b8c5d6;padding:18px 12px;display:flex;flex-direction:column;gap:3px;flex:none}
+.side .lg{color:#fff;font-weight:800;font-size:17px;padding:2px 10px 16px;letter-spacing:-.3px}.side .lg em{color:var(--or);font-style:normal}
+.side div.n{display:flex;align-items:center;gap:10px;font-size:13.5px;font-weight:700;padding:9px 10px;border-radius:10px}
+.side div.n svg{font-size:17px}
+.side div.n.on{background:rgba(8,131,247,.2);color:#fff}
+.main{flex:1;padding:22px 26px 26px;display:flex;flex-direction:column;gap:16px;min-width:0}
+.ph{display:flex;align-items:flex-end;gap:14px}
+.ph h2{margin:0;font-size:25px;font-weight:800;letter-spacing:-.6px}
+.ph p{margin:0 0 3px;font-size:13.5px;font-weight:600;color:var(--ink3)}
+.web .sum{gap:14px}.web .sum a{padding:15px 18px;border-radius:18px}.web .sum .k{font-size:11px}.web .sum .k svg{font-size:14px}.web .sum .v{font-size:27px}.web .sum .s{font-size:12px}
+.web .tabs{padding:0;gap:8px}.web .tabsw{margin:0}.web .tabsw:after{display:none}
+.web .tab{height:42px;padding:0 16px;font-size:13.5px}
+.web .why{font-size:13.5px}
+.g2{display:grid;grid-template-columns:1.05fr 1fr;gap:16px;align-items:start}
+.web .card{padding:18px}.web .hero .v{font-size:46px}.web .kp{grid-template-columns:repeat(5,1fr)}.web .kp .v{font-size:16px}
+
+/* ---------- map ---------- */
+.map{width:1180px;background:#fff;border-radius:16px;border:1px solid #d5dde8;padding:18px 22px;margin:0 auto}
+.map h3{margin:0 0 3px;font-size:16px}.map p{margin:0 0 12px;font-size:12.5px;color:#64748b}
+table{border-collapse:collapse;width:100%;font-size:12.5px}
+th{text-align:left;font-size:10.5px;letter-spacing:.5px;text-transform:uppercase;color:#64748b;padding:6px 10px;border-bottom:2px solid var(--line)}
+td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top;line-height:1.5}
+td:first-child{font-weight:800;white-space:nowrap}
+td:first-child span{display:inline-flex;align-items:center;gap:7px}td:first-child svg{font-size:15px;color:var(--blue)}
+td em{font-style:normal;color:var(--warnT);font-weight:700}
+.sec{margin:38px 0 14px;text-align:center;font-weight:800;font-size:15px;color:#334155}
+</style></head><body>
+
+<h1>Finance page — premium design</h1>
+<p class="sub">Design only — nothing is built yet. Sample numbers. Phone (native app) and web carrier portal get the same layout.</p>
+
+<div class="row">
+
+<!-- ============ PHONE 1 · EARNINGS ============ -->
+<div class="col"><div class="cap"><span>1</span>Earnings tab</div>
+<div class="phone"><div class="scr">
+  <div class="bar"><div class="t"><i data-i="menu"></i><b>Finance</b><i data-i="bell"></i></div><small>Your money — earned, coming in, to pay</small></div>
+  <div class="body">
+    <div class="sum">
+      <a class="on" style="--c:var(--ok);--cv:var(--okT)"><div class="k"><i data-i="chart"></i>Net profit</div><div class="v">$4,820</div><div class="s">last 30 days<i data-i="chevR"></i></div></a>
+      <a style="--c:var(--blue)"><div class="k"><i data-i="inbox"></i>Owed to you</div><div class="v">$3,150</div><div class="s">2 payments<i data-i="chevR"></i></div></a>
+      <a style="--c:var(--or);--cv:var(--warnT)"><div class="k"><i data-i="receipt"></i>You owe</div><div class="v">$118</div><div class="s">2 invoices<i data-i="chevR"></i></div></a>
+    </div>
+    <div class="tabsw"><div class="tabs">
+      <div class="tab on"><i data-i="chart"></i>Earnings</div><div class="tab"><i data-i="inbox"></i>Money in</div><div class="tab"><i data-i="receipt"></i>Fees<i class="dot"></i></div><div class="tab"><i data-i="card"></i>Costs</div><div class="tab"><i data-i="clipboard"></i>Taxes</div>
+    </div></div>
+    <div class="why"><i data-i="info"></i>What you kept on every trip<div class="sw"><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+
+    <div class="card">
+      <div class="ch"><div class="chip" style="--c:var(--ok)"><i data-i="finance"></i></div><div class="tt"><b>Net profit</b><small>Did this period pay?</small></div><div class="seg"><span>7d</span><span class="on">30d</span><span>90d</span></div></div>
+      <div class="hero"><div class="v">$4,820</div><div class="s">6 trips · 4,960 mi</div></div>
+      <div class="flow"><i style="width:39%;background:var(--ok)"></i><i style="width:61%;background:#F0B79A"></i></div>
+      <div class="flowk"><span><b>$4,820</b> kept</span><span><b>$7,580</b> costs of <b>$12,400</b> gross</span></div>
+      <div class="kp"><div><div class="k">REV/MI</div><div class="v">$2.50</div></div><div><div class="k">COST/MI</div><div class="v">$1.53</div></div><div><div class="k">NET/MI</div><div class="v" style="color:var(--okT)">$0.97</div></div><div><div class="k">MARGIN</div><div class="v" style="color:var(--okT)">39%</div></div></div>
+      <div class="cm"><i data-i="cog"></i><div><b>My cost model</b><small>6.5 mpg · $3.85/gal · $0.65/mi driver</small></div><i data-i="chevR"></i></div>
+    </div>
+
+    <div class="card">
+      <div class="ch"><div class="chip"><i data-i="trips"></i></div><div class="tt"><b>Trip by trip</b><small>Which loads were worth it? Tap one</small></div></div>
+      <div class="li"><div class="m"><b>Dallas, TX → Atlanta, GA</b><small>Dec 8 · 781 mi · $2.69/mi</small></div><div class="r"><b style="color:var(--okT)">$905</b><span class="tag ok">43% margin</span></div><i class="go" data-i="chevR"></i></div>
+      <div class="li"><div class="m"><b>Atlanta, GA → Memphis, TN</b><small>Dec 5 · 383 mi · $2.10/mi</small></div><div class="r"><b style="color:var(--okT)">$172</b><span class="tag gold">21% margin</span></div><i class="go" data-i="chevR"></i></div>
+      <div class="li"><div class="m"><b>Memphis, TN → Houston, TX</b><small>Dec 2 · 586 mi · $1.62/mi</small></div><div class="r"><b style="color:var(--red)">−$41</b><span class="tag warn">risky</span></div><i class="go" data-i="chevR"></i></div>
+    </div>
+  </div>
+  <div class="nav"><div><i data-i="loads"></i>Loads</div><div><i data-i="trips"></i>Trips</div><div class="on"><i data-i="finance"></i>Finance</div><div><i data-i="docs"></i>Docs</div><div><i data-i="menu"></i>More</div></div>
+</div></div>
+<div class="note">Three numbers on top never move: earned, coming in, to pay. Tap one → its tab opens.</div></div>
+
+<!-- ============ PHONE 2 · MONEY IN ============ -->
+<div class="col"><div class="cap"><span>2</span>Money in tab</div>
+<div class="phone"><div class="scr">
+  <div class="bar"><div class="t"><i data-i="menu"></i><b>Finance</b><i data-i="bell"></i></div><small>Your money — earned, coming in, to pay</small></div>
+  <div class="body">
+    <div class="sum">
+      <a style="--c:var(--ok);--cv:var(--okT)"><div class="k"><i data-i="chart"></i>Net profit</div><div class="v">$4,820</div><div class="s">last 30 days<i data-i="chevR"></i></div></a>
+      <a class="on" style="--c:var(--blue)"><div class="k"><i data-i="inbox"></i>Owed to you</div><div class="v">$3,150</div><div class="s">2 payments<i data-i="chevR"></i></div></a>
+      <a style="--c:var(--or);--cv:var(--warnT)"><div class="k"><i data-i="receipt"></i>You owe</div><div class="v">$118</div><div class="s">2 invoices<i data-i="chevR"></i></div></a>
+    </div>
+    <div class="tabsw"><div class="tabs">
+      <div class="tab"><i data-i="chart"></i>Earnings</div><div class="tab on"><i data-i="inbox"></i>Money in</div><div class="tab"><i data-i="receipt"></i>Fees<i class="dot"></i></div><div class="tab"><i data-i="card"></i>Costs</div><div class="tab"><i data-i="clipboard"></i>Taxes</div>
+    </div></div>
+    <div class="why"><i data-i="info"></i>Who owes you, and when it lands<div class="sw"><i></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i></div></div>
+
+    <div class="card">
+      <div class="ch"><div class="chip"><i data-i="inbox"></i></div><div class="tt"><b>Owed &amp; on the way</b><small>Chase late ones, confirm arrivals</small></div><div class="ib"><i data-i="download"></i></div></div>
+
+      <div class="item">
+        <div class="top"><div class="m"><b>Freight · Dallas → Atlanta</b><small>Ridgeline Freight · 6 days late · your bank</small></div><div class="amt">$2,350</div></div>
+        <div class="track"><span class="on">Due</span><i class="on"></i><span>Sent</span><i></i><span>Received</span></div>
+        <div class="btns"><div class="btn"><i data-i="bell"></i>Request payment</div><div class="btn gh"><i data-i="alert"></i>Dispute</div></div>
+      </div>
+
+      <div class="item">
+        <div class="top"><div class="m"><b>Detention claim · Memphis</b><small>Northgate Logistics · lands in ~2 days</small></div><div class="amt">$800</div></div>
+        <div class="track"><span class="on">Due</span><i class="on"></i><span class="on">Sent</span><i class="on"></i><span>Received</span></div>
+        <div class="btns"><div class="btn gh"><i data-i="file"></i>Their receipt</div><div class="btn ok"><i data-i="check"></i>I received it</div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="ch"><div class="chip" style="--c:var(--vio)"><i data-i="bank"></i></div><div class="tt"><b>Where brokers pay</b><small>Your bank, or your factor</small></div><span class="tag ok">Direct</span></div>
+      <div class="li"><div class="m"><b>Your bank on file</b><small>Not using factoring — brokers pay you directly</small></div></div>
+      <div class="btns"><div class="btn gh"><i data-i="handshake"></i>Set up factoring</div><div class="btn gh"><i data-i="users"></i>Per broker</div></div>
+    </div>
+  </div>
+  <div class="nav"><div><i data-i="loads"></i>Loads</div><div><i data-i="trips"></i>Trips</div><div class="on"><i data-i="finance"></i>Finance</div><div><i data-i="docs"></i>Docs</div><div><i data-i="menu"></i>More</div></div>
+</div></div>
+<div class="note">Every payment shows its own road: Due → Sent → Received. Factoring lives here only — no longer under every tab.</div></div>
+
+<!-- ============ PHONE 3 · FEES ============ -->
+<div class="col"><div class="cap"><span>3</span>Fees tab (new)</div>
+<div class="phone"><div class="scr">
+  <div class="bar"><div class="t"><i data-i="menu"></i><b>Finance</b><i data-i="bell"></i></div><small>Your money — earned, coming in, to pay</small></div>
+  <div class="body">
+    <div class="sum">
+      <a style="--c:var(--ok);--cv:var(--okT)"><div class="k"><i data-i="chart"></i>Net profit</div><div class="v">$4,820</div><div class="s">last 30 days<i data-i="chevR"></i></div></a>
+      <a style="--c:var(--blue)"><div class="k"><i data-i="inbox"></i>Owed to you</div><div class="v">$3,150</div><div class="s">2 payments<i data-i="chevR"></i></div></a>
+      <a class="on" style="--c:var(--or);--cv:var(--warnT)"><div class="k"><i data-i="receipt"></i>You owe</div><div class="v">$118</div><div class="s">2 invoices<i data-i="chevR"></i></div></a>
+    </div>
+    <div class="tabsw l"><div class="tabs" style="margin-left:-92px">
+      <div class="tab"><i data-i="chart"></i>Earnings</div><div class="tab"><i data-i="inbox"></i>Money in</div><div class="tab on"><i data-i="receipt"></i>Fees<i class="dot"></i></div><div class="tab"><i data-i="card"></i>Costs</div><div class="tab"><i data-i="clipboard"></i>Taxes</div><div class="tab"><i data-i="users"></i>Payroll</div>
+    </div></div>
+    <div class="why"><i data-i="info"></i>The flat 5% — all you ever pay LoadBoot<div class="sw"><i></i><i></i><i class="on"></i><i></i><i></i><i></i><i></i></div></div>
+
+    <div class="card">
+      <div class="ch"><div class="chip" style="--c:var(--or)"><i data-i="receipt"></i></div><div class="tt"><b>Due to LoadBoot</b><small>What is open right now</small></div><div class="ib"><i data-i="download"></i></div></div>
+      <div class="due"><div style="flex:1"><div class="v">$118</div><small>2 invoices · oldest due Dec 19</small></div><div style="width:120px"><div class="bars"><i style="height:40%"></i><i style="height:62%"></i><i style="height:35%"></i><i style="height:80%"></i><i style="height:55%"></i><i style="height:70%"></i><i style="height:48%"></i><i style="height:100%"></i><i style="height:66%"></i><i style="height:74%"></i></div><small style="text-align:right;margin-top:2px">last 10 fees</small></div></div>
+      <div class="btns"><div class="btn ok"><i data-i="card"></i>Pay $118 now</div><div class="btn gh fit"><i data-i="file"></i>Statement</div></div>
+    </div>
+
+    <div class="card">
+      <div class="ch"><div class="chip"><i data-i="docs"></i></div><div class="tt"><b>Fee invoices</b><small>One per delivered load</small></div></div>
+
+      <div class="item">
+        <div class="top"><div class="m"><b>LB-1048 · Dallas → Atlanta</b><small>Fee $59 · on $1,175 gross · due Dec 23</small></div><span class="tag warn">DUE</span></div>
+        <div class="acts"><div class="btn ok"><i data-i="card"></i>Pay now</div><div class="btn gh"><i data-i="download"></i>PDF</div><div class="btn gh"><i data-i="box"></i>Packet</div><div class="btn gh"><i data-i="alert"></i>Dispute</div></div>
+      </div>
+      <div class="item">
+        <div class="top"><div class="m"><b>LB-1046 · Atlanta → Memphis</b><small>Fee $59 · on $1,180 gross · due Dec 19</small></div><span class="tag warn">DUE</span></div>
+        <div class="acts"><div class="btn ok"><i data-i="card"></i>Pay now</div><div class="btn gh"><i data-i="download"></i>PDF</div><div class="btn gh"><i data-i="box"></i>Packet</div><div class="btn gh"><i data-i="alert"></i>Dispute</div></div>
+      </div>
+      <div class="item">
+        <div class="top"><div class="m"><b>LB-1041 · Memphis → Houston</b><small>Fee $47 · on $949 gross · paid Dec 4</small></div><span class="tag ok"><i data-i="check"></i>PAID</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="nav"><div><i data-i="loads"></i>Loads</div><div><i data-i="trips"></i>Trips</div><div class="on"><i data-i="finance"></i>Finance</div><div><i data-i="docs"></i>Docs</div><div><i data-i="menu"></i>More</div></div>
+</div></div>
+<div class="note">Fee invoices get their own tab (orange dot = something due). Statement and the fee chart are folded into this one place.</div></div>
+
+</div>
+
+<div class="sec">Web carrier portal — same page, same order, wider</div>
+
+<div class="row"><div class="web">
+  <div class="chrome"><i></i><i></i><i></i><span>loadboot.com/app/carrier/#finance</span></div>
+  <div class="wl">
+    <div class="side"><div class="lg">Load<em>Boot</em></div>
+      <div class="n"><i data-i="chart"></i>Dashboard</div><div class="n"><i data-i="loads"></i>Loads</div><div class="n"><i data-i="trips"></i>Trips</div><div class="n"><i data-i="handshake"></i>Dispatcher</div><div class="n"><i data-i="truck"></i>Fleet</div><div class="n on"><i data-i="finance"></i>Finance</div><div class="n"><i data-i="docs"></i>Documents</div><div class="n"><i data-i="user"></i>Account</div>
+    </div>
+    <div class="main">
+      <div class="ph"><h2>Finance</h2><p>Your money — earned, coming in, to pay</p></div>
+      <div class="sum">
+        <a class="on" style="--c:var(--ok);--cv:var(--okT)"><div class="k"><i data-i="chart"></i>Net profit</div><div class="v">$4,820</div><div class="s">last 30 days · 39% margin<i data-i="chevR"></i></div></a>
+        <a style="--c:var(--blue)"><div class="k"><i data-i="inbox"></i>Owed to you</div><div class="v">$3,150</div><div class="s">2 payments · 1 is 6 days late<i data-i="chevR"></i></div></a>
+        <a style="--c:var(--or);--cv:var(--warnT)"><div class="k"><i data-i="receipt"></i>You owe LoadBoot</div><div class="v">$118</div><div class="s">2 fee invoices · oldest due Dec 19<i data-i="chevR"></i></div></a>
+      </div>
+      <div class="tabsw"><div class="tabs">
+        <div class="tab on"><i data-i="chart"></i>Earnings</div><div class="tab"><i data-i="inbox"></i>Money in</div><div class="tab"><i data-i="receipt"></i>Fees<i class="dot"></i></div><div class="tab"><i data-i="card"></i>Costs</div><div class="tab"><i data-i="clipboard"></i>Taxes</div><div class="tab"><i data-i="users"></i>Payroll</div><div class="tab"><i data-i="folder"></i>Books</div>
+      </div></div>
+      <div class="why"><i data-i="info"></i>What you kept on every trip, after every cost</div>
+      <div class="g2">
+        <div class="card">
+          <div class="ch"><div class="chip" style="--c:var(--ok)"><i data-i="finance"></i></div><div class="tt"><b>Net profit</b><small>Did this period pay?</small></div><div class="seg"><span>7d</span><span class="on">30d</span><span>90d</span></div></div>
+          <div class="hero"><div class="v">$4,820</div><div class="s">6 trips · 4,960 mi</div></div>
+          <div class="flow"><i style="width:39%;background:var(--ok)"></i><i style="width:61%;background:#F0B79A"></i></div>
+          <div class="flowk"><span><b>$4,820</b> kept</span><span><b>$7,580</b> costs of <b>$12,400</b> gross</span></div>
+          <div class="kp"><div><div class="k">REV/MI</div><div class="v">$2.50</div></div><div><div class="k">COST/MI</div><div class="v">$1.53</div></div><div><div class="k">NET/MI</div><div class="v" style="color:var(--okT)">$0.97</div></div><div><div class="k">NET/HR</div><div class="v">$41</div></div><div><div class="k">MARGIN</div><div class="v" style="color:var(--okT)">39%</div></div></div>
+          <div class="cm"><i data-i="cog"></i><div><b>My cost model</b><small>6.5 mpg · $3.85/gal · $0.65/mi driver · $0.18/mi maintenance · 3% factoring — every trip is priced with these</small></div><i data-i="chevR"></i></div>
+        </div>
+        <div class="card">
+          <div class="ch"><div class="chip"><i data-i="trips"></i></div><div class="tt"><b>Trip by trip</b><small>Which loads were worth it? Click for the full statement</small></div></div>
+          <div class="li"><div class="m"><b>Dallas, TX → Atlanta, GA</b><small>Dec 8 · 781 mi · $2.69/mi</small></div><div class="r"><b style="color:var(--okT)">$905</b><span class="tag ok">43% margin</span></div><i class="go" data-i="chevR"></i></div>
+          <div class="li"><div class="m"><b>Atlanta, GA → Memphis, TN</b><small>Dec 5 · 383 mi · $2.10/mi</small></div><div class="r"><b style="color:var(--okT)">$172</b><span class="tag gold">21% margin</span></div><i class="go" data-i="chevR"></i></div>
+          <div class="li"><div class="m"><b>Memphis, TN → Houston, TX</b><small>Dec 2 · 586 mi · $1.62/mi</small></div><div class="r"><b style="color:var(--red)">−$41</b><span class="tag warn">risky</span></div><i class="go" data-i="chevR"></i></div>
+          <div class="li"><div class="m"><b>Houston, TX → Dallas, TX</b><small>Nov 29 · 239 mi · $2.85/mi</small></div><div class="r"><b style="color:var(--okT)">$318</b><span class="tag ok">47% margin</span></div><i class="go" data-i="chevR"></i></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div></div>
+
+<div class="sec">Every tab answers one question</div>
+
+<div class="map">
+<table>
+<tr><th>Tab</th><th>The question it answers</th><th>Cards inside (each with its own action)</th><th>What changes from today</th></tr>
+<tr><td><span><i data-i="chart"></i>Earnings</span></td><td>What did I keep on every trip?</td><td>Net profit (7d/30d/90d, cost model) · Trip by trip (full statement, add a cost or earning)</td><td>One long card split in two</td></tr>
+<tr><td><span><i data-i="inbox"></i>Money in</span></td><td>Who owes me, and when does it land?</td><td>Owed &amp; on the way (request, dispute, confirm received) · Where brokers pay (factoring, per broker)</td><td><em>Factoring moves here</em> · Cash position and Invoice status donut removed</td></tr>
+<tr><td><span><i data-i="receipt"></i>Fees</span></td><td>What do I owe LoadBoot?</td><td>Due to LoadBoot (pay, statement) · Fee invoices (pay, PDF, packet, dispute)</td><td><em>New tab</em> — was under every tab · statement + fee chart folded in</td></tr>
+<tr><td><span><i data-i="card"></i>Costs</span></td><td>Where is my money going?</td><td>Expenses (add, month, categories, import fuel-card CSV)</td><td>Fuel import becomes a button on Expenses</td></tr>
+<tr><td><span><i data-i="clipboard"></i>Taxes</span></td><td>What do I set aside, what can I deduct?</td><td>Tax centre (per diem, deadlines, Schedule C) · IFTA state miles (add, quarter)</td><td>Same cards, new look</td></tr>
+<tr><td><span><i data-i="users"></i>Payroll</span></td><td>What do I owe my drivers?</td><td>Payroll (add, mark paid, delete)</td><td>Same card, new look</td></tr>
+<tr><td><span><i data-i="folder"></i>Books</span></td><td>How do I hand this to my accountant?</td><td>QuickBooks (connect / sync now) · Export CSVs (date range)</td><td>Renamed from Accounting · the "done for you" advert folded into the QuickBooks card</td></tr>
+</table>
+</div>
+
+<script>
+const P={menu:'M3 6h18M3 12h18M3 18h18',bell:'M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 01-3.4 0',chart:'M3 3v18h18M7 15l3-4 3 2 4-6',inbox:'M22 12h-6l-2 3h-4l-2-3H2M5.5 6h13l3.5 6M2 12l3.5-6',receipt:'M6 2h12v20l-3-2-3 2-3-2-3 2zM9 7h6M9 11h6M9 15h4',card:'M2 5h20v14H2zM2 10h20',clipboard:'M9 3h6v3H9zM7 4H5v18h14V4h-2M9 12h6M9 16h6',users:'M17 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2M9 11a4 4 0 100-8 4 4 0 000 8M22 21v-2a4 4 0 00-3-3.9M17 3.1a4 4 0 010 7.8',folder:'M3 7a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z',info:'M12 22a10 10 0 100-20 10 10 0 000 20zM12 16v-5M12 8h.01',finance:'M12 1v22M5 5h11a3 3 0 010 6H8a3 3 0 000 6h11',cog:'M12 15a3 3 0 100-6 3 3 0 000 6zM12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1',trips:'M3 11l19-9-9 19-2-8-8-2z',chevR:'M9 18l6-6-6-6',loads:'M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16zM3.3 7l8.7 5 8.7-5M12 22V12',docs:'M6 2h9l5 5v15H6zM14 2v6h6',download:'M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3',clock:'M12 22a10 10 0 100-20 10 10 0 000 20zM12 6v6l4 2',bank:'M3 21h18M5 10h14M5 10l7-5 7 5M6 10v9M18 10v9M10 10v9M14 10v9',alert:'M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0zM12 9v4M12 17h.01',file:'M6 2h9l5 5v15H6zM14 2v6h6M9 13h6M9 17h4',check:'M20 6L9 17l-5-5',handshake:'M11 17l2 2a2 2 0 0 0 3-3l-4-4M14 14l2.5 2.5a2 2 0 0 0 3-3L15 9l-2-2-3 1-3-1-5 5 3 3 2-2 3 3',box:'M21 8l-9-5-9 5v8l9 5 9-5V8zM3.3 7.8L12 13l8.7-5.2M12 22V13',truck:'M3 7h13v10H3zM16 10h3l2 3v4h-5M6 20a2 2 0 100-4 2 2 0 000 4zM18 20a2 2 0 100-4 2 2 0 000 4z',user:'M12 12a4 4 0 100-8 4 4 0 000 8M4.5 20.5a7.5 7.5 0 0115 0'};
+document.querySelectorAll('[data-i]').forEach(e=>{const k=e.dataset.i;const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('class','i'+(e.className?' '+e.className:''));s.innerHTML='<path d="'+P[k]+'"/>';e.replaceWith(s)});
+</script>
+</body></html>

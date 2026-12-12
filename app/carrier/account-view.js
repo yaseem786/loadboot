@@ -11,6 +11,7 @@ import { payAutopayStatus, payAutopayDisable, payAutopayStart } from '../shared/
 import { pocketFieldSuggestions, pocketFieldSuggestionDecide, pocketFieldSources } from '../shared/api.js';   // bl_fill_0534 · bl_pref_0536
 import { prefsSourcesMap } from '../shared/ui/prefs-card.js';   // bl_pref_0536 — the shared Dispatch preferences card
 import { getClient } from '../shared/supabaseClient.js';
+import { msgLangState, msgLangName, pickMsgLang } from '../shared/thread-chat.js';   // bl_ui_0650 — Account → Message language
 import { mountMatchProfile } from './prefs-strength.js';
 import { carrierDispatcherDesk } from '../shared/api.js';
 
@@ -198,7 +199,8 @@ export async function renderPremiumAccount(host, ctx) {
     +   '<div class="row"><div><div class="rt">Push on this device</div><div class="rs">Trips, payments &amp; announcements</div></div><button class="btn ghost sm" id="acx-push">Turn on</button></div>'
     +   '<div class="row"><div><div class="rt">Marketing emails</div><div class="rs">Offers, news and tips</div></div><div class="tg' + (prefs.marketing_email !== false ? ' on' : '') + '" data-pref="marketing_email"></div></div>'
     +   '<div class="row"><div><div class="rt">Product announcements</div><div class="rs">New features &amp; important changes</div></div><div class="tg' + (prefs.product_announcements !== false ? ' on' : '') + '" data-pref="product_announcements"></div></div>'
-    +   '<div class="row"><div><div class="rt">Pause all optional emails</div><div class="rs">Operational alerts (trips, payments, compliance) still reach you</div></div><div class="tg' + (prefs.unsubscribed_all ? ' on' : '') + '" data-pref="unsubscribed_all"></div></div></div>'
+    +   '<div class="row"><div><div class="rt">Pause all optional emails</div><div class="rs">Operational alerts (trips, payments, compliance) still reach you</div></div><div class="tg' + (prefs.unsubscribed_all ? ' on' : '') + '" data-pref="unsubscribed_all"></div></div>'
+    +   '<div class="row" id="acx-mlang-row" style="display:none"><div style="min-width:0;flex:1"><div class="rt">Message language</div><div class="rs" id="acx-mlang-s">Translate dispatcher messages into your language</div></div><button class="btn ghost sm" style="flex:none" id="acx-mlang">Choose</button></div></div>'
     + '<div class="card" id="s-pay"><div class="sec-h"><div class="sec-ico ic-green">' + sic('card') + '</div><div class="sec-t">Payments &amp; payouts</div></div><div class="sec-s">How settlements reach you. A person verifies bank details before payout.</div>'
     +   (pay && pay.exists
         ? '<div class="row"><div><div class="rt">Payout method</div><div class="rs">' + esc([pay.bank_name, (pay.account_type || '') + ' ···' + (pay.account_last4 || '')].filter(Boolean).join(' · ')) + '</div></div><span class="pill ' + (pay.verified ? 'p-green">Verified' : 'p-blue">Pending') + '</span></div>'
@@ -427,6 +429,15 @@ export async function renderPremiumAccount(host, ctx) {
   askAction(root.querySelector('#acx-close'), 'close',
     'Request to close your account?\n\nBefore anything is closed we check two things with you: that any load in progress is finished or handed over, and that you have been paid everything you are owed. Nothing is deactivated until you confirm.',
     'Closure requested — we will confirm with you before anything is deactivated.');
+
+  // bl_ui_0650 — message language: the row shows only where the server has translate (same test as the thread's button)
+  const mlRow = root.querySelector('#acx-mlang-row');
+  if (mlRow) {
+    const mlBtn = mlRow.querySelector('#acx-mlang'); const mlSub = mlRow.querySelector('#acx-mlang-s');
+    const mlPaint = (lang) => { mlSub.textContent = lang ? 'Messages translate into ' + msgLangName(lang) : 'Translate dispatcher messages into your language'; mlBtn.textContent = lang ? 'Change' : 'Choose'; };
+    msgLangState().then((st) => { if (!st.ok || !mlRow.isConnected) return; mlPaint(st.lang); mlRow.style.display = ''; });
+    mlBtn.addEventListener('click', async () => { const p = await pickMsgLang({ theme: document.documentElement.getAttribute('data-lbtheme') === 'dark' ? 'dark' : 'light' }); if (p) { mlPaint(p); toast('Message language saved'); } });
+  }
 
   // push
   const pushBtn = root.querySelector('#acx-push');

@@ -608,6 +608,7 @@ export const dispatcherThreadSend = (assignment, body, opts) => {
   const p = { p_assignment: assignment, p_body: body };
   if (opts && opts.replyTo) p.p_reply_to = opts.replyTo;
   if (opts && opts.dept) p.p_dept = opts.dept;
+  if (opts && opts.attachments && opts.attachments.length) p.p_attachments = opts.attachments;   // bl_thread_0646: photos, files, voice notes
   // bl_disp_0572: the conduct guard refuses the insert (nothing is sent); log the attempt for staff review —
   // the server re-checks the text itself, so this can only record what the guard really blocked.
   return rpc('dispatcher_thread_send', p).catch((e) => {
@@ -625,6 +626,16 @@ export const ccDispatcherCommissionStatus = (id, status, note) => rpc('cc_dispat
 export const ccDispatcherCommissionList = (user) => rpc('cc_dispatcher_commission_list', { p_user: user ?? null });
 // ---- bl_disp_0300 hardening — reads, acks, pause, queue, payout ----
 export const dispatcherThreadMarkRead = (assignment) => rpc('dispatcher_thread_mark_read', { p_assignment: assignment });
+// ---- bl_ui_0650 — translate a message in the dispatcher thread. msgLangGet throws where the server does not have
+// the feature yet (the chat then shows no "Translate"); threadTranslate always answers { ok, text, src, same } | { ok:false, error }.
+export const msgLangGet = () => rpc('msg_lang_get', {});
+export const msgLangSet = (lang) => rpc('msg_lang_set', { p_lang: lang });
+export async function threadTranslate(messageId, lang) {
+  const sb = await getClient();
+  const { data, error } = await sb.functions.invoke('thread-translate', { body: { message_id: messageId, lang } });
+  if (error || !data) return { ok: false, error: 'Could not translate right now. Try again.' };
+  return data;
+}
 export const ccDispatcherQueue = () => rpc('cc_dispatcher_queue', {});
 export const ccDispatcherCommissionPay = (ids, p) => rpc('cc_dispatcher_commission_pay', { p_ids: ids, p: p ?? {} });
 export const carrierMyDispatcherBookings = (limit) => rpc('carrier_my_dispatcher_bookings', { p_limit: limit ?? 100 });
@@ -1490,7 +1501,8 @@ export const sendEmail = async (o = {}) => {
 export const fmcsaVerify = async (o = {}) => {
   const { getClient } = await import('./supabaseClient.js');
   const sb = await getClient();
-  const _invoke = sb.functions.invoke('fmcsa-verify', { body: { carrier_org: o.carrierOrg ?? null, dot: o.dot ?? null, mc: o.mc ?? null } });
+  // FMCSA (QCMobile, L&I and SAFER) answers 403 to servers outside the US. Supabase runs a function in the region nearest the caller, so a lookup made from Pakistan or Europe came back 'authority unknown' (10 Dec 2026). Pin it to a US region.
+  const _invoke = sb.functions.invoke('fmcsa-verify', { headers: { 'x-region': 'us-east-1' }, body: { carrier_org: o.carrierOrg ?? null, dot: o.dot ?? null, mc: o.mc ?? null } });
   // 25s, not 15s. The edge function chains socrata/qcmobile -> SAFER lookup -> L&I -> SAFER
   // authority; its worst case when a source HANGS is ~15.3s (v34, after parallelising the first
   // two and dropping the L&I retry-on-timeout). At 15s the browser gave up first and showed
