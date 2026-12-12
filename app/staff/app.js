@@ -521,11 +521,40 @@ function drawDay() {
         : el('div', { class: 'sp-empty' }, 'No agents yet. Your lead adds them in the Command Center.'),
     ]),
   ]);
-  const lastCard = el('section', { class: 'sp-card' }, [
-    el('div', { class: 'sp-card-h' }, [el('h2', null, 'My last calls'), el('span', { class: 'sp-sub' }, 'Each one is already in the Command Center')]),
-    el('div', { class: 'sp-card-b' }, rec.length ? el('div', { class: 'sp-list' }, rec.slice(0, 5).map(c => el('div', { class: 'sp-row sp-click', onClick: () => openCallCard(c.id) }, [
-      el('div', { class: 'sp-row-main' }, [el('div', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' }, [el('b', null, nm(c)), kindChip(c.caller)]),
-        el('p', null, c.outcome || ''), el('div', { class: 'sp-row-meta' }, [regLine(c.caller), '·', fmtWhen(c.started_at)])])]))) : el('div', { class: 'sp-empty' }, 'Calls you finish show here.')),
+  // Calls I handled: the calls this agent answered and sent to the Command Center (sp_bootstrap.recent, CC's own
+  // records, newest first). Each line is what the record says: who, the outcome, any callback, talk time.
+  const OUT_TONE = { 'Resolved on the call': 'green', 'Sent to dispatch': 'blue', 'Sent to documents team': 'blue', 'Sent to billing': 'blue',
+    'Sign-up link to send': 'amber', 'Call back needed': 'amber', 'Needs the owner': 'amber', 'Wrong number or spam': 'grey' };
+  const KIND_I = { carrier: 'C', broker: 'B', shipper: 'S', driver: 'D', dispatcher: 'D', lead: 'L' };
+  const dayKey = (iso) => { const d = new Date(iso); return d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate(); };
+  const dayName = (iso) => { const w = fmtWhen(iso); return w.startsWith('Today') ? 'Today' : (w.startsWith('Yesterday') ? 'Yesterday' : new Date(iso).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })); };
+  const talk = (c) => (c.answered_at && c.ended_at) ? fmtDur((Date.parse(c.ended_at) - Date.parse(c.answered_at)) / 1000) : null;
+  const callRow = (c) => {
+    const k = (c.caller && c.caller.kind) || 'new', tone = OUT_TONE[c.outcome] || 'grey', tk = talk(c);
+    const cb = c.callback_at ? 'Callback ' + fmtWhen(c.callback_at) + (c.callback_status === 'done' ? ', done' : '') : null;
+    return el('li', { class: 'sp-hc', onClick: () => openCallCard(c.id), tabindex: '0', onKeydown: (e) => { if (e.key === 'Enter') openCallCard(c.id); } }, [
+      el('span', { class: 'sp-hc-k ' + (k === 'new' || k === 'private' ? 'new' : 'known'), title: (c.caller && c.caller.tag) || KIND_NAME[k] || 'Caller', 'aria-hidden': 'true' }, KIND_I[k] || '?'),
+      el('div', { class: 'sp-hc-main' }, [
+        el('div', { class: 'sp-hc-name' }, [el('b', null, nm(c)),
+          (c.queue_state === 'taken' || c.riley_reason) ? el('span', { class: 'sp-hc-tag riley' }, 'From Riley') : null,
+          c.is_test ? el('span', { class: 'sp-hc-tag' }, 'Test') : null]),
+        el('div', { class: 'sp-hc-out ' + tone }, [el('i', { 'aria-hidden': 'true' }), el('span', null, c.outcome || 'No outcome'), cb ? el('em', null, ' · ' + cb) : null]),
+      ]),
+      el('div', { class: 'sp-hc-side' }, [el('b', null, new Date(c.started_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })), tk ? el('small', null, tk + ' talk') : null]),
+    ]);
+  };
+  const listOf = (rows) => { const out = []; let last = null;
+    rows.forEach(c => { const dk = dayKey(c.started_at); if (dk !== last) { out.push(el('li', { class: 'sp-hc-day' }, dayName(c.started_at))); last = dk; } out.push(callRow(c)); });
+    return el('ul', { class: 'sp-hc-list' }, out); };
+  const shown = rec.slice(0, 5), more = rec.slice(5);
+  const lastCard = el('section', { class: 'sp-card sp-hcard', 'aria-label': 'Calls I handled' }, [
+    el('div', { class: 'sp-card-h' }, [el('h2', null, 'Calls I handled'),
+      el('span', { class: 'sp-hcard-n' }, [el('b', null, String(st.mine || 0)), ' today'])]),
+    el('div', { class: 'sp-card-b' }, rec.length ? [
+      listOf(shown),
+      more.length ? el('details', { class: 'sp-hc-more' }, [el('summary', null, 'Show ' + more.length + ' earlier'), listOf(more)]) : null,
+      el('p', { class: 'sp-hc-foot' }, 'Every call here is saved in the Command Center. Open one to see the full record.'),
+    ] : el('div', { class: 'sp-empty' }, 'Calls you answer and send to the Command Center show here.')),
   ]);
 
   // callbacks (Next best call, My plan) come back with the callbacks phase; inbound first
