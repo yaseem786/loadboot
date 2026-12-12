@@ -28,6 +28,8 @@ import { MoreDetails, Suggestions } from '@/screens/account/details';
 import { AgreementSheet, printExecutedAgreement } from '@/screens/documents/agreement';
 import { printExecutedW9 } from '@/screens/documents/w9';
 import { Select } from '@/components/cpx';
+import { MsgLangSheet } from '@/components/thread-chat';
+import { msgLangName, msgLangReady } from '@/lib/msg-lang';
 import { useCp, w } from '@/theme/cp';
 
 const DEEP_SEC: Record<string, string> = {
@@ -197,6 +199,16 @@ function Page({ d, ov, go, email, meta, signOut, reload, pulling, setPulling, da
   const [prefs, setPrefs] = useState<Record<string, any>>(d.prefs || {});
   const [push, setPush] = useState<'off' | 'on' | 'busy' | 'na'>(PUSH_OK ? 'off' : 'na');
   // payments / legal / danger
+  // bl_ui_0650 — message language: undefined = the server has no translate (no row) · null = not picked yet
+  const [mlang, setMlang] = useState<string | null | undefined>(undefined);
+  const [mlOpen, setMlOpen] = useState(false);
+  useEffect(() => {
+    let live = true;
+    msgLangReady().then((r) => live && setMlang(r.ok ? r.lang : undefined));
+    return () => {
+      live = false;
+    };
+  }, []);
   const [payOpen, setPayOpen] = useState(false);
   const [apBusy, setApBusy] = useState(false);
   const [agrOpen, setAgrOpen] = useState(false);
@@ -593,6 +605,7 @@ function Page({ d, ov, go, email, meta, signOut, reload, pulling, setPulling, da
 
           <ACard bleed lit={lit === 's-notif'} onLayout={(y) => setY('s-notif', y)} icon="bell" title="Notifications" sub="Operational alerts always reach you; the rest are optional.">
             {NOTIF.map(([k, t, s, def], i) => notifRow(k, t, s, def, i))}
+            {mlang !== undefined ? <ARow title="Message language" sub={mlang ? 'Messages translate into ' + msgLangName(mlang) : 'Translate dispatcher messages into your language'} right={<ABtn kind="ghost" title={mlang ? 'Change' : 'Choose'} onPress={() => setMlOpen(true)} />} /> : null}
           </ACard>
 
           <ACard bleed lit={lit === 's-pay'} onLayout={(y) => setY('s-pay', y)} icon="card" title="Payments & payouts" sub="How settlements reach you. A person verifies bank details before payout.">
@@ -691,6 +704,7 @@ function Page({ d, ov, go, email, meta, signOut, reload, pulling, setPulling, da
           }}
         />
       ) : null}
+      {mlOpen ? <MsgLangSheet current={mlang ?? null} onClose={() => setMlOpen(false)} onPicked={(l) => (setMlOpen(false), setMlang(l), toast('Message language saved', 'success'))} /> : null}
       {agrOpen ? <AgreementSheet onClose={() => setAgrOpen(false)} onSigned={() => (setAgrOpen(false), setAgrSent(true))} /> : null}
     </View>
   );

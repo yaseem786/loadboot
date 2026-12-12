@@ -8,7 +8,7 @@ const block = src.slice(src.indexOf('const b64'), src.indexOf('const mode'));
 const { RPC, user, session, DOCS_REQS, DOCS_ROWS, ONB_PROFILE, ONB_PREFS, ONB_FMCSA, ACCT, SETT, RATE, REIN, DISP, DISPW, PROF, PROFN, FMCSA_ROWS, MKT, SUP, SAFE, ALERTS, DRV } = await (new Function(block.replace(/const (RPC|user|session|b64|now|jwt|soon|day|DOCS_REQS|DOCS_ROWS|ONB_PROFILE|ONB_PREFS|ONB_FMCSA|ACCT|SETT|RATE|REIN|DISP_READY|DISP_PROGRAM|DISPW|DISP|PROFN|PROF|FMCSA_ROWS|MKT|SUP|SAFE|ALERTS|DRV)\b/g, 'var $1') + '; return { RPC, user, session, DOCS_REQS, DOCS_ROWS, ONB_PROFILE, ONB_PREFS, ONB_FMCSA, ACCT, SETT, RATE, REIN, DISP, DISPW, PROF, PROFN, FMCSA_ROWS, MKT, SUP, SAFE, ALERTS, DRV };'))();
 const SENT = []; // every RPC the walk made: [name, body]
 const mode = process.argv[2] || 'auth'; const theme = process.argv[3] || 'off';
-if (mode === 'acct') Object.assign(RPC, ACCT);
+if (mode === 'acct' || mode === 'mlang') Object.assign(RPC, ACCT);
 // SMS opt-in sheet (sms-optin.js): smserr = the server refuses the yes (number replied STOP)
 if (mode === 'sms' || mode === 'smserr') { RPC.sms_consent_self_state = { has_number: true, number: '+18155550142', answered: false, consented: false }; RPC.sms_consent_set_self = mode === 'smserr' ? { ok: false, error: 'This number replied STOP to an earlier message. Text START to +1 469-253-7575 to turn messages back on.' } : { ok: true, consent: true }; }
 if (mode === 'mfa') user.factors = [{ id: 'f1', friendly_name: 'Phone', factor_type: 'totp', status: 'verified', created_at: '2026-11-01T00:00:00Z', updated_at: '2026-11-01T00:00:00Z' }];
@@ -662,6 +662,28 @@ if (/^confirm/.test(mode)) {
   await page.getByText('Cancel', { exact: true }).click(); await page.waitForTimeout(600);
   await page.getByText('Hazmat & team', { exact: true }).first().click(); await page.waitForTimeout(1200);
   await page.screenshot({ path: out('det-ops') });
+} else if (mode === 'mlang') {
+  // Account → Message language (web twin: steps35.mjs). `NOLANG=1` = a server without msg_lang_get: no row.
+  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
+  const json = (r, b, status = 200) => r.request().method() === 'OPTIONS' ? r.fulfill({ status: 204, headers: cors }) : r.fulfill({ status, headers: cors, contentType: 'application/json', body: JSON.stringify(b) });
+  let lang = null; const off = !!process.env.NOLANG;
+  await page.route('**/rest/v1/rpc/msg_lang_get', (r) => off ? json(r, { code: 'PGRST202', message: 'Could not find the function public.msg_lang_get' }, 404) : json(r, lang));
+  await page.route('**/rest/v1/rpc/msg_lang_set', (r) => { lang = JSON.parse(r.request().postData() || '{}').p_lang; console.log('msg_lang_set', lang); return json(r, { lang }); });
+  const shot = async (n) => { await page.waitForTimeout(450); await page.screenshot({ path: out('mlang-' + n) }); };
+  await page.getByLabel('Menu').click(); await page.waitForTimeout(900);
+  await page.getByLabel('Open your account').click(); await page.waitForTimeout(3500);
+  const row = page.getByText('Message language', { exact: true });
+  console.log('row shown:', (await row.count()) > 0, off ? '(must be false)' : '(must be true)');
+  if (!off) {
+    await row.scrollIntoViewIfNeeded(); await page.mouse.wheel(0, 160); await shot('1-row');
+    console.log('sub:', await page.getByText('Translate dispatcher messages into your language', { exact: true }).count());
+    await page.getByText('Choose', { exact: true }).click(); await shot('2-sheet');
+    await page.getByText('ਪੰਜਾਬੀ', { exact: true }).click();
+    await page.getByText('Save', { exact: true }).last().click(); await page.waitForTimeout(700); await shot('3-saved');
+    console.log('sub after save:', await page.getByText('Messages translate into ਪੰਜਾਬੀ', { exact: true }).count(), '· Change button:', await page.getByText('Change', { exact: true }).count());
+    await page.getByText('Change', { exact: true }).last().click(); await shot('4-change');
+    console.log('ticked on reopen:', await page.evaluate(() => [...document.querySelectorAll('[role=radio]')].map((r) => r.getAttribute('aria-label') + ':' + r.getAttribute('aria-checked')).join(' ')));
+  }
 } else if (mode === 'acct') {
   // Account (web twin: steps11.mjs): the page, the dispatch form open, the payout sheet, the auto-pay confirm
   const tall = async (n, h) => { await page.setViewportSize({ width: 360, height: h }); await page.waitForTimeout(1200); await page.screenshot({ path: out(n) }); await page.setViewportSize({ width: 360, height: 780 }); await page.waitForTimeout(500); };

@@ -220,6 +220,9 @@ function msgLangReady() {
   if (!langAsk) langAsk = msgLangGet().then((v) => { myLang = v || null; return true; }, () => { langAsk = null; myLang = undefined; return false; });
   return langAsk;
 }
+/** Account → Message language: { ok: the server has translate, lang: my pick or null } */
+export const msgLangState = () => msgLangReady().then((ok) => ({ ok, lang: ok ? myLang || null : null }));
+export const msgLangName = langName;
 /** the language list (bottom sheet on a phone, centred dialog on a desk). Saves the pick → the code, or null if closed. */
 export function pickMsgLang(opts) {
   injectCss();
