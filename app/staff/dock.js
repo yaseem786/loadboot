@@ -1,7 +1,8 @@
 // LoadBoot — Call Support Portal: the card drawer (bl_sp_0665, owner 12 Dec 2026).
 // Every detail card (the caller, their account, what was already said, a Riley call, one of my own calls) opens
 // as a TAB in one premium drawer on the right. Up to four stay open at the same time; the agent picks which one
-// is in front, closes one, or minimises the whole drawer to a small bar and brings it back with one click.
+// is in front, closes one, or closes the drawer (Esc or ✕), which closes every card. No bar stays behind on the page
+// (owner 12 Dec 2026: the old minimised "cards open" bar is gone).
 // The drawer never blocks the page: the script stays usable while the cards are open.
 import { el, mount, clear } from '../shared/ui/dom.js';
 
@@ -22,7 +23,7 @@ function build() {
       strip,
       el('div', { class: 'sp-dock-tools' }, [
         el('button', { type: 'button', class: 'sp-dock-tool', title: 'Make the drawer wider or narrower', 'aria-label': 'Wider or narrower', onClick: () => { wide = !wide; paint(); } }, '⤢'),
-        el('button', { type: 'button', class: 'sp-dock-tool', title: 'Minimise (Esc). The cards stay open.', 'aria-label': 'Minimise the cards', onClick: () => api.minimise() }, '▁'),
+        el('button', { type: 'button', class: 'sp-dock-tool', title: 'Close the cards (Esc)', 'aria-label': 'Close the cards', onClick: () => api.minimise() }, '✕'),
       ]),
     ]),
     head, body, bar,
@@ -109,7 +110,8 @@ const api = {
   },
   // Draw the card again (its data changed). Only the card in front is on screen.
   refresh(id) { if (active === id && !min) paint(); },
-  minimise() { if (!tabs.length || min) return; min = true; paint(); listener(); },
+  // Closing the drawer closes its cards: nothing is left floating on the page.
+  minimise() { if (!tabs.length) return; api.closeWhere(() => true); },
   restore() { if (!tabs.length || !min) return; min = false; paint(); listener(); },
   toggle() { if (min) api.restore(); else api.minimise(); },
 };
