@@ -58,7 +58,7 @@ const stPill = (st) => { const m = STL[st] || [st || '—', '']; return pill(m[0
 // deep-link chip: the href is the full route, the label is the short form (#/dispatcher/…/money)
 const lnk = (href, label) => el('a', { class: 'd3-lnk', href, title: href }, [icon('link', 12), label || href.replace(/^#\/dispatcher\?id=[^&]+&tab=/, '#/dispatcher/…/').replace(/^#/, '')]);
 const kbd = (k) => el('kbd', null, k);
-const btn = (label, onClick, tone, ic, extra) => el('button', Object.assign({ class: 'd3-btn ' + (tone || ''), type: 'button', onClick }, extra || {}), [ic ? icon(ic, 15) : '', label]);
+const btn = (label, onClick, tone, ic, extra) => el('button', Object.assign({ class: 'd3-btn ' + (tone || '') + (label ? '' : ' ic'), type: 'button', onClick }, extra || {}), [ic ? icon(ic, 15) : '', label]);
 const addWorkingDays = (d, n) => { const x = dAt(d); let c = 0;
   while (c < n) { x.setDate(x.getDate() + 1); if (x.getDay() !== 0 && x.getDay() !== 6) c++; }
   return [x.getFullYear(), String(x.getMonth() + 1).padStart(2, '0'), String(x.getDate()).padStart(2, '0')].join('-'); };
@@ -359,6 +359,76 @@ function style() {
   .d3-hstats{display:flex}.d3-body{padding:14px 14px 90px}
   .d3-cp-bar{flex-direction:column;align-items:stretch}.d3-cp-bar .d3-btn{width:100%;justify-content:center}
   .d3-cp-row .tg{display:none}
+}
+/* ================= Dec 2026 v2 (owner review 12 Dec) — Command Center theme on every card, aligned action bars ================= */
+.d3{--line:#e6ebf3;--line2:#eef2f7;--bg:#f5f7fb;--sh1:0 1px 2px rgba(16,34,59,.05);--sh2:0 10px 28px -22px rgba(16,34,59,.28),0 1px 2px rgba(16,34,59,.04);--sh3:0 16px 36px -22px rgba(16,34,59,.36),0 1px 2px rgba(16,34,59,.05)}
+.d3-tabs a{color:#5b6b84}.d3-tabs a.on{color:var(--b);border-color:var(--b)}.d3-tabs a.on .cc-ico{color:var(--b)}.d3-tabs a.on i{background:var(--b);color:#fff}
+.d3-grid{grid-template-columns:minmax(0,1fr) 372px;align-items:start}
+.d3-card{border-color:var(--line)}.d3-card:hover{border-color:#dbe3ee}
+.d3-ch{align-items:flex-start;padding:16px 20px;gap:13px;background:#fff}
+.d3-ch .ico{width:38px;height:38px;border-radius:12px;background:var(--lb-blue-soft,#EFF6FF);color:var(--b);box-shadow:none}
+.d3-ch>div:nth-child(2){padding-top:1px}
+.d3-ch h3{font-size:15px;line-height:1.3;white-space:normal;color:var(--n)}
+.d3-ch .sub{margin-top:3px;font-size:12.2px;line-height:1.45;color:#6b7d99;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.d3-ch .sp{align-self:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:58%}
+.d3-cl{width:32px;height:32px;border-radius:10px;border:1px solid transparent;background:transparent;color:var(--faint);display:grid;place-items:center;cursor:pointer;flex:none;padding:0;opacity:0;transition:opacity .15s,background .15s,color .15s,border-color .15s}
+.d3-card:hover .d3-cl,.d3-cl:focus-visible{opacity:1}.d3-cl:hover{background:var(--bg);border-color:var(--line);color:var(--b)}.d3-cl:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(8,131,247,.28)}
+@media (hover:none){.d3-cl{opacity:1}}
+/* buttons: one height per size, label centred, icon-only = square */
+.d3-btn{height:38px;padding:0 15px;border-radius:11px;justify-content:center;font-size:12.8px;line-height:1;color:var(--n);border-color:#dfe6f0;box-shadow:none}
+.d3-btn:hover{background:#f8fafd;border-color:#c8d2e0;box-shadow:var(--sh1)}
+.d3-btn.p,.d3-btn.p:hover{background:linear-gradient(135deg,#0883F7,#0a6fd6);border-color:transparent;color:#fff;box-shadow:0 8px 18px -10px rgba(8,131,247,.6)}.d3-btn.p:hover{filter:brightness(1.06)}
+.d3-btn.o,.d3-btn.o:hover{background:linear-gradient(135deg,#ff6a22,#f04b00);border-color:transparent;color:#fff;box-shadow:0 8px 18px -10px rgba(252,83,5,.6)}.d3-btn.o:hover{filter:brightness(1.05)}
+.d3-btn.g{background:#eef3fb;border-color:transparent;color:var(--n)}.d3-btn.g:hover{background:#e3ebf7;border-color:transparent;box-shadow:none}
+.d3-btn.danger{background:#fff;border-color:#f3c9c9;color:#b91c1c}.d3-btn.danger:hover{background:#fff5f5;border-color:#f0a8a8}
+.d3-btn.dk,.d3-btn.dk:hover{color:#fff;box-shadow:none}
+.d3-btn.sm{height:32px;padding:0 12px;font-size:12.2px;border-radius:10px}
+.d3-btn.ic{width:38px;padding:0}.d3-btn.sm.ic{width:32px}
+.d3-hbtns{min-width:176px}.d3-hbtns .d3-btn{height:40px}
+.d3-in.sm{height:32px;padding:0 9px;font-size:12.2px;border-radius:10px;font-weight:700;color:var(--n)}
+.d3-acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:14px;padding-top:14px;border-top:1px solid var(--line2)}
+.d3-lnk{font:700 11.6px var(--lb-font,inherit);padding:4px 9px;color:#5b6b84}
+.d3-bars .b{grid-template-columns:200px 1fr 46px minmax(110px,auto);padding:10px 0}.d3-bars .d3-lnk{justify-content:space-between}
+/* carrier card: identity, facts, then ONE action bar */
+.d3-cc{display:flex;flex-direction:column;padding:0;border-radius:14px;border-color:var(--line);box-shadow:var(--sh1)}
+.d3-cc.warn{background:#fff;border-color:#f5cbb0;box-shadow:inset 3px 0 0 var(--o),var(--sh1)}.d3-cc.pause{background:#fff;border-color:#fde68a;box-shadow:inset 3px 0 0 #f59e0b,var(--sh1)}
+.d3-cc .h{padding:16px 18px 0;align-items:flex-start;flex-wrap:nowrap;gap:12px}
+.d3-cc .h b:first-child{font-size:14.5px;letter-spacing:-.01em;color:var(--n);margin-right:4px}
+.d3-cc .h .d3-pill{vertical-align:1px}
+.d3-cc>*:not(.h):not(.d3-cc-acts){margin-left:18px;margin-right:18px}
+.d3-spec{grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:8px;margin-top:14px;padding-top:0;border-top:0}
+.d3-spec>div{min-width:0;overflow-wrap:anywhere;line-height:1.4}
+.d3-cc-tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+.d3-cc-acts{order:10;display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:16px;padding:12px 18px;background:#f8fafd;border-top:1px solid var(--line2);border-radius:0 0 13px 13px}
+.d3-cc-acts .gap{flex:1}
+.d3-cc-acts .d3-btn{background:#fff;border-color:#dfe6f0}.d3-cc-acts .d3-btn:hover{background:#fff;border-color:#b9c6d8}
+.d3-cc-acts .d3-btn.danger{border-color:#f3c9c9}.d3-cc-acts .d3-pill{height:24px}
+/* loads: lane + amount, fact tiles, action row */
+.d3-ld{padding:16px 20px;border-top:1px solid var(--line2);transition:background .12s}.d3-ld:first-child{border-top:0}.d3-ld:hover{background:#fbfcfe}.d3-ld.hot{background:#fffbeb}
+.d3-ld .top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.d3-ld .lane{display:flex;gap:8px;align-items:center;font-size:14.5px;color:var(--n);margin-right:4px;min-width:0}.d3-ld .lane .cc-ico{color:var(--faint)}
+.d3-ld .amt{margin-left:auto;text-align:right;font-variant-numeric:tabular-nums}.d3-ld .amt b{display:block;font:800 17px/1.15 var(--lb-head,inherit);color:var(--n)}.d3-ld .amt span{font-size:11.5px;color:var(--mut);font-weight:700}
+.d3-ld .facts{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:12px}
+.d3-ld .facts>div{background:var(--bg);border:1px solid var(--line2);border-radius:10px;padding:7px 10px;font-size:12.4px;font-weight:600;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.d3-ld .facts em{display:block;font-style:normal;font-size:9.8px;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);font-weight:800;margin-bottom:1px}
+.d3-ld .nt{margin-top:8px;font-size:12.2px;color:var(--mut);line-height:1.5;white-space:pre-line}.d3-ld .nt b{color:var(--ink2)}.d3-ld .nt.bad,.d3-ld .nt.bad b{color:#b91c1c}
+.d3-ld .acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
+/* label / value rows, tiles, tables */
+.d3-kv{display:grid;grid-template-columns:160px minmax(0,1fr);gap:14px;padding:9px 0;border-top:1px solid var(--line2);font-size:12.8px;overflow-wrap:anywhere}.d3-kv:first-child{border-top:0}
+.d3-kv>span:first-child{color:var(--mut);font-weight:600}.d3-kv>span:last-child{font-weight:600;color:var(--ink)}
+.d3-mini>div{padding:13px 14px;border-radius:14px;background:linear-gradient(180deg,#fbfcff,#fff)}.d3-mini b{font-size:22px;letter-spacing:-.02em;color:var(--n)}.d3-mini span{display:block;margin-top:3px}
+.d3-kpi b{color:var(--n)}
+.d3-tbl th{color:#6b7d99}.d3-tbl td{color:#1c2f4d}.d3-tbl td:last-child,.d3-tbl th:last-child{text-align:right}
+.d3-tbl td:last-child .d3-btn{vertical-align:middle}
+.d3-doc{gap:12px}.d3-doc .d3-btn{flex:none}
+@media (max-width:760px){
+  .d3-grid{grid-template-columns:1fr}.d3-ch{padding:14px}.d3-ch .sp{max-width:none}
+  .d3-cc .h{padding:14px 14px 0}.d3-cc>*:not(.h):not(.d3-cc-acts){margin-left:14px;margin-right:14px}
+  .d3-spec{grid-template-columns:1fr 1fr}.d3-ld .facts{grid-template-columns:1fr 1fr}
+  .d3-cc-acts{padding:12px 14px}.d3-cc-acts .gap{display:none}.d3-cc-acts .d3-btn{flex:1 1 calc(50% - 4px);height:40px}
+  .d3-ld{padding:14px}.d3-ld .amt{margin-left:0;width:100%;text-align:left;display:flex;gap:8px;align-items:baseline}
+  .d3-kv{grid-template-columns:1fr;gap:2px}.d3-acts .d3-btn{flex:1 1 auto;height:40px}
+  .d3-bars .b{grid-template-columns:1fr 40px}
 }`;
   document.head.appendChild(s);
 }
@@ -756,9 +826,11 @@ export async function renderDispatcher360(host, query) {
   }
 
   // ---- shared card builders
+  // Dec 2026 v2: the card's deep link is a quiet copy button — the mono chip squeezed the title and the buttons
+  const copyLink = (t) => el('button', { class: 'd3-cl', type: 'button', title: 'Copy the link to this card', 'aria-label': 'Copy the link to this card', onClick: () => { const u = location.origin + location.pathname + '#/dispatcher?id=' + id + '&tab=' + t; try { navigator.clipboard.writeText(u); toast('Link copied'); } catch (_) { toast(u); } } }, icon('link', 14));
   const card = (title, sub, ic, body, actions, link) => el('div', { class: 'd3-card' }, [
     el('div', { class: 'd3-ch' }, [el('div', { class: 'ico' }, icon(ic, 15)), el('div', null, [el('h3', null, title), sub ? el('div', { class: 'sub' }, sub) : '']),
-      el('div', { class: 'sp' }, [link ? lnk('#/dispatcher?id=' + id + '&tab=' + link) : ''].concat(actions || []))]), body]);
+      el('div', { class: 'sp' }, (actions || []).concat([link ? copyLink(link) : '']))]), body]);
 
   function nbaCard() {
     const acts = nextActions(state.dd, state.test, state.kpi, state.bookings, state.comm, go, act);
@@ -905,7 +977,10 @@ export async function renderDispatcher360(host, query) {
       el('div', { class: 'h' }, [el('div', { class: 'lg', style: 'background:' + hue(a.carrier_org_id) }, initials(a.carrier)),
         el('div', { style: 'flex:1;min-width:0' }, [el('b', { style: 'font-size:14px' }, a.carrier || a.carrier_org_id), ' ', a.status === 'active' ? (warn ? pill('Needs attention', 'orange', 'alert') : pill('Active', 'green')) : pill(a.status, 'amber'), ' ', a.carrier_mc ? pill('MC ' + a.carrier_mc, 'line') : '',
           el('div', { class: 'd3-mut', style: 'font-size:11.8px;margin-top:2px' }, 'Assigned ' + dShort(a.assigned_at) + (a.carrier_ack_at ? ' · owner confirmed ' + dShort(a.carrier_ack_at) : a.carrier_notified_at ? ' · intro sent ' + dShort(a.carrier_notified_at) + ', not confirmed yet' : ' · intro e-mail not sent') + (a.end_reason && a.status === 'paused' ? ' · ' + a.end_reason : ''))]),
-        lnk('#/carriers?id=' + encodeURIComponent(a.carrier_org_id), 'carrier 360'),
+      ]),
+      // Dec 2026 v2: one aligned action bar at the foot of the card (was a wrapped row beside the name)
+      el('div', { class: 'd3-cc-acts' }, [
+        el('a', { class: 'd3-btn sm', href: '#/carriers?id=' + encodeURIComponent(a.carrier_org_id), title: 'Open the carrier 360' }, [icon('ext', 14), 'Carrier 360']),
         btn('SOP', () => editSop(a), 'sm g', 'doc'), btn('Thread' + (a.unread ? ' · ' + a.unread : ''), () => go('messages'), 'sm g', 'chat'),
         // bl_disp_0408 — release / withdraw the dispatcher's LoadBoot line + mailbox + WhatsApp in the carrier's Dispatcher tab
         a.status !== 'ended' ? btn(a.contact_released_at ? 'Contact released ✓' : 'Release contact', async () => {
@@ -916,17 +991,18 @@ export async function renderDispatcher360(host, query) {
           toast(rel ? 'Released — carrier notified.' : 'Contact details hidden.'); await load(); rerender('dd');
         }, 'sm ' + (a.contact_released_at ? 'g' : ''), a.contact_released_at ? 'check' : 'phone') : null,
         btn(a.carrier_notified_at ? 'Re-send intro' : 'Send intro', async () => { if (!(await askConfirm('Send the intro e-mail to ' + (a.carrier || 'the carrier') + '?', { body: 'Branded e-mail to the owner: what the dispatcher can and cannot see, how a load moves, the one-channel rule, the SOP rules, and a one-tap "Got it" link.' }))) return; const r = await ccDispatcherResendIntro(a.id).catch((e) => ({ error: humanizeError(e) })); if (r && r.error) { toast(r.error); return; } toast('✓ intro sent to ' + r.to); rerender('dd'); }, 'sm g', 'send'),
+        el('span', { class: 'gap' }),
         a.status === 'active' ? btn('Pause', async () => { const reason = await askReason('Pause this assignment — why? (dispatcher + carrier see it)'); if (reason === null) return; const r = await ccDispatcherUnassign(a.id, reason, true).catch((e) => ({ error: humanizeError(e) })); if (r && r.error) { toast(r.error); return; } toast('✓ paused'); rerender('dd'); }, 'sm g', 'pause') : '',
         // bl_disp_0534 — carrier unreachable: the flag, and after 48 h the one-click end (reason prefilled; nothing ends by itself)
-        a.flagged_at ? el('span', { class: 'lb-pill', style: 'background:#fff4e2;color:#b86e00;border:1px solid #f5d9a8;margin-right:6px', title: 'Flagged ' + new Date(a.flagged_at).toLocaleString() + (a.flag_stats ? ' · ' + (a.flag_stats.attempts || 0) + ' attempts on ' + (a.flag_stats.days || 0) + ' days, none answered' : '') }, 'Carrier unreachable' + (a.unreachable_end_ready ? ' · 48 h' : '')) : '',
-        a.flagged_at && a.status === 'active' ? el('button', { class: 'lb-btn lb-btn-ghost', style: 'margin-right:6px', title: 'They called / texted / e-mailed somewhere LoadBoot cannot see — clear the flag by hand', onClick: async () => {
+        a.flagged_at ? el('span', { class: 'd3-pill amber', title: 'Flagged ' + new Date(a.flagged_at).toLocaleString() + (a.flag_stats ? ' · ' + (a.flag_stats.attempts || 0) + ' attempts on ' + (a.flag_stats.days || 0) + ' days, none answered' : '') }, 'Carrier unreachable' + (a.unreachable_end_ready ? ' · 48 h' : '')) : '',
+        a.flagged_at && a.status === 'active' ? el('button', { class: 'd3-btn sm', type: 'button', title: 'They called / texted / e-mailed somewhere LoadBoot cannot see — clear the flag by hand', onClick: async () => {
           const note = await askReason('Carrier made contact — clear the flag', { optional: true, rows: 3, submitLabel: 'Clear flag', placeholder: 'How did they reach us? (optional)', note: 'Answered calls, inbound calls, WhatsApp/SMS replies, thread messages, e-mail replies and portal logins clear it by themselves within the hour. Use this for anything else.' });
           if (note === null) return;
           const r = await ccDispatcherUnreachableClear(a.id, note || null).catch((e) => ({ error: humanizeError(e) }));
           if (r && r.error) { toast(r.error); return; }
           toast('✓ flag cleared'); rerender('dd');
         } }, 'Carrier made contact') : '',
-        a.flagged_at && a.unreachable_end_ready && a.status === 'active' ? el('button', { class: 'lb-btn lb-btn-danger', style: 'margin-right:6px', onClick: async () => {
+        a.flagged_at && a.unreachable_end_ready && a.status === 'active' ? el('button', { class: 'd3-btn sm danger', type: 'button', onClick: async () => {
           const st = a.flag_stats || {};
           const pre = 'Carrier unresponsive: ' + (st.attempts || 0) + ' call attempts on ' + (st.days || 0) + ' days with none answered, no reply on any channel, e-mailed ' + (a.flagged_at ? new Date(a.flagged_at).toLocaleDateString() : '') + ', no contact in 48 hours. Assignment ended so the dispatcher can take another carrier; the carrier can restart from their portal.';
           const reason = await askReason('End assignment — carrier unresponsive', { value: pre, rows: 6, submitLabel: 'End assignment', note: 'Reason is prefilled from the call record; edit if you like. Dispatcher + carrier see it.' });
@@ -948,7 +1024,7 @@ export async function renderDispatcher360(host, query) {
         el('div', null, [el('b', null, [icon('route', 11), 'Lanes / equipment']), [sop.lanes, sop.equipment].filter(Boolean).join(' · ') || '—']),
         el('div', null, [el('b', null, [icon('cal', 11), 'Last load']), quiet ? dShort(quiet.last) + (quiet.d >= 3 ? ' · ' + quiet.d + ' days quiet' : '') : 'none since assignment']),
       ]),
-      el('div', { style: 'display:flex;gap:6px;margin-top:10px;flex-wrap:wrap' }, [pill(bk.length + ' loads booked', 'blue'), delivered ? pill(delivered + ' delivered', 'green') : '', avgRpm != null ? pill('avg $' + avgRpm.toFixed(2) + '/mi', '') : '', under ? pill(under + ' booked under floor', 'amber') : '', !sop.min_rate ? pill('No SOP floor', 'red', 'alert') : '']),
+      el('div', { class: 'd3-cc-tags' }, [pill(bk.length + ' loads booked', 'blue'), delivered ? pill(delivered + ' delivered', 'green') : '', avgRpm != null ? pill('avg $' + avgRpm.toFixed(2) + '/mi', '') : '', under ? pill(under + ' booked under floor', 'amber') : '', !sop.min_rate ? pill('No SOP floor', 'red', 'alert') : '']),
     ]);
   }
   // ---- Dec 2026: searchable carrier picker. Was a <select> of the 100 newest carriers (cc_list_carriers' default
@@ -1093,7 +1169,7 @@ export async function renderDispatcher360(host, query) {
           el('br'), 'Candidate knows ' + ((dp.equipment || []).join(' / ') || 'nothing listed') + (dp.years_exp != null ? ' · ' + dp.years_exp + ' yr US dispatch' : '') + (dp.score ? ' · test ' + dp.score : '') + ' · status ' + (pp.status || '—'),
         ]),
         c.note ? el('div', { style: 'margin-top:8px;padding:8px 10px;border-left:3px solid #FC5305;background:rgba(252,83,5,.06);font-size:12.5px;line-height:1.5' }, ['“', c.note, '”']) : '',
-        el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;margin-top:12px' }, [
+        el('div', { class: 'd3-acts' }, [
           btn(['trial', 'verified', 'active'].includes(pp.status) ? 'Accept — assign this carrier' : 'Accept — start trial + assign', () => acceptChoice(c), 'p', 'handshake', gone ? { disabled: '' } : {}),
           btn('Decline — candidate chooses again', () => declineChoice(c), 'danger', 'x'),
         ]),
@@ -1123,7 +1199,7 @@ export async function renderDispatcher360(host, query) {
         ]),
         r.detail ? el('div', { style: 'margin-top:8px;padding:8px 10px;border-left:3px solid #dc2626;background:rgba(220,38,38,.06);font-size:12.5px;line-height:1.5' }, ['“', r.detail, '”']) : '',
         el('div', { class: 'd3-mut', style: 'font-size:12px;margin-top:8px' }, 'Check the call log and the shared thread first: the LoadBoot line is the only number the dispatcher may use. Uphold blocks the account permanently and ends every assignment; the carrier and the dispatcher are both e-mailed.'),
-        el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;margin-top:12px' }, [
+        el('div', { class: 'd3-acts' }, [
           btn('Uphold — permanent block', () => decideReport(r, 'uphold'), 'danger', 'x'),
           btn('Dismiss — no breach found', () => decideReport(r, 'dismiss'), '', 'check'),
           r.status !== 'reviewing' ? btn('Mark reviewing', () => decideReport(r, 'reviewing'), '', 'eye') : '',
@@ -1214,7 +1290,7 @@ export async function renderDispatcher360(host, query) {
     const k = state.kpi; const pp = state.dd.profile;
     const trialDays = pp.trial_start && pp.trial_end ? Math.max(1, daysBetween(pp.trial_start, pp.trial_end) + 1) : null;
     const opts = [trialDays ? [trialDays, 'Trial window (' + pp.trial_start + ' → ' + pp.trial_end + ')'] : null, [7, 'Last 7 days'], [30, 'Last 30 days'], [90, 'Last 90 days']].filter(Boolean);
-    const sel = el('select', { class: 'd3-in', style: 'font-size:12px;padding:5px 9px' }, opts.map(([v, l]) => el('option', { value: v, selected: Number(v) === state.kpiDays ? '' : undefined }, l)));
+    const sel = el('select', { class: 'd3-in sm' }, opts.map(([v, l]) => el('option', { value: v, selected: Number(v) === state.kpiDays ? '' : undefined }, l)));
     sel.addEventListener('change', async () => { state.kpiDays = Number(sel.value); await rerender('kpi'); });
     let body;
     if (!k || k.error) body = el('div', { class: 'd3-empty' }, (k && k.error) || 'KPIs unavailable');
@@ -1326,7 +1402,7 @@ export async function renderDispatcher360(host, query) {
         c.enabled && !c.enforce_apply ? btn('Switch code sending off', () => set({ enabled: false }, 'sending is off'), '') : null,
       ].filter(Boolean)), { size: 'sm' });
     };
-    return [card('Phone verification', 'WhatsApp one-time code', 'phone', el('div', null, rows),
+    return [card('Phone verification', 'WhatsApp one-time code', 'phone', el('div', { class: 'd3-pad' }, rows),
       [!ph.verified && ph.phone_on_file ? btn('Mark verified…', manual, '') : null, btn('Settings', settings, '')].filter(Boolean))];
   }
 
@@ -1401,7 +1477,7 @@ export async function renderDispatcher360(host, query) {
     }, '', 'check'));
     return [card(hold && hold.open ? (devHold ? 'Shared device — needs a decision' : 'Duplicate application') : 'Identity & previous record',
       hold && hold.open && devHold ? 'Same device as a blocked dispatcher; nothing else matches' : hold && hold.open ? 'One person, one application — a new e-mail does not start a clean record' : 'Other applications sharing this ID number, phone, e-mail or name', 'id',
-      el('div', { class: 'd3-pad' }, [...rows, acts.length ? el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;margin-top:10px' }, acts) : '']),
+      el('div', { class: 'd3-pad' }, [...rows, acts.length ? el('div', { class: 'd3-acts' }, acts) : '']),
       [hold && hold.open ? pill('Needs a decision', 'red', 'alert') : ms.length ? pill(ms.length + ' on file', 'amber') : pill('No earlier record', 'green', 'check')], 'documents')];
   }
   function noteCard() {
@@ -1437,7 +1513,7 @@ export async function renderDispatcher360(host, query) {
   }
   function loadsCard() {
     const BST = { pending_rc: ['awaiting RC', 'amber'], rc_received: ['RC in — approve?', 'orange'], approved: ['approved', 'green'], dispatched: ['dispatched', 'green'], picked_up: ['in transit', 'green'], delivered: ['delivered', 'green'], invoiced: ['invoiced', 'green'], paid: ['paid', 'green'], cancelled: ['cancelled', 'violet'], rejected: ['rejected', 'red'] };
-    const filt = el('select', { class: 'd3-in', style: 'font-size:12px;padding:5px 9px' }, [['open', 'Open'], ['all', 'All'], ['rc_received', 'RC to approve'], ['moving', 'Moving'], ['done', 'Delivered / closed']].map(([v, l]) => el('option', { value: v, selected: v === (focusBooking ? 'all' : 'open') ? '' : undefined }, l)));
+    const filt = el('select', { class: 'd3-in sm' }, [['open', 'Open'], ['all', 'All'], ['rc_received', 'RC to approve'], ['moving', 'Moving'], ['done', 'Delivered / closed']].map(([v, l]) => el('option', { value: v, selected: v === (focusBooking ? 'all' : 'open') ? '' : undefined }, l)));
     const box = el('div');
     const reject = async (b) => { const note = await askReason('Why not? (the dispatcher sees this)'); if (note === null) return; const r = await ccDispatcherBookingDecide(b.id, 'reject', note).catch((e) => ({ error: humanizeError(e) })); if (r && r.error) { toast(r.error); return; } toast('✓ rejected'); rerender('bookings'); };
     const paintRows = () => {
@@ -1445,11 +1521,14 @@ export async function renderDispatcher360(host, query) {
       rows = rows.filter((b) => v === 'all' || (v === 'open' ? OPEN.includes(b.status) : v === 'rc_received' ? b.status === 'rc_received' : v === 'moving' ? ['approved', 'dispatched', 'picked_up'].includes(b.status) : !OPEN.includes(b.status)));
       mount(box, rows.length ? rows.map((b) => {
         const rpm = b.miles > 0 ? (Number(b.gross) / Number(b.miles)).toFixed(2) : null; const hot = focusBooking === b.id; const m = BST[b.status] || [b.status, 'violet'];
-        const node = el('div', { id: 'ccb-' + b.id, style: 'padding:12px 18px;border-top:1px solid var(--line2)' + (hot ? ';background:#fffbeb' : '') }, [
-          el('div', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' }, [el('b', { style: 'flex:1;min-width:200px;font-size:13.4px' }, b.origin + ' → ' + b.destination), pill(m[0], m[1]), b.below_min ? pill('below floor', 'red', 'alert') : '', b.source === 'loadboot' ? pill('LoadBoot board', 'violet') : '', el('span', { class: 'd3-mono', style: 'font-weight:800' }, money(b.gross)), rpm ? el('span', { class: 'd3-mut d3-mono' }, '$' + rpm + '/mi') : '']),
-          el('div', { class: 'd3-mut', style: 'font-size:12px;margin-top:3px' }, [b.carrier || '', b.truck ? ' · unit ' + b.truck : '', b.broker ? ' · ' + b.broker : '', b.broker_mc ? ' (MC ' + b.broker_mc + ')' : '', b.miles ? ' · ' + b.miles + ' mi' : '', b.pickup_at ? ' · PU ' + et(b.pickup_at) : '', b.delivery_at ? ' · DEL ' + et(b.delivery_at) : '', b.rc_number ? ' · RC ' + b.rc_number : '', b.commodity ? ' · ' + b.commodity : '', b.weight_lbs ? ' · ' + Number(b.weight_lbs).toLocaleString() + ' lb' : ''].join('')),
-          b.notes ? el('div', { class: 'd3-mut', style: 'font-size:12px' }, b.notes) : '', b.decision_note ? el('div', { class: 'd3-mut', style: 'font-size:12px' }, 'Decision: ' + b.decision_note) : '', b.cancel_reason ? el('div', { style: 'font-size:12px;color:#b91c1c' }, 'Cancelled: ' + b.cancel_reason) : '',
-          el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;margin-top:8px' }, [
+        const node = el('div', { id: 'ccb-' + b.id, class: 'd3-ld' + (hot ? ' hot' : '') }, [
+          el('div', { class: 'top' }, [el('div', { class: 'lane' }, [el('b', null, b.origin || '—'), icon('arrow', 14), el('b', null, b.destination || '—')]), pill(m[0], m[1]), b.below_min ? pill('below floor', 'red', 'alert') : '', b.source === 'loadboot' ? pill('LoadBoot board', 'violet') : '',
+            el('div', { class: 'amt' }, [el('b', null, money(b.gross)), rpm ? el('span', null, '$' + rpm + '/mi') : ''])]),
+          el('div', { class: 'facts' }, [['Carrier', b.carrier], ['Truck', b.truck], ['Broker', b.broker ? b.broker + (b.broker_mc ? ' · MC ' + b.broker_mc : '') : null], ['Miles', b.miles ? Number(b.miles).toLocaleString() + ' mi' : null],
+            ['Pickup', b.pickup_at ? et(b.pickup_at) : null], ['Delivery', b.delivery_at ? et(b.delivery_at) : null], ['RC #', b.rc_number], ['Freight', [b.commodity, b.weight_lbs ? Number(b.weight_lbs).toLocaleString() + ' lb' : null].filter(Boolean).join(' · ') || null]]
+            .filter((x) => x[1]).map(([k9, v9]) => el('div', { title: String(v9) }, [el('em', null, k9), String(v9)]))),
+          b.notes ? el('div', { class: 'nt' }, b.notes) : '', b.decision_note ? el('div', { class: 'nt' }, [el('b', null, 'Decision: '), b.decision_note]) : '', b.cancel_reason ? el('div', { class: 'nt bad' }, [el('b', null, 'Cancelled: '), b.cancel_reason]) : '',
+          el('div', { class: 'acts' }, [
             b.rc_doc_path ? btn('View RC', () => previewRc(b), 'sm g', 'doc') : pill('No RC attached — cannot approve', 'amber', 'alert'),
             b.status === 'rc_received' ? btn('Approve → create trip', async () => { if (await approveFlow(b)) rerender('bookings'); }, 'sm p', 'check') : '',
             ['pending_rc', 'rc_received'].includes(b.status) ? btn('Reject', () => reject(b), 'sm danger', 'x') : '',
@@ -1520,7 +1599,7 @@ export async function renderDispatcher360(host, query) {
   }
   function applicationCard() {
     const pp = state.dd.profile; const s = pp.skills || {};
-    const kv = (k2, v) => el('div', { style: 'display:grid;grid-template-columns:150px 1fr;gap:10px;padding:6px 0;border-top:1px solid var(--line2);font-size:12.6px' }, [el('span', { class: 'd3-mut', style: 'font-weight:600' }, k2), el('span', null, v == null || v === '' ? '—' : String(v))]);
+    const kv = (k2, v) => el('div', { class: 'd3-kv' }, [el('span', null, k2), el('span', null, v == null || v === '' ? '—' : String(v))]);
     return card('Application & screening', 'What the candidate told us', 'user', el('div', { class: 'd3-pad', style: 'padding-top:4px' }, [
       kv('English', pp.english_level), kv('Experience', (pp.years_exp || 0) + ' yrs · trucks handled: ' + (s.trucks_handled || '—')),
       kv('Availability', (s.availability_hours || '—') + ' hrs/wk · ' + (s.timezone || '') + (s.us_hours_overlap ? ' · US-hours overlap' : ' · no US-hours overlap stated')),
