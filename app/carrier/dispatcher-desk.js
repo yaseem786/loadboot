@@ -147,6 +147,14 @@ const CSS = `
 .dx-note.t-warn .i{background:rgba(245,158,11,.18);color:#FDE68A}.dx-note.t-bad .i{background:rgba(239,68,68,.2);color:#FECACA}.dx-note.t-off .i{background:rgba(255,255,255,.12);color:#DCE8FB}
 .dx-note b{display:block;font-weight:800;font-size:15.5px;line-height:20px;color:#fff}
 .dx-note p{margin:3px 0 0;font-size:13.4px;line-height:19.5px;color:#C4D4EE}
+.dx-hold{margin-top:14px;padding:15px;border-radius:20px;border:1px solid rgba(251,191,36,.38);background:linear-gradient(160deg,rgba(245,158,11,.16),rgba(3,12,30,.38) 62%);box-shadow:0 18px 34px -24px rgba(245,158,11,.7)}
+.dx-hold .hh{display:flex;gap:12px;align-items:center}.dx-hold .hi{flex:none;display:grid;place-items:center;width:42px;height:42px;border-radius:14px;background:rgba(245,158,11,.22);color:#FDE68A}
+.dx-hold .he{font-weight:800;font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:#FCD34D}.dx-hold .ht{margin-top:2px;font-weight:800;font-size:16.5px;line-height:21px;color:#fff}.dx-hold .hs{margin-top:2px;font-size:12px;line-height:16px;color:#9DB4D9}
+.dx-hold .hr{margin-top:13px;padding:12px 13px 12px 14px;border-radius:13px;border-left:3px solid #FBBF24;background:rgba(3,12,30,.5)}.dx-hold .hr span{display:block;font-weight:800;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:#9DB4D9}
+.dx-hold .hr p{margin:5px 0 0;font-weight:600;font-size:14.5px;line-height:21px;color:#fff;white-space:pre-wrap;overflow-wrap:anywhere}
+.dx-hold .hn{margin:12px 0 0;font-size:13px;line-height:19px;color:#C4D4EE}
+.dx-hold .hb{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:13px;padding:13px 10px;border-radius:14px;border:0;background:#16A34A;box-shadow:0 14px 26px -14px rgba(22,163,74,.95);color:#fff;font:inherit;font-weight:800;font-size:14.5px;cursor:pointer}.dx-hold .hb:hover{filter:brightness(1.08)}
+.dx-hold .hw{margin-top:8px;text-align:center;font-size:11.5px;line-height:15px;color:#9DB4D9}
 .dx-ctas{display:flex;gap:8px;margin-top:10px}
 .dx-cta{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:12px 10px;border-radius:14px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.1);color:#fff;font:inherit;font-weight:800;font-size:14px;cursor:pointer}
 .dx-cta.main{border:0;background:#0883F7;box-shadow:0 12px 24px -12px rgba(8,131,247,.95)}.dx-cta:hover{filter:brightness(1.08)}
@@ -445,7 +453,7 @@ export async function renderDispatcherDesk(host) {
   const stageWord = approved ? 'Approved' : stage === 'rejected' ? 'Not approved' : stage === 'info_needed' ? 'Fix needed' : inReview ? 'In review' : 'Not started';
   const verifyTab = stage === 'info_needed' ? 'documents' : stage === 'rejected' ? 'support' : 'onboarding';
   const pre = a ? null
-    : hold ? { state: 'ON HOLD', tone: 'warn', role: 'Dispatch is on hold for your account', since: hold.since ? 'Since ' + day(hold.since) : '', title: 'Your account is on hold for dispatch', body: (hold.reason ? 'Reason: ' + hold.reason + ' — ' : '') + 'No dispatcher is being matched to your trucks while the hold is on. Message LoadBoot on WhatsApp and we will activate your account again.', ctas: [['WhatsApp LoadBoot to activate', 'wa', true, 'chat']] }
+    : hold ? { state: 'ON HOLD', tone: 'warn', role: 'No dispatcher is being matched right now', since: 'Details below', title: '', body: '', ctas: [] }
     : overdue ? { state: 'TAKING LONGER', tone: 'warn', role: 'Past the usual ' + slaDays + '-business-day window', since: sla.assign_by ? 'Was due ' + day(sla.assign_by) : '', title: 'Your match is taking longer than ' + slaDays + ' business days', body: 'The usual window (' + slaDays + ' business days from approval) has passed. The reason, and what happens next, is right below.', ctas: [] }
     : approved ? { state: 'ASSIGNING', tone: 'blue', role: 'Assigned within ' + slaDays + ' business days of approval', since: sla.assign_by ? 'Due by ' + day(sla.assign_by) : '', title: 'No dispatcher yet — yours is being matched', body: 'You are verified. A screened LoadBoot dispatcher is assigned to your trucks within ' + slaDays + ' business days of approval — you will get an e-mail and an in-app notice the moment it happens. Until then, WhatsApp LoadBoot dispatch with anything.', ctas: [] }
     : stage === 'rejected' ? { state: 'NOT APPROVED', tone: 'bad', role: 'A dispatcher is assigned only after approval', since: '', title: 'Verification was not approved', body: ob.note || 'Contact support and we will tell you exactly what to fix.', ctas: [['Talk to support', 'support', true]] }
@@ -454,6 +462,7 @@ export async function renderDispatcherDesk(host) {
     : { state: 'VERIFY FIRST', tone: 'off', role: 'Assigned within ' + slaDays + ' business days of approval', since: '', title: 'A dedicated dispatcher is waiting for your trucks', body: 'Finish verification and LoadBoot assigns a screened, supervised dispatcher to you within ' + slaDays + ' business days. LoadBoot pays them — your only fee is the flat 5% on loads you deliver.', ctas: [['Start verification', 'onboarding', true, 'shield'], ['Upload documents', 'documents', false]] };
   const tone = pre ? pre.tone : paused ? 'warn' : 'ok';
   const waLink = waDigits ? 'https://wa.me/' + waDigits + '?text=' + encodeURIComponent('Hi LoadBoot dispatch — ') : null;
+  const waPretty = /^1\d{10}$/.test(waDigits) ? '+1 (' + waDigits.slice(1, 4) + ') ' + waDigits.slice(4, 7) + '-' + waDigits.slice(7) : waNum;
   const holdWa = () => { if (waDigits) window.open('https://wa.me/' + waDigits + '?text=' + encodeURIComponent('Hi LoadBoot — my account is on hold for dispatch. Please activate it.'), '_blank', 'noopener'); else toast('WhatsApp number not set yet.'); };
   const panel = h('div', { class: 'dx-panel' });
   const act = (ic, label, tint, o) => {
@@ -482,8 +491,16 @@ export async function renderDispatcherDesk(host) {
         h('div', { class: 'dx-since' }, pre ? pre.since : [[dp.city, dp.country].filter(Boolean).join(', '), a.assigned_at ? 'since ' + when(a.assigned_at, { month: 'short', day: 'numeric' }) : ''].filter(Boolean).join(' · ')),
       ]),
     ]),
-    pre ? h('div', { class: 'dx-note t-' + tone }, [h('span', { class: 'i' }, glyph(pre.tone === 'bad' ? 'alert' : pre.tone === 'off' ? 'shield' : 'clock', 18, 'currentColor', 2, 0.2)), h('div', null, [h('b', null, pre.title), h('p', null, pre.body)])]) : null,
-    pre && pre.ctas.length ? h('div', { class: 'dx-ctas' }, pre.ctas.map((b2) => h('button', { class: 'dx-cta' + (b2[2] ? ' main' : ''), type: 'button', onClick: () => (b2[1] === 'wa' ? holdWa() : nav(b2[1])) }, [b2[3] ? glyph(b2[3], 15, '#fff', 2, 0.25) : null, b2[0]].filter(Boolean)))) : null,
+    // bl_disp_0654: the hold card — the reason is the staff's own words from Carrier 360, shown exactly as written
+    hold ? h('div', { class: 'dx-hold' }, [
+      h('div', { class: 'hh' }, [h('span', { class: 'hi' }, glyph('alert', 21, 'currentColor', 2, 0.2)), h('div', { style: 'min-width:0' }, [h('div', { class: 'he' }, 'Account on hold'), h('div', { class: 'ht' }, 'Dispatch is on hold for your account'), hold.since ? h('div', { class: 'hs' }, 'Since ' + day(hold.since)) : null].filter(Boolean))]),
+      hold.reason ? h('div', { class: 'hr' }, [h('span', null, 'Reason from LoadBoot'), h('p', null, hold.reason)]) : null,
+      h('p', { class: 'hn' }, 'No dispatcher is matched to your trucks while the hold is on. Message LoadBoot on WhatsApp to be activated again.'),
+      h('button', { class: 'hb', type: 'button', onClick: holdWa }, [glyph('chat', 17, '#fff', 2, 0.25), 'Activate on WhatsApp']),
+      waNum ? h('div', { class: 'hw' }, waPretty + ' · a person answers') : null,
+    ].filter(Boolean))
+    : pre ? h('div', { class: 'dx-note t-' + tone }, [h('span', { class: 'i' }, glyph(pre.tone === 'bad' ? 'alert' : pre.tone === 'off' ? 'shield' : 'clock', 18, 'currentColor', 2, 0.2)), h('div', null, [h('b', null, pre.title), h('p', null, pre.body)])]) : null,
+    pre && pre.ctas.length ? h('div', { class: 'dx-ctas' }, pre.ctas.map((b2) => h('button', { class: 'dx-cta' + (b2[2] ? ' main' : ''), type: 'button', onClick: () => nav(b2[1]) }, [b2[3] ? glyph(b2[3], 15, '#fff', 2, 0.25) : null, b2[0]].filter(Boolean)))) : null,
     h('div', { class: 'dx-chips' }, chips.map((c2) => h('span', { class: 'dx-chip' + (c2[1] ? ' ok' : '') }, [c2[1] ? glyph('check', 11, '#6EE7B7', 2.6) : null, c2[0]].filter(Boolean)))),
     h('div', { class: 'dx-nums' }, a ? [
       num(String(perf ? perf.loads_total || 0 : 0), 'Loads booked', 'trips'),

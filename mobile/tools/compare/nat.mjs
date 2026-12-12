@@ -535,13 +535,13 @@ if (/^confirm/.test(mode)) {
   const tall = async (n, h) => { await page.setViewportSize({ width: 360, height: h }); await page.waitForTimeout(1500); await page.screenshot({ path: out(n) }); await page.setViewportSize({ width: 360, height: 780 }); await page.waitForTimeout(500); };
   if (process.env.HOLD) { // bl_disp_0654 (web twin: steps37.mjs): the dashboard card, then the tab's hero
     const c = page.getByText('Dispatch on hold', { exact: true }); console.log('dashboard card says on hold:', await c.count());
-    if (await c.count()) { await c.first().scrollIntoViewIfNeeded(); await page.mouse.wheel(0, 120); await page.waitForTimeout(500); await page.screenshot({ path: out('hold-card') }); }
+    if (await c.count()) { await c.first().scrollIntoViewIfNeeded(); await page.mouse.wheel(0, 120); await page.waitForTimeout(500); await page.screenshot({ path: out('hold-card' + (process.env.HOLD === 'noreason' ? '-noreason' : '')) }); }
     await page.getByLabel('Menu').click(); await page.waitForTimeout(700);
     await page.getByText('Dispatcher', { exact: true }).last().click(); await page.waitForTimeout(3000);
     await page.screenshot({ path: out('hold-' + (process.env.HOLD === 'noreason' ? 'noreason' : 'top')) });
     console.log('ON HOLD:', await page.getByText('ON HOLD', { exact: true }).count(), '· being matched:', await page.getByText(/yours is being matched|TAKING LONGER|ASSIGNING/).count(), '(must be 0)');
     page.on('popup', (p) => console.log('opens', decodeURIComponent(p.url()).slice(0, 140)));
-    await page.getByText('WhatsApp LoadBoot to activate', { exact: true }).click(); await page.waitForTimeout(800);
+    await page.getByText('Activate on WhatsApp', { exact: true }).click(); await page.waitForTimeout(800);
     await browser.close(); process.exit(0);
   }
   await page.getByLabel('Menu').click(); await page.waitForTimeout(700);

@@ -801,6 +801,7 @@ function Desk({ pulling, onPull }: { round: number; pulling: boolean; onPull: ()
   // four buttons - WhatsApp works, the other three unlock with the assignment.
   // bl_disp_0654: a Carrier 360 hold / hide is no longer silent — the carrier reads it here, with the reason, and is sent to WhatsApp
   const hold: { since?: string; reason?: string } | null = !a && approved && d.dispatch_hold ? d.dispatch_hold : null;
+  const waPretty = /^1\d{10}$/.test(waDigits) ? '+1 (' + waDigits.slice(1, 4) + ') ' + waDigits.slice(4, 7) + '-' + waDigits.slice(7) : waNum;
   const holdWa = () => (waDigits ? open('https://wa.me/' + waDigits + '?text=' + encodeURIComponent('Hi LoadBoot — my account is on hold for dispatch. Please activate it.')) : toast('WhatsApp number not set yet.'));
   const overdue = !a && approved && !hold && !!sla.overdue;
   const stageWord = approved ? 'Approved' : stage === 'rejected' ? 'Not approved' : stage === 'info_needed' ? 'Fix needed' : inReview ? 'In review' : 'Not started';
@@ -808,7 +809,7 @@ function Desk({ pulling, onPull }: { round: number; pulling: boolean; onPull: ()
   const pre: Pre | null = a
     ? null
     : hold
-      ? { state: 'ON HOLD', tone: 'warn', role: 'Dispatch is on hold for your account', since: hold.since ? 'Since ' + day(hold.since) : '', title: 'Your account is on hold for dispatch', body: (hold.reason ? 'Reason: ' + hold.reason + ' — ' : '') + 'No dispatcher is being matched to your trucks while the hold is on. Message LoadBoot on WhatsApp and we will activate your account again.', ctas: [['WhatsApp LoadBoot to activate', 'wa', true, 'chat']] }
+      ? { state: 'ON HOLD', tone: 'warn', role: 'No dispatcher is being matched right now', since: 'Details below', title: '', body: '', ctas: [] }
     : overdue
       ? { state: 'TAKING LONGER', tone: 'warn', role: 'Past the usual ' + slaDays + '-business-day window', since: sla.assign_by ? 'Was due ' + day(sla.assign_by) : '', title: 'Your match is taking longer than ' + slaDays + ' business days', body: 'The usual window (' + slaDays + ' business days from approval) has passed. The reason, and what happens next, is right below.', ctas: [] }
       : approved
@@ -893,7 +894,34 @@ function Desk({ pulling, onPull }: { round: number; pulling: boolean; onPull: ()
             </Text>
           </View>
         </View>
-        {pre ? (
+        {hold ? (
+          // bl_disp_0654: the hold card — the reason is the staff's own words from Carrier 360, shown exactly as written (web: .dx-hold)
+          <View style={{ marginTop: 14, padding: 15, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(251,191,36,0.38)', backgroundColor: 'rgba(3,12,30,0.38)', overflow: 'hidden', boxShadow: '0px 18px 34px -24px rgba(245,158,11,0.7)' }}>
+            <Grad colors={['rgba(245,158,11,0.16)', 'rgba(245,158,11,0)']} angle={160} />
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <View style={{ width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(245,158,11,0.22)' }}>
+                <Glyph name="alert" size={21} color="#FDE68A" sw={2} fill={0.2} />
+              </View>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={{ fontFamily: w[800], fontSize: 10.5, letterSpacing: 1.26, color: '#FCD34D' }}>ACCOUNT ON HOLD</Text>
+                <Text style={{ marginTop: 2, fontFamily: w[800], fontSize: 16.5, lineHeight: 21, color: '#FFFFFF' }}>Dispatch is on hold for your account</Text>
+                {hold.since ? <Text style={{ marginTop: 2, fontFamily: w[400], fontSize: 12, lineHeight: 16, color: '#9DB4D9' }}>{'Since ' + day(hold.since)}</Text> : null}
+              </View>
+            </View>
+            {hold.reason ? (
+              <View style={{ marginTop: 13, paddingVertical: 12, paddingRight: 13, paddingLeft: 14, borderRadius: 13, borderLeftWidth: 3, borderLeftColor: '#FBBF24', backgroundColor: 'rgba(3,12,30,0.5)' }}>
+                <Text style={{ fontFamily: w[800], fontSize: 10, letterSpacing: 1.2, color: '#9DB4D9' }}>REASON FROM LOADBOOT</Text>
+                <Text selectable style={{ marginTop: 5, fontFamily: w[600], fontSize: 14.5, lineHeight: 21, color: '#FFFFFF' }}>{hold.reason}</Text>
+              </View>
+            ) : null}
+            <Text style={{ marginTop: 12, fontFamily: w[400], fontSize: 13, lineHeight: 19, color: '#C4D4EE' }}>No dispatcher is matched to your trucks while the hold is on. Message LoadBoot on WhatsApp to be activated again.</Text>
+            <Pressable accessibilityRole="button" onPress={holdWa} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 13, paddingVertical: 13, paddingHorizontal: 10, borderRadius: 14, backgroundColor: '#16A34A', boxShadow: '0px 14px 26px -14px rgba(22,163,74,0.95)', opacity: pressed ? 0.88 : 1 })}>
+              <Glyph name="chat" size={17} color="#fff" sw={2} fill={0.25} />
+              <Text numberOfLines={1} style={{ fontFamily: w[800], fontSize: 14.5, color: '#fff' }}>Activate on WhatsApp</Text>
+            </Pressable>
+            {waNum ? <Text style={{ marginTop: 8, textAlign: 'center', fontFamily: w[400], fontSize: 11.5, lineHeight: 15, color: '#9DB4D9' }}>{waPretty + ' · a person answers'}</Text> : null}
+          </View>
+        ) : pre ? (
           <View style={{ flexDirection: 'row', gap: 11, marginTop: 14, padding: 13, borderRadius: 18, borderWidth: 1, borderColor: 'rgba(255,255,255,0.13)', backgroundColor: 'rgba(3,12,30,0.32)' }}>
             <View style={{ width: 34, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: tone[0] }}>
               <Glyph name={pre.tone === 'bad' ? 'alert' : pre.tone === 'off' ? 'shield' : 'clock'} size={18} color={tone[1]} sw={2} fill={0.2} />
@@ -904,7 +932,7 @@ function Desk({ pulling, onPull }: { round: number; pulling: boolean; onPull: ()
             </View>
           </View>
         ) : null}
-        {pre && pre.ctas.length ? <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>{pre.ctas.map(([l, t, m, ic]) => heroBtn(l, () => (t === 'wa' ? holdWa() : nav(t)), m, ic))}</View> : null}
+        {pre && pre.ctas.length ? <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>{pre.ctas.map(([l, t, m, ic]) => heroBtn(l, () => nav(t), m, ic))}</View> : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 14 }}>
           {chips.map(([t, ok]) => (
             <View key={t} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 4, paddingHorizontal: 8, borderRadius: 999, backgroundColor: ok ? 'rgba(52,211,153,0.14)' : 'rgba(255,255,255,0.09)' }}>
