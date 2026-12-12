@@ -5,9 +5,9 @@
 import { el, mount, clear } from '../shared/ui/dom.js';
 import { getClient } from '../shared/supabaseClient.js';
 import { getSession, signInWithPassword, signOut } from '../shared/session.js';
-import { phone } from './phone.js?v=20261212-0668a';
-import { dock } from './dock.js?v=20261212-0668a';
-import { liveJoin } from './live.js?v=20261212-0668a';
+import { phone } from './phone.js?v=20261212-0669a';
+import { dock } from './dock.js?v=20261212-0669a';
+import { liveJoin } from './live.js?v=20261212-0669a';
 
 const root = document.getElementById('sp-app');
 const POLL_MS = 2500;        // the poll when the live wire is down
@@ -661,6 +661,41 @@ const offDuty = () => !!(S && S.duty && S.duty.enforce && !S.duty.open);
 // Routing is automatic (the next free agent's screen rings), so the card only shows the line: place, wait, state, who
 // gets the next caller, and the time left before Riley offers a call back (queue_wait_secs, set in the Command Center).
 // No phone numbers, and no take-call button: that would move a live call through the phone side, which is not switched on.
+// What Riley heard before the caller asked for a person (sp_calls.handoff, bl_sp_0669): reason, who they say they are,
+// MC/DOT, a short summary and the transcript so far. Phone numbers are already hidden by the server.
+const hoName = (c) => { const k = c.caller || {}, h = c.handoff || {}; return k.name || k.company || h.caller_name || callerName(k); };
+const hoIds = (h) => [h && h.mc ? 'MC ' + h.mc : null, h && h.dot ? 'DOT ' + h.dot : null].filter(Boolean);
+function hoTranscript(t) {
+  const out = [];
+  String(t || '').split(/\r?\n/).forEach(line => {
+    const m = /^\s*(agent|riley|user|caller)\s*:\s*(.*)$/i.exec(line);
+    if (m) out.push({ who: /^(agent|riley)$/i.test(m[1]) ? 'riley' : 'caller', text: m[2] });
+    else if (line.trim() && out.length) out[out.length - 1].text += ' ' + line.trim();
+    else if (line.trim()) out.push({ who: 'riley', text: line.trim() });
+  });
+  return out;
+}
+function openHandoff(c) {
+  const h = c.handoff || {}, k = c.caller || {};
+  const turns = hoTranscript(h.transcript);
+  const body = [
+    h.summary ? el('div', { class: 'sp-ho-sum' }, [el('small', null, 'Riley\u2019s summary'), el('p', null, h.summary)]) : null,
+    tilesBox([
+      h.reason ? el('div', { class: 'sp-tile' }, [el('small', null, 'Why they called'), el('span', null, h.reason)]) : null,
+      h.caller_name ? el('div', { class: 'sp-tile' }, [el('small', null, 'Name they gave'), el('span', null, h.caller_name)]) : null,
+      h.company ? el('div', { class: 'sp-tile' }, [el('small', null, 'Company they gave'), el('span', null, h.company)]) : null,
+      h.mc ? el('div', { class: 'sp-tile' }, [el('small', null, 'MC'), el('span', null, h.mc)]) : null,
+      h.dot ? el('div', { class: 'sp-tile' }, [el('small', null, 'DOT'), el('span', null, h.dot)]) : null,
+      el('div', { class: 'sp-tile' }, [el('small', null, 'On file'), el('span', null, regLine(k))]),
+    ]),
+    turns.length ? el('div', { class: 'sp-ho-tx' }, [
+      el('small', null, 'Conversation so far'),
+      el('ol', { class: 'sp-ho-turns' }, turns.map(t => el('li', { class: t.who }, [el('b', null, t.who === 'riley' ? 'Riley' : 'Caller'), el('p', null, t.text)]))),
+    ]) : null,
+    !h.summary && !turns.length ? el('div', { class: 'sp-empty' }, 'Riley has not passed on a summary for this caller.') : null,
+  ];
+  openCard('ho:' + c.id, hoName(c), 'What Riley heard before they asked for a person', body, { short: first(hoName(c)) || 'Caller', icon: 'AI' });
+}
 function queueNext() {
   const n = ((S.seats && S.seats.agents) || []).find(a => a.next);
   if (!S.config.enabled) return ['riley', 'AI', 'The line is switched off', 'Riley keeps every caller until it is switched on.'];
@@ -685,11 +720,18 @@ function queueCard(opts) {
         : due);
     const state = waiting ? el('span', { class: 'sp-ch-pill amber' }, 'Waiting')
       : el('span', { class: 'sp-ch-pill blue' }, (c.queue_state === 'taking' ? 'Connecting to ' : 'Ringing ') + (c.agent ? (c.agent === S.me.name ? 'you' : first(c.agent)) : 'an agent'));
-    return el('li', { class: 'sp-wq' + (waiting ? '' : ' moving') }, [
+    const h = c.handoff;
+    const has = !!(h && (h.summary || h.transcript || h.reason));
+    return el('li', { class: 'sp-wq' + (waiting ? '' : ' moving') + (has ? ' sp-click' : ''),
+        role: has ? 'button' : null, tabindex: has ? '0' : null, title: has ? 'See what Riley heard' : null,
+        onClick: has ? () => openHandoff(c) : null,
+        onKeydown: has ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openHandoff(c); } } : null }, [
       el('span', { class: 'sp-wq-pos', 'aria-label': waiting ? 'Place in line ' + p : 'Being connected' }, waiting ? '#' + p : svgIcon('team')),
       el('div', { class: 'sp-wq-who' }, [
-        el('div', { class: 'sp-wq-name' }, [el('b', null, callerName(c.caller)), kindChip(c.caller), c.is_test ? el('span', { class: 'sp-hc-tag amber' }, 'Test') : null]),
-        el('small', null, regLine(c.caller)),
+        el('div', { class: 'sp-wq-name' }, [el('b', null, hoName(c)), kindChip(c.caller), hoIds(h).map(t => el('span', { class: 'sp-hc-tag' }, t)),
+          c.is_test ? el('span', { class: 'sp-hc-tag amber' }, 'Test') : null]),
+        h && h.reason ? el('p', { class: 'sp-wq-why' }, [el('b', null, 'Riley: '), h.reason]) : null,
+        el('small', null, [regLine(c.caller), has ? el('span', { class: 'sp-wq-open' }, ' · See what Riley heard ›') : null]),
       ]),
       el('div', { class: 'sp-wq-wait' }, [el('b', { dataset: { since: c.wants_human_at } }, isNaN(t0) ? '00:00' : fmtDur((Date.now() - t0) / 1000)), el('small', null, 'waiting')]),
       el('div', { class: 'sp-wq-side' }, [state, offer]),
@@ -833,10 +875,13 @@ function drawIncoming(c) {
       el('div', { class: 'sp-in-name' }, callerName(who)),
       el('div', { class: 'sp-in-sub' }, [who.company && who.company !== who.name ? who.company + ' · ' : '', regLine(who)]),
       fromQ ? el('div', { class: 'sp-in-riley' }, [el('b', null, 'This caller is talking to Riley right now and asked for a person. '),
-            'Riley stays with them until you answer. Waiting ', el('span', { dataset: { since: c.wants_human_at } }, ''), '.'])
+            'Riley stays with them until you answer. Waiting ', el('span', { dataset: { since: c.wants_human_at } }, ''), '.',
+            c.handoff && c.handoff.reason ? el('div', { class: 'sp-in-ho' }, [el('b', null, 'Why they called: '), c.handoff.reason]) : null,
+            c.handoff && c.handoff.summary ? el('div', { class: 'sp-in-ho' }, [el('b', null, 'Riley\u2019s summary: '), c.handoff.summary]) : null])
       : last ? el('div', { class: 'sp-in-riley' }, [el('b', null, 'Riley spoke to this caller ' + (rl.length === 1 ? 'once' : rl.length + ' times') + '. '), 'Last time (' + fmtWhen(last.at) + '): ', last.summary || last.topic || 'no summary saved.'])
         : el('div', { class: 'sp-in-riley', style: 'background:#f8fafc;border-color:#e2e8f0;color:#475569' }, who.known ? 'Riley has not spoken to this caller before.' : 'First time this number has called. Nothing on file.'),
-      last ? el('button', { class: 'sp-link', type: 'button', style: 'margin-top:8px', onClick: () => rileyCard(last, null, null, 'riley:' + last.id) }, 'Open Riley’s last call card →') : null,
+      fromQ && c.handoff && (c.handoff.transcript || c.handoff.summary) ? el('button', { class: 'sp-link', type: 'button', style: 'margin-top:8px', onClick: () => openHandoff(c) }, 'See what Riley heard →')
+      : last ? el('button', { class: 'sp-link', type: 'button', style: 'margin-top:8px', onClick: () => rileyCard(last, null, null, 'riley:' + last.id) }, 'Open Riley’s last call card →') : null,
     ]),
     el('div', { class: 'sp-in-act' }, [
       el('button', { class: 'sp-btn green lg', disabled: busy, onClick: () => answer(c.id) }, busy ? 'Connecting…' : 'Answer'),
