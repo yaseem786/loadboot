@@ -692,3 +692,25 @@ body.sp-dock-min .sp-body{padding-top:76px}
   .sp-rc-meta{justify-content:space-between}
   .sp-rc-side .sp-rc-act{flex-wrap:wrap;justify-content:flex-start}
 }
+
+/* Recent calls: the four stat tiles (owner 12 Dec 2026) — icon, number, label; red only while callbacks are open */
+.sp-rcard .sp-rc-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:14px 18px;border-bottom:1px solid #eef2f7;background:#fbfcfe}
+.sp-rcard .sp-rc-stat{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid #e8edf3;border-radius:14px;background:#fff;
+  box-shadow:0 1px 2px rgba(15,23,42,.04);min-width:0;position:relative;overflow:hidden}
+.sp-rcard .sp-rc-stat::after{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--st,#cbd5e1)}
+.sp-rc-si{flex:none;width:38px;height:38px;border-radius:11px;display:grid;place-items:center;background:var(--stb,#f1f5f9);color:var(--st,#64748b)}
+.sp-rc-si svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.sp-rc-sv{min-width:0;display:flex;flex-direction:column;gap:3px}
+.sp-rcard .sp-rc-stat b{display:block;font-size:1.35rem;font-weight:800;line-height:1;color:var(--sp-ink);font-variant-numeric:tabular-nums}
+.sp-rcard .sp-rc-stat small{display:block;font-size:.74rem;font-weight:600;color:var(--sp-mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sp-rc-stat.green{--st:#16a34a;--stb:#dcfce7}
+.sp-rc-stat.blue{--st:#0b63c4;--stb:#e0efff}
+.sp-rc-stat.violet{--st:#7c3aed;--stb:#ede9fe}
+.sp-rc-stat.grey{--st:#94a3b8;--stb:#f1f5f9}
+.sp-rcard .sp-rc-stat.red{--st:#dc2626;--stb:#fee2e2;border-color:#fecaca;background:#fffafa}
+.sp-rcard .sp-rc-stat.red b{color:#b91c1c}
+@container (max-width:720px){
+  .sp-rcard .sp-rc-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .sp-rcard .sp-rc-stat,.sp-rcard .sp-rc-stat:nth-child(n+3){border-top:1px solid #e8edf3;border-left:1px solid #e8edf3}
+  .sp-rcard .sp-rc-stat.red{border-color:#fecaca}
+}
