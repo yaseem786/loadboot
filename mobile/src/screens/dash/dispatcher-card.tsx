@@ -74,6 +74,13 @@ export function DispatcherCard({ reloadKey }: { reloadKey?: unknown }) {
     state = a.status === 'paused' ? 'Paused by you' : 'Active';
     tone = a.status === 'paused' ? 'warn' : 'ok';
     waitIc = null;
+  } else if (stage === 'approved' && d.dispatch_hold) {
+    // bl_disp_0654
+    name = 'Dispatch on hold';
+    sub = (d.dispatch_hold.reason ? d.dispatch_hold.reason + ' · ' : '') + 'WhatsApp LoadBoot to activate your account';
+    state = 'On hold';
+    tone = 'warn';
+    waitIc = 'alert';
   } else if (stage === 'approved') {
     name = sla.overdue ? 'Matching your dispatcher' : 'Dispatcher on the way';
     sub = sla.overdue

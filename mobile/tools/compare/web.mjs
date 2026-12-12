@@ -368,6 +368,7 @@ if (mode === 'sms' || mode === 'smserr') { RPC.sms_consent_self_state = { has_nu
 if (mode === 'mfa') user.factors = [{ id: 'f1', friendly_name: 'Phone', factor_type: 'totp', status: 'verified', created_at: '2026-11-01T00:00:00Z', updated_at: '2026-11-01T00:00:00Z' }];
 if (mode === 'disp') Object.assign(RPC, DISP);
 if (mode === 'dispw') Object.assign(RPC, DISPW);
+if (mode === 'dispw' && process.env.HOLD) RPC.carrier_dispatcher_desk = { ...RPC.carrier_dispatcher_desk, dispatch_hold: { since: '2026-12-01T15:00:00Z', reason: process.env.HOLD === 'noreason' ? null : 'We could not reach you by phone or WhatsApp since Nov 28. Confirm your truck is ready to run.' } }; // bl_disp_0654: HOLD=1 | HOLD=noreason
 if (mode === 'prof') Object.assign(RPC, PROF);
 if (mode === 'profn') Object.assign(RPC, PROFN);
 if (mode === 'onb' && process.env.NEW) { Object.keys(ONB_PROFILE).forEach((k) => delete ONB_PROFILE[k]); ONB_PROFILE.contact_name = 'Sam Carter'; Object.keys(ONB_PREFS).forEach((k) => delete ONB_PREFS[k]); RPC.cc_pocket_trucks = []; RPC.cc_pocket_drivers = []; }

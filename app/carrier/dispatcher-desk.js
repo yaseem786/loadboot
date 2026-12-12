@@ -439,10 +439,13 @@ export async function renderDispatcherDesk(host) {
   const unread = (d.thread && d.thread.unread) || 0;
   const paused = !!(a && a.status === 'paused');
   const lockedTip = () => toast(a ? "Unlocks after LoadBoot's compliance check — WhatsApp and Message work now." : 'Opens the day your dispatcher is assigned — WhatsApp LoadBoot works now.');
-  const overdue = !a && approved && !!sla.overdue;
+  // bl_disp_0654: a Carrier 360 hold / hide is no longer silent — the carrier reads it here, with the reason, and is sent to WhatsApp
+  const hold = !a && approved && d.dispatch_hold ? d.dispatch_hold : null;
+  const overdue = !a && approved && !hold && !!sla.overdue;
   const stageWord = approved ? 'Approved' : stage === 'rejected' ? 'Not approved' : stage === 'info_needed' ? 'Fix needed' : inReview ? 'In review' : 'Not started';
   const verifyTab = stage === 'info_needed' ? 'documents' : stage === 'rejected' ? 'support' : 'onboarding';
   const pre = a ? null
+    : hold ? { state: 'ON HOLD', tone: 'warn', role: 'Dispatch is on hold for your account', since: hold.since ? 'Since ' + day(hold.since) : '', title: 'Your account is on hold for dispatch', body: (hold.reason ? 'Reason: ' + hold.reason + ' — ' : '') + 'No dispatcher is being matched to your trucks while the hold is on. Message LoadBoot on WhatsApp and we will activate your account again.', ctas: [['WhatsApp LoadBoot to activate', 'wa', true, 'chat']] }
     : overdue ? { state: 'TAKING LONGER', tone: 'warn', role: 'Past the usual ' + slaDays + '-business-day window', since: sla.assign_by ? 'Was due ' + day(sla.assign_by) : '', title: 'Your match is taking longer than ' + slaDays + ' business days', body: 'The usual window (' + slaDays + ' business days from approval) has passed. The reason, and what happens next, is right below.', ctas: [] }
     : approved ? { state: 'ASSIGNING', tone: 'blue', role: 'Assigned within ' + slaDays + ' business days of approval', since: sla.assign_by ? 'Due by ' + day(sla.assign_by) : '', title: 'No dispatcher yet — yours is being matched', body: 'You are verified. A screened LoadBoot dispatcher is assigned to your trucks within ' + slaDays + ' business days of approval — you will get an e-mail and an in-app notice the moment it happens. Until then, WhatsApp LoadBoot dispatch with anything.', ctas: [] }
     : stage === 'rejected' ? { state: 'NOT APPROVED', tone: 'bad', role: 'A dispatcher is assigned only after approval', since: '', title: 'Verification was not approved', body: ob.note || 'Contact support and we will tell you exactly what to fix.', ctas: [['Talk to support', 'support', true]] }
@@ -451,6 +454,7 @@ export async function renderDispatcherDesk(host) {
     : { state: 'VERIFY FIRST', tone: 'off', role: 'Assigned within ' + slaDays + ' business days of approval', since: '', title: 'A dedicated dispatcher is waiting for your trucks', body: 'Finish verification and LoadBoot assigns a screened, supervised dispatcher to you within ' + slaDays + ' business days. LoadBoot pays them — your only fee is the flat 5% on loads you deliver.', ctas: [['Start verification', 'onboarding', true, 'shield'], ['Upload documents', 'documents', false]] };
   const tone = pre ? pre.tone : paused ? 'warn' : 'ok';
   const waLink = waDigits ? 'https://wa.me/' + waDigits + '?text=' + encodeURIComponent('Hi LoadBoot dispatch — ') : null;
+  const holdWa = () => { if (waDigits) window.open('https://wa.me/' + waDigits + '?text=' + encodeURIComponent('Hi LoadBoot — my account is on hold for dispatch. Please activate it.'), '_blank', 'noopener'); else toast('WhatsApp number not set yet.'); };
   const panel = h('div', { class: 'dx-panel' });
   const act = (ic, label, tint, o) => {
     const kids = [h('span', { class: 'c', style: 'background:' + tint + ';box-shadow:0 8px 16px -8px ' + tint }, [glyph(o.locked ? 'lock' : ic, 18, o.locked ? '#9DB4D9' : '#fff', 2, 0.25), o.badge ? h('em', null, String(o.badge)) : null].filter(Boolean)), label];
@@ -479,12 +483,16 @@ export async function renderDispatcherDesk(host) {
       ]),
     ]),
     pre ? h('div', { class: 'dx-note t-' + tone }, [h('span', { class: 'i' }, glyph(pre.tone === 'bad' ? 'alert' : pre.tone === 'off' ? 'shield' : 'clock', 18, 'currentColor', 2, 0.2)), h('div', null, [h('b', null, pre.title), h('p', null, pre.body)])]) : null,
-    pre && pre.ctas.length ? h('div', { class: 'dx-ctas' }, pre.ctas.map((b2) => h('button', { class: 'dx-cta' + (b2[2] ? ' main' : ''), type: 'button', onClick: () => nav(b2[1]) }, [b2[3] ? glyph(b2[3], 15, '#fff', 2, 0.25) : null, b2[0]].filter(Boolean)))) : null,
+    pre && pre.ctas.length ? h('div', { class: 'dx-ctas' }, pre.ctas.map((b2) => h('button', { class: 'dx-cta' + (b2[2] ? ' main' : ''), type: 'button', onClick: () => (b2[1] === 'wa' ? holdWa() : nav(b2[1])) }, [b2[3] ? glyph(b2[3], 15, '#fff', 2, 0.25) : null, b2[0]].filter(Boolean)))) : null,
     h('div', { class: 'dx-chips' }, chips.map((c2) => h('span', { class: 'dx-chip' + (c2[1] ? ' ok' : '') }, [c2[1] ? glyph('check', 11, '#6EE7B7', 2.6) : null, c2[0]].filter(Boolean)))),
     h('div', { class: 'dx-nums' }, a ? [
       num(String(perf ? perf.loads_total || 0 : 0), 'Loads booked', 'trips'),
       num(money(perf && perf.gross_month), 'Gross this month', 'finance'),
       num(perf && perf.avg_rpm ? '$' + Number(perf.avg_rpm).toFixed(2) : '—', 'Avg rate / mi', 'loads'),
+    ] : hold ? [
+      num('On hold', 'Dispatch', holdWa),
+      num(hold.since ? when(hold.since, { month: 'short', day: 'numeric' }) : '—', 'Since', holdWa),
+      num(readyPct + '%', 'Your setup', () => show('setup')),
     ] : [
       overdue ? num(sla.delay && sla.delay.eta_days ? String(sla.delay.eta_days) : '—', 'New estimate · days', () => show('home'))
         : approved ? num(String(left == null ? slaDays : left), left === 1 ? 'Business day left' : 'Business days left', () => show('home'))
@@ -515,7 +523,7 @@ export async function renderDispatcherDesk(host) {
     h('div', { class: 'dx-tiles' }, [
       tile('cal', posted ? '#16A34A' : '#FC5305', posted ? 'Posted' : 'Not posted', 'Availability', posted ? 'fresh · tap to update' : gate2 && gate2.last_label ? 'last posted ' + gate2.last_label : 'post so loads can be hunted', () => nav('dashboard/post-availability'), { alert: !posted }),
       a ? tile('chat', '#FC5305', unread ? unread + ' new' : perf && perf.reply_minutes_median != null ? Math.round(perf.reply_minutes_median) + ' min' : '—', unread ? 'Messages' : 'Reply time', unread ? 'open the shared thread' : 'median · open messages', () => show('chat'), { alert: !!unread })
-        : tile('shield', approved ? '#16A34A' : '#FC5305', stageWord, 'Verification', approved ? 'done · dispatcher next' : 'tap to continue', () => nav(verifyTab), { alert: !approved }),
+        : tile('shield', approved ? '#16A34A' : '#FC5305', stageWord, 'Verification', hold ? 'done · dispatch on hold' : approved ? 'done · dispatcher next' : 'tap to continue', () => nav(verifyTab), { alert: !approved }),
       tile('clipboard', '#0883F7', readyPct + '%', 'Setup', readyDone + ' of ' + ready.length + ' done', () => show('setup'), { pct: readyPct }),
       a ? tile('phone', '#7C3AED', String(calls ? calls.count_30d || 0 : 0), 'Calls · 30 d', calls ? (calls.minutes_30d || 0) + ' min on the line' : 'open the call log', () => show('calls'))
         : tile('chat', '#16A34A', 'WhatsApp', 'LoadBoot dispatch', 'a person answers', () => { if (waLink) window.open(waLink, '_blank', 'noopener'); else toast('WhatsApp number not set yet.'); }),

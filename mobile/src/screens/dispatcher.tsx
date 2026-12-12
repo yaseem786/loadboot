@@ -799,11 +799,16 @@ function Desk({ pulling, onPull }: { round: number; pulling: boolean; onPull: ()
   // Assigned: who they are, proof, three numbers, four ways to reach them. Not yet assigned: the same card says plainly
   // that no dispatcher is assigned yet, when one will be (3 business days from approval), what to do now, and the same
   // four buttons - WhatsApp works, the other three unlock with the assignment.
-  const overdue = !a && approved && !!sla.overdue;
+  // bl_disp_0654: a Carrier 360 hold / hide is no longer silent — the carrier reads it here, with the reason, and is sent to WhatsApp
+  const hold: { since?: string; reason?: string } | null = !a && approved && d.dispatch_hold ? d.dispatch_hold : null;
+  const holdWa = () => (waDigits ? open('https://wa.me/' + waDigits + '?text=' + encodeURIComponent('Hi LoadBoot — my account is on hold for dispatch. Please activate it.')) : toast('WhatsApp number not set yet.'));
+  const overdue = !a && approved && !hold && !!sla.overdue;
   const stageWord = approved ? 'Approved' : stage === 'rejected' ? 'Not approved' : stage === 'info_needed' ? 'Fix needed' : inReview ? 'In review' : 'Not started';
   type Pre = { state: string; tone: 'blue' | 'warn' | 'bad' | 'off'; role: string; since: string; title: string; body: string; ctas: [string, string, boolean, string?][] };
   const pre: Pre | null = a
     ? null
+    : hold
+      ? { state: 'ON HOLD', tone: 'warn', role: 'Dispatch is on hold for your account', since: hold.since ? 'Since ' + day(hold.since) : '', title: 'Your account is on hold for dispatch', body: (hold.reason ? 'Reason: ' + hold.reason + ' — ' : '') + 'No dispatcher is being matched to your trucks while the hold is on. Message LoadBoot on WhatsApp and we will activate your account again.', ctas: [['WhatsApp LoadBoot to activate', 'wa', true, 'chat']] }
     : overdue
       ? { state: 'TAKING LONGER', tone: 'warn', role: 'Past the usual ' + slaDays + '-business-day window', since: sla.assign_by ? 'Was due ' + day(sla.assign_by) : '', title: 'Your match is taking longer than ' + slaDays + ' business days', body: 'The usual window (' + slaDays + ' business days from approval) has passed. The reason, and what happens next, is right below.', ctas: [] }
       : approved
@@ -899,7 +904,7 @@ function Desk({ pulling, onPull }: { round: number; pulling: boolean; onPull: ()
             </View>
           </View>
         ) : null}
-        {pre && pre.ctas.length ? <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>{pre.ctas.map(([l, t, m, ic]) => heroBtn(l, () => nav(t), m, ic))}</View> : null}
+        {pre && pre.ctas.length ? <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>{pre.ctas.map(([l, t, m, ic]) => heroBtn(l, () => (t === 'wa' ? holdWa() : nav(t)), m, ic))}</View> : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 14 }}>
           {chips.map(([t, ok]) => (
             <View key={t} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 4, paddingHorizontal: 8, borderRadius: 999, backgroundColor: ok ? 'rgba(52,211,153,0.14)' : 'rgba(255,255,255,0.09)' }}>
@@ -914,6 +919,12 @@ function Desk({ pulling, onPull }: { round: number; pulling: boolean; onPull: ()
               {num(String(perf ? perf.loads_total || 0 : 0), 'Loads booked', () => go('trips'), true)}
               {num(money(perf && perf.gross_month), 'Gross this month', () => go('finance'))}
               {num(perf && perf.avg_rpm ? '$' + Number(perf.avg_rpm).toFixed(2) : '—', 'Avg rate / mi', () => go('loads'))}
+            </>
+          ) : hold ? (
+            <>
+              {num('On hold', 'Dispatch', holdWa, true)}
+              {num(hold.since ? when(hold.since, { month: 'short', day: 'numeric' }) : '—', 'Since', holdWa)}
+              {num(readyPct + '%', 'Your setup', () => setSeg('setup'))}
             </>
           ) : (
             <>
@@ -978,7 +989,7 @@ function Desk({ pulling, onPull }: { round: number; pulling: boolean; onPull: ()
         {jump('cal', posted ? '#16A34A' : '#FC5305', posted ? 'Posted' : 'Not posted', 'Availability', posted ? 'fresh · tap to update' : gate2 && gate2.last_label ? 'last posted ' + gate2.last_label : 'post so loads can be hunted', () => nav('availability'), { alert: !posted })}
         {a
           ? jump('chat', '#FC5305', unread ? unread + ' new' : perf && perf.reply_minutes_median != null ? Math.round(perf.reply_minutes_median) + ' min' : '—', unread ? 'Messages' : 'Reply time', unread ? 'open the shared thread' : 'median · open messages', () => setSeg('chat'), { alert: !!unread })
-          : jump('shield', approved ? '#16A34A' : '#FC5305', stageWord, 'Verification', approved ? 'done · dispatcher next' : 'tap to continue', () => nav(stage === 'info_needed' ? 'documents' : stage === 'rejected' ? 'support' : 'onboarding'), { alert: !approved })}
+          : jump('shield', approved ? '#16A34A' : '#FC5305', stageWord, 'Verification', hold ? 'done · dispatch on hold' : approved ? 'done · dispatcher next' : 'tap to continue', () => nav(stage === 'info_needed' ? 'documents' : stage === 'rejected' ? 'support' : 'onboarding'), { alert: !approved })}
         {jump('clipboard', '#0883F7', readyPct + '%', 'Setup', readyDone + ' of ' + ready.length + ' done', () => setSeg('setup'), { pct: readyPct })}
         {a
           ? jump('phone', '#7C3AED', String(calls ? calls.count_30d || 0 : 0), 'Calls · 30 d', calls ? (calls.minutes_30d || 0) + ' min on the line' : 'open the call log', () => setSeg('calls'))

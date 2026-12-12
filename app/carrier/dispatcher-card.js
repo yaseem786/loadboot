@@ -73,6 +73,8 @@ export async function mountDispatcherCard(host) {
     sub = 'Your dedicated LoadBoot dispatcher' + (a.assigned_at ? ' · since ' + day(a.assigned_at) : '') + (released ? '' : ' · direct line after compliance check') + ' · reaches you only from the LoadBoot line and your LoadBoot group — anything else, report it in the Dispatcher tab';
     status = a.status === 'paused' ? pill('Paused by you', 'warn') : pill('Active', 'ok');
     avatar = h('div', { class: 'dc-avatar' + (a.status === 'paused' ? ' warn' : ''), 'aria-hidden': 'true' }, [h('b', null, initials(dp.name)), h('i')]);
+  } else if (stage === 'approved' && d.dispatch_hold) {   // bl_disp_0654
+    name = 'Dispatch on hold'; sub = (d.dispatch_hold.reason ? d.dispatch_hold.reason + ' · ' : '') + 'WhatsApp LoadBoot to activate your account'; status = pill('On hold', 'warn'); avatar = wait('alert', 'warn');
   } else if (stage === 'approved') {
     name = sla.overdue ? 'Matching your dispatcher' : 'Dispatcher on the way';
     sub = sla.overdue ? 'LoadBoot dispatch is matching you by hand — we answer the same day' : (sla.business_days_left == null ? sla.business_days : sla.business_days_left) + ' business day' + (sla.business_days_left === 1 ? '' : 's') + ' left · by ' + day(sla.assign_by);
