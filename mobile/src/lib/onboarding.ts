@@ -68,7 +68,8 @@ export async function savePrefs(dpf: Prefs, f: Prof) {
   if (!dpf.min_rpm || isNaN(Number(dpf.min_rpm)) || Number(dpf.min_rpm) <= 0) missing.push('minimum rate ($/mi)');
   // equipment is asked once, in step 2; dispatch prefs take the same list
   const eq = f.equipment_types.length ? f.equipment_types.slice() : dpf.preferred_equipment.split(',').map((x) => x.trim()).filter(Boolean);
-  const ln = dpf.preferred_lanes.split(',').map((x) => x.trim()).filter(Boolean);
+  // the old "Texas" chip saved the word; the matcher reads TX
+  const ln = Array.from(new Set(dpf.preferred_lanes.split(',').map((x) => x.trim()).filter(Boolean).map((x) => (x === 'Texas' ? 'TX' : x))));
   if (!eq.length) missing.push('preferred equipment');
   if (!ln.length) missing.push('preferred lanes / regions');
   if (missing.length) throw new Error('Required: ' + missing.join(', ') + '.');
@@ -132,7 +133,6 @@ export const HAUL: [string, string, string][] = [['local', 'Local', 'up to 250 m
 export const haulRadius = (ht: string[]) => (ht.includes('otr') ? '' : ht.includes('regional') ? '800' : ht.includes('local') ? '250' : '');
 export const RPM_QUICK = ['1.75', '2.00', '2.25', '2.50', '3.00'];
 export const DEADHEAD = ['50', '100', '150', '250'];
-export const REGIONS = ['Texas', 'Southeast', 'Midwest', 'Northeast', 'Southwest', 'West Coast', 'All 48 states'];
 
 const title = (s: string) => s.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase());
 /** "123 MAIN ST, DALLAS, TX 75201" → "Dallas, TX" (FMCSA's physical address) */

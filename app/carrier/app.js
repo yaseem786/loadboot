@@ -9393,23 +9393,119 @@ function tripStepper(status) {
       const listOf = (v) => String(v || '').split(',').map((x) => x.trim()).filter(Boolean);
       const flip = (key, v) => { const cur = listOf(dpf[key]); const i = cur.indexOf(v); if (i >= 0) cur.splice(i, 1); else cur.push(v); dpf[key] = cur.join(', '); delete AUTO[key]; };
       if (!listOf(dpf.preferred_equipment).length && (f.equipment_types || []).length) { dpf.preferred_equipment = f.equipment_types.join(', '); AUTO.preferred_equipment = 'From your earlier answers'; }
-      const rpm = h('input', { class: 'cp-in', type: 'number', step: '0.05', min: '0', inputmode: 'decimal', placeholder: '2.25', 'aria-label': 'Minimum rate, dollars per mile', value: dpf.min_rpm == null ? '' : dpf.min_rpm });
-      const rpmChips = chips(RPM_QUICK.map((r) => [r, '$' + r]), (v) => Number(dpf.min_rpm) === Number(v), (v) => { dpf.min_rpm = v; rpm.value = v; });
-      rpm.oninput = () => { dpf.min_rpm = rpm.value; rpmChips.__sync(); };
-      const laneHost = h('div');
-      const drawLanes = () => { const ln = listOf(dpf.preferred_lanes); mount(laneHost, chips(REGIONS.concat(ln.filter((l) => REGIONS.indexOf(l) < 0)).map((r) => [r, r]), (v) => listOf(dpf.preferred_lanes).indexOf(v) >= 0, (v) => flip('preferred_lanes', v))); };
-      drawLanes();
-      const lane = h('input', { class: 'cp-in', placeholder: 'Add your own: TX, Atlanta, Dallas → Chicago', 'aria-label': 'Add a city, state or lane', enterkeyhint: 'done' });
-      const addLane = () => { const v = lane.value.trim(); if (v && listOf(dpf.preferred_lanes).indexOf(v) < 0) dpf.preferred_lanes = listOf(dpf.preferred_lanes).concat([v]).join(', '); lane.value = ''; drawLanes(); };
-      lane.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); addLane(); } };
+      // Premium pass (12 Dec 2026; native twin: mobile/src/screens/onboarding/prefs-step.tsx). Same answers, same save.
+      // A region is saved by its name and a state by its 2-letter code — that is what the matcher reads
+      // (app_private.match_lane_states). The old "Texas" chip saved the word, which the matcher did not read: it is TX now.
+      // One card asks one thing; every part repaints itself, so a tap never redraws (or scrolls) the page.
+      const ALL = 'All 48 states';
+      const RG = [['Southeast', ['VA', 'NC', 'SC', 'GA', 'FL', 'AL', 'MS', 'TN', 'KY']], ['Midwest', ['OH', 'MI', 'IN', 'IL', 'WI', 'MN', 'IA', 'MO', 'KS', 'NE', 'SD', 'ND']],
+        ['Northeast', ['ME', 'NH', 'VT', 'MA', 'RI', 'CT', 'NY', 'NJ', 'PA']], ['Southwest', ['AZ', 'NM', 'TX', 'OK', 'NV']], ['West Coast', ['CA', 'OR', 'WA']]];
+      const MORE = ['AR', 'LA', 'WV', 'DE', 'MD', 'CO', 'UT', 'ID', 'MT', 'WY'];
+      const CODES = RG.reduce((a, r) => a.concat(r[1]), []).concat(MORE);
+      const isRg = (v) => RG.some((r) => r[0] === v), isSt = (v) => CODES.indexOf(v) >= 0;
+      const stsOf = (rg) => { const r = RG.find((x) => x[0] === rg); return r ? r[1] : []; };
+      const rgOf = (st9) => { const r = RG.find((x) => x[1].indexOf(st9) >= 0); return r ? r[0] : ''; };
+      const picks = () => { const out = []; listOf(dpf.preferred_lanes).forEach((l) => { const v = l === 'Texas' ? 'TX' : l; if (out.indexOf(v) < 0) out.push(v); }); return out; };
+      const has = (v) => picks().indexOf(v) >= 0;
+      const lanesOf = () => picks().filter((v) => v !== ALL && !isRg(v) && !isSt(v));
+      const covered = () => { const pk = picks(); if (pk.indexOf(ALL) >= 0) return CODES.slice(); const o = []; pk.forEach((v) => (isSt(v) ? [v] : stsOf(v)).forEach((x) => { if (o.indexOf(x) < 0) o.push(x); })); return o; };
+      const save = (next) => { dpf.preferred_lanes = next.join(', '); delete AUTO.preferred_lanes; drawWhere(); drawLanes(); drawRule(); };
+      const toggle = (v) => save(has(v) ? picks().filter((c) => c !== v) : picks().filter((c) => c !== ALL).concat([v]));
+      // a state inside a picked region: tapping it keeps the rest of that region, state by state
+      const tapState = (x) => { const rg = rgOf(x); if (rg && has(rg)) return save(picks().filter((c) => c !== rg).concat(stsOf(rg).filter((y) => y !== x && !has(y)))); toggle(x); };
+      const tapRegion = (rg) => (has(rg) ? save(picks().filter((c) => c !== rg)) : save(picks().filter((c) => c !== ALL && stsOf(rg).indexOf(c) < 0).concat([rg])));
+      const homeM = String(f.home_base || '').match(/,\s*([A-Za-z]{2})\b/);
+      const home = homeM && isSt(homeM[1].toUpperCase()) ? homeM[1].toUpperCase() : '', homeRg = home ? rgOf(home) : '';
+      const pills = (arr) => h('div', { class: 'ob2-pills' }, arr.map((v) => h('button', { type: 'button', class: 'ob2-pill', 'aria-label': 'Remove ' + v, onClick: () => save(picks().filter((c) => c !== v)) }, [h('span', null, v), h('i', null, icon('x', 11))])));
+
+      // ---- rate floor
+      const rpm = h('input', { class: 'cp-in', type: 'text', inputmode: 'decimal', placeholder: '2.25', 'aria-label': 'Minimum rate, dollars per mile', value: dpf.min_rpm == null ? '' : dpf.min_rpm });
+      const rateBox = h('div', { class: 'ob2-ratebox' }, [h('b', null, '$'), rpm, h('span', null, '/ mile')]);
+      const payHost = h('div');
+      const rpmChips = chips(RPM_QUICK.map((r) => [r, '$' + r]), (v) => Number(dpf.min_rpm) === Number(v), (v) => { dpf.min_rpm = v; rpm.value = v; rateSync(); });
+      rpmChips.classList.add('ob2-chips5');
+      const rateSync = () => { rpmChips.__sync(); const n = Number(dpf.min_rpm) || 0; rateBox.classList.toggle('on', !!n);
+        mount(payHost, n ? h('div', { class: 'ob2-pay' }, [500, 1000].map((mi) => h('div', null, [h('span', null, mi.toLocaleString('en-US') + ' miles · at least'), h('b', null, '$' + Math.round(n * mi).toLocaleString('en-US'))])))
+          : h('div', { class: 'ob2-sub' }, 'Tap a rate, or use − / + to set it to the cent. You can change it any time in Account.'));
+        drawRule(); };
+      rpm.oninput = () => { rpm.value = rpm.value.replace(/[^0-9.]/g, ''); dpf.min_rpm = rpm.value; rateSync(); };
+      const stepRpm = (d) => { const n = Number(dpf.min_rpm) || 0; const v = Math.max(0.5, Math.min(15, Math.round(((n || 2.25 - d) + d) * 100) / 100)).toFixed(2); dpf.min_rpm = v; rpm.value = v; rateSync(); };
+      const rateRow = h('div', { class: 'ob2-raterow' }, [h('button', { type: 'button', class: 'ob2-stepb', 'aria-label': '5 cents less', onClick: () => stepRpm(-0.05) }, '−'), rateBox, h('button', { type: 'button', class: 'ob2-stepb', 'aria-label': '5 cents more', onClick: () => stepRpm(0.05) }, '+')]);
+
+      // ---- where you like to run
+      let openSt = false;
+      const whereHost = h('div', { class: 'ob2-stack' });
+      const drawWhere = () => {
+        const pk = picks(), all = pk.indexOf(ALL) >= 0, cov = covered(), ln = lanesOf(), places = pk.filter((v) => ln.indexOf(v) < 0);
+        const kids = [];
+        if (home && !all && cov.indexOf(home) < 0) kids.push(h('div', { class: 'ob2-home' }, [
+          h('span', { class: 'ob2-auto' }, [icon('zap', 11), 'From your home base']), h('b', null, 'Start around home'),
+          h('p', null, 'You are based in ' + f.home_base + '. ' + (homeRg ? 'That is the ' + homeRg + ' region (' + stsOf(homeRg).join(', ') + ').' : 'Start with ' + home + ' and add more below.')),
+          h('div', { class: 'ob2-home-b' }, [
+            h('button', { type: 'button', class: 'cp-btn cp-btn-sm', onClick: () => save(picks().filter((c) => c !== ALL && !(homeRg && stsOf(homeRg).indexOf(c) >= 0)).concat([homeRg || home])) }, 'Add ' + (homeRg || home)),
+            homeRg ? h('button', { type: 'button', class: 'cp-btn cp-btn-sm ghost', onClick: () => toggle(home) }, 'Only ' + home) : null].filter(Boolean))]));
+        kids.push(h('button', { type: 'button', class: 'ob2-all' + (all ? ' on' : ''), role: 'switch', 'aria-checked': all ? 'true' : 'false', onClick: () => save(all ? picks().filter((c) => c !== ALL) : [ALL].concat(lanesOf())) }, [
+          h('span', { class: 'ob2-choice-ic' }, icon('nav', 18)),
+          h('span', { class: 'ob2-choice-b' }, [h('b', null, 'All 48 states'), h('small', null, all ? 'You see loads everywhere. Tap to pick regions instead.' : 'I run anywhere — show me every load.')]),
+          h('span', { class: 'ob2-sw' }, h('i'))]));
+        if (!all) {
+          kids.push(h('div', { class: 'ob2-cap' }, 'REGIONS'));
+          kids.push(h('div', { class: 'ob2-rgs' }, RG.map((r) => { const on = has(r[0]); const some = on ? r[1].length : r[1].filter((x) => has(x)).length;
+            return h('button', { type: 'button', class: 'ob2-rg' + (on ? ' on' : some ? ' some' : ''), role: 'checkbox', 'aria-checked': on ? 'true' : 'false', 'aria-label': r[0] + ', ' + r[1].length + ' states', onClick: () => tapRegion(r[0]) }, [
+              h('span', { class: 'ob2-rg-h' }, [h('b', null, r[0]), h('span', { class: 'ob2-radio' }, icon('check', 13))]),
+              h('em', null, on ? 'All ' + r[1].length + ' states' : some ? some + ' of ' + r[1].length + ' states' : r[1].length + ' states'),
+              h('small', null, r[1].join(' · '))]); })));
+          kids.push(h('button', { type: 'button', class: 'ob2-open' + (openSt ? ' on' : ''), 'aria-expanded': openSt ? 'true' : 'false', onClick: () => { openSt = !openSt; drawWhere(); } }, [
+            icon('pin', 16), h('span', { class: 'ob2-choice-b' }, [h('b', null, 'Pick exact states'), h('small', null, cov.length ? cov.length + ' of 48 chosen' : 'Choose state by state')]), h('span', { class: 'ob2-open-a' }, openSt ? 'Done' : 'Open')]));
+          if (openSt) kids.push(h('div', { class: 'ob2-states' }, RG.concat([['More states', MORE]]).map((r) => h('div', null, [h('div', { class: 'ob2-cap' }, r[0].toUpperCase()),
+            h('div', { class: 'ob2-sts' }, r[1].map((x) => { const on = cov.indexOf(x) >= 0; return h('button', { type: 'button', class: 'ob2-st' + (on ? ' on' : ''), role: 'checkbox', 'aria-checked': on ? 'true' : 'false', 'aria-label': x, onClick: () => tapState(x) }, x); }))]))));
+        }
+        if (places.length) kids.push(h('div', { class: 'ob2-picks' }, [h('div', { class: 'ob2-picks-h' }, [h('b', null, 'Your picks · ' + places.length), h('button', { type: 'button', class: 'cp-link', onClick: () => save(lanesOf()) }, 'Clear all')]), pills(places)]));
+        mount(whereHost, kids);
+      };
+
+      // ---- a lane you run often: From → To in one box; the open side lists 'City, ST' under it (typing filters it)
+      const from = h('input', { class: 'cp-in', placeholder: 'From: Dallas, TX', 'aria-label': 'Lane from', enterkeyhint: 'next', autocomplete: 'off' });
+      const to = h('input', { class: 'cp-in', placeholder: 'To: Chicago, IL', 'aria-label': 'Lane to', enterkeyhint: 'done', autocomplete: 'off' });
+      const pair = h('div', { class: 'ob2-pair' }, [from, h('span', null, '→'), to]);
+      const hitsHost = h('div'), laneHost = h('div');
+      const clean = (v) => String(v || '').replace(/,/g, ' ').replace(/\s+/g, ' ').trim(); // the saved list is comma-separated, so a lane carries no comma
+      const addLane = () => { const a = clean(from.value), b = clean(to.value); const v = a && b ? a + ' → ' + b : a || b; from.value = ''; to.value = ''; pairSync(); if (v && !has(v)) save(picks().filter((c) => c !== ALL).concat([v])); };
+      const addBtn = h('button', { type: 'button', class: 'cp-btn cp-btn-sm ob2-addlane', onClick: addLane }, '+ Add lane');
+      const pairSync = () => { const any = !!(from.value.trim() || to.value.trim()); pair.classList.toggle('on', any); addBtn.disabled = !any; };
+      let side = '';
+      const lc = (c) => c.toLowerCase();
+      const drawHits = () => {
+        const el9 = side === 'from' ? from : side === 'to' ? to : null;
+        if (!el9) return mount(hitsHost, []);
+        const q = el9.value.trim().toLowerCase();
+        const list = (q ? US_CITIES.filter((c) => lc(c).indexOf(q) === 0).concat(US_CITIES.filter((c) => lc(c).indexOf(q) !== 0 && (lc(c).indexOf(q) >= 0 || lc(c.slice(-2)) === q)))
+          : US_CITIES.filter((c) => c === f.home_base).concat(US_CITIES.filter((c) => c !== f.home_base && home && c.slice(-4) === ', ' + home), US_CITIES.filter((c) => !home || c.slice(-4) !== ', ' + home))
+        ).filter((c) => lc(c) !== q).slice(0, 7);
+        mount(hitsHost, list.length ? h('div', { class: 'ob2-hits' }, [h('div', { class: 'ob2-cap' }, side === 'from' ? 'FROM — PICK A CITY' : 'TO — PICK A CITY')].concat(list.map((c) =>
+          h('button', { type: 'button', 'aria-label': c, onClick: () => { el9.value = c; side = ''; drawHits(); pairSync(); } }, [icon('pin', 14), h('b', null, c.split(', ')[0]), h('em', null, c.split(', ')[1])])))) : []);
+      };
+      [[from, 'from'], [to, 'to']].forEach((pr) => { const el9 = pr[0], k = pr[1];
+        el9.addEventListener('focus', () => { side = k; drawHits(); });
+        el9.addEventListener('input', () => { side = k; drawHits(); pairSync(); });
+        el9.addEventListener('blur', () => setTimeout(() => { if (side === k) { side = ''; drawHits(); } }, 180)); });
+      to.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); addLane(); } };
+      const drawLanes = () => { const ln = lanesOf(); mount(laneHost, ln.length ? pills(ln) : []); };
+
+      // ---- the answers in one line
+      const ruleHost = h('div');
+      const drawRule = () => { const n = Number(dpf.min_rpm) || 0, all = has(ALL), cv = covered().length, ln = lanesOf().length;
+        const where = all ? 'all 48 states' : cv ? cv + (cv === 1 ? ' state' : ' states') + (ln ? ' + ' + ln + (ln === 1 ? ' lane' : ' lanes') : '') : ln ? ln + (ln === 1 ? ' lane' : ' lanes') : '';
+        mount(ruleHost, n && where ? h('div', { class: 'ob2-rule' }, [h('small', null, 'YOUR DISPATCH RULE'), h('b', null, 'Loads at $' + n.toFixed(2) + '/mile or better, in ' + where + (dpf.max_deadhead_miles ? ', within ' + dpf.max_deadhead_miles + ' empty miles' : '') + '.'), h('span', null, 'Your dispatcher works from this. Change it any time in Account.')]) : []); };
+      const dead = chips(DEADHEAD.map((r) => [r, r + ' mi']), (v) => String(dpf.max_deadhead_miles || '') === v, (v) => { dpf.max_deadhead_miles = String(dpf.max_deadhead_miles || '') === v ? '' : v; drawRule(); });
+
+      rateSync(); drawWhere(); drawLanes(); pairSync();
       return h('div', null, [
-        sec('tag', 'Your rate floor *', 'We never offer you a load that pays less per mile than this.', [
-          h('div', { class: 'ob2-rate' }, [h('b', null, '$'), rpm, h('span', null, 'per mile')]), rpmChips]),
-        sec('nav', 'Where you like to run *', 'Pick regions, or add your own city, state or lane.', [
-          laneHost,
-          h('div', { class: 'ob2-addrow' }, [lane, h('button', { type: 'button', class: 'cp-btn cp-btn-sm ghost', onClick: addLane }, '+ Add')]),
-          lbl('Max deadhead', null, chips(DEADHEAD.map((r) => [r, r + ' mi']), (v) => String(dpf.max_deadhead_miles || '') === v, (v) => { dpf.max_deadhead_miles = String(dpf.max_deadhead_miles || '') === v ? '' : v; }), 'Empty miles you accept to reach a pickup.'),
-        ]),
+        sec('tag', 'Your rate floor *', 'We never offer you a load that pays less per mile than this.', [rateRow, rpmChips, payHost]),
+        sec('nav', 'Where you like to run *', 'One tap is enough. Add as many as you like.', [whereHost]),
+        sec('send', 'A lane you run often', 'Optional. From → To, or just one city.', [pair, hitsHost, addBtn, laneHost]),
+        sec('gps', 'Max deadhead', 'Empty miles you accept to reach a pickup.', [dead]),
+        ruleHost,
         h('div', { class: 'ob2-note' }, [icon('pin', 16), h('span', null, ['Home base ', h('b', null, f.home_base || '—'), (f.radius_miles ? ' · ' + f.radius_miles + ' mi' : ''), ' · equipment ', h('b', null, (f.equipment_types || []).join(', ') || '—'), ' — already saved from step 2.']), h('button', { type: 'button', class: 'cp-link', onClick: () => { st = 1; draw(true); } }, 'Edit')]),
       ]);
     }
@@ -9418,7 +9514,7 @@ function tripStepper(status) {
       if (!dpf.min_rpm || isNaN(Number(dpf.min_rpm)) || Number(dpf.min_rpm) <= 0) missing.push('minimum rate ($/mi)');
       // equipment is asked once, in step 2; dispatch prefs take the same list
       const eq = (f.equipment_types && f.equipment_types.length) ? f.equipment_types.slice() : String(dpf.preferred_equipment || '').split(',').map(x => x.trim()).filter(Boolean);
-      const ln = String(dpf.preferred_lanes || '').split(',').map(x => x.trim()).filter(Boolean);
+      const ln = String(dpf.preferred_lanes || '').split(',').map(x => x.trim()).filter(Boolean).map(x => (x === 'Texas' ? 'TX' : x)).filter((x, k, arr) => arr.indexOf(x) === k);
       if (!eq.length) missing.push('preferred equipment');
       if (!ln.length) missing.push('preferred lanes / regions');
       if (missing.length) throw new Error('Required: ' + missing.join(', ') + '.');

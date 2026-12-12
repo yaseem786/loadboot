@@ -789,7 +789,7 @@ if (/^confirm/.test(mode)) {
     await tall('prefs-5-all48', 1500);
     await browser.close(); process.exit(0);
   }
-  if (process.env.NEW) { await page.getByText('$2.25', { exact: true }).click(); await page.getByText('Texas', { exact: true }).click(); await page.getByText('Southeast', { exact: true }).click(); await page.waitForTimeout(400); await tall('onb-3b', 1900); }
+  if (process.env.NEW) { await page.getByText('$2.25', { exact: true }).click(); await page.getByLabel('Southwest, 5 states').click(); await page.getByLabel('Southeast, 9 states').click(); await page.waitForTimeout(400); await tall('onb-3b', 1900); }
   await go(); await tall('onb-4', 7000);
   await go(); await page.screenshot({ path: out('onb-4-refused') }); // required documents still missing → the toast
   RPC.cc_pocket_compliance = { ...DOCS_REQS, requirements: DOCS_REQS.requirements.map((r) => ({ ...r, status: r.mandatory ? 'pending' : r.status })) };

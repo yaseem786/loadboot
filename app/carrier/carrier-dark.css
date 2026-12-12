@@ -122,6 +122,28 @@ h1, h2, h3, h4 { color: #eaf1fb; }
 .ob2-note, .ob2-fm { background: rgba(255,255,255,.03); border-color: rgba(255,255,255,.10); }
 .ob2-kv, .ob2-need { border-top-color: rgba(255,255,255,.10); }
 .ob2-kv b.miss { color: #f87171; }
+/* step 4 premium pass (12 Dec 2026) */
+.ob2-stepb, .ob2-ratebox, .ob2-pay > div, .ob2-all, .ob2-rg, .ob2-open, .ob2-states, .ob2-picks, .ob2-pair, .ob2-hits { background: rgba(255,255,255,.03); border-color: rgba(255,255,255,.10); }
+.ob2-stepb { background: rgba(255,255,255,.05); color: #e8eefb; }
+.ob2-ratebox.on, .ob2-open.on, .ob2-pair.on, .ob2-pair:focus-within { border-color: #0883F7; }
+.ob2-ratebox b, .ob2-ratebox .cp-in, .ob2-pay b, .ob2-home > b, .ob2-rg-h b, .ob2-picks-h b, .ob2-hits button b, .ob2-pair .cp-in { color: #e8eefb; }
+.ob2-ratebox span, .ob2-pay span, .ob2-cap, .ob2-rg em, .ob2-rg small { color: #9fb0c9; }
+.ob2-ratebox .cp-in, .ob2-pair .cp-in, .ob2-ratebox .cp-in:focus, .ob2-pair .cp-in:focus { background: transparent; border: 0; box-shadow: none; }
+.ob2-home { background: rgba(16,185,129,.09); }
+.ob2-home p { color: #c5d2e6; }
+.ob2-all.on { border-color: transparent; background: linear-gradient(120deg, #0B2A62 0%, #1257C9 60%, #0883F7 100%); }
+.ob2-sw { background: rgba(255,255,255,.14); }
+.ob2-rg.some { border-color: rgba(8,131,247,.45); }
+.ob2-rg.on { border-color: #0883F7; background: rgba(8,131,247,.16); }
+.ob2-rg.on em, .ob2-rg.some em, .ob2-open > .cp-ic, .ob2-hits button .cp-ic { color: #5fb0ff; }
+.ob2-st { background: rgba(255,255,255,.05); border-color: rgba(255,255,255,.12); color: #b9c6db; }
+.ob2-st.on { background: #0883F7; border-color: #0883F7; color: #fff; }
+.ob2-pill { background: rgba(8,131,247,.22); border-color: rgba(95,176,255,.40); color: #cfe6ff; }
+.ob2-pill i { background: rgba(255,255,255,.14); }
+.ob2-pair > span { background: rgba(59,157,255,.16); color: #5fb0ff; }
+.ob2-hits button { border-top-color: rgba(255,255,255,.10); }
+.ob2-hits button:hover { background: rgba(255,255,255,.06); }
+.ob2-hits button em { background: rgba(255,255,255,.08); color: #c5d2e6; }
 
 /* ---------- notifications ---------- */
 .cp-notif.unread { background: rgba(8,131,247,.1); }

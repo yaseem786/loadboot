@@ -20,7 +20,7 @@ import { rpc, useCarrier } from '@/lib/carrier';
 import { fmcsaScreen, fmcsaVerify, pickDoc, saveDocument, uploadDocument, type FmcsaScreen } from '@/lib/documents';
 import { DeepScroll } from '@/lib/deep';
 import { onFleetSaved, openDriverForm, openTruckForm } from '@/lib/fleet-forms';
-import { carryForward, DEADHEAD, driverPrefill, EQUIP, FACTORS, fmcsaPatch, ONB_JUMP, onboardingPct, prefsOf, profOf, HAUL, haulRadius, REGIONS, RPM_QUICK, saveBank, savePrefs, saveProfile, STEPS, syncMatching, truckPrefill, type Prefs, type Prof } from '@/lib/onboarding';
+import { carryForward, driverPrefill, EQUIP, FACTORS, fmcsaPatch, ONB_JUMP, onboardingPct, prefsOf, profOf, HAUL, haulRadius, saveBank, savePrefs, saveProfile, STEPS, syncMatching, truckPrefill, type Prefs, type Prof } from '@/lib/onboarding';
 import { DocsStep } from '@/screens/onboarding/docs-step';
 import { PrefsStep } from '@/screens/onboarding/prefs-step';
 import { ChipGrid, Choice, Counter, Lbl, ReviewCard, StepHero } from '@/screens/onboarding/kit';
@@ -492,55 +492,7 @@ function NoaUpload({ f, setF }: { f: Prof; setF: (p: Partial<Prof>) => void }) {
   );
 }
 
-// ---------------------------------------------------------------- step 4 — Dispatch preferences
-
-function Step3({ f, dpf, setP, auto, edit }: { f: Prof; dpf: Prefs; setP: (p: Partial<Prefs>) => void; auto: Record<string, string>; edit: (n: number) => void }) {
-  const { p, x, dark } = useCp();
-  const [lane, setLane] = useState('');
-  const lanes = list(dpf.preferred_lanes);
-  const flip = (key: 'preferred_lanes', cur: string[], v: string) => setP({ [key]: (cur.includes(v) ? cur.filter((c) => c !== v) : [...cur, v]).join(', ') });
-  const addLane = () => {
-    const v = lane.trim();
-    if (v && !lanes.includes(v)) setP({ preferred_lanes: [...lanes, v].join(', ') });
-    setLane('');
-  };
-  return (
-    <View>
-      <FormSec icon="tag" title="Your rate floor *" sub="We never offer you a load that pays less per mile than this.">
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <Text style={{ fontFamily: w[800], fontSize: 22, color: p.ink }}>$</Text>
-          <Field accessibilityLabel="Minimum rate, dollars per mile" value={dpf.min_rpm} onChangeText={(v) => setP({ min_rpm: v.replace(/[^0-9.]/g, '') })} placeholder="2.25" keyboardType="decimal-pad" style={{ flex: 1 }} />
-          <Text style={{ fontFamily: w[700], fontSize: 14.4, color: x('ink3', '#94a3b8') }}>per mile</Text>
-        </View>
-        <ChipGrid items={RPM_QUICK.map((r) => ({ key: r, label: '$' + r, on: Number(dpf.min_rpm) === Number(r), onPress: () => setP({ min_rpm: r }) }))} />
-      </FormSec>
-      <FormSec icon="nav" title="Where you like to run *" sub="Pick regions, or add your own city, state or lane.">
-        <ChipGrid items={REGIONS.concat(lanes.filter((l) => !REGIONS.includes(l))).map((r) => ({ key: r, label: r, on: lanes.includes(r), onPress: () => flip('preferred_lanes', lanes, r) }))} />
-        <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-          <Field accessibilityLabel="Add a city, state or lane" value={lane} onChangeText={setLane} onSubmitEditing={addLane} placeholder="Add your own: TX, Atlanta, Dallas → Chicago" style={{ flex: 1 }} returnKeyType="done" />
-          <CpBtn size="sm" ghost icon="plus" title="Add" onPress={addLane} disabled={!lane.trim()} />
-        </View>
-        <Lbl label="Max deadhead" sub="Empty miles you accept to reach a pickup.">
-          <ChipGrid items={DEADHEAD.map((r) => ({ key: r, label: r + ' mi', on: dpf.max_deadhead_miles === r, onPress: () => setP({ max_deadhead_miles: dpf.max_deadhead_miles === r ? '' : r }) }))} />
-        </Lbl>
-      </FormSec>
-      <View style={{ marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 14, borderWidth: 1, borderColor: p.line, padding: 12, backgroundColor: dark ? 'rgba(255,255,255,0.03)' : '#FFFFFF' }}>
-        <Icon name="pin" size={16} color="#10b981" sw={2} />
-        <Text style={{ flex: 1, fontFamily: w[500], fontSize: 13.12, lineHeight: 19, color: p.ink2 }}>
-          {'Home base '}
-          <Text style={{ fontFamily: w[800], color: p.ink }}>{f.home_base || '—'}</Text>
-          {f.radius_miles ? ' · ' + f.radius_miles + ' mi' : ''}
-          {' · equipment '}
-          <Text style={{ fontFamily: w[800], color: p.ink }}>{f.equipment_types.join(', ') || '—'}</Text>
-          {' — already saved from step 2.'}
-        </Text>
-        <Text accessibilityRole="button" onPress={() => edit(1)} style={{ fontFamily: w[800], fontSize: 13.12, color: x('link', '#0883F7'), paddingVertical: 8 }}>
-          Edit
-        </Text>
-      </View>
-    </View>
-  );
-}
+// step 4 — Dispatch preferences: ./onboarding/prefs-step.tsx
 
 // ---------------------------------------------------------------- step 6 — Review & submit
 

@@ -27,7 +27,7 @@ export default async function (page, mode, theme) {
   await page.getByLabel('Factor’s bank *').fill('JPMorgan Chase');
   await tall('onb-2f', 3600);
   await go(); await tall('onb-3', 1900);
-  if (NEW) { await page.getByText('$2.25', { exact: true }).click(); await page.getByText('Texas', { exact: true }).click(); await page.getByText('Southeast', { exact: true }).click(); await page.waitForTimeout(300); await tall('onb-3b', 1900); }
+  if (NEW) { await page.getByText('$2.25', { exact: true }).click(); await page.getByLabel('Southwest, 5 states').click(); await page.getByLabel('Southeast, 9 states').click(); await page.waitForTimeout(300); await tall('onb-3b', 1900); }
   await go(); await tall('onb-4', 5000);
   await go(); await tall('onb-5', 2100); // needs DOCSOK=1 (every required document sent), else the step refuses
   if (NEW) { await page.getByText('Add truck', { exact: true }).first().click(); await page.waitForTimeout(3000); await tall('onb-5-truck', 2600); await page.keyboard.press('Escape'); await page.waitForTimeout(500);
