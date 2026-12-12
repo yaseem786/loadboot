@@ -37,6 +37,9 @@ Rules that hold on every screen (from the web code):
 - 12 Dec (later): 0.12-0.15 built (`screens/agent/gates.tsx`, `phone-verify.tsx`, `lib/agent-gates.ts`, `lib/agent-dial.ts`),
   mounted over the placeholder portal; 0.10 is the shared native `app/mfa.tsx` (same words and calls). Compare mode `agauth`
   added (`STEPS=./steps-ag.mjs node web.mjs agauth <off|on>` / `node nat.mjs agauth <off|on>`).
+- 12 Dec (later): section 1 (shell) and 0.11 (boot extras) built: `lib/agent.tsx` (data, track flags, nav, bell, device ping),
+  `screens/agent/shell.tsx` (top bar, bell sheet, tab bar, drawer), `settings.tsx`, `track-chooser.tsx` (chooser + "No carrier
+  account"), `kit.tsx`; `portal.tsx` composes them. Dashboard is a placeholder until section 2. 1.11 tour waits for section 2-5 targets.
   **A tick means: built and checked line by line against the web code.** The screenshot compare is still owed: this cloud
   copy cannot download a browser, so the light/dark screenshots run on the owner's machine (listed in the A-to-Z walk).
 
@@ -56,6 +59,12 @@ Native pieces to reuse before drawing anything new: `CpBtn`, `FormSec`, `Pill`, 
 `lib/us-geo.ts`, `lib/rcache.ts`. New code: `mobile/src/screens/agent/`, `mobile/src/lib/agent*.ts`.
 
 ## Decisions for the owner (found while reading; nothing is built around them yet)
+
+- **Referral-program parts a pure dispatcher sees on the web** (12 Dec): the drawer's three numbers (Referred, Carriers,
+  Clearing → My Referrals / Earnings), Settings rows "Agent code" and "Referral link", the "Open Verification Center" button
+  (goes to the referral Verification Center) and "My signed documents" (agent agreement, tax form, program rules). The native
+  app shows them the same way as the web; the referral pages those buttons open show a "use the website for now" card.
+  Decide: keep them for dispatchers, or hide them on both web and app.
 
 1. **Dialer (section 5.6).** The web softphone is Telnyx WebRTC (`@telnyx/webrtc` 2.27.10, vendored in
    `app/shared/vendor/telnyx-webrtc.js`) plus browser-only APIs. The Expo app has no WebRTC package. A native dialer needs a
@@ -216,17 +225,17 @@ Sign-in call (:917):
 
 ### 0.11 Boot order for a signed-in agent (`boot` :10114-10143)
 1. [ ] Hash has `type=recovery` → 0.3, stop.
-2. [ ] `getSession()`; none → 0.4, stop.
-3. [ ] `watchAuth()` (:10086): after a real sign-out (had a session, now none) the page reloads.
-4. [ ] `smsConsentSelfSync()` → `rpc('sms_consent_self_sync')` (silent).
-5. [ ] `import('./sms-optin.js').maybeAskSmsOptIn()` — not branched on agent; contents not read **(unsure)**.
-6. [ ] `mountOfflineBanner()`, `initInstallPrompt()`, `ensurePushHealthy('Carrier portal')` (label is literally 'Carrier portal' for agents too).
-7. [ ] Device ping: key `localStorage.lb_device_key` (`'dev-' + random + time`), `deviceSeen(key, label, userAgent)` → `rpc('device_seen', {p_key,p_label,p_ua})`; label = "Android" / "iPhone/iPad" / "Computer" + " · " + "Chrome" / "Safari" / "Browser". Repeats every 120 000 ms while visible and on visibility change.
-8. [ ] Ticket outbox flush: `localStorage.lb_ticket_outbox` items sent with `pocketRaiseIssue(s,b)` → `rpc('cc_pocket_raise_issue')`; when all sent, toast "Your queued support ticket was sent." / "Your queued support tickets were sent." Also on `online` event.
-9. [ ] `showWhatsNew([...])` — same five carrier lines for agents (no agent branch): "Saved loads (★) + filters that remember themselves on the Load Board", "Pull down on any page to refresh", "Scan paper PODs with your camera — straight to upload", "New Help Center with instant answers in Support", "Unread badges on Alerts and your app icon". Display rules of `showWhatsNew` **(unsure)**.
-10. [ ] `mfaRequired()` → 0.10, stop.
-11. [ ] `getUser()`.
-12. [ ] `agentPortal(user)` (not awaited) → then `checkPortalHold()`; if it returns false → `checkPhoneGate()` (:10141). Errors swallowed.
+2. [x] `getSession()`; none → 0.4, stop.
+3. [x] `watchAuth()` (:10086): after a real sign-out (had a session, now none) the page reloads.
+4. [x] `smsConsentSelfSync()` → `rpc('sms_consent_self_sync')` (silent).
+5. [x] `import('./sms-optin.js').maybeAskSmsOptIn()` — not branched on agent; contents not read **(unsure)**. — native: the shared `SmsOptIn` card
+6. [x] `mountOfflineBanner()`, `initInstallPrompt()`, `ensurePushHealthy('Carrier portal')` (label is literally 'Carrier portal' for agents too). — native: push health runs (`startPushHealth`); offline banner and install prompt are browser-only
+7. [x] Device ping: key `localStorage.lb_device_key` (`'dev-' + random + time`), `deviceSeen(key, label, userAgent)` → `rpc('device_seen', {p_key,p_label,p_ua})`; label = "Android" / "iPhone/iPad" / "Computer" + " · " + "Chrome" / "Safari" / "Browser". Repeats every 120 000 ms while visible and on visibility change. — native: the shared `pingDevice()` (its own phone key and label)
+8. [x] Ticket outbox flush: `localStorage.lb_ticket_outbox` items sent with `pocketRaiseIssue(s,b)` → `rpc('cc_pocket_raise_issue')`; when all sent, toast "Your queued support ticket was sent." / "Your queued support tickets were sent." Also on `online` event.
+9. [x] `showWhatsNew([...])` — same five carrier lines for agents (no agent branch): "Saved loads (★) + filters that remember themselves on the Load Board", "Pull down on any page to refresh", "Scan paper PODs with your camera — straight to upload", "New Help Center with instant answers in Support", "Unread badges on Alerts and your app icon". Display rules of `showWhatsNew` **(unsure)**. — native: the shared `WhatsNew` sheet (`driver={false}`)
+10. [x] `mfaRequired()` → 0.10, stop.
+11. [x] `getUser()`.
+12. [x] `agentPortal(user)` (not awaited) → then `checkPortalHold()`; if it returns false → `checkPhoneGate()` (:10141). Errors swallowed.
 
 ### 0.12 Portal hold overlay (`checkPortalHold`, `app/agent/portal-hold.js` :14-48)
 - [x] Call: `dispatcherMyStatus()` → `rpc('dispatcher_my_status')`. Show only when `profile.portal_hold_at` is set. On RPC error: no overlay.
@@ -298,83 +307,83 @@ Sign-in call (:917):
 ## 1. Shell (`agentPortal` :1054)
 
 ### 1.1 Data loaded before the shell is drawn (:1055-1108)
-1. [ ] If `localStorage.lb_ref`: `agentClaimUpline(code)` → `rpc('agent_claim_upline', {p_code})`, then remove `lb_ref` (errors ignored).
-2. [ ] `agentFeed()` → `rpc('agent_feed')` → `feed` (object; `{}` on failure).
-3. [ ] `myReferral()` → `rpc('cc_my_referral')` (result `r0` not used in the lines read).
-4. [ ] `!feed.has_code` → `notCarrier()` (:2548) and stop: card title "No carrier account", sub "This sign-in isn’t linked to a carrier. Contact your dispatcher if you think this is an error.", button "Sign out" (busy "Signing out…"). Referral add-on inside it is flag-gated and referral-only; rest of `notCarrier` after :2575 not read **(unsure)**.
-5. [ ] `agentOnboardingStatus()` → `rpc('agent_onboarding_status')` → `ob.profile`; `obStatus = profile.status || 'draft'`; `isVerified = obStatus === 'approved'`.
-6. [ ] Intent lock (:1094-1101) — only when `feed.intent` is empty: `pick = localStorage.lb_join` (must be dispatcher/referral/both); forced to `'both'` if (`has_dispatcher && opted_in`) or (pick dispatcher && opted_in) or (pick referral && has_dispatcher); if pick: `agentSetIntent(pick)` → `rpc('agent_set_intent', {p_intent})`, then re-read `agentFeed()` and merge.
+1. [x] If `localStorage.lb_ref`: `agentClaimUpline(code)` → `rpc('agent_claim_upline', {p_code})`, then remove `lb_ref` (errors ignored).
+2. [x] `agentFeed()` → `rpc('agent_feed')` → `feed` (object; `{}` on failure).
+3. [x] `myReferral()` → `rpc('cc_my_referral')` (result `r0` not used in the lines read).
+4. [x] `!feed.has_code` → `notCarrier()` (:2548) and stop: card title "No carrier account", sub "This sign-in isn’t linked to a carrier. Contact your dispatcher if you think this is an error.", button "Sign out" (busy "Signing out…"). Referral add-on inside it is flag-gated and referral-only; rest of `notCarrier` after :2575 not read **(unsure)**.
+5. [x] `agentOnboardingStatus()` → `rpc('agent_onboarding_status')` → `ob.profile`; `obStatus = profile.status || 'draft'`; `isVerified = obStatus === 'approved'`.
+6. [x] Intent lock (:1094-1101) — only when `feed.intent` is empty: `pick = localStorage.lb_join` (must be dispatcher/referral/both); forced to `'both'` if (`has_dispatcher && opted_in`) or (pick dispatcher && opted_in) or (pick referral && has_dispatcher); if pick: `agentSetIntent(pick)` → `rpc('agent_set_intent', {p_intent})`, then re-read `agentFeed()` and merge.
 
 ### 1.2 Track flags (:1102-1107)
-- [ ] `optedIn = !!feed.opted_in`; `hasDisp = !!feed.has_dispatcher`; `intent9 = feed.intent || ''`.
-- [ ] `refOnly = optedIn && !hasDisp && intent not dispatcher/both` → referral-only account (out of scope).
-- [ ] `noTrack = !optedIn && !hasDisp && !intent`.
-- [ ] `trackLabel9`: "Referral Partner" (refOnly) / "Partner portal" (noTrack) / "Dispatcher · Partner" (optedIn) / "Dispatcher".
-- [ ] **Hide rule:** tabs `referral`, `chain`, `earnings`, `payouts`, `verify` exist only when `feed.opted_in` (:1112). A pure dispatcher has only `dashboard` and `settings`.
+- [x] `optedIn = !!feed.opted_in`; `hasDisp = !!feed.has_dispatcher`; `intent9 = feed.intent || ''`.
+- [x] `refOnly = optedIn && !hasDisp && intent not dispatcher/both` → referral-only account (out of scope).
+- [x] `noTrack = !optedIn && !hasDisp && !intent`.
+- [x] `trackLabel9`: "Referral Partner" (refOnly) / "Partner portal" (noTrack) / "Dispatcher · Partner" (optedIn) / "Dispatcher".
+- [x] **Hide rule:** tabs `referral`, `chain`, `earnings`, `payouts`, `verify` exist only when `feed.opted_in` (:1112). A pure dispatcher has only `dashboard` and `settings`.
 
 ### 1.3 Navigation (:1111-1131)
-- [ ] `AGNAV_ALL` (id, label, icon): `dashboard` "Dashboard" (dash) · `referral` "Referral (1%)" (zap) · `chain` "My Referrals" (users) · `earnings` "Earnings" (finance) · `payouts` "Payouts" (wallet) · `verify` "Verification" (shield) · `settings` "Settings" (cog).
-- [ ] Dispatcher (not opted in) sidebar `AGNAV`: "Dashboard", "Settings" only.
-- [ ] Phone bottom bar `MOBTABS` for dispatcher: "Home" (dashboard), "Settings". (Opted-in: "Home", "Referrals", "Earnings", "Payouts", "Verify" — note: no Settings tab there; Settings via drawer.)
-- [ ] Start tab = URL hash without `#`, default `dashboard`; `#tab/<rest>` → tab = first part, `window.__lbDeepEnt = {tab, id: rest}` (:1114); a tab not in `AGNAV` → `dashboard` (:1115).
-- [ ] No `hashchange` listener inside `agentPortal` (none found in :1054-2510).
-- [ ] `go(id)` (:2340): set tab; `history.replaceState` to `#id` unless hash is already `#id` or `#id/…`; toggle `active` on sidebar + bottom links; header title = nav label (fallback "Dashboard"); **re-fetch `agentFeed()` on every tab change**, then `render()`; `agHelp.onRoute(tab)`.
-- [ ] `go()` does not check that the id is in `AGNAV` — buttons that call `go('verify')`, `go('chain')`, `go('earnings')` still fire for a pure dispatcher (see 1.6, 1.7). What then renders **(unsure)**.
-- [ ] Android/system back (`initBackNav`, :2348): not on dashboard → go dashboard; on dashboard → exit.
+- [x] `AGNAV_ALL` (id, label, icon): `dashboard` "Dashboard" (dash) · `referral` "Referral (1%)" (zap) · `chain` "My Referrals" (users) · `earnings` "Earnings" (finance) · `payouts` "Payouts" (wallet) · `verify` "Verification" (shield) · `settings` "Settings" (cog).
+- [x] Dispatcher (not opted in) sidebar `AGNAV`: "Dashboard", "Settings" only.
+- [x] Phone bottom bar `MOBTABS` for dispatcher: "Home" (dashboard), "Settings". (Opted-in: "Home", "Referrals", "Earnings", "Payouts", "Verify" — note: no Settings tab there; Settings via drawer.)
+- [x] Start tab = URL hash without `#`, default `dashboard`; `#tab/<rest>` → tab = first part, `window.__lbDeepEnt = {tab, id: rest}` (:1114); a tab not in `AGNAV` → `dashboard` (:1115). — native: no URL, always starts on Dashboard (see DISPATCHER-WEB-DIFFS.md)
+- [x] No `hashchange` listener inside `agentPortal` (none found in :1054-2510).
+- [x] `go(id)` (:2340): set tab; `history.replaceState` to `#id` unless hash is already `#id` or `#id/…`; toggle `active` on sidebar + bottom links; header title = nav label (fallback "Dashboard"); **re-fetch `agentFeed()` on every tab change**, then `render()`; `agHelp.onRoute(tab)`.
+- [x] `go()` does not check that the id is in `AGNAV` — buttons that call `go('verify')`, `go('chain')`, `go('earnings')` still fire for a pure dispatcher (see 1.6, 1.7). What then renders **(unsure)**.
+- [x] Android/system back (`initBackNav`, :2348): not on dashboard → go dashboard; on dashboard → exit.
 
 ### 1.4 Shell layout (:2459-2485)
-- [ ] Sidebar: `brandLogo({dark:true, sub:'Dispatcher'})` (sub "Partner" only for refOnly); nav links; foot: name (`feed.name` or track label), email, button "Sign out" (`signOut()` + reload).
-- [ ] Top bar left: burger button (aria-label "Menu") → drawer (1.7); page title (`h1`, starts "Dashboard").
-- [ ] Top bar right: theme toggle button (1.9), notification bell (1.6).
-- [ ] Content area, then phone bottom tab bar.
-- [ ] `mountSideRail(shell, { key: 'dispatcher' })` (:2487) — collapsible rail behaviour not read **(unsure)**.
-- [ ] No pull-to-refresh / chat widget / WhatsApp button is mounted in the shell lines read (tour tip text says "Pull down to refresh" — source of that behaviour **unsure**).
+- [x] Sidebar: `brandLogo({dark:true, sub:'Dispatcher'})` (sub "Partner" only for refOnly); nav links; foot: name (`feed.name` or track label), email, button "Sign out" (`signOut()` + reload). — native: phone layout, no sidebar; its name, email and Sign out live in the drawer (see DISPATCHER-WEB-DIFFS.md)
+- [x] Top bar left: burger button (aria-label "Menu") → drawer (1.7); page title (`h1`, starts "Dashboard").
+- [x] Top bar right: theme toggle button (1.9), notification bell (1.6).
+- [x] Content area, then phone bottom tab bar.
+- [x] `mountSideRail(shell, { key: 'dispatcher' })` (:2487) — collapsible rail behaviour not read **(unsure)**. — native: not drawn (desktop rail)
+- [x] No pull-to-refresh / chat widget / WhatsApp button is mounted in the shell lines read (tour tip text says "Pull down to refresh" — source of that behaviour **unsure**).
 
 ### 1.5 Dashboard branch (`render` :1764-1769)
-- [ ] `refOnly` → `renderReferralHome` (:1747, module `../agent/referral-home.js`; out of scope). Its load-failure card: title "Referral home unavailable", text "Could not open the referral home. Reload the page; if it persists, write to hello@loadboot.com."
-- [ ] `noTrack` → `renderTrackChooser` (below).
-- [ ] otherwise → `renderDispatcherHome(content)` (:1274) — **mounted here for every dispatcher / both account on the `dashboard` tab; covered by another section.**
-- [ ] For a "both" account the `referral` tab also mounts the referral home on top (:1771-1772; referral track, skipped).
+- [x] `refOnly` → `renderReferralHome` (:1747, module `../agent/referral-home.js`; out of scope). Its load-failure card: title "Referral home unavailable", text "Could not open the referral home. Reload the page; if it persists, write to hello@loadboot.com."
+- [x] `noTrack` → `renderTrackChooser` (below).
+- [x] otherwise → `renderDispatcherHome(content)` (:1274) — **mounted here for every dispatcher / both account on the `dashboard` tab; covered by another section.**
+- [x] For a "both" account the `referral` tab also mounts the referral home on top (:1771-1772; referral track, skipped).
 
 Track chooser inside the portal (`renderTrackChooser` :1753) — only when no track is recorded:
-- [ ] Title "Welcome — pick your track"; sub "One account, two ways to work with LoadBoot. Choose one now; you can add the other any time from your dashboard."
-- [ ] Card 🧑‍✈️ "Work as a Dispatcher" — "Book loads for US carriers under LoadBoot. Commission trial first, then a written package. Own load-board access required." — button "Start my application →" → `agentSetIntent('dispatcher')` → reload.
-- [ ] Card ⚡ "Earn 1% as a Referral Partner" — "Share your personal link. Every carrier, broker or shipper you bring in pays you 1% of every delivered load — for as long as they move freight." — ghost button "Activate my referral link →" → `agentReferralOptIn()` (`rpc('agent_referral_opt_in')`), hash `#dashboard`, reload.
-- [ ] Card 🤝 "Do both" — "Apply as a dispatcher and activate your 1% referral link on the same account — two ways to earn." — ghost button "Start both →" → `agentSetIntent('both')` → reload.
-- [ ] Buttons disable on tap; errors ignored; page always reloads.
+- [x] Title "Welcome — pick your track"; sub "One account, two ways to work with LoadBoot. Choose one now; you can add the other any time from your dashboard."
+- [x] Card 🧑‍✈️ "Work as a Dispatcher" — "Book loads for US carriers under LoadBoot. Commission trial first, then a written package. Own load-board access required." — button "Start my application →" → `agentSetIntent('dispatcher')` → reload.
+- [x] Card ⚡ "Earn 1% as a Referral Partner" — "Share your personal link. Every carrier, broker or shipper you bring in pays you 1% of every delivered load — for as long as they move freight." — ghost button "Activate my referral link →" → `agentReferralOptIn()` (`rpc('agent_referral_opt_in')`), hash `#dashboard`, reload.
+- [x] Card 🤝 "Do both" — "Apply as a dispatcher and activate your 1% referral link on the same account — two ways to earn." — ghost button "Start both →" → `agentSetIntent('both')` → reload.
+- [x] Buttons disable on tap; errors ignored; page always reloads.
 
 ### 1.6 Notification bell (:2349-2377)
-- [ ] Icon button (title "Notifications") with badge: hidden at 0, shows count, "9+" above 9 (unread = no `read_at`).
-- [ ] Panel (dropdown, max-height 380px scroll; closes on outside click): header "Notifications" (bell icon) + button "Mark all read".
-- [ ] Row: title = `payload.title` || `template_key` || "Update"; body = `payload.body` cut to 160 chars; time = "Jul 18, 6:16 AM" style (`fmtWhen9` :1063, year only if not current year). Unread rows have a blue tint.
-- [ ] Tap a row → mark read, reload list (no navigation).
-- [ ] Empty: "Nothing yet — commissions, chain joins, payout and verification updates land here."
-- [ ] Calls: `pocketNotifications(30)` → `rpc('cc_pocket_notifications', {p_limit: 30})`; `pocketMarkNotificationRead(id)` → `rpc('cc_pocket_mark_notification_read', {p_id})`; `pocketMarkAllNotificationsRead()` → `rpc('cc_pocket_mark_all_notifications_read')`.
-- [ ] Loaded at mount and every 60 000 ms; reloaded on open.
+- [x] Icon button (title "Notifications") with badge: hidden at 0, shows count, "9+" above 9 (unread = no `read_at`).
+- [x] Panel (dropdown, max-height 380px scroll; closes on outside click): header "Notifications" (bell icon) + button "Mark all read". — native: opens as a Sheet (see DISPATCHER-WEB-DIFFS.md)
+- [x] Row: title = `payload.title` || `template_key` || "Update"; body = `payload.body` cut to 160 chars; time = "Jul 18, 6:16 AM" style (`fmtWhen9` :1063, year only if not current year). Unread rows have a blue tint.
+- [x] Tap a row → mark read, reload list (no navigation).
+- [x] Empty: "Nothing yet — commissions, chain joins, payout and verification updates land here."
+- [x] Calls: `pocketNotifications(30)` → `rpc('cc_pocket_notifications', {p_limit: 30})`; `pocketMarkNotificationRead(id)` → `rpc('cc_pocket_mark_notification_read', {p_id})`; `pocketMarkAllNotificationsRead()` → `rpc('cc_pocket_mark_all_notifications_read')`.
+- [x] Loaded at mount and every 60 000 ms; reloaded on open.
 
 ### 1.7 Phone drawer (`openAgDrawer` :2426)
-- [ ] Head (tap → Settings): avatar = first letter of `feed.name` (default "A"); name (`feed.name` or track label); status line for dispatcher: "✓ Dispatcher" when `isVerified` else "Application pending" (noTrack: "Pick your track"; refOnly: "✓ Verified partner" / "Verification pending"); email; "›".
-- [ ] Stats row (three buttons, shown to everyone): "Referred" (`kpis.referred`) → `chain`; "Carriers" (`kpis.carriers`) → `chain`; "Clearing" (`$totals.accrued`, 2 decimals) → `earnings`. For a pure dispatcher these targets are hidden tabs (see 1.3) **(unsure what shows)**.
-- [ ] Items = `AGNAV` (dispatcher: "Dashboard", "Settings"), active one highlighted.
-- [ ] Foot: "Sign out" (`signOut()` + reload); line "loadboot.com · The Operating System for Trucking".
-- [ ] Scrim tap closes; 220 ms slide animation.
+- [x] Head (tap → Settings): avatar = first letter of `feed.name` (default "A"); name (`feed.name` or track label); status line for dispatcher: "✓ Dispatcher" when `isVerified` else "Application pending" (noTrack: "Pick your track"; refOnly: "✓ Verified partner" / "Verification pending"); email; "›".
+- [x] Stats row (three buttons, shown to everyone): "Referred" (`kpis.referred`) → `chain`; "Carriers" (`kpis.carriers`) → `chain`; "Clearing" (`$totals.accrued`, 2 decimals) → `earnings`. For a pure dispatcher these targets are hidden tabs (see 1.3) **(unsure what shows)**.
+- [x] Items = `AGNAV` (dispatcher: "Dashboard", "Settings"), active one highlighted.
+- [x] Foot: "Sign out" (`signOut()` + reload); line "loadboot.com · The Operating System for Trucking".
+- [x] Scrim tap closes; 220 ms slide animation.
 
 ### 1.8 Settings tab (:2296-2337) — visible to dispatchers
-- [ ] Card "🌗 Appearance": row "Theme" / "Light is the default. System follows your device. Saved on this device." + segmented control "Light" | "Dark" | "System" (1.9).
-- [ ] Card "👤 Account" (label — value, "—" when empty): "Name" (`profile.full_name` or `feed.name`), "Email", "Agent code" (`feed.code`), "Referral link" (`loadboot.com/?ref=<code>`), "Phone", "Location" (city, state, country), "Agent since" (profile `created_at` date). These referral-flavoured rows are NOT hidden for dispatchers.
-- [ ] Card "🛡 Verification & payout account": status pill from `obStatus` — "✅ Verified" (approved) / "⏳ Under review" (under_review) / "✋ Info needed" (info_needed) / "✕ Not approved" (rejected) / "📝 Not submitted" (draft, default); button "View / update details" (verified) or "Open Verification Center" → `go('verify')`; text "Your payout method, bank details, tax form and verification documents all live in the Verification Center. Any change to bank details goes through a quick review so payouts stay safe."
-- [ ] Card "📄 My signed documents": buttons "⬇ Agent Agreement (signed PDF)" (`agreementPdf9` :1155), "⬇ Tax form (signed PDF)" (`taxPdf9` :1140), "Program rules & policies" (docs icon; `rulesModal9` :1168). All three are referral-program documents generated client-side with `openPrintable`/`openModal`; their full text is at :1140-1206 (copy from source; not re-typed here).
-- [ ] Card "🔒 Security": button "Send password-reset email" → `resetPassword(user.email)`; success label "✓ Reset link sent to your email"; failure label "Could not send — try again later". Button "Sign out". Text "We never ask for your password by email or phone. Payout bank changes always require re-verification."
-- [ ] Card "💬 Support": "Program or account questions: hello@loadboot.com — or message the review team any time from the Verification Center thread. Full program details: loadboot.com/agents.html"
+- [x] Card "🌗 Appearance": row "Theme" / "Light is the default. System follows your device. Saved on this device." + segmented control "Light" | "Dark" | "System" (1.9).
+- [x] Card "👤 Account" (label — value, "—" when empty): "Name" (`profile.full_name` or `feed.name`), "Email", "Agent code" (`feed.code`), "Referral link" (`loadboot.com/?ref=<code>`), "Phone", "Location" (city, state, country), "Agent since" (profile `created_at` date). These referral-flavoured rows are NOT hidden for dispatchers.
+- [x] Card "🛡 Verification & payout account": status pill from `obStatus` — "✅ Verified" (approved) / "⏳ Under review" (under_review) / "✋ Info needed" (info_needed) / "✕ Not approved" (rejected) / "📝 Not submitted" (draft, default); button "View / update details" (verified) or "Open Verification Center" → `go('verify')`; text "Your payout method, bank details, tax form and verification documents all live in the Verification Center. Any change to bank details goes through a quick review so payouts stay safe."
+- [x] Card "📄 My signed documents": buttons "⬇ Agent Agreement (signed PDF)" (`agreementPdf9` :1155), "⬇ Tax form (signed PDF)" (`taxPdf9` :1140), "Program rules & policies" (docs icon; `rulesModal9` :1168). All three are referral-program documents generated client-side with `openPrintable`/`openModal`; their full text is at :1140-1206 (copy from source; not re-typed here).
+- [x] Card "🔒 Security": button "Send password-reset email" → `resetPassword(user.email)`; success label "✓ Reset link sent to your email"; failure label "Could not send — try again later". Button "Sign out". Text "We never ask for your password by email or phone. Payout bank changes always require re-verification."
+- [x] Card "💬 Support": "Program or account questions: hello@loadboot.com — or message the review team any time from the Verification Center thread. Full program details: loadboot.com/agents.html"
 
 ### 1.9 Theme (:150-185)
-- [ ] Modes `'off'` (light, default), `'on'` (dark), `'system'`; stored in `localStorage.lb_theme_agent`.
-- [ ] `applyTheme`: sets `html[data-lbtheme]` = `dark`/`light`; enables `carrier-dark.css` only in dark; `theme-color` meta `#0F172A` (dark) / `#10223B` (light); follows OS changes when mode is `system`.
-- [ ] Top-bar button: glyph 🌙 in light (title "Switch to dark mode"), ☀️ in dark (title "Switch to light mode"); tap flips between `'on'` and `'off'`.
-- [ ] Settings segmented control "Light" / "Dark" / "System".
+- [x] Modes `'off'` (light, default), `'on'` (dark), `'system'`; stored in `localStorage.lb_theme_agent`. — native: one shared app setting (`lb_theme`), see DISPATCHER-WEB-DIFFS.md
+- [x] `applyTheme`: sets `html[data-lbtheme]` = `dark`/`light`; enables `carrier-dark.css` only in dark; `theme-color` meta `#0F172A` (dark) / `#10223B` (light); follows OS changes when mode is `system`. — native: colours come from theme/cp.ts; no meta tag on a phone
+- [x] Top-bar button: glyph 🌙 in light (title "Switch to dark mode"), ☀️ in dark (title "Switch to light mode"); tap flips between `'on'` and `'off'`.
+- [x] Settings segmented control "Light" / "Dark" / "System".
 
 ### 1.10 Sign-out points
-- [ ] Sidebar foot "Sign out" (:2465), drawer foot "Sign out" (:2450), Settings → Security "Sign out" (:2327). All: `signOut()` then `location.reload()`.
+- [x] Sidebar foot "Sign out" (:2465), drawer foot "Sign out" (:2450), Settings → Security "Sign out" (:2327). All: `signOut()` then `location.reload()`.
 
 ### 1.11 Guided tour + "?" help (:2493-2509, `app/agent/tour-content.js`)
 - [ ] Not started when `noTrack`. Role: `'dispatcher'` (not opted in), `'both'` (opted in + dispatcher), `'referral'` (refOnly).
