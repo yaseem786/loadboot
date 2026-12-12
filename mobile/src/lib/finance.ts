@@ -149,12 +149,12 @@ export function openInvoicePdf(i: Row) {
     '</table>' +
     '<div class="totals"><div class="tot"><div class="k">TOTAL DUE TO LOADBOOT</div><div class="v">' + m(i.fee) + '</div><div class="s">' + (paid ? 'Settled ' + d(i.paid_at) + ' — thank you' : 'Net 15 · due ' + d(i.due_at)) + '</div></div></div>' +
     '<div class="pay"><div class="h">💳 HOW TO PAY</div>' +
-    '<div class="row"><span class="k">Bank (ACH / wire)</span><span>LoadBoot LLC · JPMorgan Chase · Acct 7700123456 · Routing 021000021</span></div>' +
-    '<div class="row"><span class="k">International</span><span>Payoneer — request a link from billing@loadboot.com</span></div>' +
+    '<div class="row"><span class="k">Online (card or bank account)</span><span>Finance → Pay now opens the secure Stripe page — it marks PAID automatically</span></div>' +
+    '<div class="row"><span class="k">Bank transfer / Payoneer</span><span>Request details from billing@loadboot.com</span></div>' +
     '<div class="row"><span class="k">Transfer memo</span><span class="memo">' + esc(i.invoice_no || '') + '</span></div>' +
-    '<div class="steps"><div class="step"><b>1 · Transfer</b>ACH lands in 1–3 business days; wires same day</div>' +
-    '<div class="step"><b>2 · Receipt</b>Upload the receipt in Finance → 💳 Pay now</div>' +
-    '<div class="step"><b>3 · PAID</b>LoadBoot verifies — usually same business day</div></div></div>' +
+    '<div class="steps"><div class="step"><b>1 · Pay now</b>Card or bank account on the secure Stripe page</div>' +
+    '<div class="step"><b>2 · Paid by transfer?</b>Upload the receipt in Finance → 💳 Pay now</div>' +
+    '<div class="step"><b>3 · PAID</b>Stripe marks it at once; transfers are verified the same business day</div></div></div>' +
     '<div class="ft">LoadBoot’s flat 5% dispatch fee is the only thing you ever pay — no contracts, no monthly charges. Factored carriers: this fee is payable from your own account; your factor only handles broker freight. Questions: billing@loadboot.com</div>' +
     '</div></body></html>';
   return printHtml(html);

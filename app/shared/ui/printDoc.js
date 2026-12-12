@@ -152,12 +152,12 @@ export function openInvoicePdf(inv) {
     + '</table>'
     + '<div class="totals"><div class="tot"><div class="k">TOTAL DUE TO LOADBOOT</div><div class="v">' + m(i.fee) + '</div><div class="s">' + (paid ? 'Settled ' + d(i.paid_at) + ' \u2014 thank you' : 'Net 15 \u00b7 due ' + d(i.due_at)) + '</div></div></div>'
     + '<div class="pay"><div class="h">\ud83d\udcb3 HOW TO PAY</div>'
-    + '<div class="row"><span class="k">Bank (ACH / wire)</span><span>LoadBoot LLC \u00b7 JPMorgan Chase \u00b7 Acct 7700123456 \u00b7 Routing 021000021</span></div>'
-    + '<div class="row"><span class="k">International</span><span>Payoneer \u2014 request a link from billing@loadboot.com</span></div>'
+    + '<div class="row"><span class="k">Online (card or bank account)</span><span>Finance \u2192 Pay now opens the secure Stripe page \u2014 it marks PAID automatically</span></div>'
+    + '<div class="row"><span class="k">Bank transfer / Payoneer</span><span>Request details from billing@loadboot.com</span></div>'
     + '<div class="row"><span class="k">Transfer memo</span><span class="memo">' + (i.invoice_no || '') + '</span></div>'
-    + '<div class="steps"><div class="step"><b>1 \u00b7 Transfer</b>ACH lands in 1\u20133 business days; wires same day</div>'
-    + '<div class="step"><b>2 \u00b7 Receipt</b>Upload the receipt in Finance \u2192 \ud83d\udcb3 Pay now</div>'
-    + '<div class="step"><b>3 \u00b7 PAID</b>LoadBoot verifies \u2014 usually same business day</div></div></div>'
+    + '<div class="steps"><div class="step"><b>1 \u00b7 Pay now</b>Card or bank account on the secure Stripe page</div>'
+    + '<div class="step"><b>2 \u00b7 Paid by transfer?</b>Upload the receipt in Finance \u2192 \ud83d\udcb3 Pay now</div>'
+    + '<div class="step"><b>3 \u00b7 PAID</b>Stripe marks it at once; transfers are verified the same business day</div></div></div>'
     + '<div class="ft">LoadBoot\u2019s flat 5% dispatch fee is the only thing you ever pay \u2014 no contracts, no monthly charges. Factored carriers: this fee is payable from your own account; your factor only handles broker freight. Questions: billing@loadboot.com</div>'
     + '</div></body></html>';
   const w = window.open('', '_blank');
