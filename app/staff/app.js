@@ -157,8 +157,6 @@ function renderShell() {
   refs.seats = el('span', { class: 'sp-seats' });
   refs.bReady = el('button', { type: 'button', onClick: () => setState('ready') }, [el('span', { class: 'sp-dot' }), 'Ready for calls']);
   refs.bAway = el('button', { type: 'button', onClick: () => setState('away') }, 'Away');
-  refs.lines = el('div', { class: 'sp-lines' });
-  refs.linesSub = el('span', { class: 'sp-sub' });
   refs.stage = el('div');
   refs.below = el('div');
   const go = (id) => () => { const n = document.getElementById(id); if (n) n.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
@@ -181,10 +179,6 @@ function renderShell() {
         el('div', { class: 'sp-top-r' }, [refs.seats, el('div', { class: 'sp-seg', role: 'group', 'aria-label': 'My status' }, [refs.bReady, refs.bAway])]),
       ]),
       el('main', { class: 'sp-body' }, [
-        el('section', { class: 'sp-card sp-lines-card' }, [
-          el('div', { class: 'sp-card-h' }, [el('h2', null, 'Phone lines'), refs.linesSub]),
-          el('div', { class: 'sp-card-b' }, refs.lines),
-        ]),
         refs.stage,
         refs.below,
       ]),
@@ -212,29 +206,11 @@ async function poll() {
 
 // ───────────── paint (every poll) ─────────────
 function paint() {
-  const me = S.me, seats = S.seats || {}, lines = S.lines || { max: 10, busy: [] };
+  const me = S.me, seats = S.seats || {};
   refs.bReady.className = me.state === 'ready' ? 'on ready' : '';
   refs.bAway.className = me.state !== 'ready' ? 'on away' : '';
   refs.seats.textContent = (seats.seated || 0) + ' of ' + (seats.seats || 0) + ' seats taken';
   refs.navCb.textContent = String((S.callbacks || []).filter(c => c.callback_status !== 'done').length);
-
-  // phone lines
-  const busy = {}; (lines.busy || []).forEach(b => { busy[b.line_no] = b; });
-  const tiles = [];
-  for (let n = 1; n <= (lines.max || 10); n++) {
-    const b = busy[n];
-    if (!b) { tiles.push(el('div', { class: 'sp-ln free' }, [el('small', null, 'Line ' + n), el('b', null, 'Free')])); continue; }
-    const mine = S.call && S.call.line_no === n;
-    const cls = b.status === 'ringing' ? 'ring' : (b.handled_by === 'riley' ? 'riley' : 'agent');
-    tiles.push(el('div', { class: 'sp-ln ' + cls + (mine ? ' mine' : '') }, [
-      el('small', null, 'Line ' + n + (b.status === 'ringing' ? ' · ringing' : '')),
-      el('b', null, b.name || b.tag || 'Caller'),
-      el('span', null, [b.handled_by === 'riley' ? 'Riley' : (mine ? 'You' : (b.agent || 'Agent')), ' · ', el('span', { dataset: { since: b.since } }, '')]),
-    ]));
-  }
-  mount(refs.lines, tiles);
-  const nBusy = (lines.busy || []).length;
-  refs.linesSub.textContent = nBusy + ' of ' + (lines.max || 10) + ' in use. Calls beyond the seated agents go to Riley.';
 
   // middle of the screen: re-drawn only when the call changes, so typing is never interrupted
   const c = S.call;
