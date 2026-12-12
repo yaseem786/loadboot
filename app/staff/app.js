@@ -203,20 +203,21 @@ function renderShell() {
   refs.bAway = el('button', { type: 'button', onClick: () => setState('away') }, 'Away');
   refs.stage = el('div');
   refs.below = el('div');
-  const go = (id) => () => { setView('inbound'); const n = document.getElementById(id); if (n) n.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+  const go = (id) => () => { if (navLocked()) return lockHint(); setView('inbound'); const n = document.getElementById(id); if (n) n.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
   refs.navDay = el('a', { onClick: () => setView('day') }, 'My day');
   refs.navIn = el('a', { onClick: () => { setView('inbound'); window.scrollTo({ top: 0, behavior: 'smooth' }); } }, 'Inbound calls');
   refs.h1 = el('h1', null, 'My day');
   mount(root, el('div', { class: 'sp-shell' }, [
     el('aside', { class: 'sp-side' }, [
       el('div', { class: 'sp-brand' }, [el('img', { src: '/logo-icon-dark.png', alt: '' }), el('div', null, [el('b', null, 'LoadBoot'), el('span', null, 'Call Support')])]),
-      el('nav', { class: 'sp-nav' }, [
+      (refs.nav = el('nav', { class: 'sp-nav' }, [
         refs.navDay,
         refs.navIn,
         (refs.navQ0 = el('a', { onClick: go('sp-sec-q') }, ['Waiting with Riley', (refs.navQ = el('i', null, '0'))])),
         el('a', { onClick: go('sp-sec-cb') }, ['Callbacks from Riley', refs.navCb]),
         el('a', { onClick: go('sp-sec-mine') }, 'My calls today'),
-      ]),
+      ])),
+      (refs.navLock = el('p', { class: 'sp-nav-lock', hidden: true }, 'A call is open. Finish its record to use these pages.')),
       el('div', { class: 'sp-side-foot' }, [
         el('div', { class: 'sp-me' }, [el('span', { class: 'sp-ava' }, initials(S.me.name)), el('div', null, [el('b', null, S.me.name), el('span', null, 'Call support agent')])]),
         el('button', { class: 'sp-out', onClick: async () => { try { await rpc('sp_state_set', { p_state: 'off' }); } catch (_) {} stopLoops(); await signOut('local'); S = null; ui = null; stageKey = ''; boot(); } }, 'Sign out'),
@@ -277,6 +278,7 @@ function paint() {
   if (c || sentCard) view = 'inbound';   // a call always takes the screen
   const day = view === 'day';
   refs.navDay.className = day ? 'on' : ''; refs.navIn.className = day ? '' : 'on';
+  refs.nav.classList.toggle('locked', navLocked()); refs.navLock.hidden = !navLocked();
   refs.h1.textContent = day ? 'My day' : 'Inbound calls';
   const key = sentCard ? 'sent' : (c ? c.id + ':' + c.status + ':' + (c.queue_state || '') + (taking === c.id ? ':t' : '') : (day ? 'day' : 'idle'));
   if (day) { stageKey = key; ui = null; ringOff(); document.body.classList.remove('sp-focus'); drawDay(); clear(refs.below); tick(); return; }
@@ -404,7 +406,13 @@ async function openCallCard(id) {
   } catch (e) { toast(e.message, true); }
 }
 
-function setView(v) { if (S && (S.call || sentCard)) v = 'inbound'; if (v === view) return; view = v; paint(); }
+function navLocked() { return !!(S && (S.call || sentCard)); }
+// the sidebar is locked while a call is open (live or wrap-up): say why instead of a silent dead click
+function lockHint() {
+  const c = S && S.call;
+  toast(c && c.status === 'wrap_up' ? 'Finish this call first: press "Send to Command Center" at the bottom of the record. Then the other pages open.' : 'You are on a call. The other pages open when the call is finished and its record is sent.');
+}
+function setView(v) { if (navLocked() && v !== 'inbound') return lockHint(); if (navLocked()) v = 'inbound'; if (v === view) return; view = v; paint(); }
 
 // ───────────── my day (dashboard) ─────────────
 function drawDay() {
