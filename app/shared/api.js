@@ -2047,3 +2047,5 @@ export const ccSpOverview = () => rpc('cc_sp_overview');
 export const ccSpConfigSet = (p) => rpc('cc_sp_config_set', { p: p ?? {} });
 export const ccSpAgentSet = (userId, active) => rpc('cc_sp_agent_set', { p_user: userId, p_active: !!active });
 export const spTestCall = (kind) => rpc('sp_test_call', { p_kind: kind || 'new' });
+// bl_sp_0661 — real calls: the agent's browser phone tells the server it is connected (or gone)
+export const spPhoneBeat = (on) => rpc('sp_phone_beat', { p_on: on !== false });

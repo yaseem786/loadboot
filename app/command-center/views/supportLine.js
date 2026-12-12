@@ -119,11 +119,16 @@ export function renderSupportLine(host) {
 
     const lineCard = el('div', { class: 'sl-card' }, [
       el('h3', null, 'The line'),
-      el('p', { class: 'sl-sub' }, 'One number in front: +1 (815) 365-1168. As many calls go to people as there are agents seated and free. The rest go to Riley, who takes a callback for the agents.'),
+      el('p', { class: 'sl-sub' }, 'One number in front: ' + (c.line || '+1 (815) 365-1168') + '. As many calls go to people as there are agents seated and free. The rest go to Riley, who takes a callback for the agents.'),
       el('div', { class: 'sl-set' }, [el('div', null, [el('b', null, 'People answer the main line'), el('small', null, c.enabled ? 'On. Seated agents get calls first.' : 'Off. Every call goes to Riley.')]), sw]),
       el('div', { class: 'sl-set' }, [el('div', null, [el('b', null, 'Agents on the line at one time'), el('small', null, (seats.seated || 0) + ' seated right now. An agent cannot sit down when all seats are taken.')]), stepper(c.agent_seats, 0, 50, 'agent_seats')]),
       el('div', { class: 'sl-set' }, [el('div', null, [el('b', null, 'Calls the main line takes at once'), el('small', null, (lines.busy || []).length + ' in use right now. Agents plus Riley together.')]), stepper(c.max_lines, 1, 50, 'max_lines')]),
       el('div', { class: 'sl-set' }, [el('div', null, [el('b', null, 'Ring an agent for'), el('small', null, 'Then the call moves to the next free agent, or to Riley.')]), stepper(c.ring_secs, 8, 60, 'ring_secs', 's')]),
+      el('div', { class: 'sl-set' }, [el('div', null, [el('b', null, 'Real phone calls reach the portal'), el('small', null, c.real_calls
+        ? 'On. A call to ' + (c.line || 'the main line') + ' rings a free agent in their browser for ' + c.ring_secs + ' seconds, then the next free agent, then Riley.'
+        : 'Off. The phone line works exactly as before; the portal only sees test calls.')]),
+        el('button', { type: 'button', class: 'sl-switch' + (c.real_calls ? ' on' : ''), role: 'switch', 'aria-checked': String(!!c.real_calls), 'aria-label': 'Real phone calls on or off', disabled: !D.can_manage,
+          onClick: async () => { if (!c.real_calls) { const ok = await askConfirm('Turn real calls on?', { body: 'From now, calls to ' + (c.line || 'the main line') + ' ring seated agents before Riley. You can switch it off again here at any time.', confirmLabel: 'Turn on' }); if (!ok) return; } save({ real_calls: !c.real_calls }); } })]),
       el('div', { class: 'sl-h4' }, 'Lines right now'),
       el('div', { class: 'sl-lines' }, tiles),
       c.test_calls ? el('div', { class: 'sl-note' }, [

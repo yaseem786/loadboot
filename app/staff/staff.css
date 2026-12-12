@@ -268,3 +268,10 @@ body.sp-focus .sp-say p{font-size:1.5rem}
   .sp-script-f{position:sticky;bottom:0}
 }
 @media (prefers-reduced-motion:reduce){.sp-ln.ring,.sp-pulse.ready::after,.sp-incoming .sp-ringer::before,.sp-incoming .sp-ringer::after{animation:none}}
+
+/* bl_sp_0661: browser phone status, next to the seat count */
+.sp-phone{display:inline-flex;align-items:center;gap:7px;padding:6px 11px;border-radius:999px;font-size:.78rem;font-weight:700;border:1px solid var(--sp-line);background:#fff;color:#64748b;white-space:nowrap}
+.sp-phone::before{content:"";width:8px;height:8px;border-radius:50%;background:#94a3b8}
+.sp-phone.ok{color:#15803d;border-color:#bbf7d0;background:#f0fdf4}.sp-phone.ok::before{background:#16a34a}
+.sp-phone.wait{color:#b45309;border-color:#fde68a;background:#fffbeb}.sp-phone.wait::before{background:#f59e0b}
+.sp-phone.bad{color:#b91c1c;border-color:#fecaca;background:#fef2f2}.sp-phone.bad::before{background:#dc2626}

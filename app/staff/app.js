@@ -5,6 +5,7 @@
 import { el, mount, clear } from '../shared/ui/dom.js';
 import { getClient } from '../shared/supabaseClient.js';
 import { getSession, signInWithPassword, signOut } from '../shared/session.js';
+import { phone } from './phone.js';
 
 const root = document.getElementById('sp-app');
 const POLL_MS = 2500;
@@ -113,7 +114,28 @@ async function boot() {
   pollTimer = setInterval(poll, POLL_MS);
   tickTimer = setInterval(tick, 1000);
 }
-function stopLoops() { clearInterval(pollTimer); clearInterval(tickTimer); ringOff(); }
+function stopLoops() { clearInterval(pollTimer); clearInterval(tickTimer); ringOff(); phone.stop(); }
+
+// ───────────── browser phone (real calls, bl_sp_0661) ─────────────
+// A call is "real" when it came from the phone network; test calls keep working with no phone at all.
+const isReal = (c) => !!(c && !c.is_test && S && S.config && S.config.real_calls);
+let lastPhoneCall = false;
+phone.onChange(() => {
+  if (!S || !refs.phone) return;
+  paintPhone();
+  // the phone leg ended (the caller hung up): fetch the new state now instead of waiting for the next poll
+  if (lastPhoneCall && !phone.hasCall) poll();
+  lastPhoneCall = phone.hasCall;
+  if (refs.mute) refs.mute.textContent = phone.muted ? 'Unmute' : 'Mute';
+});
+function paintPhone() {
+  const on = S.config.real_calls, st = phone.state;
+  const want = on && S.me.state === 'ready';
+  const txt = !on ? 'Test calls only' : !want ? 'Phone off' : st === 'ready' ? 'Phone connected' : st === 'mic' ? 'Microphone blocked' : st === 'error' ? 'Phone problem' : 'Connecting phone…';
+  refs.phone.textContent = txt;
+  refs.phone.className = 'sp-phone ' + (!on || !want ? 'off' : st === 'ready' ? 'ok' : (st === 'mic' || st === 'error') ? 'bad' : 'wait');
+  refs.phone.title = phone.msg || (on ? 'Calls to the support line ring in this browser while you are Ready.' : 'Real calls are switched off in the Command Center.');
+}
 
 function renderLogin() {
   document.body.classList.remove('sp-focus');
@@ -155,6 +177,8 @@ function renderShell() {
   refs = {};
   refs.navCb = el('i', null, '0');
   refs.seats = el('span', { class: 'sp-seats' });
+  refs.phone = el('span', { class: 'sp-phone off' });
+  refs.lineNo = el('div', { class: 'sp-line-no' });
   refs.bReady = el('button', { type: 'button', onClick: () => setState('ready') }, [el('span', { class: 'sp-dot' }), 'Ready for calls']);
   refs.bAway = el('button', { type: 'button', onClick: () => setState('away') }, 'Away');
   refs.lines = el('div', { class: 'sp-lines' });
@@ -177,8 +201,8 @@ function renderShell() {
     ]),
     el('div', { class: 'sp-main' }, [
       el('header', { class: 'sp-top', id: 'sp-sec-top' }, [
-        el('div', null, [el('h1', null, 'Inbound calls'), el('div', { class: 'sp-line-no' }, 'Main line · +1 (815) 365-1168')]),
-        el('div', { class: 'sp-top-r' }, [refs.seats, el('div', { class: 'sp-seg', role: 'group', 'aria-label': 'My status' }, [refs.bReady, refs.bAway])]),
+        el('div', null, [el('h1', null, 'Inbound calls'), refs.lineNo]),
+        el('div', { class: 'sp-top-r' }, [refs.phone, refs.seats, el('div', { class: 'sp-seg', role: 'group', 'aria-label': 'My status' }, [refs.bReady, refs.bAway])]),
       ]),
       el('main', { class: 'sp-body' }, [
         el('section', { class: 'sp-card sp-lines-card' }, [
@@ -217,6 +241,9 @@ function paint() {
   refs.bAway.className = me.state !== 'ready' ? 'on away' : '';
   refs.seats.textContent = (seats.seated || 0) + ' of ' + (seats.seats || 0) + ' seats taken';
   refs.navCb.textContent = String((S.callbacks || []).filter(c => c.callback_status !== 'done').length);
+  refs.lineNo.textContent = 'Main line · ' + fmtPhone(S.config.line || '+18153651168');
+  if (S.config.real_calls && me.state === 'ready') phone.start(); else phone.stop();
+  paintPhone();
 
   // phone lines
   const busy = {}; (lines.busy || []).forEach(b => { busy[b.line_no] = b; });
@@ -364,6 +391,11 @@ function drawIncoming(c) {
   ]));
 }
 async function answer(id) {
+  if (isReal(S.call)) {
+    // the screen can show the call a moment before the phone leg reaches this browser
+    if (!phone.ringing) return toast(phone.state === 'ready' ? 'The call is still reaching your browser. Press Answer again in a second.' : 'Your phone is not connected: ' + (phone.msg || 'press Ready for calls again.'), true);
+    if (!phone.answer()) return toast('Could not answer the call. Check your microphone.', true);
+  }
   ringOff();
   try {
     const r = await rpc('sp_call_answer', { p_id: id });
@@ -406,6 +438,7 @@ function drawCall() {
     c.is_test ? el('span', { class: 'sp-chip amber' }, 'Test call') : null,
     live ? el('span', { class: 'sp-timer', dataset: { since: c.answered_at } }, '00:00')
          : el('span', { class: 'sp-timer' }, fmtDur((Date.parse(c.ended_at) - Date.parse(c.answered_at)) / 1000)),
+    live && isReal(c) ? (refs.mute = el('button', { class: 'sp-btn ghost', onClick: () => phone.toggleMute() }, phone.muted ? 'Unmute' : 'Mute')) : null,
     live ? el('button', { class: 'sp-btn red', onClick: hangup }, 'End call') : null,
   ]);
   refs.script = el('section', { class: 'sp-card sp-script' });
@@ -609,6 +642,7 @@ function drawSent() {
 }
 
 async function hangup() {
+  phone.hangup();
   try {
     const r = await rpc('sp_call_hangup', { p_id: ui.id });
     if (r && r.error) return toast(r.error, true);
