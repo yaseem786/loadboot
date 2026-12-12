@@ -1,0 +1,636 @@
+// Call Support Portal — inbound calls on the main line (bl_sp_0660, 12 Dec 2026).
+// One screen, one job. Everything an agent may do here is decided in the Command Center
+// (Team → Support line): who gets in, how many sit on the line, the scripts. No settings live here.
+// Every action is re-checked by the server RPC; this file only draws what the server says.
+import { el, mount, clear } from '../shared/ui/dom.js';
+import { getClient } from '../shared/supabaseClient.js';
+import { getSession, signInWithPassword, signOut } from '../shared/session.js';
+
+const root = document.getElementById('sp-app');
+const POLL_MS = 2500;
+const OUTCOMES = ['Resolved on the call', 'Sent to dispatch', 'Sent to documents team', 'Sent to billing',
+  'Sign-up link to send', 'Call back needed', 'Needs the owner', 'Wrong number or spam'];
+const TEST_KINDS = [['new', 'New caller'], ['returning', 'Caller Riley spoke to'], ['carrier', 'Carrier, active'],
+  ['carrier_paused', 'Carrier, paused'], ['driver', 'Driver'], ['broker', 'Broker'], ['shipper', 'Shipper'],
+  ['dispatcher', 'Dispatcher'], ['private', 'Hidden number']];
+
+let S = null;            // last server snapshot
+let ui = null;           // the open call's local state (script step, typed answers)
+let stageKey = '';       // what the middle of the screen is showing
+let pollTimer = null, tickTimer = null, saveTimer = null, toastTimer = null;
+let sentCard = null;     // "sent to Command Center" confirmation, shown briefly after submit
+let refs = {};
+
+// ───────────── helpers ─────────────
+async function rpc(name, args) {
+  const sb = await getClient();
+  const { data, error } = await sb.rpc(name, args || {});
+  if (error) throw new Error(error.message || 'Something went wrong.');
+  return data;
+}
+const first = (s) => String(s || '').trim().split(/\s+/)[0] || '';
+const initials = (s) => String(s || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase();
+function fmtPhone(e) {
+  const d = String(e || '').replace(/\D/g, '');
+  if (d.length === 11 && d[0] === '1') return '+1 (' + d.slice(1, 4) + ') ' + d.slice(4, 7) + '-' + d.slice(7);
+  if (d.length === 10) return '(' + d.slice(0, 3) + ') ' + d.slice(3, 6) + '-' + d.slice(6);
+  return e || 'Hidden number';
+}
+function fmtDur(sec) {
+  sec = Math.max(0, Math.floor(sec || 0));
+  const m = Math.floor(sec / 60), s = sec % 60;
+  return (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+}
+function fmtWhen(iso) {
+  if (!iso) return '';
+  const d = new Date(iso), now = new Date();
+  const t = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const days = Math.floor((new Date(now.getFullYear(), now.getMonth(), now.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 86400000);
+  if (days === 0) return 'Today ' + t;
+  if (days === 1) return 'Yesterday ' + t;
+  return d.toLocaleDateString([], { day: 'numeric', month: 'short' }) + ', ' + t;
+}
+const mins = (sec) => !sec ? '' : (sec < 60 ? sec + ' sec' : Math.round(sec / 60) + ' min');
+const pretty = (k) => String(k || '').replace(/_/g, ' ').replace(/^./, c => c.toUpperCase());
+function toast(msg, bad) {
+  clearTimeout(toastTimer);
+  document.querySelectorAll('.sp-toast').forEach(n => n.remove());
+  const t = el('div', { class: 'sp-toast' + (bad ? ' bad' : ''), role: 'status' }, msg);
+  document.body.appendChild(t);
+  toastTimer = setTimeout(() => t.remove(), 4200);
+}
+function statusChip(st) {
+  const s = String(st || '').toLowerCase();
+  const map = { active: ['green', 'Active'], approved: ['green', 'Approved'], verified: ['green', 'Verified'],
+    pending: ['amber', 'Pending approval'], paused: ['red', 'Paused'], suspended: ['red', 'Suspended'], blocked: ['red', 'Blocked'],
+    rejected: ['red', 'Rejected'], trial: ['amber', 'On trial'], skills_test: ['amber', 'In skills test'],
+    contact: ['', 'No LoadBoot account'], lead: ['violet', 'Lead'] };
+  const m = map[s] || ['', pretty(s)];
+  return s ? el('span', { class: 'sp-chip ' + m[0] }, 'Profile: ' + m[1]) : null;
+}
+function kindChip(c) {
+  const k = (c && c.kind) || 'new';
+  const cls = k === 'new' ? 'new' : (k === 'private' ? 'dark' : 'blue');
+  return el('span', { class: 'sp-chip ' + cls }, (c && c.tag) || 'New caller');
+}
+function callerName(c) { return (c && (c.name || c.company)) || (c && c.kind === 'private' ? 'Private number' : 'Unknown caller'); }
+
+// ───────────── ring tone (plain browser beeps; no audio file, no call audio yet) ─────────────
+let actx = null, ringInt = null;
+function armAudio() { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); } catch (_) {} }
+function beep() {
+  if (!actx) return;
+  try {
+    [0, 0.22].forEach(off => {
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.frequency.value = 880; o.connect(g); g.connect(actx.destination);
+      const t = actx.currentTime + off;
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.12, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
+      o.start(t); o.stop(t + 0.2);
+    });
+  } catch (_) {}
+}
+function ringOn() { if (ringInt) return; beep(); ringInt = setInterval(beep, 1800); }
+function ringOff() { clearInterval(ringInt); ringInt = null; }
+
+// ───────────── boot / login ─────────────
+async function boot() {
+  stopLoops();
+  let session = null;
+  try { session = await getSession(); } catch (_) {}
+  if (!session) return renderLogin();
+  let b;
+  try { b = await rpc('sp_bootstrap'); } catch (e) { return renderDeny('We could not load the portal. ' + e.message, true); }
+  if (!b || b.error) {
+    if (b && b.error === 'not signed in') return renderLogin();
+    return renderDeny(b && b.is_staff
+      ? 'Your account has not been given the Call Support Portal yet. Ask your lead to add you in the Command Center.'
+      : 'This portal is for LoadBoot call support staff. Your account does not have staff access.');
+  }
+  S = b;
+  renderShell();
+  paint();
+  pollTimer = setInterval(poll, POLL_MS);
+  tickTimer = setInterval(tick, 1000);
+}
+function stopLoops() { clearInterval(pollTimer); clearInterval(tickTimer); ringOff(); }
+
+function renderLogin() {
+  document.body.classList.remove('sp-focus');
+  const err = el('div', { class: 'sp-err', role: 'alert' });
+  const email = el('input', { type: 'email', autocomplete: 'username', required: true, id: 'sp-email' });
+  const pass = el('input', { type: 'password', autocomplete: 'current-password', required: true, id: 'sp-pass' });
+  const btn = el('button', { class: 'sp-btn', type: 'submit' }, 'Sign in');
+  const form = el('form', { onSubmit: async (e) => {
+    e.preventDefault(); armAudio(); err.textContent = ''; btn.disabled = true; btn.textContent = 'Signing in…';
+    try {
+      const { error } = await signInWithPassword(email.value, pass.value);
+      if (error) err.textContent = /invalid/i.test(error.message || '') ? 'That email or password is not right.' : (error.message || 'Could not sign in.');
+      else return boot();
+    } catch (ex) { err.textContent = ex.message || 'Could not sign in.'; }
+    btn.disabled = false; btn.textContent = 'Sign in';
+  } }, [el('label', { for: 'sp-email' }, 'Work email'), email, el('label', { for: 'sp-pass' }, 'Password'), pass, btn, err]);
+  mount(root, el('div', { class: 'sp-login' }, el('div', { class: 'sp-login-card' }, [
+    el('div', { class: 'sp-login-brand' }, [el('img', { src: '/logo-icon.png', alt: '' }), el('b', null, 'LoadBoot Call Support')]),
+    el('p', { class: 'sp-login-sub' }, 'Sign in to take calls on the main line.'),
+    form,
+    el('p', { class: 'sp-login-foot' }, 'Access is given by your lead from the Command Center.'),
+  ])));
+  root.removeAttribute('aria-busy');
+}
+function renderDeny(msg, retry) {
+  mount(root, el('div', { class: 'sp-deny' }, el('div', { class: 'sp-card' }, [
+    el('h2', { style: 'font-size:1.2rem;margin-bottom:10px' }, 'Call Support Portal'),
+    el('p', { class: 'sp-muted', style: 'margin:0 0 18px' }, msg),
+    el('div', { style: 'display:flex;gap:10px;justify-content:center' }, [
+      retry ? el('button', { class: 'sp-btn', onClick: () => boot() }, 'Try again') : null,
+      el('button', { class: 'sp-btn ghost', onClick: async () => { await signOut('local'); boot(); } }, 'Sign out'),
+    ]),
+  ])));
+  root.removeAttribute('aria-busy');
+}
+
+// ───────────── shell ─────────────
+function renderShell() {
+  refs = {};
+  refs.navCb = el('i', null, '0');
+  refs.seats = el('span', { class: 'sp-seats' });
+  refs.bReady = el('button', { type: 'button', onClick: () => setState('ready') }, [el('span', { class: 'sp-dot' }), 'Ready for calls']);
+  refs.bAway = el('button', { type: 'button', onClick: () => setState('away') }, 'Away');
+  refs.lines = el('div', { class: 'sp-lines' });
+  refs.linesSub = el('span', { class: 'sp-sub' });
+  refs.stage = el('div');
+  refs.below = el('div');
+  const go = (id) => () => { const n = document.getElementById(id); if (n) n.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+  mount(root, el('div', { class: 'sp-shell' }, [
+    el('aside', { class: 'sp-side' }, [
+      el('div', { class: 'sp-brand' }, [el('img', { src: '/logo-icon-dark.png', alt: '' }), el('div', null, [el('b', null, 'LoadBoot'), el('span', null, 'Call Support')])]),
+      el('nav', { class: 'sp-nav' }, [
+        el('a', { class: 'on', onClick: go('sp-sec-top') }, 'Inbound calls'),
+        el('a', { onClick: go('sp-sec-cb') }, ['Callbacks from Riley', refs.navCb]),
+        el('a', { onClick: go('sp-sec-mine') }, 'My calls today'),
+      ]),
+      el('div', { class: 'sp-side-foot' }, [
+        el('div', { class: 'sp-me' }, [el('span', { class: 'sp-ava' }, initials(S.me.name)), el('div', null, [el('b', null, S.me.name), el('span', null, 'Call support agent')])]),
+        el('button', { class: 'sp-out', onClick: async () => { try { await rpc('sp_state_set', { p_state: 'off' }); } catch (_) {} stopLoops(); await signOut('local'); S = null; ui = null; stageKey = ''; boot(); } }, 'Sign out'),
+      ]),
+    ]),
+    el('div', { class: 'sp-main' }, [
+      el('header', { class: 'sp-top', id: 'sp-sec-top' }, [
+        el('div', null, [el('h1', null, 'Inbound calls'), el('div', { class: 'sp-line-no' }, 'Main line · +1 (815) 365-1168')]),
+        el('div', { class: 'sp-top-r' }, [refs.seats, el('div', { class: 'sp-seg', role: 'group', 'aria-label': 'My status' }, [refs.bReady, refs.bAway])]),
+      ]),
+      el('main', { class: 'sp-body' }, [
+        el('section', { class: 'sp-card sp-lines-card' }, [
+          el('div', { class: 'sp-card-h' }, [el('h2', null, 'Phone lines'), refs.linesSub]),
+          el('div', { class: 'sp-card-b' }, refs.lines),
+        ]),
+        refs.stage,
+        refs.below,
+      ]),
+    ]),
+  ]));
+  root.removeAttribute('aria-busy');
+}
+
+async function setState(st) {
+  armAudio();
+  try {
+    const r = await rpc('sp_state_set', { p_state: st });
+    if (r && r.error) return toast(r.error, true);
+    await poll();
+  } catch (e) { toast(e.message, true); }
+}
+
+async function poll() {
+  try {
+    const b = await rpc('sp_bootstrap');
+    if (!b || b.error) { stopLoops(); return boot(); }
+    S = b; paint();
+  } catch (_) { /* a missed poll is retried by the next one */ }
+}
+
+// ───────────── paint (every poll) ─────────────
+function paint() {
+  const me = S.me, seats = S.seats || {}, lines = S.lines || { max: 10, busy: [] };
+  refs.bReady.className = me.state === 'ready' ? 'on ready' : '';
+  refs.bAway.className = me.state !== 'ready' ? 'on away' : '';
+  refs.seats.textContent = (seats.seated || 0) + ' of ' + (seats.seats || 0) + ' seats taken';
+  refs.navCb.textContent = String((S.callbacks || []).filter(c => c.callback_status !== 'done').length);
+
+  // phone lines
+  const busy = {}; (lines.busy || []).forEach(b => { busy[b.line_no] = b; });
+  const tiles = [];
+  for (let n = 1; n <= (lines.max || 10); n++) {
+    const b = busy[n];
+    if (!b) { tiles.push(el('div', { class: 'sp-ln free' }, [el('small', null, 'Line ' + n), el('b', null, 'Free')])); continue; }
+    const mine = S.call && S.call.line_no === n;
+    const cls = b.status === 'ringing' ? 'ring' : (b.handled_by === 'riley' ? 'riley' : 'agent');
+    tiles.push(el('div', { class: 'sp-ln ' + cls + (mine ? ' mine' : '') }, [
+      el('small', null, 'Line ' + n + (b.status === 'ringing' ? ' · ringing' : '')),
+      el('b', null, b.name || b.tag || 'Caller'),
+      el('span', null, [b.handled_by === 'riley' ? 'Riley' : (mine ? 'You' : (b.agent || 'Agent')), ' · ', el('span', { dataset: { since: b.since } }, '')]),
+    ]));
+  }
+  mount(refs.lines, tiles);
+  const nBusy = (lines.busy || []).length;
+  refs.linesSub.textContent = nBusy + ' of ' + (lines.max || 10) + ' in use. Calls beyond the seated agents go to Riley.';
+
+  // middle of the screen: re-drawn only when the call changes, so typing is never interrupted
+  const c = S.call;
+  const key = sentCard ? 'sent' : (c ? c.id + ':' + c.status : 'idle');
+  if (key !== stageKey) {
+    stageKey = key;
+    if (!c || c.status !== 'ringing') ringOff();
+    if (sentCard) drawSent();
+    else if (!c) { ui = null; document.body.classList.remove('sp-focus'); drawIdle(); }
+    else if (c.status === 'ringing') { ui = null; document.body.classList.remove('sp-focus'); drawIncoming(c); if (me.state === 'ready') ringOn(); }
+    else { openCall(c); drawCall(); }
+  } else if (!c && !sentCard) drawIdle();
+  drawBelow();
+  tick();
+}
+
+function tick() {
+  const now = Date.now() + (S && S.now ? 0 : 0);
+  document.querySelectorAll('[data-since]').forEach(n => {
+    const t = Date.parse(n.dataset.since); if (!isNaN(t)) n.textContent = fmtDur((now - t) / 1000);
+  });
+  document.querySelectorAll('[data-until]').forEach(n => {
+    const t = Date.parse(n.dataset.until); if (!isNaN(t)) n.textContent = String(Math.max(0, Math.ceil((t - now) / 1000)));
+  });
+}
+
+// ───────────── idle ─────────────
+function drawIdle() {
+  const me = S.me, st = S.stats || {}, ready = me.state === 'ready';
+  const kpi = (n, l) => el('div', { class: 'sp-kpi' }, [el('b', null, String(n || 0)), el('span', null, l)]);
+  const hero = el('section', { class: 'sp-card' }, el('div', { class: 'sp-card-b' }, [
+    el('div', { class: 'sp-wait-hero' }, [
+      el('div', { class: 'sp-pulse ' + (ready ? 'ready' : 'away') }, ready ? '✆' : '⏸'),
+      el('div', null, [
+        el('h2', null, !S.config.enabled ? 'The support line is switched off' : (ready ? 'You are on the line. Waiting for a call.' : 'You are away. Calls go to Riley.')),
+        el('p', null, !S.config.enabled ? 'Your lead can switch it on in the Command Center.'
+          : (ready ? 'The next main-line call rings here. Keep this tab open.' : 'Press "Ready for calls" when you are at your desk.')),
+      ]),
+    ]),
+    el('div', { class: 'sp-kpis' }, [kpi(st.mine, 'My calls today'), kpi(st.team, 'Answered by the team'), kpi(st.riley, 'Taken by Riley'), kpi(st.callbacks_open, 'Callbacks waiting')]),
+  ]));
+  const kids = [hero];
+  if (S.config.test_calls) {
+    const fire = async (k, n) => {
+      armAudio();
+      try {
+        let last = null;
+        for (let i = 0; i < (n || 1); i++) last = await rpc('sp_test_call', { p_kind: k });
+        if (last && last.error) return toast(last.error, true);
+        if ((n || 1) === 1 && last && last.went_to === 'riley') toast('No agent was free, so Riley took this one. See "Callbacks from Riley".');
+        await poll();
+      } catch (e) { toast(e.message, true); }
+    };
+    kids.push(el('section', { class: 'sp-card sp-test' }, [
+      el('div', { class: 'sp-card-h' }, [el('h2', null, 'Test the line'), el('span', { class: 'sp-sub' }, 'Staging only. No real phone rings; it only shows you the screen.')]),
+      el('div', { class: 'sp-card-b' }, el('div', { class: 'sp-test-grid' }, [
+        ...TEST_KINDS.map(([k, l]) => el('button', { class: 'sp-btn ghost sm', onClick: () => fire(k) }, l)),
+        el('button', { class: 'sp-btn orange sm', onClick: () => fire('new', 3) }, '3 calls at the same time'),
+      ])),
+    ]));
+  }
+  mount(refs.stage, el('div', { class: 'sp-wait' }, kids));
+}
+
+function drawBelow() {
+  // on a call the agent sees the caller and the script, nothing else
+  if (S.call && S.call.status !== 'ringing') { clear(refs.below); return; }
+  const cbs = S.callbacks || [], rec = S.recent || [];
+  const cbRow = (c) => {
+    const mine = c.callback_status === 'claimed' && c.callback_agent_id === S.me.id;
+    const act = c.callback_status === 'open'
+      ? el('button', { class: 'sp-btn sm', onClick: () => cbSet(c.id, 'claim') }, 'I will call back')
+      : (mine ? el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end' }, [
+          el('button', { class: 'sp-btn green sm', onClick: () => cbSet(c.id, 'done') }, 'Called back'),
+          el('button', { class: 'sp-btn ghost sm', onClick: () => cbSet(c.id, 'release') }, 'Give back'),
+        ]) : el('span', { class: 'sp-chip' }, 'Taken by ' + first(c.callback_agent)));
+    return el('div', { class: 'sp-row' }, [
+      el('div', { class: 'sp-row-main' }, [
+        el('div', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' }, [el('b', null, callerName(c.caller)), kindChip(c.caller), statusChip(c.caller && c.caller.status)]),
+        el('p', null, c.riley_note || 'Riley took this call. Her notes will show here.'),
+        el('div', { class: 'sp-row-meta' }, [fmtPhone(c.from_number), '·', fmtWhen(c.started_at), c.riley_reason ? '· ' + c.riley_reason : '', c.is_test ? el('span', { class: 'sp-chip amber' }, 'Test') : null]),
+      ]),
+      act,
+    ]);
+  };
+  const recRow = (c) => el('div', { class: 'sp-row' }, [
+    el('div', { class: 'sp-row-main' }, [
+      el('div', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' }, [el('b', null, (c.answers && c.answers.caller_name) || callerName(c.caller)), kindChip(c.caller)]),
+      el('p', null, c.outcome || ''),
+      el('div', { class: 'sp-row-meta' }, [fmtPhone(c.from_number), '·', fmtWhen(c.started_at), '·', el('span', { class: 'sp-chip green' }, 'Sent to Command Center')]),
+    ]),
+  ]);
+  mount(refs.below, el('div', { class: 'sp-cols' }, [
+    el('section', { class: 'sp-card', id: 'sp-sec-cb' }, [
+      el('div', { class: 'sp-card-h' }, [el('h2', null, 'Callbacks from Riley'), el('span', { class: 'sp-sub' }, 'Calls Riley took because every agent was busy')]),
+      el('div', { class: 'sp-card-b' }, cbs.length ? el('div', { class: 'sp-list' }, cbs.map(cbRow)) : el('div', { class: 'sp-empty' }, 'No callbacks waiting.')),
+    ]),
+    el('section', { class: 'sp-card', id: 'sp-sec-mine' }, [
+      el('div', { class: 'sp-card-h' }, [el('h2', null, 'My calls today'), el('span', { class: 'sp-sub' }, 'Each one is already in the Command Center')]),
+      el('div', { class: 'sp-card-b' }, rec.length ? el('div', { class: 'sp-list' }, rec.map(recRow)) : el('div', { class: 'sp-empty' }, 'Calls you finish show here.')),
+    ]),
+  ]));
+}
+async function cbSet(id, action) {
+  try { const r = await rpc('sp_callback_set', { p_id: id, p_action: action, p_note: null }); if (r && r.error) toast(r.error, true); await poll(); }
+  catch (e) { toast(e.message, true); }
+}
+
+// ───────────── incoming ─────────────
+function drawIncoming(c) {
+  const who = c.caller || {}, h = c.history || {}, rl = h.riley || [];
+  const until = new Date(Date.parse(c.ring_started_at || c.started_at) + (S.config.ring_secs || 20) * 1000).toISOString();
+  const last = rl[0];
+  mount(refs.stage, el('section', { class: 'sp-incoming', role: 'alert' }, [
+    el('div', { class: 'sp-ringer' }, '✆'),
+    el('div', null, [
+      el('div', { class: 'sp-in-tags' }, [el('span', { class: 'sp-chip dark' }, 'Incoming call · Line ' + (c.line_no || '')), kindChip(who), statusChip(who.status), c.is_test ? el('span', { class: 'sp-chip amber' }, 'Test call') : null]),
+      el('div', { class: 'sp-in-name' }, callerName(who)),
+      el('div', { class: 'sp-in-sub' }, [who.company && who.company !== who.name ? who.company + ' · ' : '', fmtPhone(c.from_number)]),
+      last ? el('div', { class: 'sp-in-riley' }, [el('b', null, 'Riley spoke to this caller ' + (rl.length === 1 ? 'once' : rl.length + ' times') + '. '), 'Last time (' + fmtWhen(last.at) + '): ', last.summary || last.topic || 'no summary saved.'])
+        : el('div', { class: 'sp-in-riley', style: 'background:#f8fafc;border-color:#e2e8f0;color:#475569' }, who.known ? 'Riley has not spoken to this caller before.' : 'First time this number has called. Nothing on file.'),
+    ]),
+    el('div', { class: 'sp-in-act' }, [
+      el('button', { class: 'sp-btn green lg', onClick: () => answer(c.id) }, 'Answer'),
+      el('div', { class: 'sp-in-count' }, ['Goes to Riley in ', el('span', { dataset: { until } }, ''), ' sec']),
+    ]),
+  ]));
+}
+async function answer(id) {
+  ringOff();
+  try {
+    const r = await rpc('sp_call_answer', { p_id: id });
+    if (r && r.error) toast(r.error, true);
+    await poll();
+  } catch (e) { toast(e.message, true); }
+}
+
+// ───────────── on call ─────────────
+function scriptFor(kind) {
+  const list = S.scripts || [];
+  return (list.find(s => (s.caller_kinds || []).indexOf(kind) >= 0) || list[0] || { key: null, name: 'No script', steps: [] });
+}
+function openCall(c) {
+  if (ui && ui.id === c.id) { ui.status = c.status; if (c.status === 'wrap_up') ui.phase = 'review'; return; }
+  const who = c.caller || {}, rl = ((c.history || {}).riley || []);
+  const sc = (S.scripts || []).find(s => s.key === c.script_key) || scriptFor(who.kind || 'new');
+  const answers = Object.assign({}, c.answers || {});
+  const from = {};   // which fields were filled for the agent, and from where
+  const put = (k, v, src) => { if (v != null && String(v).trim() !== '' && answers[k] == null) { answers[k] = String(v); from[k] = src; } };
+  if (who.known) { put('caller_name', who.name, 'On file'); put('company', who.company, 'On file'); }
+  else if (who.name) put('caller_name', who.name, 'From Riley');
+  const an = rl.length && rl[0].analysis ? rl[0].analysis : null;
+  if (an) ['trucks', 'equipment', 'home_base', 'email', 'company'].forEach(k => put(k, an[k], 'From Riley'));
+  ui = { id: c.id, status: c.status, scriptKey: sc.key, step: 0, answers, from, note: c.note || '', outcome: '', callbackAt: '',
+         phase: c.status === 'wrap_up' ? 'review' : 'script', missing: null, openTr: {}, saved: '' };
+}
+function curScript() { return (S.scripts || []).find(s => s.key === ui.scriptKey) || { key: null, name: 'No script', steps: [] }; }
+function stepFields(st) { return [st.field, st.field2].filter(Boolean); }
+function allFields(sc) { const out = []; (sc.steps || []).forEach(st => stepFields(st).forEach(f => out.push(f))); return out; }
+function filled(k) { return ui.answers[k] != null && String(ui.answers[k]).trim() !== ''; }
+
+function drawCall() {
+  const c = S.call, who = c.caller || {};
+  const live = c.status === 'on_call';
+  const bar = el('div', { class: 'sp-callbar' }, [
+    el('span', { class: 'sp-live' + (live ? '' : ' wrap') }, [el('span', { class: 'sp-dot' }), live ? 'On call · Line ' + (c.line_no || '') : 'Call ended · finish the record']),
+    el('span', { class: 'sp-who' }, callerName(who)),
+    el('span', { class: 'sp-num' }, fmtPhone(c.from_number)),
+    c.is_test ? el('span', { class: 'sp-chip amber' }, 'Test call') : null,
+    live ? el('span', { class: 'sp-timer', dataset: { since: c.answered_at } }, '00:00')
+         : el('span', { class: 'sp-timer' }, fmtDur((Date.parse(c.ended_at) - Date.parse(c.answered_at)) / 1000)),
+    live ? el('button', { class: 'sp-btn red', onClick: hangup }, 'End call') : null,
+  ]);
+  refs.script = el('section', { class: 'sp-card sp-script' });
+  mount(refs.stage, el('div', { style: 'display:flex;flex-direction:column;gap:18px' }, [
+    bar,
+    el('div', { class: 'sp-call' }, [el('div', { class: 'sp-left' }, [whoCard(c), historyCard(c)]), refs.script]),
+  ]));
+  drawScript();
+}
+
+function whoCard(c) {
+  const who = c.caller || {}, facts = who.facts || {};
+  const fk = Object.keys(facts);
+  return el('section', { class: 'sp-card sp-who-card' }, [
+    el('div', { class: 'sp-who-top' }, [
+      el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, [kindChip(who), statusChip(who.status)]),
+      el('div', { class: 'sp-who-name' }, callerName(who)),
+      who.company && who.company !== who.name ? el('div', { class: 'sp-who-co' }, who.company) : null,
+      el('div', { class: 'sp-who-co' }, fmtPhone(c.from_number)),
+      who.kind === 'new' ? el('div', { class: 'sp-who-note' }, who.name ? 'Not a customer yet. Riley got this name on an earlier call; confirm it.' : 'New caller. Nothing on file for this number. Get the name and company first.') : null,
+      who.note ? el('div', { class: 'sp-who-note' }, who.note) : null,
+      String(who.status || '').toLowerCase() === 'paused' ? el('div', { class: 'sp-who-note', style: 'background:#fef2f2;border-color:#fecaca;color:#991b1b' }, 'This account is paused. Do not promise loads. Take the details and mark it for your lead.') : null,
+    ]),
+    fk.length ? el('div', { class: 'sp-facts' }, fk.map(k => el('div', { class: 'sp-fact' }, [el('small', null, k), el('span', null, String(facts[k]))]))) : null,
+  ]);
+}
+
+function historyCard(c) {
+  const h = c.history || {}, rl = h.riley || [], tm = h.team || [];
+  const rileyCard = (r) => {
+    const an = r.analysis && typeof r.analysis === 'object' ? r.analysis : {};
+    const pts = Object.keys(an).filter(k => k !== 'interest_level' && an[k] != null && typeof an[k] !== 'object' && String(an[k]).trim() !== '');
+    const trBox = el('div');
+    const drawTr = () => {
+      if (!ui.openTr[r.id]) return clear(trBox);
+      const linesTr = String(r.transcript || '').split('\n').filter(Boolean).map(l => {
+        const m = /^(Agent|User|Riley|Caller)\s*:\s*(.*)$/i.exec(l);
+        const isU = m && /^(user|caller)$/i.test(m[1]);
+        return el('div', { class: isU ? 'u' : '' }, m ? [el('b', null, (isU ? 'Caller' : 'Riley') + ': '), m[2]] : l);
+      });
+      mount(trBox, el('div', { class: 'sp-tr' }, linesTr.concat(r.transcript_cut ? [el('div', { class: 'sp-muted' }, 'The rest is in the Command Center.')] : [])));
+    };
+    const tg = r.transcript ? el('button', { class: 'sp-link', type: 'button', onClick: (e) => { ui.openTr[r.id] = !ui.openTr[r.id]; e.currentTarget.textContent = ui.openTr[r.id] ? 'Hide the conversation' : 'Read the full conversation'; drawTr(); } }, 'Read the full conversation') : null;
+    return el('div', { class: 'sp-rc' }, [
+      el('div', { class: 'sp-rc-h' }, [el('b', null, 'Riley'), fmtWhen(r.at), r.duration_sec ? '· ' + mins(r.duration_sec) : '', r.direction === 'outbound' ? '· Riley called them' : '',
+        r.interest ? el('span', { class: 'sp-chip ' + (/hot/i.test(r.interest) ? 'new' : (/risk|cold/i.test(r.interest) ? 'red' : 'violet')) }, r.interest) : null,
+        r.sentiment ? el('span', { class: 'sp-chip ' + (/neg/i.test(r.sentiment) ? 'red' : (/pos/i.test(r.sentiment) ? 'green' : '')) }, r.sentiment) : null]),
+      el('p', null, r.summary || (r.topic ? 'Topic: ' + r.topic + '. No summary was saved (' + (r.status || 'no answer') + ').' : 'No summary was saved for this call.')),
+      pts.length ? el('ul', null, pts.map(k => el('li', null, [el('b', null, pretty(k) + ':'), String(an[k])]))) : null,
+      tg, trBox,
+    ]);
+  };
+  const teamCard = (t) => el('div', { class: 'sp-rc team' }, [
+    el('div', { class: 'sp-rc-h' }, [el('b', null, t.by || 'Team'), fmtWhen(t.at), t.duration_sec ? '· ' + mins(t.duration_sec) : '', t.outcome ? el('span', { class: 'sp-chip blue' }, t.outcome) : null]),
+    t.note ? el('p', null, t.note) : null,
+  ]);
+  return el('section', { class: 'sp-card' }, [
+    el('div', { class: 'sp-card-h' }, [el('h2', null, 'What was already said'), el('span', { class: 'sp-sub' }, 'So the caller never repeats themselves')]),
+    el('div', { class: 'sp-card-b' }, el('div', { class: 'sp-hist' }, [
+      ...(rl.length ? rl.map(rileyCard) : [el('div', { class: 'sp-empty', style: 'padding:6px 0;text-align:left' }, 'Riley has not spoken to this number before.')]),
+      ...tm.map(teamCard),
+      h.dispatcher_calls ? el('div', { class: 'sp-muted', style: 'font-size:.82rem;font-weight:600' }, 'A dispatcher has also spoken with this number ' + h.dispatcher_calls + ' time' + (h.dispatcher_calls === 1 ? '' : 's') + '.') : null,
+    ])),
+  ]);
+}
+
+// the script drawer
+function sayNodes(text) {
+  const c = S.call, who = (c && c.caller) || {};
+  const val = { agent: first(S.me.name), caller_name: first(ui.answers.caller_name) || first(who.name), company: ui.answers.company || who.company };
+  return String(text || '').split(/(\{[a-z_]+\})/g).map(p => {
+    const m = /^\{([a-z_]+)\}$/.exec(p);
+    if (!m) return p;
+    const v = val[m[1]] != null ? val[m[1]] : ui.answers[m[1]];
+    return el('mark', null, v ? String(v) : '[' + pretty(m[1]).toLowerCase() + ']');
+  });
+}
+function fieldNode(f, onChange) {
+  const key = f.key, v = ui.answers[key] == null ? '' : String(ui.answers[key]);
+  const set = (nv) => { ui.answers[key] = nv; delete ui.from[key]; queueSave(); if (onChange) onChange(); };
+  const lab = el('label', { for: 'sp-f-' + key }, [f.label, f.required ? el('em', null, '*') : null, ui.from[key] ? el('i', null, ui.from[key] + ', confirm it') : null]);
+  let input;
+  if (f.type === 'choice' || f.type === 'yesno') {
+    const opts = f.type === 'yesno' ? ['Yes', 'No'] : (f.options || []);
+    const box = el('div', { class: 'sp-opts', id: 'sp-f-' + key, role: 'group' });
+    const drawOpts = () => mount(box, opts.map(o => el('button', { type: 'button', class: 'sp-opt' + (String(ui.answers[key] || '') === o ? ' on' : ''), onClick: () => { set(o); drawOpts(); } }, o)));
+    drawOpts(); input = box;
+  } else if (f.type === 'textarea') {
+    input = el('textarea', { id: 'sp-f-' + key, placeholder: f.placeholder || '', onInput: (e) => set(e.target.value) }); input.value = v;
+  } else {
+    const t = { number: 'number', email: 'email', phone: 'tel' }[f.type] || 'text';
+    input = el('input', { id: 'sp-f-' + key, type: t, placeholder: f.placeholder || '', autocomplete: 'off', onInput: (e) => set(e.target.value) }); input.value = v;
+    if (t === 'number') input.setAttribute('min', '0');
+  }
+  const bad = ui.missing && f.required && !filled(key);
+  return el('div', { class: 'sp-f' + (bad ? ' bad' : '') }, [lab, input]);
+}
+
+function drawScript() {
+  if (!refs.script || !ui) return;
+  const sc = curScript(), steps = sc.steps || [];
+  const focusBtn = el('button', { class: 'sp-btn ghost sm', type: 'button', onClick: () => { document.body.classList.toggle('sp-focus'); focusBtn.textContent = document.body.classList.contains('sp-focus') ? 'Show caller details' : 'Focus on the script'; } },
+    document.body.classList.contains('sp-focus') ? 'Show caller details' : 'Focus on the script');
+  const sel = el('select', { 'aria-label': 'Script', onChange: (e) => { ui.scriptKey = e.target.value; ui.step = 0; ui.missing = null; queueSave(); drawScript(); } },
+    (S.scripts || []).map(s => { const o = el('option', { value: s.key }, s.name); if (s.key === ui.scriptKey) o.selected = true; return o; }));
+  const head = el('div', { class: 'sp-script-h' }, [el('h2', null, ui.phase === 'review' ? 'Send to Command Center' : 'Call script'), focusBtn, sel]);
+  refs.saved = el('span', { class: 'sp-saved' }, ui.saved);
+
+  if (ui.phase === 'review') return drawReview(head, sc);
+
+  const pills = el('div', { class: 'sp-steps' });
+  const drawPills = () => mount(pills, steps.map((st, i) => {
+    const fs = stepFields(st), need = fs.some(f => f.required && !filled(f.key)), ok = i < ui.step && !need;
+    return el('button', { type: 'button', class: 'sp-pick' + (i === ui.step ? ' on' : (ok ? ' done' : (i < ui.step && need ? ' need' : ''))), onClick: () => { ui.step = i; drawScript(); } }, [(ok ? '✓ ' : (i + 1) + '. ') + st.title]);
+  }));
+  drawPills();
+  const st = steps[ui.step] || {};
+  const say = el('p', null, sayNodes(st.say));
+  const refresh = () => { drawPills(); mount(say, sayNodes(st.say)); };
+  const body = el('div', { class: 'sp-step' }, [
+    el('div', null, [el('div', { class: 'sp-step-n' }, 'Step ' + (ui.step + 1) + ' of ' + steps.length), el('div', { class: 'sp-step-t' }, st.title || '')]),
+    el('div', { class: 'sp-say' }, [el('small', null, 'Say this'), say]),
+    st.tip ? el('div', { class: 'sp-tip' }, st.tip) : null,
+    stepFields(st).length ? el('div', { class: 'sp-fields' }, [el('div', { class: 'sp-sec' }, 'Type the answer here'), ...stepFields(st).map(f => fieldNode(f, refresh))]) : null,
+    (st.replies || []).length ? el('div', { class: 'sp-replies' }, [el('h4', null, 'If they say this, you say this'),
+      ...st.replies.map(r => el('div', { class: 'sp-reply' }, [el('div', { class: 'they' }, [el('b', null, 'They'), '"' + r.they + '"']), el('div', { class: 'you' }, [el('b', null, 'You'), '"' + r.you + '"'])]))]) : null,
+  ]);
+  const lastStep = ui.step >= steps.length - 1;
+  const foot = el('div', { class: 'sp-script-f' }, [
+    el('button', { class: 'sp-btn ghost', type: 'button', disabled: ui.step === 0, onClick: () => { ui.step = Math.max(0, ui.step - 1); drawScript(); } }, 'Back'),
+    refs.saved,
+    el('span', { class: 'sp-sp' }),
+    lastStep ? el('button', { class: 'sp-btn orange', type: 'button', onClick: () => { ui.phase = 'review'; drawScript(); } }, 'Review and send')
+             : el('button', { class: 'sp-btn', type: 'button', onClick: () => { ui.step = Math.min(steps.length - 1, ui.step + 1); drawScript(); } }, 'Next step'),
+  ]);
+  mount(refs.script, [head, pills, body, foot]);
+  const firstInput = body.querySelector('input,textarea');
+  if (firstInput && !firstInput.value) { try { firstInput.focus({ preventScroll: true }); } catch (_) {} }
+}
+
+function drawReview(head, sc) {
+  const fields = allFields(sc);
+  const live = S.call && S.call.status === 'on_call';
+  const outBox = el('div', { class: 'sp-opts' });
+  const cbWrap = el('div', { class: 'sp-f wide' });
+  const drawOut = () => {
+    mount(outBox, OUTCOMES.map(o => el('button', { type: 'button', class: 'sp-opt' + (ui.outcome === o ? ' on' : ''), onClick: () => { ui.outcome = o; drawOut(); } }, o)));
+    if (ui.outcome === 'Call back needed') {
+      const dt = el('input', { type: 'datetime-local', id: 'sp-cbat', onInput: (e) => { ui.callbackAt = e.target.value; } }); dt.value = ui.callbackAt || '';
+      mount(cbWrap, [el('label', { for: 'sp-cbat' }, 'When should we call back?'), dt]);
+    } else clear(cbWrap);
+  };
+  drawOut();
+  const note = el('textarea', { id: 'sp-note', placeholder: 'Anything the team should know that is not in the fields above.', onInput: (e) => { ui.note = e.target.value; queueSave(); } }); note.value = ui.note || '';
+  const missBox = el('div');
+  const body = el('div', { class: 'sp-step' }, [
+    el('div', null, [el('div', { class: 'sp-step-n' }, 'Last step'), el('div', { class: 'sp-step-t' }, 'Check what you wrote, then send it')]),
+    live ? el('div', { class: 'sp-tip' }, 'The caller is still on the line. Sending the record also ends the call.') : null,
+    el('div', null, [el('div', { class: 'sp-sec', style: 'margin-bottom:8px' }, 'How did the call end? *'), outBox]),
+    el('div', { class: 'sp-review' }, [
+      ...fields.map(f => { const n = fieldNode(f); if (f.type === 'textarea') n.classList.add('wide'); return n; }),
+      cbWrap,
+      el('div', { class: 'sp-f wide' }, [el('label', { for: 'sp-note' }, 'Note for the team'), note]),
+    ]),
+    missBox,
+  ]);
+  const send = async (incomplete) => {
+    if (!ui.outcome) { toast('Choose how the call ended.', true); return; }
+    btn.disabled = true;
+    try {
+      const r = await rpc('sp_call_submit', { p_id: ui.id, p: { script_key: ui.scriptKey, answers: ui.answers, outcome: ui.outcome, note: ui.note,
+        callback_at: ui.callbackAt ? new Date(ui.callbackAt).toISOString() : null, incomplete: !!incomplete } });
+      if (r && r.error === 'missing') {
+        ui.missing = r.missing || [];
+        mount(missBox, el('div', { class: 'sp-missing' }, [
+          'Still empty: ' + ui.missing.join(', ') + '. Fill them in, or ',
+          el('button', { class: 'sp-link', style: 'padding:0;color:#991b1b;text-decoration:underline', type: 'button', onClick: () => send(true) }, 'send it as incomplete'), '.']));
+        btn.disabled = false; return;
+      }
+      if (r && r.error) { toast(r.error, true); btn.disabled = false; return; }
+      sentCard = { name: ui.answers.caller_name || callerName(S.call && S.call.caller), outcome: ui.outcome };
+      ui = null; document.body.classList.remove('sp-focus');
+      setTimeout(() => { sentCard = null; if (S) paint(); }, 2600);
+      await poll();
+    } catch (e) { toast(e.message, true); btn.disabled = false; }
+  };
+  const btn = el('button', { class: 'sp-btn orange', type: 'button', onClick: () => send(false) }, 'Send to Command Center');
+  const foot = el('div', { class: 'sp-script-f' }, [
+    el('button', { class: 'sp-btn ghost', type: 'button', onClick: () => { ui.phase = 'script'; drawScript(); } }, 'Back to the script'),
+    refs.saved, el('span', { class: 'sp-sp' }), btn,
+  ]);
+  mount(refs.script, [head, body, foot]);
+}
+
+function drawSent() {
+  mount(refs.stage, el('section', { class: 'sp-card sp-done' }, [
+    el('div', { class: 'sp-tick' }, '✓'),
+    el('h2', { style: 'font-size:1.2rem;margin-bottom:6px' }, 'Sent to the Command Center'),
+    el('p', { class: 'sp-muted', style: 'margin:0' }, (sentCard.name || 'The call') + ' · ' + sentCard.outcome),
+  ]));
+}
+
+async function hangup() {
+  try {
+    const r = await rpc('sp_call_hangup', { p_id: ui.id });
+    if (r && r.error) return toast(r.error, true);
+    ui.phase = 'review';
+    await poll();
+    drawScript();
+  } catch (e) { toast(e.message, true); }
+}
+
+function queueSave() {
+  clearTimeout(saveTimer);
+  if (refs.saved) refs.saved.textContent = 'Saving…';
+  saveTimer = setTimeout(async () => {
+    if (!ui) return;
+    try {
+      const r = await rpc('sp_call_save', { p_id: ui.id, p: { script_key: ui.scriptKey, answers: ui.answers, note: ui.note } });
+      ui.saved = r && r.ok ? 'Saved ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' }) : 'Not saved';
+    } catch (_) { if (ui) ui.saved = 'Not saved, will retry'; }
+    if (refs.saved && ui) refs.saved.textContent = ui.saved;
+  }, 900);
+}
+
+window.addEventListener('pointerdown', armAudio, { once: true });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && S) poll(); });
+boot();
