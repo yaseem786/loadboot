@@ -3,6 +3,7 @@
 // path (/app/agent/ vs /app/carrier/). The native app has one signed-in route (`index`), so it reads the remembered
 // portal (lib/portal.ts `lb_last_portal`) once at start and keeps it here, so the first frame never shows the wrong one.
 import * as SecureStore from 'expo-secure-store';
+import { useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 
 import { lastPortal, rememberPortal, type Portal } from '@/lib/portal';

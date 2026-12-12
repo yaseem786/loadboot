@@ -32,7 +32,8 @@ Rules that hold on every screen (from the web code):
 
 - 12 Dec 2026: checklist written (commit 4c71fa7). Section 0.4-0.8 drawn in `src/screens/agent/auth.tsx` (route `agent-auth`),
   Launch tile opens it, the signed-in route picks the Agent Portal by the remembered portal (`lib/agent-portal.ts`).
-  NOT yet checked: `mobile/node_modules` is not installed in this copy, so no tsc / eslint / preview has run. Nothing ticked yet.
+  12 Dec (later): packages installed with the owner's yes; `npx tsc --noEmit` and eslint on the changed files are clean.
+  Not yet compared with the web in the preview (needs a `disp` mode in tools/compare). Nothing ticked yet.
 
 ## Contents and build order
 
