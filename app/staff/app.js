@@ -697,59 +697,20 @@ function openCall(c) {
          phase: c.status === 'wrap_up' ? 'review' : (!who.known && !answers.caller_type ? 'intake' : 'script'), missing: null, openTr: {}, saved: '',
          acct: { email: (who.facts && who.facts.Email) || answers.email || '', busy: false, res: null, err: '' } };
   if (who.known && who.facts && who.facts.Email) setTimeout(() => pullAccount(true), 0);
-  // the cards of this call open as tabs in the drawer: Riley's card in front when she has spoken to this caller
+  // one caller panel beside the script holds everything about the caller (no drawer tabs during a call)
   dock.closeWhere(t => t.live);
-  const n = rl.length + ((c.history || {}).team || []).length, fromRiley = c.queue_state === 'taken';
-  openLive('live:caller', { front: true });
-  openLive('live:acct', { front: false });
-  if (n) openLive('live:hist', { front: false });
-  if (fromRiley) loadRileyLive(c, 0);
-  else if (rl.length) rileyCard(rl[0], null, c, 'live:riley', { front: true });
-  if (window.innerWidth < 1280) dock.minimise();   // on a small screen the cards wait in the bar, the script stays in view
-}
-// The cards that belong to the call on screen. Each opens as a tab; closing one never loses anything.
-function liveCards(c) {
-  const h = c.history || {}, n = (h.riley || []).length + (h.team || []).length;
-  return [
-    { id: 'live:caller', label: 'Caller', title: 'Caller details', sub: 'Who is on the line', icon: 'i', render: (box) => mount(box, whoCard(c)) },
-    { id: 'live:acct', label: 'Account', title: 'Caller\u2019s account', sub: 'Read only. Every search is recorded.', icon: 'A', render: (box) => { refs.acct = box; drawAcct(); } },
-    { id: 'live:hist', label: 'Already said' + (n ? ' · ' + n : ''), title: 'What was already said', sub: 'So the caller never repeats themselves', icon: 'H', render: (box) => mount(box, historyCard(c)) },
-  ];
-}
-function openLive(id, opts) {
-  const c = S.call; if (!c) return;
-  const d = liveCards(c).find(x => x.id === id); if (!d) return;
-  dock.open({ id: d.id, title: d.title, short: d.label.split(' \u00b7 ')[0], sub: d.sub, icon: d.icon, render: d.render, live: true }, opts);
+  ui.rileyLive = null; ui.rileyWait = c.queue_state === 'taken';
+  if (ui.rileyWait) loadRileyLive(c, 0);
 }
 // A caller handed over by Riley: her record of THIS conversation is saved a few seconds after she drops off.
 async function loadRileyLive(c, n) {
   try {
     const r = await rpc('sp_call_detail', { p_id: c.id });
-    if (!S || !S.call || S.call.id !== c.id) return;
-    if (r && r.riley && r.riley.id) return rileyCard(r.riley, null, c, 'live:riley', { front: n === 0 });
+    if (!S || !S.call || S.call.id !== c.id || !ui || ui.id !== c.id) return;
+    if (r && r.riley && r.riley.id) { ui.rileyLive = r.riley; ui.rileyWait = false; return drawPanel(); }
   } catch (_) {}
-  if (!S || !S.call || S.call.id !== c.id) return;
-  if (n === 0) openCard('live:riley', 'Riley \u2014 this call', 'What the caller told Riley before you answered', [
-    el('div', { class: 'sp-card-sec' }, [el('h3', null, 'Handed over by Riley'), el('p', null, c.riley_note || 'The caller was talking to Riley and asked for a person.')]),
-    el('div', { class: 'sp-empty', style: 'text-align:left' }, 'Riley is saving her record of this conversation. It shows here by itself in a few seconds. Until then, ask the caller how you can help.'),
-  ], { icon: 'R', short: 'Riley \u00b7 this call', live: true });
-  if (n < 12) setTimeout(() => { if (S && S.call && S.call.id === c.id && dock.has('live:riley')) loadRileyLive(c, n + 1); }, 5000);
-}
-dock.onChange(() => drawLaunch());
-function drawLaunch() {
-  const c = S && S.call;
-  if (!refs.launch || !c || c.status === 'ringing' || !refs.launch.isConnected) return;
-  const rl = (c.history || {}).riley || [];
-  const btn = (id, label, go) => el('button', { type: 'button', class: 'sp-launch-b' + (dock.has(id) ? ' on' : '') + (dock.activeId === id && !dock.minimised ? ' front' : ''),
-    onClick: () => { if (dock.has(id)) dock.activate(id); else go(); } }, label);
-  mount(refs.launch, [
-    el('span', { class: 'sp-launch-t' }, 'Cards'),
-    ...liveCards(c).map(d => btn(d.id, d.label, () => openLive(d.id))),
-    c.queue_state === 'taken' ? btn('live:riley', 'Riley, this call', () => loadRileyLive(c, 0))
-      : (rl.length ? btn('live:riley', 'Riley\u2019s last call', () => rileyCard(rl[0], null, c, 'live:riley')) : null),
-    el('span', { class: 'sp-sp' }),
-    dock.count ? el('button', { type: 'button', class: 'sp-btn ghost sm', onClick: () => dock.toggle() }, dock.minimised ? 'Show cards (' + dock.count + ')' : 'Minimise cards') : null,
-  ]);
+  if (!S || !S.call || S.call.id !== c.id || !ui || ui.id !== c.id) return;
+  if (n < 12) setTimeout(() => loadRileyLive(c, n + 1), 5000); else { ui.rileyWait = false; drawPanel(); }
 }
 function curScript() { return (S.scripts || []).find(s => s.key === ui.scriptKey) || { key: null, name: 'No script', steps: [] }; }
 function stepFields(st) { return [st.field, st.field2].filter(Boolean); }
@@ -771,9 +732,48 @@ function drawCall() {
     live ? el('button', { class: 'sp-btn red', onClick: hangup }, 'End call') : null,
   ]);
   refs.script = el('section', { class: 'sp-card sp-script' });
-  refs.launch = el('div', { class: 'sp-launch' });
-  mount(refs.stage, el('div', { style: 'display:flex;flex-direction:column;gap:14px' }, [bar, refs.launch, refs.script]));
-  drawLaunch(); drawScript();
+  refs.panel = el('aside', { class: 'sp-card sp-panel', 'aria-label': 'Caller' });
+  refs.launch = null;
+  mount(refs.stage, el('div', { style: 'display:flex;flex-direction:column;gap:14px' }, [bar, el('div', { class: 'sp-callgrid' }, [refs.panel, refs.script])]));
+  drawPanel(); drawScript();
+}
+
+// The one caller panel beside the script: who is on the line, what Riley heard, the account, earlier calls.
+function drawPanel() {
+  if (!refs.panel || !ui || !S || !S.call || !refs.panel.isConnected) return;
+  const c = S.call, who = c.caller || {}, facts = who.facts || {}, fk = Object.keys(facts);
+  const h = c.history || {}, rl = h.riley || [], tm = h.team || [], handed = c.queue_state === 'taken';
+  const sec = (title, sub, kids, cls) => el('div', { class: 'sp-pan-sec' + (cls ? ' ' + cls : '') }, [el('div', { class: 'sp-pan-h' }, [el('h3', null, title), sub ? el('span', null, sub) : null]), ...kids]);
+  const paused = String(who.status || '').toLowerCase() === 'paused';
+  const whoNodes = [
+    el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, [kindChip(who), statusChip(who.status)]),
+    el('div', { class: 'sp-who-name' }, callerName(who)),
+    who.company && who.company !== who.name ? el('div', { class: 'sp-who-co' }, who.company) : null,
+    el('div', { class: 'sp-who-co' }, regLine(who)),
+    who.kind === 'new' ? el('div', { class: 'sp-who-note' }, who.name ? 'Not a customer yet. Riley got this name on an earlier call; confirm it.' : 'New caller. Nothing on file. Fill the new caller form first.') : null,
+    who.note ? el('div', { class: 'sp-who-note' }, who.note) : null,
+    paused ? el('div', { class: 'sp-who-note', style: 'background:#fef2f2;border-color:#fecaca;color:#991b1b' }, 'This account is paused. Do not promise loads. Take the details and mark it for your lead.') : null,
+    fk.length ? el('div', { class: 'sp-facts sp-pan-facts' }, fk.map(k => el('div', { class: 'sp-fact' }, [el('small', null, k), el('span', null, String(facts[k]))]))) : null,
+  ];
+  let riley;
+  if (handed) riley = ui.rileyLive ? [histRiley(ui.rileyLive, c, true)] : [
+    el('p', { class: 'sp-pan-p' }, c.riley_note || 'The caller was talking to Riley and asked for a person.'),
+    ui.rileyWait ? el('p', { class: 'sp-pan-p sp-muted' }, 'Riley is saving her record of this call. It shows here by itself in a few seconds. Until then, ask how you can help.') : null];
+  else if (rl.length) riley = [histRiley(rl[0], c, true)];
+  else riley = [el('p', { class: 'sp-pan-p sp-muted' }, 'Riley has not spoken to this caller before.')];
+  const earlier = (handed ? rl : rl.slice(1)).map(r => histRiley(r, c, false)).concat(tm.map(histTeam));
+  refs.acct = el('div');
+  mount(refs.panel, [
+    sec('Caller', null, whoNodes),
+    sec(handed ? 'Riley, this call' : 'Riley, last call', handed ? 'Before you answered' : null, riley, 'riley'),
+    refs.acct,
+    earlier.length || h.dispatcher_calls ? el('details', { class: 'sp-pan-sec sp-pan-more' }, [
+      el('summary', null, 'Earlier calls' + (earlier.length ? ' (' + earlier.length + ')' : '')),
+      el('div', { class: 'sp-hist' }, [...earlier,
+        h.dispatcher_calls ? el('div', { class: 'sp-muted', style: 'font-size:.82rem;font-weight:600' }, 'A dispatcher has also spoken with this number ' + h.dispatcher_calls + ' time' + (h.dispatcher_calls === 1 ? '' : 's') + '.') : null]),
+    ]) : null,
+  ]);
+  drawAcct();
 }
 
 function whoCard(c) {
@@ -795,7 +795,11 @@ function whoCard(c) {
 
 function historyCard(c) {
   const h = c.history || {}, rl = h.riley || [], tm = h.team || [];
-  const rileyRow = (r) => {
+  const rileyRow = (r) => histRiley(r, c, r === rl[0]);
+  const teamCard = histTeam;
+  return histWrap(c, rl.map(rileyRow), tm.map(teamCard));
+}
+function histRiley(r, c, isLast) {
     const an = r.analysis && typeof r.analysis === 'object' ? r.analysis : {};
     const pts = Object.keys(an).filter(k => k !== 'interest_level' && an[k] != null && typeof an[k] !== 'object' && String(an[k]).trim() !== '');
     const trBox = el('div');
@@ -815,18 +819,22 @@ function historyCard(c) {
         r.sentiment ? el('span', { class: 'sp-chip ' + (/neg/i.test(r.sentiment) ? 'red' : (/pos/i.test(r.sentiment) ? 'green' : '')) }, r.sentiment) : null]),
       el('p', null, r.summary || (r.topic ? 'Topic: ' + r.topic + '. No summary was saved (' + (r.status || 'no answer') + ').' : 'No summary was saved for this call.')),
       pts.length ? el('ul', null, pts.map(k => el('li', null, [el('b', null, pretty(k) + ':'), String(an[k])]))) : null,
-      el('div', { style: 'display:flex;gap:14px;flex-wrap:wrap' }, [tg, el('button', { class: 'sp-link', type: 'button', onClick: () => rileyCard(r, null, c, r === rl[0] ? 'live:riley' : 'riley:' + r.id) }, 'Open the call card →')]), trBox,
+      el('div', { style: 'display:flex;gap:14px;flex-wrap:wrap' }, [tg, el('button', { class: 'sp-link', type: 'button', onClick: () => rileyCard(r, null, c, isLast ? 'live:riley' : 'riley:' + r.id) }, 'Recording and full details →')]), trBox,
     ]);
-  };
-  const teamCard = (t) => el('div', { class: 'sp-rc team' }, [
+}
+function histTeam(t) {
+  return el('div', { class: 'sp-rc team' }, [
     el('div', { class: 'sp-rc-h' }, [el('b', null, t.by || 'Team'), fmtWhen(t.at), t.duration_sec ? '· ' + mins(t.duration_sec) : '', t.outcome ? el('span', { class: 'sp-chip blue' }, t.outcome) : null]),
     t.note ? el('p', null, t.note) : null,
   ]);
+}
+function histWrap(c, rows, teams) {
+  const h = c.history || {};
   return el('section', { class: 'sp-card' }, [
     el('div', { class: 'sp-card-h' }, [el('h2', null, 'What was already said'), el('span', { class: 'sp-sub' }, 'So the caller never repeats themselves')]),
     el('div', { class: 'sp-card-b' }, el('div', { class: 'sp-hist' }, [
-      ...(rl.length ? rl.map(rileyRow) : [el('div', { class: 'sp-empty', style: 'padding:6px 0;text-align:left' }, 'Riley has not spoken to this number before.')]),
-      ...tm.map(teamCard),
+      ...(rows.length ? rows : [el('div', { class: 'sp-empty', style: 'padding:6px 0;text-align:left' }, 'Riley has not spoken to this number before.')]),
+      ...teams,
       h.dispatcher_calls ? el('div', { class: 'sp-muted', style: 'font-size:.82rem;font-weight:600' }, 'A dispatcher has also spoken with this number ' + h.dispatcher_calls + ' time' + (h.dispatcher_calls === 1 ? '' : 's') + '.') : null,
     ])),
   ]);
@@ -970,16 +978,16 @@ function drawAcct() {
     onInput: (e) => { A.email = e.target.value; }, onKeydown: (e) => { if (e.key === 'Enter') pullAccount(); } });
   inp.value = A.email || '';
   const res = A.res;
-  mount(refs.acct, [
-    el('div', { class: 'sp-card-h' }, [el('h2', null, 'Caller\u2019s account'), el('span', { class: 'sp-sub' }, 'Read only. Every search is recorded.')]),
-    el('div', { class: 'sp-card-b' }, [
+  mount(refs.acct, el('div', { class: 'sp-pan-sec' }, [
+    el('div', { class: 'sp-pan-h' }, [el('h3', null, 'Account'), el('span', null, 'Read only. Every search is recorded.')]),
+    el('div', null, [
       el('div', { class: 'sp-acct-find' }, [inp, el('button', { class: 'sp-btn', type: 'button', disabled: A.busy, onClick: () => pullAccount() }, A.busy ? 'Looking…' : 'Pull account')]),
       el('div', { class: 'sp-acct-rule' }, 'Ask: "What email is on your LoadBoot account?" Before you share anything, check that the caller\u2019s name and company match what you see here. Share status only.'),
       A.err ? el('div', { class: 'sp-err' }, A.err) : null,
       res ? (res.accounts.length ? el('div', { class: 'sp-accts' }, res.accounts.map(acctNode))
         : el('div', { class: 'sp-empty', style: 'text-align:left;padding:10px 0' }, 'No account uses ' + res.email + '. Ask if they signed up with another email. If not, treat them as a new caller.')) : null,
     ]),
-  ]);
+  ]));
 }
 async function pullAccount(quiet) {
   if (!ui || !S.call || ui.acct.busy) return;
