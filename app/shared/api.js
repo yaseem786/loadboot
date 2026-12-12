@@ -2049,3 +2049,5 @@ export const ccSpAgentSet = (userId, active) => rpc('cc_sp_agent_set', { p_user:
 export const spTestCall = (kind) => rpc('sp_test_call', { p_kind: kind || 'new' });
 // bl_sp_0661 — real calls: the agent's browser phone tells the server it is connected (or gone)
 export const spPhoneBeat = (on) => rpc('sp_phone_beat', { p_on: on !== false });
+// bl_sp_0665 — duty hours for the support line (outside them Riley answers and tells callers the hours)
+export const ccSpDutySet = (p) => rpc('cc_sp_duty_set', { p: p ?? {} });

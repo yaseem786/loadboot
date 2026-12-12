@@ -9,7 +9,7 @@
 // cc_sp_agent_set (write, audited). Scoped styles (sl-). Popups are openDrawer only. No alert/confirm/prompt.
 import { el, mount } from '../../shared/ui/dom.js';
 import { sectionHead, openDrawer, askConfirm } from '../../shared/ui/components.js';
-import { ccSpOverview, ccSpConfigSet, ccSpAgentSet, spTestCall } from '../../shared/api.js';
+import { ccSpOverview, ccSpConfigSet, ccSpAgentSet, ccSpDutySet, spTestCall } from '../../shared/api.js';
 import { humanizeError, toast } from '../../shared/errors.js';
 
 const STYLE_ID = 'sl-style';
@@ -30,6 +30,13 @@ function ensureStyle() {
     '.sl-set > div:first-child{flex:1;min-width:0}',
     '.sl-set b{display:block;font-size:.9rem}',
     '.sl-set small{color:var(--lb-muted,#64748b);font-size:.8rem}',
+    '.sl-duty{display:flex;flex-direction:column;gap:8px;align-items:flex-end}',
+    '.sl-days{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}',
+    '.sl-day{border:1px solid var(--lb-border,#e2e8f0);background:#fff;border-radius:9px;padding:6px 9px;font-weight:800;font-size:.76rem;color:#64748b;cursor:pointer}',
+    '.sl-day.on{background:#0883F7;border-color:#0883F7;color:#fff}',
+    '.sl-day:disabled{opacity:.5;cursor:not-allowed}',
+    '.sl-duty-t{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end;font-size:.82rem;color:#64748b}',
+    '.sl-duty-t input,.sl-duty-t select{border:1px solid var(--lb-border,#e2e8f0);border-radius:9px;padding:7px 8px;font:inherit;font-size:.84rem;background:#fff;color:#10223B}',
     '.sl-step{display:inline-flex;align-items:center;border:1px solid var(--lb-border,#e2e8f0);border-radius:12px;overflow:hidden}',
     '.sl-step button{width:38px;height:40px;border:0;background:#f8fafc;font-size:1.15rem;font-weight:800;color:#10223B;cursor:pointer}',
     '.sl-step button:hover{background:#e0efff;color:#0883F7}',
@@ -96,6 +103,12 @@ export function renderSupportLine(host) {
     catch (e) { toast(humanizeError(e), 'error'); }
     busy = false; await load(true);
   }
+  async function saveDuty(patch) {
+    busy = true;
+    try { const r = await ccSpDutySet(patch); if (r && r.error) toast(r.error, 'error'); }
+    catch (e) { toast(humanizeError(e), 'error'); }
+    busy = false; await load(true);
+  }
 
   function stepper(value, min, max, key, unit) {
     const out = el('output', null, String(value) + (unit || ''));
@@ -109,6 +122,32 @@ export function renderSupportLine(host) {
     const sw = el('button', { type: 'button', class: 'sl-switch' + (c.enabled ? ' on' : ''), role: 'switch', 'aria-checked': String(!!c.enabled), 'aria-label': 'Support line on or off', disabled: !D.can_manage, onClick: () => save({ enabled: !c.enabled }) });
 
     const swRec = el('button', { type: 'button', class: 'sl-switch' + (c.agent_recordings ? ' on' : ''), role: 'switch', 'aria-checked': String(!!c.agent_recordings), 'aria-label': 'Agents can play recordings', disabled: !D.can_manage, onClick: () => save({ agent_recordings: !c.agent_recordings }) });
+
+    // bl_sp_0665 — duty hours: outside them Riley answers and tells callers when the agents are in
+    const du = D.duty || { days: [1, 2, 3, 4, 5], start: '09:00', end: '18:00', tz: 'America/Chicago' }, q = D.queue || [];
+    const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const swDuty = el('button', { type: 'button', class: 'sl-switch' + (du.enforce ? ' on' : ''), role: 'switch', 'aria-checked': String(!!du.enforce), 'aria-label': 'Duty hours on or off', disabled: !D.can_manage, onClick: () => saveDuty({ enforce: !du.enforce }) });
+    const dayBtns = el('div', { class: 'sl-days', role: 'group', 'aria-label': 'Duty days' }, DAYS.map((d, i) => {
+      const on = (du.days || []).indexOf(i + 1) >= 0;
+      return el('button', { type: 'button', class: 'sl-day' + (on ? ' on' : ''), 'aria-pressed': String(on), disabled: !D.can_manage,
+        onClick: () => saveDuty({ days: on ? du.days.filter(x => x !== i + 1) : du.days.concat([i + 1]) }) }, d);
+    }));
+    const tIn = (key, val, label) => { const n = el('input', { type: 'time', 'aria-label': label, disabled: !D.can_manage, onChange: (e) => { if (e.target.value) saveDuty({ [key]: e.target.value }); } }); n.value = val || ''; return n; };
+    const TZS = [['America/New_York', 'Eastern'], ['America/Chicago', 'Central'], ['America/Denver', 'Mountain'], ['America/Los_Angeles', 'Pacific']];
+    if (du.tz && !TZS.some(z => z[0] === du.tz)) TZS.push([du.tz, du.tz]);
+    const tzSel = el('select', { 'aria-label': 'Time zone', disabled: !D.can_manage, onChange: (e) => saveDuty({ tz: e.target.value }) },
+      TZS.map(z => { const o = el('option', { value: z[0] }, z[1]); if (z[0] === du.tz) o.selected = true; return o; }));
+    const dutyRows = [
+      el('div', { class: 'sl-h4' }, 'Duty hours and the queue'),
+      el('div', { class: 'sl-set' }, [el('div', null, [el('b', null, 'Agents take calls only in duty hours'), el('small', null, du.enforce
+        ? 'On. Outside these hours Riley answers. A caller who asks for an agent is told the hours and gets a call back. Right now: ' + (du.open ? 'on duty.' : 'off duty.')
+        : 'Off. Agents get calls whenever they are seated, day or night.')]), swDuty]),
+      el('div', { class: 'sl-set' }, [el('div', null, [el('b', null, 'Hours'), el('small', null, du.text || '')]),
+        el('div', { class: 'sl-duty' }, [dayBtns, el('div', { class: 'sl-duty-t' }, [tIn('start', du.start, 'Opens at'), el('span', null, 'to'), tIn('end', du.end, 'Closes at'), tzSel])])]),
+      el('div', { class: 'sl-set' }, [el('div', null, [el('b', null, 'Waiting with Riley right now'), el('small', null, q.length
+        ? q.map(x => callerName(x.caller) + (x.queue_state === 'waiting' ? ' (waiting for a free agent)' : ' (ringing ' + (x.agent || 'an agent') + ')')).join(', ')
+        : 'Nobody. A caller on Riley\u2019s line who asks for a person waits here, and the next free agent\u2019s portal rings.')]), chip(String(q.length), q.length ? 'o' : '')]),
+    ];
 
     const busyMap = {}; (lines.busy || []).forEach(b => { busyMap[b.line_no] = b; });
     const tiles = [];
@@ -133,6 +172,7 @@ export function renderSupportLine(host) {
           onClick: async () => { if (!c.real_calls) { const ok = await askConfirm('Turn real calls on?', { body: 'From now, calls to ' + (c.line || 'the main line') + ' ring seated agents before Riley. You can switch it off again here at any time.', confirmLabel: 'Turn on' }); if (!ok) return; } save({ real_calls: !c.real_calls }); } })]),
       el('div', { class: 'sl-set' }, [el('div', null, [el('b', null, 'Agents can play Riley\u2019s recordings'), el('small', null, c.agent_recordings ? 'On. Only for a call back the agent took or the caller they are on a call with. Every play is in the audit log.' : 'Off. Agents read the summary and transcript only.')]), swRec]),
       el('div', { class: 'sl-set' }, [el('div', null, [el('b', null, 'Phone numbers'), el('small', null, 'Agents never see a caller\u2019s number, only the name and how they are registered. Numbers show here in the Command Center only.')])]),
+      ...dutyRows,
       el('div', { class: 'sl-h4' }, 'Lines right now'),
       el('div', { class: 'sl-lines' }, tiles),
       c.test_calls ? el('div', { class: 'sl-note' }, [

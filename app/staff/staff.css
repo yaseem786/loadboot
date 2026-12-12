@@ -347,3 +347,81 @@ button.sp-next-note:hover{border-color:#a78bfa}
 .sp-doc-n p{margin:2px 0 0;font-size:.8rem}
 .sp-doc-why{color:#991b1b}
 .sp-audio{width:min(520px,100%);height:40px}
+
+/* ───────── bl_sp_0665: the card drawer (dock.js), the queue, the live chip ───────── */
+.sp-dock{position:fixed;top:0;right:0;bottom:0;width:min(560px,100vw);background:#fff;border-left:1px solid var(--sp-line);z-index:120;
+  display:none;flex-direction:column;box-shadow:-24px 0 60px -30px rgba(15,23,42,.45);animation:spDockIn .22s ease-out}
+.sp-dock.on{display:flex}
+.sp-dock.wide{width:min(980px,100vw)}
+@keyframes spDockIn{from{transform:translateX(24px);opacity:.4}to{transform:none;opacity:1}}
+.sp-dock-top{display:flex;align-items:flex-end;gap:8px;padding:10px 10px 0 12px;background:linear-gradient(180deg,#0b1220,#10223B)}
+.sp-dock-tabs{display:flex;gap:4px;flex:1;min-width:0}
+.sp-dock-tab{display:flex;align-items:center;min-width:0;flex:1 1 0;max-width:210px;border-radius:11px 11px 0 0;background:rgba(255,255,255,.08);color:#cbd5e1}
+.sp-dock-tab:hover{background:rgba(255,255,255,.16);color:#fff}
+.sp-dock-tab.on{background:#fff;color:var(--sp-ink)}
+.sp-dock-tab-b{display:flex;align-items:center;gap:7px;min-width:0;flex:1;background:none;border:0;color:inherit;padding:9px 4px 9px 10px;font-weight:800;font-size:.8rem;text-align:left}
+.sp-dock-tab-b span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sp-dock-tab-b i,.sp-dock-pill i{font-style:normal;flex:none;width:20px;height:20px;border-radius:6px;display:grid;place-items:center;font-size:.7rem;font-weight:800;background:rgba(8,131,247,.18);color:#60a5fa}
+.sp-dock-tab.on .sp-dock-tab-b i{background:#e0f0ff;color:var(--sp-blue)}
+.sp-dock-tab-x{flex:none;background:none;border:0;color:inherit;opacity:.6;width:26px;height:26px;border-radius:7px;font-size:.7rem;margin-right:3px}
+.sp-dock-tab-x:hover{opacity:1;background:rgba(100,116,139,.22)}
+.sp-dock-tab-b:focus-visible,.sp-dock-tab-x:focus-visible,.sp-dock-tool:focus-visible,.sp-dock-pill:focus-visible,.sp-launch-b:focus-visible{outline:3px solid rgba(8,131,247,.45);outline-offset:1px}
+.sp-dock-tools{display:flex;gap:4px;padding-bottom:6px}
+.sp-dock-tool{width:32px;height:32px;border-radius:9px;border:0;background:rgba(255,255,255,.1);color:#e2e8f0;font-size:.95rem}
+.sp-dock-tool:hover{background:rgba(255,255,255,.22)}
+.sp-dock-h{padding:16px 22px 12px;border-bottom:1px solid var(--sp-line)}
+.sp-dock-h h2{font-size:1.12rem;font-weight:800;letter-spacing:-.01em}
+.sp-dock-h p{margin:3px 0 0;color:var(--sp-mute);font-size:.84rem}
+.sp-dock-b{flex:1;overflow:auto;padding:18px 22px 26px;background:#fbfcfe}
+.sp-dock-box{display:flex;flex-direction:column;gap:16px}
+.sp-dock-box > .sp-card,.sp-dock-box .sp-who-card{border:1px solid var(--sp-line);box-shadow:none}
+.sp-dock-box > .sp-card-h,.sp-dock-box > .sp-card > .sp-card-h{display:none}
+.sp-dock-box > .sp-card-b{padding:0}
+.sp-dock .sp-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+.sp-dock.wide .sp-tiles{grid-template-columns:repeat(4,minmax(0,1fr))}
+.sp-dock-bar{display:none}
+/* minimised: a small bar, bottom right; the cards stay open behind it */
+.sp-dock.min{top:auto;left:auto;right:18px;bottom:18px;width:auto;max-width:calc(100vw - 36px);border:1px solid #1e293b;border-radius:16px;background:#0b1220;
+  box-shadow:0 22px 50px -18px rgba(11,18,32,.7);animation:none}
+.sp-dock.min .sp-dock-top,.sp-dock.min .sp-dock-h,.sp-dock.min .sp-dock-b{display:none}
+.sp-dock.min .sp-dock-bar{display:flex;align-items:center;gap:6px;padding:8px 10px;flex-wrap:wrap}
+.sp-dock-bar-t{color:#94a3b8;font-size:.74rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase;padding:0 6px}
+.sp-dock-pill{display:inline-flex;align-items:center;gap:7px;max-width:190px;border:0;border-radius:10px;background:rgba(255,255,255,.1);color:#fff;padding:7px 10px;font-weight:800;font-size:.8rem}
+.sp-dock-pill span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sp-dock-pill:hover{background:var(--sp-blue)}
+.sp-dock-pill:hover i{background:rgba(255,255,255,.25);color:#fff}
+.sp-dock-pill.x{background:none;color:#94a3b8;padding:7px 8px}
+.sp-dock-pill.x:hover{background:rgba(255,255,255,.12);color:#fff}
+/* a wide screen makes room for the drawer, so the script and the cards are both in view */
+@media (min-width:1280px){
+  body.sp-dock-open .sp-main{padding-right:560px}
+  body.sp-dock-open.sp-dock-wide .sp-main{padding-right:0}
+  body.sp-dock-open .sp-top{padding-right:586px}
+}
+@media (max-width:820px){
+  .sp-dock,.sp-dock.wide{top:auto;left:0;right:0;bottom:0;width:100%;height:86vh;border-left:0;border-radius:20px 20px 0 0;animation:spDockUp .22s ease-out}
+  .sp-dock-top{border-radius:20px 20px 0 0}
+  .sp-dock.min{left:10px;right:10px;bottom:10px;height:auto;border-radius:16px}
+  .sp-dock-tab-b span{display:none}
+  .sp-dock-tab.on .sp-dock-tab-b span{display:inline}
+}
+@keyframes spDockUp{from{transform:translateY(30px);opacity:.4}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.sp-dock{animation:none!important}}
+
+/* the row that opens the cards of the call on screen */
+.sp-launch{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#fff;border:1px solid var(--sp-line);border-radius:14px;padding:8px 10px;box-shadow:var(--sp-shadow-sm)}
+.sp-launch-t{font-size:.72rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--sp-mute);padding:0 6px}
+.sp-launch .sp-sp{margin-left:auto}
+.sp-launch-b{border:1px solid var(--sp-line);background:#fff;color:var(--sp-ink);border-radius:10px;padding:7px 12px;font-weight:800;font-size:.82rem}
+.sp-launch-b:hover{border-color:var(--sp-blue);color:var(--sp-blue)}
+.sp-launch-b.on{background:#eef6ff;border-color:#bfdbfe;color:#0b5cad}
+.sp-launch-b.front{background:var(--sp-blue);border-color:var(--sp-blue);color:#fff}
+
+/* the queue */
+.sp-queue{margin-bottom:18px}
+.sp-queue.hot{border-color:#c4b5fd;box-shadow:0 0 0 3px rgba(139,92,246,.12),var(--sp-shadow-sm)}
+.sp-nav a.hot i{background:#8b5cf6;color:#fff}
+.sp-btn.violet{background:#7c3aed}
+.sp-incoming.q{border-color:#c4b5fd;background:linear-gradient(180deg,#f5f3ff 0%,#fff 70%)}
+.sp-incoming.q .sp-ringer{background:#7c3aed}
+.sp-incoming.q .sp-ringer::before,.sp-incoming.q .sp-ringer::after{border-color:#7c3aed}
