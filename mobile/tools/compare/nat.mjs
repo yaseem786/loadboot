@@ -293,6 +293,16 @@ if (/^confirm/.test(mode)) {
   await tall('fleet-truck-hotshot');
   await page.getByText('Save truck', { exact: true }).click(); await page.waitForTimeout(1000);
   await tall('fleet-truck-refused');
+} else if (mode === 'feebtn') {
+  // Fee invoices: PDF · Packet · Dispute on one line (web twin: steps36.mjs) — mode name must not start with "inv" (the invite walks take those)
+  await page.mouse.click(309, 745); await page.waitForTimeout(400);
+  await page.getByLabel('Menu').first().click(); await page.waitForTimeout(800);
+  await page.getByText('Finance', { exact: true }).last().click(); await page.waitForTimeout(5000);
+  await page.getByRole('tab', { name: 'Fees' }).click(); await page.waitForTimeout(1800);
+  const box = async (t) => { const out = []; for (const el of await page.getByRole('button', { name: t, exact: true }).all()) { const q = await el.boundingBox(); if (q) out.push(Math.round(q.width) + 'w@' + Math.round(q.y)); } return t + ' ' + out.join(','); };
+  await page.getByRole('button', { name: 'PDF', exact: true }).first().scrollIntoViewIfNeeded(); await page.mouse.wheel(0, 200); await page.waitForTimeout(600);
+  console.log([await box('Pay now'), await box('PDF'), await box('Packet'), await box('Dispute')].join(' | '));
+  await page.screenshot({ path: out('feebtn') });
 } else if (mode === 'finance') {
   // Finance (web twin: steps8.mjs): the three numbers on top, the seven tabs, an open trip statement, the cost model,
   // factoring, the statement, the pay panel, the packet popup

@@ -585,9 +585,9 @@ function Invoice({ i, reload, onPacket, auto }: { i: Row; reload: () => void; on
         </View>
         <StatusPill status={i.status} />
       </View>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
         {acts.map((a, k) => (
-          <View key={k} style={half}>
+          <View key={k} style={i.status === 'sent' && k === 0 ? whole : third}>
             {a}
           </View>
         ))}
@@ -612,8 +612,10 @@ function Invoice({ i, reload, onPacket, auto }: { i: Row; reload: () => void; on
   );
 }
 /** the action grid: two equal columns, so every icon + label fits on one line and the columns line up */
-const half = { flexGrow: 1, flexBasis: '46%' } as const;
-const full = { alignSelf: 'stretch', paddingHorizontal: 8 } as const;
+// an invoice's buttons: Pay now on its own line, then PDF · Packet · Dispute side by side (web: .fin-inv3)
+const whole = { flexBasis: '100%' } as const;
+const third = { flexGrow: 1, flexBasis: 0, minWidth: 0 } as const;
+const full = { alignSelf: 'stretch', paddingHorizontal: 2 } as const;
 
 /** the Fees tab: what is open right now (pay, statement), then one invoice per delivered load */
 function Fees({ rows, reload }: { rows: Row[]; reload: () => void }) {
