@@ -8181,23 +8181,49 @@ function tripStepper(status) {
             const j9 = await r9.json();
             if (!j9.ok) throw new Error(j9.error || 'Sync failed');
             lbToast('✓ Synced — ' + (j9.note || (j9.invoices + ' invoices, ' + j9.expenses + ' expenses')), 'success', '🟢 QuickBooks'); loadFinance();
-          } catch (e9) { lbToast((e9 && e9.message) || 'Sync failed.', 'urgent', 'QuickBooks'); b9.disabled = false; b9.textContent = '🔄 Sync now'; }
+          } catch (e9) { lbToast((e9 && e9.message) || 'Sync failed.', 'urgent', 'QuickBooks'); b9.disabled = false; b9.textContent = '🔄 Sync now';
+            if (/Reconnect/.test((e9 && e9.message) || '')) loadFinance(); }
         } }, [icon('refresh',15),' Sync now']);
-        if (st9 && st9.connected) {
+        // bl_int_0644 — the way in is shared by Connect and Reconnect; Disconnect deletes the tokens and tells Intuit
+        const connect9 = async (ev9) => { const b9 = ev9.currentTarget; b9.disabled = true;
+          try { const u9 = await qboAuthUrl(location.origin + '/app/qbo.html'); location.href = u9.url; }
+          catch (e9) { b9.disabled = false; lbToast((e9 && e9.message) || 'Could not start.', 'urgent', 'QuickBooks'); }
+        };
+        const discBtn9 = h('button', { class: 'cp-btn cp-btn-sm ghost', onClick: async (ev9) => { const b9 = ev9.currentTarget;
+          if (!confirm('Disconnect QuickBooks? LoadBoot stops sending invoices and expenses to ' + ((st9 && st9.company) || 'your QuickBooks company') + '. What is already in QuickBooks stays there.')) return;
+          b9.disabled = true; b9.textContent = 'Disconnecting…';
+          try {
+            const { getClient } = await import('../shared/supabaseClient.js');
+            const sb9 = await getClient(); const { data: { session } } = await sb9.auth.getSession();
+            const env9 = window.__LB_ENV;
+            const r9 = await fetch(env9.supabaseUrl + '/functions/v1/qbo-disconnect', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: env9.supabaseAnonKey, Authorization: 'Bearer ' + session.access_token }, body: '{}' });
+            const j9 = await r9.json();
+            if (!j9.ok) throw new Error(j9.error || 'Could not disconnect');
+            lbToast('QuickBooks disconnected.', 'success', '🟢 QuickBooks'); loadFinance();
+          } catch (e9) { lbToast((e9 && e9.message) || 'Could not disconnect.', 'urgent', 'QuickBooks'); b9.disabled = false; b9.textContent = 'Disconnect'; }
+        } }, 'Disconnect');
+        if (st9 && st9.connected && st9.expired) {
+          mount(host9, [cardHead('🟢 QuickBooks Online', 'reconnect needed'),
+            h('div', { style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap' }, [
+              h('span', { class: 'cp-pill', style: 'background:rgba(245,158,11,.16);color:var(--lbc-x-warn,#fbbf24);font-weight:800' }, '⚠ ' + (st9.company || 'QuickBooks') + ' — connection expired'),
+              h('button', { class: 'cp-btn cp-btn-sm', style: 'background:#2CA01C', onClick: connect9 }, '🟢 Reconnect QuickBooks'),
+              discBtn9,
+            ]),
+            h('div', { class: 'cp-row-s', style: 'margin-top:6px;line-height:1.6' }, 'QuickBooks ends a connection that has not synced for about 100 days. Reconnect the same company and LoadBoot carries on where it stopped — nothing is sent twice. ' + (st9.synced || 0) + ' records synced so far.'),
+          ]);
+        } else if (st9 && st9.connected) {
           mount(host9, [cardHead('🟢 QuickBooks Online', 'connected'),
             h('div', { style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap' }, [
               h('span', { class: 'cp-pill', style: 'background:rgba(34,197,94,.15);color:var(--lbc-x-ok,#4ade80);font-weight:800' }, '✓ ' + (st9.company || 'Connected')),
               syncBtn9,
+              discBtn9,
             ]),
             h('div', { class: 'cp-row-s', style: 'margin-top:6px;line-height:1.6' }, 'Pushes your delivered-freight invoices (customer = broker) and every expense into QuickBooks, and pulls back which invoices got PAID there. ' + (st9.synced || 0) + ' records synced' + (st9.paid_in_qbo ? ' · ' + st9.paid_in_qbo + ' marked paid in QBO' : '') + (st9.last_sync_note ? ' · last sync: ' + st9.last_sync_note : '') + '.'),
           ]);
         } else {
           mount(host9, [cardHead('🟢 QuickBooks Online', 'two-way sync'),
             h('div', { class: 'cp-row-s', style: 'margin-bottom:8px;line-height:1.65' }, 'Connect once — LoadBoot pushes your freight invoices and expenses straight into QuickBooks and pulls payment status back. No CSVs, no double entry.'),
-            h('button', { class: 'cp-btn', style: 'background:#2CA01C', onClick: async (ev9) => { const b9 = ev9.currentTarget; b9.disabled = true;
-              try { const u9 = await qboAuthUrl(location.origin + '/app/qbo.html'); location.href = u9.url; }
-              catch (e9) { b9.disabled = false; lbToast((e9 && e9.message) || 'Could not start.', 'urgent', 'QuickBooks'); }
-            } }, '🟢 Connect QuickBooks'),
+            h('button', { class: 'cp-btn', style: 'background:#2CA01C', onClick: connect9 }, '🟢 Connect QuickBooks'),
           ]);
         }
       })();

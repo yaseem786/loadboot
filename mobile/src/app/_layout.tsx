@@ -63,6 +63,8 @@ function Routes({ fontsReady }: { fontsReady: boolean }) {
         <Stack.Screen name="index" />
         <Stack.Screen name="gps-test" />
         <Stack.Screen name="trip-map" />
+        {/* the way back from QuickBooks (loadboot://qbo?code=…) — finishes the link with this app's sign-in */}
+        <Stack.Screen name="qbo" />
       </Stack.Protected>
       <Stack.Protected guard={!!session && needsMfa && !recovering}>
         <Stack.Screen name="mfa" />

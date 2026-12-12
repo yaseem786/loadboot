@@ -198,17 +198,36 @@ export function BooksBenefits() {
   );
 }
 
+// the /qbo screen (the way back from QuickBooks) tells an open card to read its status again
+const qboSubs = new Set<() => void>();
+export const qboChanged = () => qboSubs.forEach((f) => f());
+
+/** Start (or restart) the QuickBooks link. Intuit sends the person to loadboot.com/app/qbo.html, and that page hands
+ *  the code back to this app (loadboot://qbo → src/app/qbo.tsx), which finishes it with the app's own sign-in. */
+export async function qboConnect() {
+  const u = await rpc<Row>('qbo_auth_url', { p_redirect: 'https://loadboot.com/app/qbo.html', p_client: 'native' });
+  await Linking.openURL(u.url);
+}
+
 export function QboCard({ reload }: { reload: () => void }) {
   const { x } = useCp();
   const [st, setSt] = useState<{ s?: Row | null; gone?: boolean }>({});
   const [busy, setBusy] = useState(false);
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    const again = () => setTick((n) => n + 1);
+    qboSubs.add(again);
+    return () => {
+      qboSubs.delete(again);
+    };
+  }, []);
   useEffect(() => {
     let on = true;
     rpc<Row>('qbo_status').then((s) => on && setSt({ s: s || null }), () => on && setSt({ gone: true }));
     return () => {
       on = false;
     };
-  }, []);
+  }, [tick]);
   if (st.gone) return null; // the web empties the card when the status call fails
   if (!('s' in st))
     return (
@@ -230,8 +249,48 @@ export function QboCard({ reload }: { reload: () => void }) {
     } catch (e) {
       toast(errOf(e, 'Sync failed.'), 'urgent', 'QuickBooks');
       setBusy(false);
+      if (/Reconnect/.test(errOf(e, ''))) setTick((n) => n + 1); // the sync just found the connection dead
     }
   };
+  const connect = async () => {
+    setBusy(true);
+    try {
+      await qboConnect();
+    } catch (e) {
+      toast(errOf(e, 'Could not start.'), 'urgent', 'QuickBooks');
+    }
+    setBusy(false);
+  };
+  const disconnect = () =>
+    ask('Disconnect QuickBooks? LoadBoot stops sending invoices and expenses to ' + ((s && s.company) || 'your QuickBooks company') + '. What is already in QuickBooks stays there.', 'Disconnect', async () => {
+      setBusy(true);
+      try {
+        const { data } = await supabase.auth.getSession();
+        const r = await fetch(ENV.supabaseUrl + '/functions/v1/qbo-disconnect', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: ENV.supabaseKey, Authorization: 'Bearer ' + (data.session?.access_token || '') }, body: '{}' });
+        const j: Row = await r.json();
+        if (!j.ok) throw new Error(j.error || 'Could not disconnect');
+        toast('QuickBooks disconnected.', 'success', '🟢 QuickBooks');
+        setTick((n) => n + 1);
+        reload();
+      } catch (e) {
+        toast(errOf(e, 'Could not disconnect.'), 'urgent', 'QuickBooks');
+      }
+      setBusy(false);
+    });
+  if (s && s.connected && s.expired)
+    return (
+      <CpCard>
+        <CardHead title="🟢 QuickBooks Online" sub="reconnect needed" />
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+          <Tag bg="rgba(245,158,11,0.16)" fg={x('warn', '#fbbf24')}>{'⚠ ' + (s.company || 'QuickBooks') + ' — connection expired'}</Tag>
+          <CpBtn size="sm" fill={['#2CA01C']} title="🟢 Reconnect QuickBooks" disabled={busy} onPress={connect} />
+          <CpBtn size="sm" ghost title="Disconnect" disabled={busy} onPress={disconnect} />
+        </View>
+        <RowS style={{ marginTop: 6, lineHeight: 20 }}>
+          {'QuickBooks ends a connection that has not synced for about 100 days. Reconnect the same company and LoadBoot carries on where it stopped — nothing is sent twice. ' + (s.synced || 0) + ' records synced so far.'}
+        </RowS>
+      </CpCard>
+    );
   if (s && s.connected)
     return (
       <CpCard>
@@ -239,6 +298,7 @@ export function QboCard({ reload }: { reload: () => void }) {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
           <Tag bg="rgba(34,197,94,0.15)" fg={x('ok', '#4ade80')}>{'✓ ' + (s.company || 'Connected')}</Tag>
           <CpBtn size="sm" title={busy ? 'Syncing…' : '🔄 Sync now'} disabled={busy} onPress={sync} />
+          <CpBtn size="sm" ghost title="Disconnect" disabled={busy} onPress={disconnect} />
         </View>
         <RowS style={{ marginTop: 6, lineHeight: 20 }}>
           {'Pushes your delivered-freight invoices (customer = broker) and every expense into QuickBooks, and pulls back which invoices got PAID there. ' + (s.synced || 0) + ' records synced' + (s.paid_in_qbo ? ' · ' + s.paid_in_qbo + ' marked paid in QBO' : '') + (s.last_sync_note ? ' · last sync: ' + s.last_sync_note : '') + '.'}
@@ -253,17 +313,7 @@ export function QboCard({ reload }: { reload: () => void }) {
         fill={['#2CA01C']}
         title="🟢 Connect QuickBooks"
         disabled={busy}
-        onPress={async () => {
-          setBusy(true);
-          try {
-            // QuickBooks sends the person back to the web page that finishes the link (app/qbo.html)
-            const u = await rpc<Row>('qbo_auth_url', { p_redirect: 'https://loadboot.com/app/qbo.html' });
-            await Linking.openURL(u.url);
-          } catch (e) {
-            toast(errOf(e, 'Could not start.'), 'urgent', 'QuickBooks');
-          }
-          setBusy(false);
-        }}
+        onPress={connect}
       />
     </CpCard>
   );
