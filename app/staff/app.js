@@ -311,7 +311,7 @@ function drawDay() {
   ]);
 
   const stChip = (a) => a.on_call ? el('span', { class: 'sp-chip blue' }, 'On a call') : (a.state === 'ready' ? el('span', { class: 'sp-chip green' }, 'Ready')
-    : (a.state === 'away' ? el('span', { class: 'sp-chip amber' }, 'Away') : el('span', { class: 'sp-chip' }, 'Not signed in')));
+    : (a.state === 'away' || a.id === me.id ? el('span', { class: 'sp-chip amber' }, 'Away') : el('span', { class: 'sp-chip' }, 'Not signed in')));
   const team = (S.seats && S.seats.agents) || [];
   const teamCard = el('section', { class: 'sp-card' }, [
     el('div', { class: 'sp-card-h' }, [el('h2', null, 'Team on the line'), el('span', { class: 'sp-sub' }, ((S.seats && S.seats.seated) || 0) + ' of ' + ((S.seats && S.seats.seats) || 0) + ' seats taken')]),
