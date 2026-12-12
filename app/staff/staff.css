@@ -636,3 +636,5 @@ body.sp-dock-min .sp-body{padding-top:76px}
   .sp-rc-stat:nth-child(3){border-left:0}
   .sp-rc-stat:nth-child(n+3){border-top:1px solid #eef2f7}
 }
+.sp-btn.sp-dial{background:#0b63c4}
+.sp-rc-now .sp-btn.sm{padding:5px 10px;font-size:.74rem}
