@@ -306,7 +306,7 @@ function tick() {
 // A card opens as a tab. Up to four stay open; the agent switches, closes or minimises them.
 function closeCard(id) { dock.close(id); }
 function openCard(id, title, sub, body, opts) {
-  dock.open({ id, title, sub, icon: (opts && opts.icon) || '•', nodes: body, live: !!(opts && opts.live) }, opts);
+  dock.open({ id, title, sub, short: opts && opts.short, icon: (opts && opts.icon) || '•', nodes: body, live: !!(opts && opts.live) }, opts);
 }
 const KIND_NAME = { carrier: 'Carrier', broker: 'Broker', shipper: 'Shipper', driver: 'Driver', dispatcher: 'Dispatcher', lead: 'New lead', new: 'New caller', private: 'Private number' };
 function trNodes(text, cut) {
@@ -352,7 +352,7 @@ function rileyCard(r, sp, live, id, opts) {
       : (cbMine ? [el('button', { class: 'sp-btn green', onClick: () => act('done') }, 'Called back'), el('button', { class: 'sp-btn ghost', onClick: () => act('release') }, 'Give back')]
         : [el('span', { class: 'sp-chip' }, 'Taken by ' + first(sp.callback_agent))])) : null,
   ];
-  openCard(tabId, (name || 'Caller') + ' \u2014 Riley call', 'Recording, analysis and transcript', body, Object.assign({ icon: 'R', live: !!live }, opts || {}));
+  openCard(tabId, (name || 'Caller') + ' \u2014 Riley call', 'Recording, analysis and transcript', body, Object.assign({ icon: 'R', short: 'Riley \u00b7 ' + (first(name) || 'call'), live: !!live }, opts || {}));
 }
 // Play is offered only where the server will allow it: the switch is on in the Command Center, and the recording
 // belongs to a call back this agent took or to the caller they are on a call with. Every play is logged.
@@ -393,7 +393,7 @@ function teamCallCard(c) {
     el('div', { class: 'sp-tiles' }, [tile('Caller', name), tile('Registered as', who.known ? (who.tag || KIND_NAME[who.kind]) : 'Not registered'), tile('Company', a.company || who.company), tile('Type', KIND_NAME[who.kind] || who.kind),
       tile('Result', c.outcome)].concat(extra.map(k => tile(pretty(k), a[k])))),
     el('div', { class: 'sp-card-sec' }, [el('h3', null, 'Your note'), el('p', null, c.note || 'No note was written.')]),
-  ], { icon: 'C' });
+  ], { icon: 'C', short: 'Call \u00b7 ' + first(name) });
 }
 async function openCallCard(id) {
   try {
@@ -700,7 +700,7 @@ function liveCards(c) {
 function openLive(id, opts) {
   const c = S.call; if (!c) return;
   const d = liveCards(c).find(x => x.id === id); if (!d) return;
-  dock.open({ id: d.id, title: d.title, sub: d.sub, icon: d.icon, render: d.render, live: true }, opts);
+  dock.open({ id: d.id, title: d.title, short: d.label.split(' \u00b7 ')[0], sub: d.sub, icon: d.icon, render: d.render, live: true }, opts);
 }
 // A caller handed over by Riley: her record of THIS conversation is saved a few seconds after she drops off.
 async function loadRileyLive(c, n) {
@@ -713,7 +713,7 @@ async function loadRileyLive(c, n) {
   if (n === 0) openCard('live:riley', 'Riley \u2014 this call', 'What the caller told Riley before you answered', [
     el('div', { class: 'sp-card-sec' }, [el('h3', null, 'Handed over by Riley'), el('p', null, c.riley_note || 'The caller was talking to Riley and asked for a person.')]),
     el('div', { class: 'sp-empty', style: 'text-align:left' }, 'Riley is saving her record of this conversation. It shows here by itself in a few seconds. Until then, ask the caller how you can help.'),
-  ], { icon: 'R', live: true });
+  ], { icon: 'R', short: 'Riley \u00b7 this call', live: true });
   if (n < 12) setTimeout(() => { if (S && S.call && S.call.id === c.id && dock.has('live:riley')) loadRileyLive(c, n + 1); }, 5000);
 }
 dock.onChange(() => drawLaunch());
@@ -796,7 +796,7 @@ function historyCard(c) {
         r.sentiment ? el('span', { class: 'sp-chip ' + (/neg/i.test(r.sentiment) ? 'red' : (/pos/i.test(r.sentiment) ? 'green' : '')) }, r.sentiment) : null]),
       el('p', null, r.summary || (r.topic ? 'Topic: ' + r.topic + '. No summary was saved (' + (r.status || 'no answer') + ').' : 'No summary was saved for this call.')),
       pts.length ? el('ul', null, pts.map(k => el('li', null, [el('b', null, pretty(k) + ':'), String(an[k])]))) : null,
-      el('div', { style: 'display:flex;gap:14px;flex-wrap:wrap' }, [tg, el('button', { class: 'sp-link', type: 'button', onClick: () => rileyCard(r, null, c, 'riley:' + r.id) }, 'Open the call card →')]), trBox,
+      el('div', { style: 'display:flex;gap:14px;flex-wrap:wrap' }, [tg, el('button', { class: 'sp-link', type: 'button', onClick: () => rileyCard(r, null, c, r === rl[0] ? 'live:riley' : 'riley:' + r.id) }, 'Open the call card →')]), trBox,
     ]);
   };
   const teamCard = (t) => el('div', { class: 'sp-rc team' }, [

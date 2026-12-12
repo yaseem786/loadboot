@@ -46,7 +46,7 @@ function paint() {
 
   mount(strip, tabs.map(t => el('div', { class: 'sp-dock-tab' + (t.id === active ? ' on' : ''), role: 'presentation' }, [
     el('button', { type: 'button', class: 'sp-dock-tab-b', role: 'tab', 'aria-selected': t.id === active ? 'true' : 'false', title: t.title, onClick: () => api.activate(t.id) },
-      [el('i', { 'aria-hidden': 'true' }, t.icon || '•'), el('span', null, t.title)]),
+      [el('i', { 'aria-hidden': 'true' }, t.icon || '•'), el('span', null, t.short || t.title)]),
     el('button', { type: 'button', class: 'sp-dock-tab-x', 'aria-label': 'Close ' + t.title, title: 'Close this card', onClick: () => api.close(t.id) }, '✕'),
   ])));
 
@@ -54,7 +54,7 @@ function paint() {
   mount(bar, [
     el('span', { class: 'sp-dock-bar-t' }, tabs.length + (tabs.length === 1 ? ' card open' : ' cards open')),
     ...tabs.map(t => el('button', { type: 'button', class: 'sp-dock-pill', title: 'Open ' + t.title, onClick: () => { min = false; api.activate(t.id); } },
-      [el('i', { 'aria-hidden': 'true' }, t.icon || '•'), el('span', null, t.title)])),
+      [el('i', { 'aria-hidden': 'true' }, t.icon || '•'), el('span', null, t.short || t.title)])),
     el('button', { type: 'button', class: 'sp-dock-pill x', title: 'Close all cards', 'aria-label': 'Close all cards', onClick: () => api.closeWhere(() => true) }, '✕'),
   ]);
 

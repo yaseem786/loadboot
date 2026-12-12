@@ -425,3 +425,9 @@ button.sp-next-note:hover{border-color:#a78bfa}
 .sp-incoming.q{border-color:#c4b5fd;background:linear-gradient(180deg,#f5f3ff 0%,#fff 70%)}
 .sp-incoming.q .sp-ringer{background:#7c3aed}
 .sp-incoming.q .sp-ringer::before,.sp-incoming.q .sp-ringer::after{border-color:#7c3aed}
+/* with the drawer open the header keeps to one tidy row */
+.sp-top h1,.sp-seg button{white-space:nowrap}
+@media (min-width:1280px){
+  body.sp-dock-open:not(.sp-dock-wide) .sp-seats,body.sp-dock-open:not(.sp-dock-wide) .sp-top .sp-line-no{display:none}
+  body.sp-dock-open.sp-dock-wide .sp-top{padding-right:26px}
+}
