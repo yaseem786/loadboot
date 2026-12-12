@@ -5,9 +5,9 @@
 import { el, mount, clear } from '../shared/ui/dom.js';
 import { getClient } from '../shared/supabaseClient.js';
 import { getSession, signInWithPassword, signOut } from '../shared/session.js';
-import { phone } from './phone.js?v=20261212-0669c';
-import { dock } from './dock.js?v=20261212-0669c';
-import { liveJoin } from './live.js?v=20261212-0669c';
+import { phone } from './phone.js?v=20261212-0669d';
+import { dock } from './dock.js?v=20261212-0669d';
+import { liveJoin } from './live.js?v=20261212-0669d';
 
 const root = document.getElementById('sp-app');
 const POLL_MS = 2500;        // the poll when the live wire is down
@@ -113,9 +113,10 @@ const DEMO = /^deploy-preview-\d+--[a-z0-9-]+\.netlify\.app$/.test(location.host
 async function boot() {
   stopLoops();
   if (DEMO === 'ring' || DEMO === 'day') {
-    const m = await import('./demo.js?v=20261212-0669c');
+    const m = await import('./demo.js?v=20261212-0669d');
     S = m.demoSnapshot(DEMO);
     renderShell(); paint();
+    if (refs.live) { refs.live.className = 'sp-phone ok'; refs.live.textContent = 'Demo data'; }
     tickTimer = setInterval(tick, 1000);
     return;
   }
@@ -226,8 +227,8 @@ function renderShell() {
       el('div', { class: 'sp-brand' }, [el('img', { src: '/logo-icon-dark.png', alt: '' }), el('div', null, [el('b', null, 'LoadBoot'), el('span', null, 'Call Support')])]),
       (refs.navLock = el('div', { class: 'sp-nav-lock', role: 'status', hidden: true }, [
         (refs.navLockT = el('b', null, 'Finish this call first')),
-        el('span', null, 'The other pages open after the record is sent.'),
-        el('button', { type: 'button', class: 'sp-nav-lock-b', onClick: () => goToRecord() }, 'Go to the record'),
+        (refs.navLockS = el('span', null, 'The other pages open after the record is sent.')),
+        (refs.navLockB = el('button', { type: 'button', class: 'sp-nav-lock-b', onClick: () => goToRecord() }, 'Go to the record')),
       ])),
       (refs.nav = el('nav', { class: 'sp-nav' }, [
         refs.navDay,
@@ -299,7 +300,12 @@ function paint() {
   const day = view === 'day';
   refs.navDay.className = day ? 'on' : ''; refs.navIn.className = day ? '' : 'on';
   refs.nav.classList.toggle('locked', navLocked()); refs.navLock.hidden = !navLocked();
-  if (navLocked()) refs.navLockT.textContent = (S.call && S.call.status === 'wrap_up') ? 'Finish this call record' : (sentCard ? 'Sending the record' : 'You are on a call');
+  if (navLocked()) {
+    const ringing = !sentCard && S.call && S.call.status === 'ringing';
+    refs.navLockT.textContent = ringing ? 'A call is ringing you' : (S.call && S.call.status === 'wrap_up') ? 'Finish this call record' : (sentCard ? 'Sending the record' : 'You are on a call');
+    refs.navLockS.textContent = ringing ? 'Answer it, or it moves on by itself.' : 'The other pages open after the record is sent.';
+    refs.navLockB.textContent = ringing ? 'Go to the call' : 'Go to the record';
+  }
   refs.h1.textContent = day ? 'My day' : 'Inbound calls';
   const key = sentCard ? 'sent' : (c ? c.id + ':' + c.status + ':' + (c.queue_state || '') + (taking === c.id ? ':t' : '') : (day ? 'day' : 'idle'));
   if (day) { stageKey = key; ui = null; ringOff(); document.body.classList.remove('sp-focus'); drawDay(); clear(refs.below); tick(); return; }
@@ -443,7 +449,7 @@ function lockHint() {
 }
 // jump to the part of the call screen that ends the lock: the Send button in wrap-up, the script while live
 function goToRecord() {
-  const n = document.getElementById('sp-send-rec') || document.querySelector('.sp-script-h');
+  const n = document.getElementById('sp-send-rec') || document.querySelector('.sp-script-h') || document.querySelector('.sp-ri-answer');
   if (n) { n.scrollIntoView({ behavior: 'smooth', block: 'center' }); try { n.focus({ preventScroll: true }); } catch (_) {} }
 }
 function setView(v) { if (navLocked() && v !== 'inbound') return lockHint(); if (navLocked()) v = 'inbound'; if (v === view) return; view = v; paint(); }
@@ -712,6 +718,7 @@ function queueNext() {
   const n = ((S.seats && S.seats.agents) || []).find(a => a.next);
   if (!S.config.enabled) return ['riley', 'AI', 'The line is switched off', 'Riley keeps every caller until it is switched on.'];
   if (offDuty()) return ['riley', 'AI', 'Riley keeps them for now', 'It is outside duty hours.'];
+  if (S.call && S.call.status === 'ringing' && (S.call.queue_state === 'offered' || S.call.queue_state === 'taking')) return ['me', initials(S.me.name), 'Caller #1 is ringing you now', 'Answer at the top of the page. If you miss it, it goes to the next agent.'];
   if (n && n.id === S.me.id) return ['me', initials(n.name), 'The next caller rings you', 'Stay ready and your screen rings with caller #1.'];
   if (n) return ['mate', initials(n.name), 'The next caller rings ' + n.name, 'They have been free the longest.'];
   return ['riley', 'AI', 'Riley keeps them for now', 'No agent is free. The first one to become ready gets caller #1.'];

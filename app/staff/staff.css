@@ -840,7 +840,7 @@ body.sp-dock-min .sp-body{padding-top:76px}
 .sp-ri-why small{display:block;font-size:.66rem;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:#7c3aed;margin-bottom:4px}
 .sp-ri-why h3{margin:0;font-size:1.15rem;font-weight:800;line-height:1.35;letter-spacing:-.01em;color:var(--sp-ink)}
 .sp-ri-sum{margin:0;font-size:.92rem;line-height:1.6;color:#475569;max-width:860px}
-.sp-ri-facts{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
+.sp-ri-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}
 .sp-ri-fact{min-width:0;padding:8px 12px;border-radius:10px;background:#f8fafc;border:1px solid var(--sp-line)}
 .sp-ri-fact small{display:block;font-size:.62rem;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--sp-mute)}
 .sp-ri-fact b{display:block;margin-top:2px;font-size:.88rem;font-weight:700;color:var(--sp-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
