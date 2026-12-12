@@ -5,9 +5,9 @@
 import { el, mount, clear } from '../shared/ui/dom.js';
 import { getClient } from '../shared/supabaseClient.js';
 import { getSession, signInWithPassword, signOut } from '../shared/session.js';
-import { phone } from './phone.js';
-import { dock } from './dock.js';
-import { liveJoin } from './live.js';
+import { phone } from './phone.js?v=20261212-0667j';
+import { dock } from './dock.js?v=20261212-0667j';
+import { liveJoin } from './live.js?v=20261212-0667j';
 
 const root = document.getElementById('sp-app');
 const POLL_MS = 2500;        // the poll when the live wire is down
