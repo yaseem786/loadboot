@@ -762,6 +762,8 @@ All gates green after each edit: ESM 103, BUILD OK, AUDIT 0 FAIL.
   best loads show/hide together with request-book, pocket-book, offer, reschedule, CC post, review and advisor. Nothing left
   behind; no function compares pickup_date with `current_date` any more; anon SECDEF 35, same names.
   `cron_expired_load_nag` was checked by definition only (running it sends mail).
-  PROD: not applied yet — waiting for the owner's go-ahead (anchors verified present on prod, anon SECDEF 36 before).
+  PROD: applied 12 Dec on the owner's go-ahead. 13 of the 14 patched functions are byte-identical to staging (md5);
+  `cc_decide_partner_load` already differed between the two before this change. No UTC pickup check left, anon SECDEF 36,
+  same names; the public list, dev API and view run.
 - Not changed: the wizard's separate "Pickup time frame has already PASSED" check still reads the pickup time in the
   browser's own time zone (a broker in another zone than the pickup can hit it); `dispatcher_log_booking` (timestamp rule).
