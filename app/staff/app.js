@@ -20,6 +20,7 @@ let stageKey = '';       // what the middle of the screen is showing
 let pollTimer = null, tickTimer = null, saveTimer = null, toastTimer = null;
 let sentCard = null;     // "sent to Command Center" confirmation, shown briefly after submit
 let refs = {};
+let view = 'day';        // 'day' = My day dashboard, 'inbound' = the call screen
 
 // ───────────── helpers ─────────────
 async function rpc(name, args) {
@@ -159,12 +160,16 @@ function renderShell() {
   refs.bAway = el('button', { type: 'button', onClick: () => setState('away') }, 'Away');
   refs.stage = el('div');
   refs.below = el('div');
-  const go = (id) => () => { const n = document.getElementById(id); if (n) n.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+  const go = (id) => () => { setView('inbound'); const n = document.getElementById(id); if (n) n.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+  refs.navDay = el('a', { onClick: () => setView('day') }, 'My day');
+  refs.navIn = el('a', { onClick: () => { setView('inbound'); window.scrollTo({ top: 0, behavior: 'smooth' }); } }, 'Inbound calls');
+  refs.h1 = el('h1', null, 'My day');
   mount(root, el('div', { class: 'sp-shell' }, [
     el('aside', { class: 'sp-side' }, [
       el('div', { class: 'sp-brand' }, [el('img', { src: '/logo-icon-dark.png', alt: '' }), el('div', null, [el('b', null, 'LoadBoot'), el('span', null, 'Call Support')])]),
       el('nav', { class: 'sp-nav' }, [
-        el('a', { class: 'on', onClick: go('sp-sec-top') }, 'Inbound calls'),
+        refs.navDay,
+        refs.navIn,
         el('a', { onClick: go('sp-sec-cb') }, ['Callbacks from Riley', refs.navCb]),
         el('a', { onClick: go('sp-sec-mine') }, 'My calls today'),
       ]),
@@ -175,7 +180,7 @@ function renderShell() {
     ]),
     el('div', { class: 'sp-main' }, [
       el('header', { class: 'sp-top', id: 'sp-sec-top' }, [
-        el('div', null, [el('h1', null, 'Inbound calls'), el('div', { class: 'sp-line-no' }, 'Main line · +1 (815) 365-1168')]),
+        el('div', null, [refs.h1, el('div', { class: 'sp-line-no' }, 'Main line · +1 (815) 365-1168')]),
         el('div', { class: 'sp-top-r' }, [refs.seats, el('div', { class: 'sp-seg', role: 'group', 'aria-label': 'My status' }, [refs.bReady, refs.bAway])]),
       ]),
       el('main', { class: 'sp-body' }, [
@@ -214,7 +219,12 @@ function paint() {
 
   // middle of the screen: re-drawn only when the call changes, so typing is never interrupted
   const c = S.call;
-  const key = sentCard ? 'sent' : (c ? c.id + ':' + c.status : 'idle');
+  if (c || sentCard) view = 'inbound';   // a call always takes the screen
+  const day = view === 'day';
+  refs.navDay.className = day ? 'on' : ''; refs.navIn.className = day ? '' : 'on';
+  refs.h1.textContent = day ? 'My day' : 'Inbound calls';
+  const key = sentCard ? 'sent' : (c ? c.id + ':' + c.status : (day ? 'day' : 'idle'));
+  if (day) { stageKey = key; ui = null; ringOff(); document.body.classList.remove('sp-focus'); drawDay(); clear(refs.below); tick(); return; }
   if (key !== stageKey) {
     stageKey = key;
     if (!c || c.status !== 'ringing') ringOff();
@@ -235,6 +245,87 @@ function tick() {
   document.querySelectorAll('[data-until]').forEach(n => {
     const t = Date.parse(n.dataset.until); if (!isNaN(t)) n.textContent = String(Math.max(0, Math.ceil((t - now) / 1000)));
   });
+}
+
+function setView(v) { if (S && (S.call || sentCard)) v = 'inbound'; if (v === view) return; view = v; paint(); }
+
+// ───────────── my day (dashboard) ─────────────
+function drawDay() {
+  const me = S.me, st = S.stats || {}, ready = me.state === 'ready', on = !!S.config.enabled;
+  const cbs = (S.callbacks || []).filter(c => c.callback_status !== 'done');
+  const mineCb = cbs.filter(c => c.callback_status === 'claimed' && c.callback_agent_id === me.id).sort((a, b) => Date.parse(a.started_at) - Date.parse(b.started_at));
+  const openCb = cbs.filter(c => c.callback_status === 'open').sort((a, b) => Date.parse(a.started_at) - Date.parse(b.started_at));
+  const rec = S.recent || [];
+  const follow = rec.filter(c => c.callback_at).sort((a, b) => Date.parse(a.callback_at) - Date.parse(b.callback_at));
+  const nm = (c) => (c.answers && c.answers.caller_name) || callerName(c.caller);
+  const hr = new Date().getHours();
+  const hello = (hr < 12 ? 'Good morning' : (hr < 17 ? 'Good afternoon' : 'Good evening')) + ', ' + first(me.name);
+  const today = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+  const kpi = (n, l) => el('div', { class: 'sp-kpi' }, [el('b', null, String(n || 0)), el('span', null, l)]);
+
+  const hero = el('section', { class: 'sp-card sp-day-hero' }, el('div', { class: 'sp-card-b' }, [
+    el('div', { class: 'sp-day-hello' }, [
+      el('div', null, [
+        el('div', { class: 'sp-day-date' }, today),
+        el('h2', null, hello),
+        el('p', null, !on ? 'The support line is switched off. Your lead can switch it on in the Command Center.'
+          : (ready ? 'You are on the line. The next main-line call rings on your screen.' : 'You are away, so calls go to Riley. Go ready when you are at your desk.')),
+      ]),
+      el('div', { class: 'sp-day-cta' }, [
+        on && !ready ? el('button', { class: 'sp-btn green', onClick: () => setState('ready') }, 'Go ready for calls') : null,
+        el('button', { class: 'sp-btn ghost', onClick: () => setView('inbound') }, 'Open inbound calls'),
+      ]),
+    ]),
+    el('div', { class: 'sp-kpis' }, [kpi(st.mine, 'My calls today'), kpi(mineCb.length, 'Callbacks I took'), kpi(openCb.length, 'Callbacks nobody took yet'),
+      kpi(st.team, 'Answered by the team'), kpi(st.riley, 'Taken by Riley')]),
+  ]));
+
+  // next best call: my own promise first, then the caller who has waited longest
+  const nb = mineCb[0] || openCb[0] || null;
+  const nextCard = el('section', { class: 'sp-card sp-next' }, [
+    el('div', { class: 'sp-card-h' }, [el('h2', null, 'Next best call'), el('span', { class: 'sp-sub' }, nb ? (mineCb[0] ? 'You took this one' : 'Waiting the longest') : '')]),
+    el('div', { class: 'sp-card-b' }, !nb ? el('div', { class: 'sp-empty' }, 'Nobody is waiting for a call back. Stay ready for the next inbound call.') : [
+      el('div', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' }, [el('b', { class: 'sp-next-name' }, callerName(nb.caller)), kindChip(nb.caller), statusChip(nb.caller && nb.caller.status)]),
+      el('div', { class: 'sp-next-phone' }, [fmtPhone(nb.from_number), ' · waiting ', el('span', { dataset: { since: nb.started_at } }, '')]),
+      el('div', { class: 'sp-next-note' }, [el('small', null, 'What Riley wrote'), el('p', null, nb.riley_note || 'Riley took this call. Her notes will show here.')]),
+      el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, mineCb[0]
+        ? [el('button', { class: 'sp-btn green', onClick: () => cbSet(nb.id, 'done') }, 'Called back'), el('button', { class: 'sp-btn ghost', onClick: () => cbSet(nb.id, 'release') }, 'Give back')]
+        : [el('button', { class: 'sp-btn', onClick: () => cbSet(nb.id, 'claim') }, 'I will call back')]),
+    ]),
+  ]);
+
+  // my plan, in the order to do it
+  const plan = [];
+  mineCb.forEach(c => plan.push({ t: 'Call back ' + callerName(c.caller), d: (c.riley_note || 'Riley took this call.'), m: fmtPhone(c.from_number), chip: el('span', { class: 'sp-chip blue' }, 'Yours') }));
+  follow.forEach(c => { const late = Date.parse(c.callback_at) < Date.now();
+    plan.push({ t: 'Follow up with ' + nm(c), d: c.outcome || c.note || 'You promised a follow-up on this call.', m: fmtPhone(c.from_number) + ' · ' + fmtWhen(c.callback_at),
+      chip: el('span', { class: 'sp-chip ' + (late ? 'red' : 'amber') }, late ? 'Due now' : 'Later today') }); });
+  openCb.forEach(c => plan.push({ t: 'Take the call back for ' + callerName(c.caller), d: (c.riley_note || 'Riley took this call.'), m: fmtPhone(c.from_number), chip: el('span', { class: 'sp-chip new' }, 'Open') }));
+  plan.push({ t: 'Stay ready for inbound calls', d: ready ? 'You are on the line now.' : 'You are away. Go ready when you are at your desk.', m: 'Main line', chip: el('span', { class: 'sp-chip ' + (ready ? 'green' : 'amber') }, ready ? 'Ready' : 'Away') });
+  const planCard = el('section', { class: 'sp-card' }, [
+    el('div', { class: 'sp-card-h' }, [el('h2', null, 'My plan today'), el('span', { class: 'sp-sub' }, 'Do these in this order')]),
+    el('div', { class: 'sp-card-b' }, el('ol', { class: 'sp-plan' }, plan.slice(0, 8).map((x, i) => el('li', null, [
+      el('span', { class: 'sp-plan-n' }, String(i + 1)),
+      el('div', { class: 'sp-row-main' }, [el('div', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' }, [el('b', null, x.t), x.chip]), el('p', null, x.d), el('div', { class: 'sp-row-meta' }, x.m)]),
+    ])))),
+  ]);
+
+  const stChip = (a) => a.on_call ? el('span', { class: 'sp-chip blue' }, 'On a call') : (a.state === 'ready' ? el('span', { class: 'sp-chip green' }, 'Ready')
+    : (a.state === 'away' ? el('span', { class: 'sp-chip amber' }, 'Away') : el('span', { class: 'sp-chip' }, 'Not signed in')));
+  const team = (S.seats && S.seats.agents) || [];
+  const teamCard = el('section', { class: 'sp-card' }, [
+    el('div', { class: 'sp-card-h' }, [el('h2', null, 'Team on the line'), el('span', { class: 'sp-sub' }, ((S.seats && S.seats.seated) || 0) + ' of ' + ((S.seats && S.seats.seats) || 0) + ' seats taken')]),
+    el('div', { class: 'sp-card-b' }, team.length ? el('div', { class: 'sp-list' }, team.map(a => el('div', { class: 'sp-row sp-team' }, [
+      el('span', { class: 'sp-ava' }, initials(a.name)), el('div', { class: 'sp-row-main' }, el('b', null, a.name + (a.id === me.id ? ' (you)' : ''))), stChip(a)]))) : el('div', { class: 'sp-empty' }, 'No agents yet.')),
+  ]);
+  const lastCard = el('section', { class: 'sp-card' }, [
+    el('div', { class: 'sp-card-h' }, [el('h2', null, 'My last calls'), el('span', { class: 'sp-sub' }, 'Each one is already in the Command Center')]),
+    el('div', { class: 'sp-card-b' }, rec.length ? el('div', { class: 'sp-list' }, rec.slice(0, 5).map(c => el('div', { class: 'sp-row' }, [
+      el('div', { class: 'sp-row-main' }, [el('div', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' }, [el('b', null, nm(c)), kindChip(c.caller)]),
+        el('p', null, c.outcome || ''), el('div', { class: 'sp-row-meta' }, [fmtPhone(c.from_number), '·', fmtWhen(c.started_at)])])]))) : el('div', { class: 'sp-empty' }, 'Calls you finish show here.')),
+  ]);
+
+  mount(refs.stage, el('div', { class: 'sp-day' }, [hero, el('div', { class: 'sp-day-2' }, [nextCard, planCard]), el('div', { class: 'sp-cols' }, [teamCard, lastCard])]));
 }
 
 // ───────────── idle ─────────────
