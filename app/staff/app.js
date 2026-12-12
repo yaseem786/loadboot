@@ -210,6 +210,11 @@ function renderShell() {
   mount(root, el('div', { class: 'sp-shell' }, [
     el('aside', { class: 'sp-side' }, [
       el('div', { class: 'sp-brand' }, [el('img', { src: '/logo-icon-dark.png', alt: '' }), el('div', null, [el('b', null, 'LoadBoot'), el('span', null, 'Call Support')])]),
+      (refs.navLock = el('div', { class: 'sp-nav-lock', role: 'status', hidden: true }, [
+        (refs.navLockT = el('b', null, 'Finish this call first')),
+        el('span', null, 'The other pages open after the record is sent.'),
+        el('button', { type: 'button', class: 'sp-nav-lock-b', onClick: () => goToRecord() }, 'Go to the record'),
+      ])),
       (refs.nav = el('nav', { class: 'sp-nav' }, [
         refs.navDay,
         refs.navIn,
@@ -217,7 +222,7 @@ function renderShell() {
         el('a', { onClick: go('sp-sec-cb') }, ['Callbacks from Riley', refs.navCb]),
         el('a', { onClick: go('sp-sec-mine') }, 'My calls today'),
       ])),
-      (refs.navLock = el('p', { class: 'sp-nav-lock', hidden: true }, 'A call is open. Finish its record to use these pages.')),
+
       el('div', { class: 'sp-side-foot' }, [
         el('div', { class: 'sp-me' }, [el('span', { class: 'sp-ava' }, initials(S.me.name)), el('div', null, [el('b', null, S.me.name), el('span', null, 'Call support agent')])]),
         el('button', { class: 'sp-out', onClick: async () => { try { await rpc('sp_state_set', { p_state: 'off' }); } catch (_) {} stopLoops(); await signOut('local'); S = null; ui = null; stageKey = ''; boot(); } }, 'Sign out'),
@@ -279,6 +284,7 @@ function paint() {
   const day = view === 'day';
   refs.navDay.className = day ? 'on' : ''; refs.navIn.className = day ? '' : 'on';
   refs.nav.classList.toggle('locked', navLocked()); refs.navLock.hidden = !navLocked();
+  if (navLocked()) refs.navLockT.textContent = (S.call && S.call.status === 'wrap_up') ? 'Finish this call record' : (sentCard ? 'Sending the record' : 'You are on a call');
   refs.h1.textContent = day ? 'My day' : 'Inbound calls';
   const key = sentCard ? 'sent' : (c ? c.id + ':' + c.status + ':' + (c.queue_state || '') + (taking === c.id ? ':t' : '') : (day ? 'day' : 'idle'));
   if (day) { stageKey = key; ui = null; ringOff(); document.body.classList.remove('sp-focus'); drawDay(); clear(refs.below); tick(); return; }
@@ -411,6 +417,11 @@ function navLocked() { return !!(S && (S.call || sentCard)); }
 function lockHint() {
   const c = S && S.call;
   toast(c && c.status === 'wrap_up' ? 'Finish this call first: press "Send to Command Center" at the bottom of the record. Then the other pages open.' : 'You are on a call. The other pages open when the call is finished and its record is sent.');
+}
+// jump to the part of the call screen that ends the lock: the Send button in wrap-up, the script while live
+function goToRecord() {
+  const n = document.getElementById('sp-send-rec') || document.querySelector('.sp-script-h');
+  if (n) { n.scrollIntoView({ behavior: 'smooth', block: 'center' }); try { n.focus({ preventScroll: true }); } catch (_) {} }
 }
 function setView(v) { if (navLocked() && v !== 'inbound') return lockHint(); if (navLocked()) v = 'inbound'; if (v === view) return; view = v; paint(); }
 
@@ -1029,7 +1040,7 @@ function drawReview(head, sc) {
       await poll();
     } catch (e) { toast(e.message, true); btn.disabled = false; }
   };
-  const btn = el('button', { class: 'sp-btn orange', type: 'button', onClick: () => send(false) }, 'Send to Command Center');
+  const btn = el('button', { id: 'sp-send-rec', class: 'sp-btn orange', type: 'button', onClick: () => send(false) }, 'Send to Command Center');
   const foot = el('div', { class: 'sp-script-f' }, [
     el('button', { class: 'sp-btn ghost', type: 'button', onClick: () => { ui.phase = 'script'; drawScript(); } }, 'Back to the script'),
     refs.saved, el('span', { class: 'sp-sp' }), btn,
