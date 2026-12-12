@@ -22,6 +22,7 @@ import { DeepScroll } from '@/lib/deep';
 import { onFleetSaved, openDriverForm, openTruckForm } from '@/lib/fleet-forms';
 import { carryForward, DEADHEAD, driverPrefill, EQUIP, FACTORS, fmcsaPatch, ONB_JUMP, onboardingPct, prefsOf, profOf, HAUL, haulRadius, REGIONS, RPM_QUICK, saveBank, savePrefs, saveProfile, STEPS, syncMatching, truckPrefill, type Prefs, type Prof } from '@/lib/onboarding';
 import { DocsStep } from '@/screens/onboarding/docs-step';
+import { PrefsStep } from '@/screens/onboarding/prefs-step';
 import { ChipGrid, Choice, Counter, Lbl, ReviewCard, StepHero } from '@/screens/onboarding/kit';
 import { SuggestField } from '@/screens/onboarding/parts';
 import { useCp, w } from '@/theme/cp';
@@ -175,7 +176,7 @@ export default function Onboarding() {
   if (st === 0) body = <Step0 f={f} setF={setF} fm={fm} auto={auto} takeFmcsa={takeFmcsa} />;
   else if (st === 1) body = <Step1 f={f} setF={setF} auto={auto} dpf={dpf} setP={setP} />;
   else if (st === 2) body = <Step2 f={f} setF={setF} auto={auto} />;
-  else if (st === 3) body = <Step3 f={f} dpf={dpf} setP={setP} auto={auto} edit={setSt} />;
+  else if (st === 3) body = <PrefsStep f={f} dpf={dpf} setP={setP} auto={auto} edit={setSt} />;
   else if (st === 4) body = <DocsStep hazmat={f.hazmat} carrier={f.company} onComp={refreshComp} />;
   else body = <Review f={f} dpf={dpf} comp={comp} edit={setSt} />;
 

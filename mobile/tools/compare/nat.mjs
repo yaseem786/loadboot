@@ -750,9 +750,12 @@ if (/^confirm/.test(mode)) {
   if (process.env.DASHONLY) { console.log((await page.locator('body').innerText()).slice(0, 1500)); await browser.close(); process.exit(0); }
   if (process.env.NEW) { await page.getByText('Resume onboarding →', { exact: true }).first().click(); await page.waitForTimeout(3500); }
   else {
-    await page.getByText('Fix now →', { exact: true }).first().click(); await page.waitForTimeout(3500); // lands on the Documents step (the web's lb:onb:jump = 4)
-    await page.screenshot({ path: out('onb-jump') });
-    for (let i = 0; i < 4; i++) { await page.getByText('Back', { exact: true }).click(); await page.waitForTimeout(700); }
+    if (await page.getByText('Fix now →', { exact: true }).count()) {
+      await page.getByText('Fix now →', { exact: true }).first().click(); await page.waitForTimeout(3500); // lands on the Documents step (the web's lb:onb:jump = 4)
+      await page.screenshot({ path: out('onb-jump') });
+    } else { await page.getByText('Resume onboarding →', { exact: true }).first().click(); await page.waitForTimeout(3500); } // the account-status card (11 Dec 2026)
+    const at = Number(((await page.locator('body').innerText()).match(/STEP (\d) OF 6/) || [0, 1])[1]);
+    for (let i = 1; i < at; i++) { await page.getByText('Back', { exact: true }).click(); await page.waitForTimeout(700); }
   }
   if (process.env.NEW) { await page.getByLabel('MC number').fill('1234567'); }
   await tall('onb-0', 1500);
@@ -774,6 +777,18 @@ if (/^confirm/.test(mode)) {
   await page.getByLabel('Factor’s bank *').fill('JPMorgan Chase');
   await tall('onb-2f', 3600);
   await go(); await tall('onb-3', 1900);
+  if (process.env.PREFS) { // the Dispatch preferences step alone (premium pass, 12 Dec 2026)
+    await page.waitForTimeout(9000); await tall('prefs-1-saved', 2130);
+    await page.getByText('Pick exact states', { exact: true }).click(); await page.waitForTimeout(500); await page.getByLabel('GA', { exact: true }).click(); await page.getByLabel('IL', { exact: true }).click(); await page.waitForTimeout(400);
+    await tall('prefs-2-states', 2900);
+    await page.getByText('Done', { exact: true }).click(); await page.getByText('Clear all', { exact: true }).click(); await page.waitForTimeout(500);
+    await tall('prefs-3-empty', 2150);
+    await page.getByText('Add Southwest', { exact: true }).click(); await page.getByLabel('5 cents more').click(); await page.getByLabel('Lane from').click(); await page.waitForTimeout(500); await tall('prefs-4a-cities', 2700); await page.getByLabel('Lane from').click(); await page.waitForTimeout(300); await page.getByLabel('Dallas, TX', { exact: true }).click(); await page.getByLabel('Lane to').click(); await page.getByLabel('Lane to').fill('atl'); await page.waitForTimeout(400); await page.getByLabel('Atlanta, GA', { exact: true }).click(); await page.waitForTimeout(300); await page.getByText('Add lane', { exact: true }).click(); await page.waitForTimeout(500);
+    await tall('prefs-4-home', 2250);
+    await page.getByText('I run anywhere — show me every load.', { exact: true }).click(); await page.waitForTimeout(500);
+    await tall('prefs-5-all48', 1500);
+    await browser.close(); process.exit(0);
+  }
   if (process.env.NEW) { await page.getByText('$2.25', { exact: true }).click(); await page.getByText('Texas', { exact: true }).click(); await page.getByText('Southeast', { exact: true }).click(); await page.waitForTimeout(400); await tall('onb-3b', 1900); }
   await go(); await tall('onb-4', 7000);
   await go(); await page.screenshot({ path: out('onb-4-refused') }); // required documents still missing → the toast
