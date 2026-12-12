@@ -462,13 +462,31 @@ function drawDay() {
     ]),
   ]);
 
-  const stChip = (a) => a.on_call ? el('span', { class: 'sp-chip blue' }, 'On a call') : (a.state === 'ready' ? el('span', { class: 'sp-chip green' }, 'Ready')
-    : (a.state === 'away' || a.id === me.id ? el('span', { class: 'sp-chip amber' }, 'Away') : el('span', { class: 'sp-chip' }, 'Not signed in')));
-  const team = (S.seats && S.seats.agents) || [];
-  const teamCard = el('section', { class: 'sp-card' }, [
-    el('div', { class: 'sp-card-h' }, [el('h2', null, 'Team on the line'), el('span', { class: 'sp-sub' }, ((S.seats && S.seats.seated) || 0) + ' of ' + ((S.seats && S.seats.seats) || 0) + ' seats taken')]),
-    el('div', { class: 'sp-card-b' }, team.length ? el('div', { class: 'sp-list' }, team.map(a => el('div', { class: 'sp-row sp-team' }, [
-      el('span', { class: 'sp-ava' }, initials(a.name)), el('div', { class: 'sp-row-main' }, el('b', null, a.name + (a.id === me.id ? ' (you)' : ''))), stChip(a)]))) : el('div', { class: 'sp-empty' }, 'No agents yet.')),
+  // Team on the line: seats and people come from the Command Center (seat count, active agents); state from the server
+  const team = ((S.seats && S.seats.agents) || []).slice();
+  const seats = (S.seats && S.seats.seats) || 0, seated = (S.seats && S.seats.seated) || 0;
+  const rank = (a) => a.on_call ? 0 : (a.state === 'ready' ? 1 : (a.state === 'away' ? 2 : 3));
+  team.sort((x, y) => rank(x) - rank(y) || (x.id === me.id ? -1 : (y.id === me.id ? 1 : 0)) || String(x.name).localeCompare(String(y.name)));
+  const ST = [['blue', 'On a call'], ['green', 'Ready'], ['amber', 'Away'], ['', 'Not signed in']];
+  const nReady = team.filter(a => a.state === 'ready' && !a.on_call).length, nCall = team.filter(a => a.on_call).length;
+  const why = !on ? 'The line is off, so no calls are routed.'
+    : (offDuty() ? 'Outside duty hours every call goes to Riley.'
+    : (nReady === 0 ? (nCall ? 'Everyone ready is on a call, so the next call goes to Riley.' : 'Nobody is ready, so every call goes to Riley.')
+    : (!ready && seats && seated >= seats ? 'All seats are taken. You can go ready when a seat frees up.'
+    : 'Calls ring a ready agent first. Riley takes the call if nobody answers.')));
+  const teamCard = el('section', { class: 'sp-card sp-teamc', 'aria-label': 'Team on the line' }, [
+    el('div', { class: 'sp-card-h' }, [el('h2', null, 'Team on the line'), el('span', { class: 'sp-sub' }, seated + ' of ' + seats + ' seats taken')]),
+    el('div', { class: 'sp-card-b' }, [
+      el('div', { class: 'sp-seatbar', role: 'img', 'aria-label': seated + ' of ' + seats + ' seats taken' },
+        Array.from({ length: Math.max(seats, 1) }, (_, i) => el('span', { class: i < seated ? 'on' : '' }))),
+      el('p', { class: 'sp-teamc-why' }, why),
+      team.length ? el('ul', { class: 'sp-teamc-list' }, team.map(a => { const k = ST[rank(a)];
+        return el('li', { class: a.id === me.id ? 'me' : '' }, [
+          el('span', { class: 'sp-ava sm' }, initials(a.name)),
+          el('b', null, a.name + (a.id === me.id ? ' (you)' : '')),
+          el('span', { class: 'sp-chip ' + k[0] }, k[1]),
+        ]); })) : el('div', { class: 'sp-empty' }, 'No agents yet. Your lead adds them in the Command Center.'),
+    ]),
   ]);
   const lastCard = el('section', { class: 'sp-card' }, [
     el('div', { class: 'sp-card-h' }, [el('h2', null, 'My last calls'), el('span', { class: 'sp-sub' }, 'Each one is already in the Command Center')]),

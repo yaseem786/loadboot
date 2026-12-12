@@ -481,3 +481,15 @@ body.sp-dock-min .sp-body{padding-top:76px}
 .sp-status-kpi span{font-size:.74rem;font-weight:700;color:var(--sp-mute)}
 .sp-status-kpi.hot b{color:#7c3aed}
 @media (max-width:700px){.sp-status-top{padding:18px}.sp-status-line{font-size:1.2rem}.sp-status-kpi{padding:12px 14px}.sp-status-kpi b{font-size:1.3rem}}
+
+/* My day: Team on the line (12 Dec) */
+.sp-seatbar{display:flex;gap:6px}
+.sp-seatbar span{flex:1;height:8px;border-radius:99px;background:#e2e8f0}
+.sp-seatbar span.on{background:#16a34a}
+.sp-teamc-why{margin:10px 0 0;font-size:.86rem;color:var(--sp-mute);line-height:1.45}
+.sp-teamc-list{list-style:none;margin:14px 0 0;padding:0;display:flex;flex-direction:column}
+.sp-teamc-list li{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid #eef2f7}
+.sp-teamc-list li:first-child{border-top:0}
+.sp-teamc-list b{flex:1;min-width:0;font-size:.9rem;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sp-teamc-list li.me b{font-weight:800}
+.sp-ava.sm{width:28px;height:28px;font-size:.72rem;flex:none}
