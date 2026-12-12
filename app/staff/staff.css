@@ -348,38 +348,60 @@ button.sp-next-note:hover{border-color:#a78bfa}
 .sp-doc-why{color:#991b1b}
 .sp-audio{width:min(520px,100%);height:40px}
 
-/* ───────── the card popup (dock.js, owner 12 Dec 2026): one card at a time, centred over a dimmed page ───────── */
-.sp-modal{position:fixed;inset:0;z-index:120;display:none;align-items:center;justify-content:center;padding:24px}
+/* ───────── the card popup (dock.js, owner 12 Dec 2026): the Command Center's big centred card (openDrawer 'lg'),
+   with ▁ to minimise it into a chip bar and ✕ to close it ───────── */
+.sp-modal{position:fixed;inset:0;z-index:120;display:none;align-items:center;justify-content:center;padding:28px}
 .sp-modal.on{display:flex}
-.sp-modal-bg{position:absolute;inset:0;background:rgba(11,18,32,.55);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);animation:spBgIn .18s ease-out}
-.sp-dock{position:relative;width:min(760px,100%);max-height:min(86vh,900px);display:flex;flex-direction:column;background:#fff;border-radius:20px;overflow:hidden;
-  box-shadow:0 40px 90px -30px rgba(11,18,32,.65),0 0 0 1px rgba(15,23,42,.08);animation:spPopIn .2s ease-out}
-.sp-dock-h{display:flex;align-items:center;gap:14px;padding:18px 18px 16px 22px;background:linear-gradient(135deg,#0b1220 0%,#10223B 100%);color:#fff}
-.sp-dock-i{flex:none;width:42px;height:42px;border-radius:13px;display:grid;place-items:center;font-weight:800;font-size:1rem;background:linear-gradient(135deg,#0883f7,#6366f1);color:#fff;box-shadow:0 8px 18px -8px rgba(8,131,247,.8)}
+.sp-modal-bg{position:absolute;inset:0;background:rgba(10,19,34,.52);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);animation:spBgIn .18s ease-out}
+.sp-dock{position:relative;width:min(1120px,100%);max-height:min(88vh,980px);display:flex;flex-direction:column;background:#fff;border-radius:18px;overflow:hidden;
+  border:1px solid rgba(16,34,59,.08);box-shadow:0 40px 90px -30px rgba(10,19,34,.55),0 10px 30px -18px rgba(10,19,34,.35);animation:spPopIn .22s cubic-bezier(.2,.8,.2,1)}
+.sp-dock-h{position:relative;flex:none;display:flex;align-items:center;gap:14px;padding:20px 20px 16px 24px;background:#fff;border-bottom:1px solid #edf1f7}
+.sp-dock-h::before{content:"";position:absolute;left:0;top:0;right:0;height:3px;background:linear-gradient(90deg,#0883F7,#3b9dff 60%,#FC5305)}
+.sp-dock-i{flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-style:normal;font-weight:800;font-size:.95rem;background:#ede9fe;color:#6d28d9}
 .sp-dock-ht{flex:1;min-width:0}
-.sp-dock-h h2{font-size:1.1rem;font-weight:800;letter-spacing:-.01em;color:#fff;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.sp-dock-h p{margin:3px 0 0;color:#94a3b8;font-size:.82rem}
-.sp-dock-x{flex:none;width:36px;height:36px;border-radius:11px;border:0;background:rgba(255,255,255,.1);color:#e2e8f0;font-size:.95rem;cursor:pointer}
-.sp-dock-x:hover{background:rgba(255,255,255,.22);color:#fff}
-.sp-dock-x:focus-visible{outline:3px solid rgba(8,131,247,.55);outline-offset:2px}
-.sp-dock-b{flex:1;overflow:auto;padding:20px 22px 24px;background:#fbfcfe;overscroll-behavior:contain}
+.sp-dock-h h2{font-size:1.14rem;font-weight:800;letter-spacing:-.01em;line-height:1.3;color:#10223B;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sp-dock-h p{margin:3px 0 0;color:#6b7d99;font-size:.84rem}
+.sp-dock-x{flex:none;width:38px;height:38px;border-radius:12px;border:0;background:#f1f5f9;color:#475569;font-size:.95rem;font-weight:800;cursor:pointer;display:grid;place-items:center}
+.sp-dock-x:hover{background:#10223B;color:#fff}
+.sp-dock-x:focus-visible{outline:2px solid #0883F7;outline-offset:2px}
+.sp-dock-b{flex:1 1 auto;overflow-y:auto;overflow-x:hidden;padding:22px 24px 26px;background:#fbfcfe;overscroll-behavior:contain}
+.sp-dock-b::-webkit-scrollbar{width:8px}
+.sp-dock-b::-webkit-scrollbar-thumb{background:rgba(100,116,139,.3);border-radius:99px}
 .sp-dock-box{display:flex;flex-direction:column;gap:16px}
 .sp-dock-box > .sp-card,.sp-dock-box .sp-who-card{border:1px solid var(--sp-line);box-shadow:none}
 .sp-dock-box > .sp-card-h,.sp-dock-box > .sp-card > .sp-card-h{display:none}
 .sp-dock-box > .sp-card-b{padding:0}
-.sp-dock .sp-tiles{grid-template-columns:repeat(3,minmax(0,1fr))}
+.sp-dock .sp-tiles{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
 .sp-dock .sp-tile{background:#fff}
 .sp-dock .sp-card-sec h3{font-size:.72rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--sp-mute);margin:0 0 6px}
-.sp-dock .sp-tr-lg{max-height:320px;overflow:auto}
+.sp-dock .sp-tr-lg{max-height:360px;overflow:auto}
 body.sp-modal-open{overflow:hidden}
+/* the minimised cards: one small dark bar under the header, one chip per card */
+.sp-dock-bar{display:none;position:fixed;top:74px;right:18px;z-index:110;align-items:center;gap:6px;flex-wrap:wrap;max-width:calc(100vw - 36px);
+  padding:8px 10px;border:1px solid #1e293b;border-radius:16px;background:#0b1220;box-shadow:0 22px 50px -18px rgba(11,18,32,.7);animation:spPopIn .18s ease-out}
+.sp-dock-bar.on{display:flex}
+.sp-dock-bar-t{color:#94a3b8;font-size:.74rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase;padding:0 6px}
+.sp-dock-pill{display:inline-flex;align-items:center;border-radius:10px;background:rgba(255,255,255,.1);color:#fff}
+.sp-dock-pill:hover{background:rgba(255,255,255,.18)}
+.sp-dock-pill-b{display:inline-flex;align-items:center;gap:7px;max-width:190px;border:0;background:none;color:inherit;padding:7px 4px 7px 10px;font:inherit;font-weight:800;font-size:.8rem;cursor:pointer}
+.sp-dock-pill-b span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sp-dock-pill-b i{font-style:normal;flex:none;width:20px;height:20px;border-radius:6px;display:grid;place-items:center;font-size:.7rem;font-weight:800;background:rgba(8,131,247,.22);color:#60a5fa}
+.sp-dock-pill-x{border:0;background:none;color:#94a3b8;width:24px;height:24px;margin-right:4px;border-radius:7px;font-size:.66rem;cursor:pointer}
+.sp-dock-pill-x:hover{background:rgba(255,255,255,.14);color:#fff}
+.sp-dock-pill.x{border:0;background:none;color:#94a3b8;padding:7px 8px;font-size:.8rem;cursor:pointer}
+.sp-dock-pill.x:hover{background:rgba(255,255,255,.12);color:#fff}
+.sp-dock-pill-b:focus-visible,.sp-dock-pill-x:focus-visible,.sp-dock-pill.x:focus-visible{outline:2px solid #60a5fa;outline-offset:1px}
+body.sp-dock-min .sp-body{padding-top:76px}
 @keyframes spPopIn{from{transform:translateY(12px) scale(.98);opacity:0}to{transform:none;opacity:1}}
 @keyframes spBgIn{from{opacity:0}to{opacity:1}}
 @media (max-width:640px){
   .sp-modal{padding:0;align-items:flex-end}
   .sp-dock{width:100%;max-height:92vh;border-radius:20px 20px 0 0}
   .sp-dock .sp-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .sp-dock-bar{top:auto;left:10px;right:10px;bottom:64px}
+  body.sp-dock-min .sp-body{padding-top:14px}
 }
-@media (prefers-reduced-motion:reduce){.sp-dock,.sp-modal-bg{animation:none!important}}
+@media (prefers-reduced-motion:reduce){.sp-dock,.sp-modal-bg,.sp-dock-bar{animation:none!important}}
 
 /* the row that opens the cards of the call on screen */
 .sp-launch{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#fff;border:1px solid var(--sp-line);border-radius:14px;padding:8px 10px;box-shadow:var(--sp-shadow-sm)}
