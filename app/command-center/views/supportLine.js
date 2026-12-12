@@ -108,6 +108,8 @@ export function renderSupportLine(host) {
     const kpi = (n, l) => el('div', { class: 'sl-kpi' }, [el('b', null, String(n || 0)), el('span', null, l)]);
     const sw = el('button', { type: 'button', class: 'sl-switch' + (c.enabled ? ' on' : ''), role: 'switch', 'aria-checked': String(!!c.enabled), 'aria-label': 'Support line on or off', disabled: !D.can_manage, onClick: () => save({ enabled: !c.enabled }) });
 
+    const swRec = el('button', { type: 'button', class: 'sl-switch' + (c.agent_recordings ? ' on' : ''), role: 'switch', 'aria-checked': String(!!c.agent_recordings), 'aria-label': 'Agents can play recordings', disabled: !D.can_manage, onClick: () => save({ agent_recordings: !c.agent_recordings }) });
+
     const busyMap = {}; (lines.busy || []).forEach(b => { busyMap[b.line_no] = b; });
     const tiles = [];
     for (let n = 1; n <= lines.max; n++) {
@@ -129,6 +131,8 @@ export function renderSupportLine(host) {
         : 'Off. The phone line works exactly as before; the portal only sees test calls.')]),
         el('button', { type: 'button', class: 'sl-switch' + (c.real_calls ? ' on' : ''), role: 'switch', 'aria-checked': String(!!c.real_calls), 'aria-label': 'Real phone calls on or off', disabled: !D.can_manage,
           onClick: async () => { if (!c.real_calls) { const ok = await askConfirm('Turn real calls on?', { body: 'From now, calls to ' + (c.line || 'the main line') + ' ring seated agents before Riley. You can switch it off again here at any time.', confirmLabel: 'Turn on' }); if (!ok) return; } save({ real_calls: !c.real_calls }); } })]),
+      el('div', { class: 'sl-set' }, [el('div', null, [el('b', null, 'Agents can play Riley\u2019s recordings'), el('small', null, c.agent_recordings ? 'On. Only for a call back the agent took or the caller they are on a call with. Every play is in the audit log.' : 'Off. Agents read the summary and transcript only.')]), swRec]),
+      el('div', { class: 'sl-set' }, [el('div', null, [el('b', null, 'Phone numbers'), el('small', null, 'Agents never see a caller\u2019s number, only the name and how they are registered. Numbers show here in the Command Center only.')])]),
       el('div', { class: 'sl-h4' }, 'Lines right now'),
       el('div', { class: 'sl-lines' }, tiles),
       c.test_calls ? el('div', { class: 'sl-note' }, [
@@ -222,6 +226,8 @@ export function renderSupportLine(host) {
       k.handled_by === 'riley' ? el('div', null, [el('div', { class: 'sl-h4' }, 'Riley took this one'),
         kv([['Why', k.riley_reason], ['Riley\'s note', k.riley_note], ['Callback', k.callback_status === 'done' ? 'Done by ' + (k.callback_agent || 'an agent') : (k.callback_status === 'claimed' ? 'Taken by ' + (k.callback_agent || 'an agent') : 'Waiting for an agent')]])]) : null,
       ansKeys.length ? el('div', null, [el('div', { class: 'sl-h4' }, 'What the agent wrote down'), kv(ansKeys.map(x => [map[x] || pretty(x), String(ans[x])]))]) : null,
+      (k.lookups || []).length ? el('div', null, [el('div', { class: 'sl-h4' }, 'Accounts the agent opened on this call'),
+        kv(k.lookups.map(l => [when(l.at), l.email + ' · ' + (l.found ? l.found + ' account' + (l.found === 1 ? '' : 's') + ' found (' + (l.kinds || []).join(', ') + ')' : 'no account found') + ' · by ' + (l.by || 'agent')]))]) : null,
       k.note ? el('div', null, [el('div', { class: 'sl-h4' }, 'Note for the team'), el('p', { style: 'margin:0;white-space:pre-wrap' }, k.note)]) : null,
       Object.keys(facts).length ? el('div', null, [el('div', { class: 'sl-h4' }, 'On file when they called'), kv([['Name', who.name], ['Company', who.company]].concat(Object.keys(facts).map(f => [f, String(facts[f])])))]) : null,
     ]), { subtitle: 'Support line call record', size: 'md' });

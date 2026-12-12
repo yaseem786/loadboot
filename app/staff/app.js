@@ -75,6 +75,8 @@ function kindChip(c) {
   const cls = k === 'new' ? 'new' : (k === 'private' ? 'dark' : 'blue');
   return el('span', { class: 'sp-chip ' + cls }, (c && c.tag) || 'New caller');
 }
+// Agents never see a phone number. A caller is a name plus how they are registered with LoadBoot.
+function regLine(c) { c = c || {}; return c.known ? 'Registered ' + String(c.tag || KIND_NAME[c.kind] || 'account').toLowerCase() : (c.kind === 'private' ? 'Hidden number' : 'New caller, not registered'); }
 function callerName(c) { return (c && (c.name || c.company)) || (c && c.kind === 'private' ? 'Private number' : 'Unknown caller'); }
 
 // ───────────── ring tone (plain browser beeps; no audio file, no call audio yet) ─────────────
@@ -299,9 +301,9 @@ function trNodes(text, cut) {
   return rows.concat(cut ? [el('div', { class: 'sp-muted' }, 'The rest is in the Command Center.')] : []);
 }
 // The same card the Command Center shows for a Riley call. r = Riley's record (may be missing), sp = the support call (may be missing).
-function rileyCard(r, sp, number) {
+function rileyCard(r, sp, live) {
   r = r || {}; const an = r.analysis && typeof r.analysis === 'object' ? r.analysis : {};
-  const who = (sp && sp.caller) || {};
+  const who = (sp && sp.caller) || (live && live.caller) || {};
   const name = an.caller_name || (r.name && r.name !== 'there' ? r.name : '') || who.name || '';
   const tile = (k, v) => el('div', { class: 'sp-tile' }, [el('small', null, k), el('span', null, v == null || String(v).trim() === '' ? '—' : String(v))]);
   const stTxt = !r.status ? 'Taken by Riley' : (/ended|answered|completed/i.test(r.status) ? 'Answered' : pretty(r.status));
@@ -317,11 +319,9 @@ function rileyCard(r, sp, number) {
       sp && sp.is_test ? el('span', { class: 'sp-chip amber' }, 'Test call') : null,
       el('span', { class: 'sp-card-when' }, [r.direction === 'outbound' ? 'Riley called them' : 'Inbound', at ? ' · ' + fmtWhen(at) : '', r.duration_sec ? ' · ' + fmtDur(r.duration_sec) : ''].join('')),
     ]),
-    el('div', { class: 'sp-card-row sp-card-rec' }, r.has_recording
-      ? ['Recording' + (r.duration_sec ? ' · ' + fmtDur(r.duration_sec) : '') + ' is saved. Your lead can play it in the Command Center.']
-      : [r.id ? 'No recording on file for this call.' : 'Riley\u2019s recording and full conversation show here once her record of this call is saved.']),
+    recRow(r, sp, live),
     el('div', { class: 'sp-tiles' }, [
-      tile('Caller', name), tile('Number', fmtPhone(number || (sp && sp.from_number))), tile('Company', an.company_name || who.company),
+      tile('Caller', name), tile('Registered as', who.known ? (who.tag || KIND_NAME[who.kind]) : 'Not registered'), tile('Company', an.company_name || who.company),
       tile('Type', KIND_NAME[an.caller_type] || an.caller_type || KIND_NAME[who.kind] || who.kind), tile('MC / DOT', an.mc_number || who.mc || who.dot),
       tile('Email', an.contact_email || who.email), tile('Equipment', an.equipment_type), tile('Trucks', an.truck_count),
       tile('Lanes', an.preferred_lanes), tile('Sentiment', r.sentiment ? pretty(r.sentiment) : ''), tile('Next step', an.next_step), tile('Topic', r.topic),
@@ -334,7 +334,32 @@ function rileyCard(r, sp, number) {
       : (cbMine ? [el('button', { class: 'sp-btn green', onClick: () => act('done') }, 'Called back'), el('button', { class: 'sp-btn ghost', onClick: () => act('release') }, 'Give back')]
         : [el('span', { class: 'sp-chip' }, 'Taken by ' + first(sp.callback_agent))])) : null,
   ];
-  openCard((name || fmtPhone(number || (sp && sp.from_number)) || 'Caller') + ' \u2014 Riley call', 'Recording, analysis and transcript', body);
+  openCard((name || 'Caller') + ' \u2014 Riley call', 'Recording, analysis and transcript', body);
+}
+// Play is offered only where the server will allow it: the switch is on in the Command Center, and the recording
+// belongs to a call back this agent took or to the caller they are on a call with. Every play is logged.
+function recRow(r, sp, live) {
+  const box = el('div', { class: 'sp-card-row sp-card-rec' });
+  const dur = r.duration_sec ? ' · ' + fmtDur(r.duration_sec) : '';
+  const on = !!(S.config && S.config.agent_recordings);
+  const mine = live ? true : !!(sp && sp._mine);
+  const callId = live ? live.id : (sp && sp.id);
+  if (!r.id) { box.textContent = 'Riley\u2019s recording and full conversation show here once her record of this call is saved.'; return box; }
+  if (r.has_recording === false) { box.textContent = 'No recording on file for this call.'; return box; }
+  if (!on) { box.textContent = 'Recording' + dur + '. Playing recordings is switched off for agents.'; return box; }
+  if (!mine) { box.textContent = 'Recording' + dur + '. Press "I will call back" first, then you can play it.'; return box; }
+  const btn = el('button', { class: 'sp-btn ghost', type: 'button', onClick: async () => {
+    btn.disabled = true; btn.textContent = 'Loading…';
+    try {
+      const res = await rpc('sp_recording_get', { p_call: callId, p_riley: live ? r.id : null });
+      if (!res || res.error) { toast((res && res.error) || 'Recording not available.', true); btn.disabled = false; btn.textContent = '▶ Play'; return; }
+      const a = el('audio', { controls: true, autoplay: true, src: res.url, class: 'sp-audio' });
+      a.addEventListener('error', () => toast('This recording could not be played here. Ask your lead to play it in the Command Center.', true));
+      mount(box, [a]);
+    } catch (e) { toast(e.message, true); btn.disabled = false; btn.textContent = '▶ Play'; }
+  } }, '▶ Play');
+  mount(box, [btn, el('span', null, 'Recording' + dur)]);
+  return box;
 }
 // One of my own finished calls (used by a follow-up step).
 function teamCallCard(c) {
@@ -347,7 +372,7 @@ function teamCallCard(c) {
     el('div', { class: 'sp-card-row' }, [el('span', { class: 'sp-chip green' }, 'Sent to Command Center'), kindChip(who),
       c.callback_at ? el('span', { class: 'sp-chip ' + (Date.parse(c.callback_at) < Date.now() ? 'red' : 'amber') }, 'Follow up ' + fmtWhen(c.callback_at)) : null,
       el('span', { class: 'sp-card-when' }, 'Inbound · ' + fmtWhen(c.started_at))]),
-    el('div', { class: 'sp-tiles' }, [tile('Caller', name), tile('Number', fmtPhone(c.from_number)), tile('Company', a.company || who.company), tile('Type', KIND_NAME[who.kind] || who.kind),
+    el('div', { class: 'sp-tiles' }, [tile('Caller', name), tile('Registered as', who.known ? (who.tag || KIND_NAME[who.kind]) : 'Not registered'), tile('Company', a.company || who.company), tile('Type', KIND_NAME[who.kind] || who.kind),
       tile('Result', c.outcome)].concat(extra.map(k => tile(pretty(k), a[k])))),
     el('div', { class: 'sp-card-sec' }, [el('h3', null, 'Your note'), el('p', null, c.note || 'No note was written.')]),
   ]);
@@ -356,6 +381,7 @@ async function openCallCard(id) {
   try {
     const r = await rpc('sp_call_detail', { p_id: id });
     if (!r || r.error) return toast((r && r.error) || 'This call could not be opened.', true);
+    r.call._mine = !!r.mine;
     if (r.call.handled_by === 'riley') rileyCard(r.riley, r.call); else teamCallCard(r.call);
   } catch (e) { toast(e.message, true); }
 }
@@ -399,7 +425,7 @@ function drawDay() {
     el('div', { class: 'sp-card-h' }, [el('h2', null, 'Next best call'), el('span', { class: 'sp-sub' }, nb ? (mineCb[0] ? 'You took this one' : 'Waiting the longest') : '')]),
     el('div', { class: 'sp-card-b' }, !nb ? el('div', { class: 'sp-empty' }, 'Nobody is waiting for a call back. Stay ready for the next inbound call.') : [
       el('div', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' }, [el('b', { class: 'sp-next-name' }, callerName(nb.caller)), kindChip(nb.caller), statusChip(nb.caller && nb.caller.status)]),
-      el('div', { class: 'sp-next-phone' }, [fmtPhone(nb.from_number), ' · waiting ', el('span', { dataset: { since: nb.started_at } }, '')]),
+      el('div', { class: 'sp-next-phone' }, [regLine(nb.caller), ' · waiting ', el('span', { dataset: { since: nb.started_at } }, '')]),
       el('button', { class: 'sp-next-note', type: 'button', onClick: () => openCallCard(nb.id) }, [el('small', null, 'Riley took this call'), el('p', null, nb.riley_note || 'Riley took this call. Her notes will show here.'),
         el('span', { class: 'sp-open' }, 'Open the call card →')]),
       el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, mineCb[0]
@@ -410,11 +436,11 @@ function drawDay() {
 
   // my plan, in the order to do it
   const plan = [];
-  mineCb.forEach(c => plan.push({ go: () => openCallCard(c.id), t: 'Call back ' + callerName(c.caller), d: (c.riley_note || 'Riley took this call.'), m: fmtPhone(c.from_number), chip: el('span', { class: 'sp-chip blue' }, 'Yours') }));
+  mineCb.forEach(c => plan.push({ go: () => openCallCard(c.id), t: 'Call back ' + callerName(c.caller), d: (c.riley_note || 'Riley took this call.'), m: regLine(c.caller), chip: el('span', { class: 'sp-chip blue' }, 'Yours') }));
   follow.forEach(c => { const late = Date.parse(c.callback_at) < Date.now();
-    plan.push({ go: () => openCallCard(c.id), t: 'Follow up with ' + nm(c), d: c.outcome || c.note || 'You promised a follow-up on this call.', m: fmtPhone(c.from_number) + ' · ' + fmtWhen(c.callback_at),
+    plan.push({ go: () => openCallCard(c.id), t: 'Follow up with ' + nm(c), d: c.outcome || c.note || 'You promised a follow-up on this call.', m: regLine(c.caller) + ' · ' + fmtWhen(c.callback_at),
       chip: el('span', { class: 'sp-chip ' + (late ? 'red' : 'amber') }, late ? 'Due now' : 'Later today') }); });
-  openCb.forEach(c => plan.push({ go: () => openCallCard(c.id), t: 'Take the call back for ' + callerName(c.caller), d: (c.riley_note || 'Riley took this call.'), m: fmtPhone(c.from_number), chip: el('span', { class: 'sp-chip new' }, 'Open') }));
+  openCb.forEach(c => plan.push({ go: () => openCallCard(c.id), t: 'Take the call back for ' + callerName(c.caller), d: (c.riley_note || 'Riley took this call.'), m: regLine(c.caller), chip: el('span', { class: 'sp-chip new' }, 'Open') }));
   plan.push({ go: () => { setView('inbound'); window.scrollTo({ top: 0 }); }, t: 'Stay ready for inbound calls', d: ready ? 'You are on the line now.' : 'You are away. Go ready when you are at your desk.', m: 'Main line', chip: el('span', { class: 'sp-chip ' + (ready ? 'green' : 'amber') }, ready ? 'Ready' : 'Away') });
   const planCard = el('section', { class: 'sp-card' }, [
     el('div', { class: 'sp-card-h' }, [el('h2', null, 'My plan today'), el('span', { class: 'sp-sub' }, 'Do these in this order')]),
@@ -437,7 +463,7 @@ function drawDay() {
     el('div', { class: 'sp-card-h' }, [el('h2', null, 'My last calls'), el('span', { class: 'sp-sub' }, 'Each one is already in the Command Center')]),
     el('div', { class: 'sp-card-b' }, rec.length ? el('div', { class: 'sp-list' }, rec.slice(0, 5).map(c => el('div', { class: 'sp-row sp-click', onClick: () => openCallCard(c.id) }, [
       el('div', { class: 'sp-row-main' }, [el('div', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' }, [el('b', null, nm(c)), kindChip(c.caller)]),
-        el('p', null, c.outcome || ''), el('div', { class: 'sp-row-meta' }, [fmtPhone(c.from_number), '·', fmtWhen(c.started_at)])])]))) : el('div', { class: 'sp-empty' }, 'Calls you finish show here.')),
+        el('p', null, c.outcome || ''), el('div', { class: 'sp-row-meta' }, [regLine(c.caller), '·', fmtWhen(c.started_at)])])]))) : el('div', { class: 'sp-empty' }, 'Calls you finish show here.')),
   ]);
 
   mount(refs.stage, el('div', { class: 'sp-day' }, [hero, el('div', { class: 'sp-day-2' }, [nextCard, planCard]), el('div', { class: 'sp-cols' }, [teamCard, lastCard])]));
@@ -497,7 +523,7 @@ function drawBelow() {
       el('div', { class: 'sp-row-main sp-click', onClick: () => openCallCard(c.id) }, [
         el('div', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' }, [el('b', null, callerName(c.caller)), kindChip(c.caller), statusChip(c.caller && c.caller.status), el('span', { class: 'sp-open' }, 'Open the call card →')]),
         el('p', null, c.riley_note || 'Riley took this call. Her notes will show here.'),
-        el('div', { class: 'sp-row-meta' }, [fmtPhone(c.from_number), '·', fmtWhen(c.started_at), c.riley_reason ? '· ' + c.riley_reason : '', c.is_test ? el('span', { class: 'sp-chip amber' }, 'Test') : null]),
+        el('div', { class: 'sp-row-meta' }, [regLine(c.caller), '·', fmtWhen(c.started_at), c.riley_reason ? '· ' + c.riley_reason : '', c.is_test ? el('span', { class: 'sp-chip amber' }, 'Test') : null]),
       ]),
       act,
     ]);
@@ -506,7 +532,7 @@ function drawBelow() {
     el('div', { class: 'sp-row-main' }, [
       el('div', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' }, [el('b', null, (c.answers && c.answers.caller_name) || callerName(c.caller)), kindChip(c.caller)]),
       el('p', null, c.outcome || ''),
-      el('div', { class: 'sp-row-meta' }, [fmtPhone(c.from_number), '·', fmtWhen(c.started_at), '·', el('span', { class: 'sp-chip green' }, 'Sent to Command Center')]),
+      el('div', { class: 'sp-row-meta' }, [regLine(c.caller), '·', fmtWhen(c.started_at), '·', el('span', { class: 'sp-chip green' }, 'Sent to Command Center')]),
     ]),
   ]);
   mount(refs.below, el('div', { class: 'sp-cols' }, [
@@ -535,7 +561,7 @@ function drawIncoming(c) {
     el('div', null, [
       el('div', { class: 'sp-in-tags' }, [el('span', { class: 'sp-chip dark' }, 'Incoming call · Line ' + (c.line_no || '')), kindChip(who), statusChip(who.status), c.is_test ? el('span', { class: 'sp-chip amber' }, 'Test call') : null]),
       el('div', { class: 'sp-in-name' }, callerName(who)),
-      el('div', { class: 'sp-in-sub' }, [who.company && who.company !== who.name ? who.company + ' · ' : '', fmtPhone(c.from_number)]),
+      el('div', { class: 'sp-in-sub' }, [who.company && who.company !== who.name ? who.company + ' · ' : '', regLine(who)]),
       last ? el('div', { class: 'sp-in-riley' }, [el('b', null, 'Riley spoke to this caller ' + (rl.length === 1 ? 'once' : rl.length + ' times') + '. '), 'Last time (' + fmtWhen(last.at) + '): ', last.summary || last.topic || 'no summary saved.'])
         : el('div', { class: 'sp-in-riley', style: 'background:#f8fafc;border-color:#e2e8f0;color:#475569' }, who.known ? 'Riley has not spoken to this caller before.' : 'First time this number has called. Nothing on file.'),
     ]),
@@ -576,7 +602,9 @@ function openCall(c) {
   const an = rl.length && rl[0].analysis ? rl[0].analysis : null;
   if (an) ['trucks', 'equipment', 'home_base', 'email', 'company'].forEach(k => put(k, an[k], 'From Riley'));
   ui = { id: c.id, status: c.status, scriptKey: sc.key, step: 0, answers, from, note: c.note || '', outcome: '', callbackAt: '',
-         phase: c.status === 'wrap_up' ? 'review' : 'script', missing: null, openTr: {}, saved: '' };
+         phase: c.status === 'wrap_up' ? 'review' : (!who.known && !answers.caller_type ? 'intake' : 'script'), missing: null, openTr: {}, saved: '',
+         acct: { email: (who.facts && who.facts.Email) || answers.email || '', busy: false, res: null, err: '' } };
+  if (who.known && who.facts && who.facts.Email) setTimeout(() => pullAccount(true), 0);
 }
 function curScript() { return (S.scripts || []).find(s => s.key === ui.scriptKey) || { key: null, name: 'No script', steps: [] }; }
 function stepFields(st) { return [st.field, st.field2].filter(Boolean); }
@@ -589,7 +617,7 @@ function drawCall() {
   const bar = el('div', { class: 'sp-callbar' }, [
     el('span', { class: 'sp-live' + (live ? '' : ' wrap') }, [el('span', { class: 'sp-dot' }), live ? 'On call · Line ' + (c.line_no || '') : 'Call ended · finish the record']),
     el('span', { class: 'sp-who' }, callerName(who)),
-    el('span', { class: 'sp-num' }, fmtPhone(c.from_number)),
+    el('span', { class: 'sp-num' }, regLine(who)),
     c.is_test ? el('span', { class: 'sp-chip amber' }, 'Test call') : null,
     live ? el('span', { class: 'sp-timer', dataset: { since: c.answered_at } }, '00:00')
          : el('span', { class: 'sp-timer' }, fmtDur((Date.parse(c.ended_at) - Date.parse(c.answered_at)) / 1000)),
@@ -597,11 +625,12 @@ function drawCall() {
     live ? el('button', { class: 'sp-btn red', onClick: hangup }, 'End call') : null,
   ]);
   refs.script = el('section', { class: 'sp-card sp-script' });
+  refs.acct = el('section', { class: 'sp-card sp-acct-card' });
   mount(refs.stage, el('div', { style: 'display:flex;flex-direction:column;gap:18px' }, [
     bar,
-    el('div', { class: 'sp-call' }, [el('div', { class: 'sp-left' }, [whoCard(c), historyCard(c)]), refs.script]),
+    el('div', { class: 'sp-call' }, [el('div', { class: 'sp-left' }, [whoCard(c), refs.acct, historyCard(c)]), refs.script]),
   ]));
-  drawScript();
+  drawScript(); drawAcct();
 }
 
 function whoCard(c) {
@@ -612,8 +641,8 @@ function whoCard(c) {
       el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, [kindChip(who), statusChip(who.status)]),
       el('div', { class: 'sp-who-name' }, callerName(who)),
       who.company && who.company !== who.name ? el('div', { class: 'sp-who-co' }, who.company) : null,
-      el('div', { class: 'sp-who-co' }, fmtPhone(c.from_number)),
-      who.kind === 'new' ? el('div', { class: 'sp-who-note' }, who.name ? 'Not a customer yet. Riley got this name on an earlier call; confirm it.' : 'New caller. Nothing on file for this number. Get the name and company first.') : null,
+      el('div', { class: 'sp-who-co' }, regLine(who)),
+      who.kind === 'new' ? el('div', { class: 'sp-who-note' }, who.name ? 'Not a customer yet. Riley got this name on an earlier call; confirm it.' : 'New caller. Nothing on file. Fill the new caller form first.') : null,
       who.note ? el('div', { class: 'sp-who-note' }, who.note) : null,
       String(who.status || '').toLowerCase() === 'paused' ? el('div', { class: 'sp-who-note', style: 'background:#fef2f2;border-color:#fecaca;color:#991b1b' }, 'This account is paused. Do not promise loads. Take the details and mark it for your lead.') : null,
     ]),
@@ -643,7 +672,7 @@ function historyCard(c) {
         r.sentiment ? el('span', { class: 'sp-chip ' + (/neg/i.test(r.sentiment) ? 'red' : (/pos/i.test(r.sentiment) ? 'green' : '')) }, r.sentiment) : null]),
       el('p', null, r.summary || (r.topic ? 'Topic: ' + r.topic + '. No summary was saved (' + (r.status || 'no answer') + ').' : 'No summary was saved for this call.')),
       pts.length ? el('ul', null, pts.map(k => el('li', null, [el('b', null, pretty(k) + ':'), String(an[k])]))) : null,
-      el('div', { style: 'display:flex;gap:14px;flex-wrap:wrap' }, [tg, el('button', { class: 'sp-link', type: 'button', onClick: () => rileyCard(r, null, c.from_number) }, 'Open the call card →')]), trBox,
+      el('div', { style: 'display:flex;gap:14px;flex-wrap:wrap' }, [tg, el('button', { class: 'sp-link', type: 'button', onClick: () => rileyCard(r, null, c) }, 'Open the call card →')]), trBox,
     ]);
   };
   const teamCard = (t) => el('div', { class: 'sp-rc team' }, [
@@ -703,6 +732,7 @@ function drawScript() {
   refs.saved = el('span', { class: 'sp-saved' }, ui.saved);
 
   if (ui.phase === 'review') return drawReview(head, sc);
+  if (ui.phase === 'intake') return drawIntake();
 
   const pills = el('div', { class: 'sp-steps' });
   const drawPills = () => mount(pills, steps.map((st, i) => {
@@ -732,6 +762,93 @@ function drawScript() {
   mount(refs.script, [head, pills, body, foot]);
   const firstInput = body.querySelector('input,textarea');
   if (firstInput && !firstInput.value) { try { firstInput.focus({ preventScroll: true }); } catch (_) {} }
+}
+
+// A caller who is not registered: three questions first, then the right script. The answers go to the Command Center.
+const INTAKE = [
+  { key: 'caller_name', label: 'Caller\u2019s full name', type: 'text', required: true, placeholder: 'First and last name' },
+  { key: 'email', label: 'Email', type: 'email', placeholder: 'name@company.com' },
+  { key: 'callback_number', label: 'Best number to reach them', type: 'phone', placeholder: 'Ask: what is the best number to reach you?' },
+  { key: 'caller_type', label: 'Who are they?', type: 'choice', required: true, options: ['Carrier or owner-operator', 'Broker', 'Shipper', 'Driver', 'Dispatcher', 'Someone else'] },
+];
+const INTAKE_KIND = { 'Carrier or owner-operator': 'new', Broker: 'broker', Shipper: 'shipper', Driver: 'driver', Dispatcher: 'dispatcher' };
+function drawIntake() {
+  const head = el('div', { class: 'sp-script-h' }, [el('h2', null, 'New caller form'), el('span', { class: 'sp-chip new' }, 'New caller')]);
+  refs.saved = el('span', { class: 'sp-saved' }, ui.saved);
+  const body = el('div', { class: 'sp-step' }, [
+    el('div', null, [el('div', { class: 'sp-step-n' }, 'Before the script'), el('div', { class: 'sp-step-t' }, 'Find out who is calling')]),
+    el('div', { class: 'sp-say' }, [el('small', null, 'Say this'), el('p', null, ['"Thank you for calling LoadBoot, this is ', el('mark', null, first(S.me.name)),
+      '. May I have your full name, please? And what is the best email and phone number to reach you?"'])]),
+    el('div', { class: 'sp-tip' }, 'This caller is not in our system yet. Fill this form first. It is saved with the call and goes to the Command Center.'),
+    el('div', { class: 'sp-fields' }, [el('div', { class: 'sp-sec' }, 'Type the answers here'), ...INTAKE.map(f => fieldNode(f))]),
+  ]);
+  const go = () => {
+    if (INTAKE.some(f => f.required && !filled(f.key))) { ui.missing = true; toast('Fill the name and who they are first.', true); return drawScript(); }
+    ui.missing = null;
+    const sc = scriptFor(INTAKE_KIND[ui.answers.caller_type] || 'new');
+    if (sc && sc.key) ui.scriptKey = sc.key;
+    ui.phase = 'script'; ui.step = 0; queueSave(); drawScript();
+    if (ui.answers.email && !ui.acct.email) { ui.acct.email = ui.answers.email; drawAcct(); }
+  };
+  mount(refs.script, [head, body, el('div', { class: 'sp-script-f' }, [refs.saved, el('span', { class: 'sp-sp' }), el('button', { class: 'sp-btn orange', type: 'button', onClick: go }, 'Continue to the script')])]);
+  const fi = body.querySelector('input'); if (fi && !fi.value) { try { fi.focus({ preventScroll: true }); } catch (_) {} }
+}
+
+// ───────────── the caller's account (read only) ─────────────
+function acctStatusChip(st) {
+  const k = String(st || '').toLowerCase();
+  const cls = /^(valid|verified|approved|active|waived)$/.test(k) ? 'green' : (/^(rejected|expired|blocked|suspended|paused)$/.test(k) ? 'red' : (/^(missing)$/.test(k) ? '' : 'amber'));
+  return el('span', { class: 'sp-chip ' + cls }, pretty(k === 'valid' ? 'verified' : (k || 'unknown')));
+}
+function day(d) { const t = Date.parse(d); return isNaN(t) ? '' : new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); }
+function acctNode(a) {
+  const facts = a.facts || {}, fk = Object.keys(facts), stuck = a.stuck || [], items = a.items || [];
+  return el('div', { class: 'sp-acct' }, [
+    el('div', { class: 'sp-acct-h' }, [el('span', { class: 'sp-chip dark' }, a.tag || 'Account'), el('b', null, a.name || ''), a.company && a.company !== a.name ? el('span', { class: 'sp-muted' }, a.company) : null,
+      el('span', { class: 'sp-sp' }), el('small', null, 'Account'), acctStatusChip(a.status)]),
+    stuck.length ? el('div', { class: 'sp-stuck' }, [el('h4', null, 'Where this account is stuck'), el('ul', null, stuck.map(x => el('li', null, [el('b', null, x.what + ': '), x.why])))])
+                 : el('div', { class: 'sp-stuck ok' }, 'Nothing is blocking this account.'),
+    a.next_step ? el('div', { class: 'sp-acct-next' }, [el('small', null, 'Next step for the caller'), a.next_step]) : null,
+    a.status_note ? el('div', { class: 'sp-acct-next' }, [el('small', null, 'Note from our review'), a.status_note]) : null,
+    fk.length ? el('div', { class: 'sp-facts' }, fk.map(k => el('div', { class: 'sp-fact' }, [el('small', null, k), el('span', null, String(facts[k]))]))) : null,
+    items.length ? el('div', { class: 'sp-docs' }, [el('h4', null, 'Documents and checks'),
+      ...items.map(i => { const good = /^(valid|verified|approved|waived)$/.test(String(i.status));
+        return el('div', { class: 'sp-doc' }, [
+          el('div', { class: 'sp-doc-n' }, [el('b', null, i.name), i.required ? null : el('span', { class: 'sp-muted' }, ' · optional'),
+            !good && i.reason ? el('p', { class: 'sp-doc-why' }, [el('b', null, 'Reason: '), i.reason]) : null,
+            i.expires ? el('p', { class: 'sp-muted' }, (Date.parse(i.expires) < Date.now() ? 'Expired ' : 'Valid until ') + day(i.expires)) : null]),
+          acctStatusChip(i.status)]); })]) : null,
+  ]);
+}
+function drawAcct() {
+  if (!refs.acct || !ui) return;
+  const A = ui.acct;
+  const inp = el('input', { type: 'email', placeholder: 'Email on the caller\u2019s account', autocomplete: 'off', 'aria-label': 'Account email',
+    onInput: (e) => { A.email = e.target.value; }, onKeydown: (e) => { if (e.key === 'Enter') pullAccount(); } });
+  inp.value = A.email || '';
+  const res = A.res;
+  mount(refs.acct, [
+    el('div', { class: 'sp-card-h' }, [el('h2', null, 'Caller\u2019s account'), el('span', { class: 'sp-sub' }, 'Read only. Every search is recorded.')]),
+    el('div', { class: 'sp-card-b' }, [
+      el('div', { class: 'sp-acct-find' }, [inp, el('button', { class: 'sp-btn', type: 'button', disabled: A.busy, onClick: () => pullAccount() }, A.busy ? 'Looking…' : 'Pull account')]),
+      el('div', { class: 'sp-acct-rule' }, 'Ask: "What email is on your LoadBoot account?" Before you share anything, check that the caller\u2019s name and company match what you see here. Share status only.'),
+      A.err ? el('div', { class: 'sp-err' }, A.err) : null,
+      res ? (res.accounts.length ? el('div', { class: 'sp-accts' }, res.accounts.map(acctNode))
+        : el('div', { class: 'sp-empty', style: 'text-align:left;padding:10px 0' }, 'No account uses ' + res.email + '. Ask if they signed up with another email. If not, treat them as a new caller.')) : null,
+    ]),
+  ]);
+}
+async function pullAccount(quiet) {
+  if (!ui || !S.call || ui.acct.busy) return;
+  const A = ui.acct, email = String(A.email || '').trim();
+  if (!email) { if (!quiet) { A.err = 'Ask the caller for the email on their account, then type it here.'; drawAcct(); } return; }
+  A.busy = true; A.err = ''; drawAcct();
+  try {
+    const r = await rpc('sp_account_lookup', { p_call: S.call.id, p_email: email });
+    if (!r || r.error) { A.err = quiet ? '' : ((r && r.error) || 'The account could not be opened.'); A.res = null; }
+    else A.res = r;
+  } catch (e) { A.err = quiet ? '' : e.message; }
+  A.busy = false; drawAcct();
 }
 
 function drawReview(head, sc) {

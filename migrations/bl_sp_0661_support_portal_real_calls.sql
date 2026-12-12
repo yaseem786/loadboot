@@ -116,7 +116,9 @@ begin
     select * into a from app_private.sp_agents where user_id = c.agent_user_id;
     if a.sip_username is not null then
       return jsonb_build_object('type', 'transfer', 'call_control_id', d.telnyx_call_control_id,
-               'to', 'sip:' || a.sip_username || '@sip.telnyx.com', 'from', coalesce(d.from_number, d.to_number),
+               -- owner rule 12 Dec 2026: an agent never sees a caller's number. The agent's leg is presented with
+               -- OUR line as the caller id, so the number does not reach the browser even inside the SIP invite.
+               'to', 'sip:' || a.sip_username || '@sip.telnyx.com', 'from', coalesce(d.to_number, d.from_number),
                'timeout_secs', cfg.ring_secs, 'client_state', v_cs, 'target_leg_client_state', v_bs);
     end if;
   end if;
