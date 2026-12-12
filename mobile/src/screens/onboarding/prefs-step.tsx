@@ -13,7 +13,7 @@ import { Grad, Icon } from '@/components/cp';
 import { Field, FormSec } from '@/components/cpx';
 import { LanePicker, WherePicker, runPicks, runSummary } from '@/components/run-picker';
 import { DEADHEAD, type Prefs, type Prof } from '@/lib/onboarding';
-import { ChipGrid } from '@/screens/onboarding/kit';
+import { BadMark, ChipGrid, useBad } from '@/screens/onboarding/kit';
 import { useCp, w } from '@/theme/cp';
 
 const money = (n: number) => '$' + Math.round(n).toLocaleString('en-US');
@@ -39,13 +39,14 @@ export function PrefsStep({ f, dpf, setP, edit }: { f: Prof; dpf: Prefs; setP: (
   const soft = dark ? 'rgba(255,255,255,0.03)' : '#FFFFFF';
   const ink3 = x('ink3', '#94a3b8');
   const where = runSummary(picks);
+  const badRate = useBad('min_rpm');
 
   return (
     <View>
       <FormSec icon="tag" title="Your rate floor *" sub="We never offer you a load that pays less per mile than this.">
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <Stepper sign="−" label="5 cents less" off={rpm <= 0.5} onPress={() => step(-0.05)} />
-          <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 6, height: 54, borderRadius: 15, borderWidth: 1.5, borderColor: rpm ? '#0883F7' : p.line, paddingHorizontal: 12, backgroundColor: soft }}>
+          <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 6, height: 54, borderRadius: 15, borderWidth: 1.5, borderColor: badRate ? '#dc2626' : rpm ? '#0883F7' : p.line, paddingHorizontal: 12, backgroundColor: soft }}>
             <Text style={{ fontFamily: w[800], fontSize: 22, color: p.ink }}>$</Text>
             <Field accessibilityLabel="Minimum rate, dollars per mile" value={dpf.min_rpm} onChangeText={(v) => setP({ min_rpm: v.replace(/[^0-9.]/g, '') })} placeholder="2.25" keyboardType="decimal-pad"
               style={{ flex: 1, minWidth: 0, borderWidth: 0, boxShadow: 'none', outlineStyle: 'none' as 'solid', backgroundColor: 'transparent', paddingHorizontal: 0, fontFamily: w[800], fontSize: 22, minHeight: 48 }} />
@@ -53,6 +54,7 @@ export function PrefsStep({ f, dpf, setP, edit }: { f: Prof; dpf: Prefs; setP: (
           </View>
           <Stepper sign="+" label="5 cents more" off={rpm >= 15} onPress={() => step(0.05)} />
         </View>
+        <BadMark k="min_rpm" />
         {rpm ? (
           <View style={{ flexDirection: 'row', gap: 8 }}>
             {[500, 1000].map((mi) => (
@@ -69,6 +71,7 @@ export function PrefsStep({ f, dpf, setP, edit }: { f: Prof; dpf: Prefs; setP: (
 
       <FormSec icon="nav" title="Where you like to run *" sub="One tap is enough. Add as many as you like.">
         <WherePicker picks={picks} save={save} homeBase={f.home_base} />
+        <BadMark k="preferred_lanes" text="Required — pick at least one to continue" />
       </FormSec>
 
       <FormSec icon="send" title="A lane you run often" sub="Optional. From → To, or just one city.">

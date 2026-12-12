@@ -2,7 +2,7 @@
 // (openModal() in app/carrier/app.js :391 → .cp-modal), chips (.cpx-chip), list rows (.cp-row),
 // text fields (.cp-in) and a picker that stands in for the web's <select class="cp-in">.
 // Sizes and colours were measured from the web portal in both themes (tools/compare/steps3.mjs).
-import { useEffect, useState, type ReactNode } from 'react';
+import { createContext, use, useEffect, useState, type ReactNode } from 'react';
 import { Animated, Easing, Keyboard, Modal, Platform, Pressable, ScrollView, Text, TextInput, useWindowDimensions, View, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -111,9 +111,12 @@ export function KV({ k, v, vStyle }: { k: string; v?: unknown; vStyle?: StylePro
 }
 
 /** .cp-in */
+/** true around a field that must be filled before the form can go on: every <Field> inside draws a red edge */
+export const FieldBad = createContext(false);
 export function Field({ style, onFocus, onBlur, ...rest }: TextInputProps) {
   const { p, dark } = useCp();
   const [on, setOn] = useState(false);
+  const bad = use(FieldBad);
   // the field being typed in lights up: blue edge + soft ring. A caller's own style (an error ring) still wins.
   return (
     <TextInput
@@ -130,6 +133,7 @@ export function Field({ style, onFocus, onBlur, ...rest }: TextInputProps) {
       }}
       style={[
         { height: 46, borderWidth: 1, borderColor: p.fieldLine, borderRadius: 12, paddingHorizontal: 13, paddingVertical: 0, backgroundColor: p.field, color: p.fieldInk, fontFamily: w[400], fontSize: 14.72, boxShadow: dark ? '0px 1px 2px rgba(0,0,0,0.35)' : '0px 1px 2px rgba(15,23,42,0.06)' },
+        bad ? { borderColor: '#dc2626', boxShadow: '0px 0px 0px 3px rgba(220,38,38,0.14)' } : null,
         on ? { borderColor: '#0883F7', boxShadow: '0px 0px 0px 3px rgba(8,131,247,0.18)' } : null,
         style,
       ]}

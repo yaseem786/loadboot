@@ -9426,8 +9426,8 @@ function tripStepper(status) {
 
       rateSync();
       return h('div', null, [
-        sec('tag', 'Your rate floor *', 'We never offer you a load that pays less per mile than this.', [rateRow, payHost]),
-        sec('nav', 'Where you like to run *', 'One tap is enough. Add as many as you like.', [run.where]),
+        sec('tag', 'Your rate floor *', 'We never offer you a load that pays less per mile than this.', [rateRow, payHost], 'min_rpm'),
+        sec('nav', 'Where you like to run *', 'One tap is enough. Add as many as you like.', [run.where], 'preferred_lanes'),
         sec('send', 'A lane you run often', 'Optional. From → To, or just one city.', run.lane),
         sec('gps', 'Max deadhead', 'Empty miles you accept to reach a pickup.', [dead]),
         ruleHost,
@@ -9479,15 +9479,15 @@ function tripStepper(status) {
     const haulRadius = (ht) => (ht || []).indexOf('otr') >= 0 ? '' : (ht || []).indexOf('regional') >= 0 ? '800' : (ht || []).indexOf('local') >= 0 ? '250' : '';
     const DEADHEAD = ['50', '100', '150', '250'];
     const AUTO = {};   // field -> where we filled it from; dropped the moment the carrier edits it
-    const lbl = (label, key, ctl, sub) => {
+    const lbl = (label, key, ctl, sub, id) => {
       const tagHost = h('span');
       if (key && AUTO[key]) tagHost.appendChild(h('span', { class: 'ob2-auto' }, [icon('zap', 11), AUTO[key]]));
       if (key && ctl && ctl.addEventListener) { const off = () => { delete AUTO[key]; tagHost.innerHTML = ''; }; ctl.addEventListener('input', off); ctl.addEventListener('click', (e) => { if (e.target && e.target.closest && e.target.closest('button')) off(); }); }
-      return h('div', { class: 'ob2-fld' }, [h('div', { class: 'ob2-lbl' }, [h('span', null, label), tagHost]), sub ? h('div', { class: 'ob2-sub' }, sub) : null, ctl].filter(Boolean));
+      return h('div', { class: 'ob2-fld', 'data-ob': id || key || null }, [h('div', { class: 'ob2-lbl' }, [h('span', null, label), tagHost]), sub ? h('div', { class: 'ob2-sub' }, sub) : null, ctl].filter(Boolean));
     };
     const inp = (label, key, ph, type, extra) => { const i = h('input', Object.assign({ class: 'cp-in', type: type || 'text', placeholder: ph || '', 'aria-label': label, value: f[key] == null ? '' : f[key] }, extra || {})); if (key === 'home_base') i.setAttribute('list', 'lb-uscities'); if (key === 'factoring_company' && String(f.factoring_status || '') === 'interested') i.setAttribute('list', 'lb-factors'); i.oninput = () => { f[key] = i.value; }; return i; };
     const fl = (label, key, ph, type, sub, extra) => lbl(label, key, inp(label, key, ph, type, extra), sub);
-    const sec = (ic9, title, sub, kids) => h('section', { class: 'ob2-sec' }, [h('div', { class: 'ob2-sec-h' }, [h('span', { class: 'ob2-sec-ic' }, icon(ic9, 18)), h('div', null, [h('div', { class: 'ob2-sec-t' }, title), sub ? h('div', { class: 'ob2-sub' }, sub) : null].filter(Boolean))])].concat((kids || []).filter(Boolean)));
+    const sec = (ic9, title, sub, kids, id) => h('section', { class: 'ob2-sec', 'data-ob': id || null }, [h('div', { class: 'ob2-sec-h' }, [h('span', { class: 'ob2-sec-ic' }, icon(ic9, 18)), h('div', null, [h('div', { class: 'ob2-sec-t' }, title), sub ? h('div', { class: 'ob2-sub' }, sub) : null].filter(Boolean))])].concat((kids || []).filter(Boolean)));
     // chips: [value, label, small line]; they repaint themselves, so a tap never redraws (or scrolls) the page
     const chips = (opts, isOn, onTap) => { const btns = []; const sync = () => btns.forEach((b, i) => { const on = !!isOn(opts[i][0]); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
       const row = h('div', { class: 'ob2-chips' }, opts.map((o) => { const b = h('button', { type: 'button', class: 'cp-chip2' + (o[2] ? ' two' : ''), onClick: () => { onTap(o[0]); sync(); } }, o[2] ? [h('span', null, o[1]), h('small', null, o[2])] : o[1]); btns.push(b); return b; }));
@@ -9606,7 +9606,31 @@ function tripStepper(status) {
       ]);
     }
     function doneCard() { return [h('div', { class: 'cp-card cp-wiz-done' }, [h('div', { class: 'ob2-donemark' }, icon('check', 34)), h('h3', null, 'Submitted for review'), h('p', { class: 'cp-row-s' }, 'Thanks! Our team is reviewing your onboarding. You’ll get a notification when it’s approved.'), h('button', { class: 'cp-btn cp-btn-sm', onClick: () => go('dashboard') }, 'Back to dashboard')])]; }
+    // Required blanks (13 Dec 2026, native twin: missOf() in mobile/src/lib/onboarding.ts): a refused Continue paints every
+    // required answer that is still empty red and scrolls to the first one; typing in it or tapping it clears the red.
+    let BAD = [];
+    const missOf = () => { const s9 = (v) => String(v == null ? '' : v).trim(); const m = [];
+      if (st === 0) { if (!s9(f.mc) && !s9(f.dot)) m.push('mc', 'dot'); else if (!s9(f.company)) m.push('company'); if (!s9(f.contact_name)) m.push('contact_name'); }
+      if (st === 1) { if (!s9(f.home_base)) m.push('home_base'); if (!s9(f.truck_count) || Number(f.truck_count) < 1) m.push('truck_count'); if (!(f.equipment_types && f.equipment_types.length)) m.push('equipment_types'); }
+      if (st === 2) { const fac = f.factoring_status === 'yes'; const bank = ['bank_name', 'account_title', 'account_number', 'routing_number'];
+        if (fac) ['factoring_company', 'fr_title', 'fr_bank'].forEach((k) => { if (!s9(f[k])) m.push(k); });
+        else { bank.forEach((k) => { if (!s9(f[k])) m.push(k); }); if (s9(f.routing_number) && !/^\d{9}$/.test(s9(f.routing_number).replace(/[\s-]/g, ''))) m.push('routing_number'); if (!s9(f.legal_owner_name)) m.push('legal_owner_name'); } }
+      if (st === 3) { if (!dpf.min_rpm || isNaN(Number(dpf.min_rpm)) || Number(dpf.min_rpm) <= 0) m.push('min_rpm'); if (!s9(dpf.preferred_lanes).replace(/[,\s]/g, '')) m.push('preferred_lanes'); }
+      if (st === 4) ((_obComp && _obComp.requirements) || []).forEach((r) => { if (r.mandatory && ['missing', 'expired', 'rejected'].indexOf(String(r.status || 'missing').toLowerCase()) >= 0 && r.doc_type) m.push('doc:' + r.doc_type); });
+      return m; };
+    const badEl = (k) => host.querySelector(k.indexOf('doc:') === 0 ? '[data-lb="doc-' + k.slice(4) + '"]' : '[data-ob="' + k + '"]');
+    const markBad = (scroll) => { let first = null;
+      BAD.forEach((k) => { const el = badEl(k); if (!el) return; el.classList.add('ob2-bad');
+        if (k.indexOf('doc:') !== 0 && !el.querySelector('.ob2-req')) el.appendChild(h('div', { class: 'ob2-req' }, [icon('alert', 13), h('span', null, 'Required — fill this in to continue')]));
+        first = first || el; });
+      if (scroll && first) { try { first.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (_) {} } };
+    const unBad = (e) => { const el = e.target && e.target.closest && e.target.closest('.ob2-bad'); if (!el || (e.type === 'click' && !e.target.closest('button'))) return;
+      const k = el.getAttribute('data-ob') || ('doc:' + String(el.getAttribute('data-lb') || '').slice(4)); const ks = (k === 'mc' || k === 'dot') ? ['mc', 'dot'] : [k];
+      BAD = BAD.filter((x) => ks.indexOf(x) < 0);
+      ks.forEach((x) => { const b = badEl(x); if (b) { b.classList.remove('ob2-bad'); const q = b.querySelector('.ob2-req'); if (q) q.remove(); } }); };
+    host.addEventListener('input', unBad, true); host.addEventListener('click', unBad, true);
     function draw(top) {
+      if (top) BAD = [];
       const pct = lbOnboardingPct(f, _obComp).pct;
       // a redraw inside a step (FMCSA answer, factoring choice) keeps the page where it was; a step change starts at the top
       const _sc = content.scrollTop, _wy = window.scrollY;
@@ -9669,7 +9693,7 @@ function tripStepper(status) {
             lbl('How far do you run?', null, h('div', { class: 'ob2-stack' }, [radChips, radIn]), 'Pick every one that fits — we search loads inside this range first.')]),
           sec('truck', 'Your trucks', 'Brokers match and offer loads by equipment.', [
             lbl('Number of trucks', 'truck_count', counter),
-            lbl('Equipment types', null, chips(EQUIP.map((e) => [e, e]), (v) => (f.equipment_types || []).indexOf(v) >= 0, (v) => { const s9 = new Set(f.equipment_types || []); if (s9.has(v)) s9.delete(v); else s9.add(v); f.equipment_types = [...s9]; }), 'Pick every type you run.')]),
+            lbl('Equipment types', null, chips(EQUIP.map((e) => [e, e]), (v) => (f.equipment_types || []).indexOf(v) >= 0, (v) => { const s9 = new Set(f.equipment_types || []); if (s9.has(v)) s9.delete(v); else s9.add(v); f.equipment_types = [...s9]; }), 'Pick every type you run.', 'equipment_types')]),
           sec('user', 'Who drives?', 'It decides which loads suit you, and whose licence we need.', [
             choices([['owner', 'user', 'I drive', 'Owner-operator — you drive your own truck'], ['employed', 'users', 'My drivers do', 'Fleet owner — hired drivers run the trucks'], ['both', 'handshake', 'Both', 'You drive, and you have drivers too']], () => f.owner_drives, (v) => { f.owner_drives = v; })]),
           sec('clock', 'Schedule & special freight', null, [
@@ -9758,7 +9782,7 @@ function tripStepper(status) {
             if (_bad.length) throw new Error('Required documents still missing: ' + _bad.join(' · ') + '. Upload each one (“In review” is enough) before continuing.');
           }
           carryForward();
-          await save(); if (st === 1) await syncMatching(); st++; draw(true); } catch (e) { _btn.disabled = false; _btn.textContent = nextLabel; lbToast((e && e.message) || 'Could not save.', 'urgent', 'Cannot continue yet'); } } }, nextLabel)
+          await save(); if (st === 1) await syncMatching(); st++; draw(true); } catch (e) { _btn.disabled = false; _btn.textContent = nextLabel; BAD = missOf(); markBad(true); lbToast((e && e.message) || 'Could not save.', 'urgent', 'Cannot continue yet'); } } }, nextLabel)
         : h('button', { type: 'button', class: 'cp-btn', style: 'margin:0;flex:1', onClick: async (ev) => { const _sb = ev.currentTarget; _sb.disabled = true; _sb.textContent = 'Submitting…'; try { await save(); await pocketSubmitOnboarding(); mount(host, doneCard()); lbToast('Onboarding submitted — our team is reviewing it now. You’ll get a notification on approval.', 'success', 'Submitted ✓'); } catch (e) { _sb.disabled = false; _sb.textContent = 'Submit for review'; lbToast((e && e.message) || 'Could not submit.', 'urgent', 'Submit failed'); } } }, [icon('send', 16), ' Submit for review']);
       const hero = h('div', { class: 'ob2-hero' }, [
         h('div', { class: 'ob2-hero-top' }, [h('span', { class: 'ob2-step' }, 'STEP ' + (st + 1) + ' OF ' + STEPS.length), h('span', { class: 'ob2-pct' }, pct + '% complete')]),
@@ -9767,6 +9791,7 @@ function tripStepper(status) {
       ]);
       mount(host, [hero, h('div', { class: 'ob2-body' }, body), h('div', { class: 'ob2-actions' }, [back, next].filter(Boolean)), h('div', { class: 'ob2-foot' }, [icon('lock', 12), ' Saved as you go — you can leave and come back any time.'])]);
       if (top) { try { content.scrollTop = 0; window.scrollTo(0, 0); } catch (_) {} } else { try { content.scrollTop = _sc; window.scrollTo(0, _wy); } catch (_) {} }
+      markBad(false);
     }
     mount(content, host); draw();
   }

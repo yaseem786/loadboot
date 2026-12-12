@@ -88,3 +88,5 @@ to the table in `web.mjs` and its selectors/steps to `steps.mjs` / `nat.mjs`.
   (no card on the row; Upload opens the popup; its main button goes on to the file picker).
 - ELD card states: `ELD=wait|tok|fail STEPS=./steps-eld.mjs node web.mjs fleetpage <off|on> '#fleet'` then `ELD=… node nat.mjs fleetpage <off|on>`
   (a webhook that never received anything, a saved token before its first poll, a failing token).
+- Onboarding required blanks (red after a refused Continue): `NEW=1 COIMISS=1 STEPS=./steps-req.mjs node web.mjs onb <off|on> '#onboarding'` then
+  `REQ=1 NEW=1 node nat.mjs onb <off|on>` (each step: Continue with the answers empty, which ones turn red, typing clears one).

@@ -789,6 +789,20 @@ if (/^confirm/.test(mode)) {
     }
     for (let i = 1; i < at; i++) { await page.getByText('Back', { exact: true }).click(); await page.waitForTimeout(700); }
   }
+  if (process.env.REQ) { // required blanks turn red after a refused Continue (13 Dec 2026); web twin: steps-req.mjs. Run with NEW=1.
+    const red = async (n) => { await page.waitForTimeout(900); console.log('step', n, 'red:', await page.getByRole('alert').allInnerTexts()); await page.screenshot({ path: out('req-' + n) }); await tall('req-' + n + '-tall', 4200); };
+    await go(); await red(1);
+    await page.getByLabel('MC number').fill('1234567'); await page.waitForTimeout(300); console.log('after typing MC:', await page.getByRole('alert').count());
+    await go(); await go(); await red(2);
+    await page.getByLabel('Home base (city, ST)').fill('Dallas, TX'); await page.waitForTimeout(300); console.log('after typing home base:', await page.getByRole('alert').count());
+    await page.getByText('Dry Van', { exact: true }).click(); if (await page.getByLabel('Number of trucks: not set').count()) await page.getByLabel('One more').click();
+    await go(); await go(); await red(3);
+    for (const [l, v] of [['Bank name', 'Chase'], ['Account holder / title', 'NEW ROAD LLC'], ['Account number', '000123456789'], ['Routing number (ABA)', '110000000'], ['Legal owner name', 'Sam Carter']]) await page.getByLabel(l, { exact: true }).fill(v);
+    await go(); await go(); await red(4);
+    await page.getByLabel('Minimum rate, dollars per mile').fill('2.40'); await page.getByText('Southeast', { exact: true }).click();
+    await go(); await go(); await red(5);
+    await browser.close(); process.exit(0);
+  }
   if (process.env.NEW) { await page.getByLabel('MC number').fill('1234567'); }
   await tall('onb-0', 1500);
   await page.getByText('Verify with FMCSA', { exact: true }).click(); await page.waitForTimeout(2000);

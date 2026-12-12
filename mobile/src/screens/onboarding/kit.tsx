@@ -1,10 +1,13 @@
 // Onboarding v2 — the pieces of the premium wizard (owner's ask, 10 Dec 2026): the navy step header with its six-stop
 // rail, the "filled for you" tag, choice cards, the − / + counter and the review block. Web twin: the .ob2-* rules and
 // helpers in loadOnboarding() (app/carrier/app.js).
-import { type ReactNode, useState } from 'react';
+import { createContext, type ReactNode, use, useEffect, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { Grad, Icon } from '@/components/cp';
+import { FieldBad } from '@/components/cpx';
+import { useDeepReveal } from '@/lib/deep';
+import type { ViewNode } from '@/lib/tour-targets';
 import { STEP_ICON, STEP_SUB, STEPS } from '@/lib/onboarding';
 import { Chip2 } from '@/screens/post-truck';
 import { useCp, w } from '@/theme/cp';
@@ -72,20 +75,55 @@ export function AutoTag({ from }: { from: string }) {
   );
 }
 
-/** a label with an optional "filled for you" tag on its right */
-export function Lbl({ label, auto, sub, children }: { label: string; auto?: string | null; sub?: string; children?: ReactNode }) {
-  const { p, x } = useCp();
+/** Required blanks (13 Dec 2026): the keys a refused Continue found empty; `n` goes up on every refusal so the first one scrolls into sight again */
+export const BadCtx = createContext<{ keys: string[]; n: number }>({ keys: [], n: 0 });
+export const useBad = (k?: string) => {
+  const c = use(BadCtx);
+  return !!k && c.keys.includes(k);
+};
+/** the red line under a required answer that is still empty; the first one on the page scrolls itself into sight */
+export function BadMark({ k, text = 'Required — fill this in to continue' }: { k?: string; text?: string }) {
+  const { dark } = useCp();
+  const c = use(BadCtx);
+  const on = !!k && c.keys.includes(k);
+  const first = on && c.keys[0] === k;
+  const node = useRef<ViewNode | null>(null);
+  const reveal = useDeepReveal();
+  const go = useRef(reveal);
+  useEffect(() => {
+    go.current = reveal;
+  });
+  useEffect(() => {
+    if (!first) return;
+    const t = setTimeout(() => go.current(node.current), 60);
+    return () => clearTimeout(t);
+  }, [first, c.n]);
+  if (!on) return null;
+  const red = dark ? '#f87171' : '#dc2626';
+  return (
+    <View ref={node} collapsable={false} accessibilityRole="alert" style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+      <Icon name="alert" size={13} color={red} sw={2.2} />
+      <Text style={{ flex: 1, fontFamily: w[700], fontSize: 12.16, lineHeight: 17, color: red }}>{text}</Text>
+    </View>
+  );
+}
+
+/** a label with an optional "filled for you" tag on its right; `k` = the answer's key, so it can turn red when required and empty */
+export function Lbl({ label, auto, sub, k, children }: { label: string; auto?: string | null; sub?: string; k?: string; children?: ReactNode }) {
+  const { p, x, dark } = useCp();
+  const bad = useBad(k);
   return (
     <View style={{ gap: 6 }}>
       <View>
         {/* the green tag drops under the label when the two do not fit on one line (the label used to break instead) */}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 8, rowGap: 4 }}>
-          <Text style={{ flexShrink: 1, fontFamily: w[700], fontSize: 13.44, color: p.ink }}>{label}</Text>
+          <Text style={{ flexShrink: 1, fontFamily: w[700], fontSize: 13.44, color: bad ? (dark ? '#f87171' : '#dc2626') : p.ink }}>{label}</Text>
           {auto ? <AutoTag from={auto} /> : null}
         </View>
         {sub ? <Text style={{ fontFamily: w[400], fontSize: 12.16, lineHeight: 17, color: x('ink3', '#94a3b8'), marginTop: 1 }}>{sub}</Text> : null}
       </View>
-      {children}
+      <FieldBad value={bad}>{children}</FieldBad>
+      <BadMark k={k} />
     </View>
   );
 }

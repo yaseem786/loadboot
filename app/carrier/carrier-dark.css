@@ -410,3 +410,4 @@ html[data-lbtheme="dark"] input[type="file"]:not([hidden])::file-selector-button
 .ob2-coi-box small { color: #ff9a62; }
 .ob2-coi-cp { color: #cfe6ff; background: rgba(8,131,247,.22); border-color: rgba(95,176,255,.40); }
 .ob2-coi-go { border-top-color: rgba(255,255,255,.10); }
+.ob2-bad .ob2-lbl>span:first-child, .ob2-sec.ob2-bad>.ob2-sec-h .ob2-sec-t, .ob2-req { color: #f87171; }

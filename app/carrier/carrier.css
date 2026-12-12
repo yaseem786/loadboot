@@ -1351,6 +1351,13 @@ div.cpx-req-actions.cpx-req-actions .cpx-req-bw > .cp-btn:first-child { padding:
 .cp-fl-wa-btn{display:flex;align-items:center;justify-content:center;min-height:46px;box-sizing:border-box;border-radius:12px;padding:8px 13px;background:#25D366;color:#0b1526;font-weight:800;font-size:.84rem;text-decoration:none}
 .cp-fl-wa-btn:hover{filter:brightness(.96)}
 /* ELD & telematics card — premium pass 8 Dec 2026, the web twin of mobile/src/screens/fleet/eld.tsx */
+.ob2-bad .ob2-lbl>span:first-child,.ob2-sec.ob2-bad>.ob2-sec-h .ob2-sec-t{color:var(--lbc-x-danger,#dc2626)}
+.ob2-bad .cp-in,.ob2-bad .ob2-ratebox,.ob2-bad .ob2-count{border-color:#dc2626!important;box-shadow:0 0 0 3px rgba(220,38,38,.14)}
+.ob2-bad .ob2-ratebox .cp-in{border-color:transparent!important;box-shadow:none}
+.ob2-bad .cp-chip2:not(.on){border-color:rgba(220,38,38,.6)}
+.ob2-sec.ob2-bad{border-color:rgba(220,38,38,.6)}
+.cp-row.ob2-bad{border-radius:10px;box-shadow:0 0 0 2px rgba(220,38,38,.55);background:rgba(220,38,38,.05)}
+.ob2-req{display:flex;align-items:center;gap:5px;margin-top:6px;font-weight:700;font-size:.76rem;line-height:1.4;color:var(--lbc-x-danger,#dc2626)}
 .cp-eld-head{margin-bottom:12px}
 .cp-eld-head .cp-fl-eyebrow{color:#0883F7;letter-spacing:.1em}
 .cp-eld-pill{display:inline-flex;align-items:center;gap:6px;flex:none;border-radius:999px;padding:5px 10px;font-weight:800;font-size:.72rem;line-height:1.3;white-space:nowrap;color:var(--lbc-x-ink3,#64748b);background:rgba(148,163,184,.16)}
