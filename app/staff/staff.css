@@ -461,3 +461,23 @@ body.sp-dock-min .sp-body{padding-top:76px}
 .sp-pan-more summary{cursor:pointer;font-weight:800;font-size:.8rem;color:var(--sp-ink);list-style-position:inside}
 .sp-pan-more[open] summary{margin-bottom:10px}
 @media (max-width:1180px){.sp-callgrid{grid-template-columns:1fr}.sp-panel{position:static;max-height:none}}
+
+/* My day: Status card (12 Dec) */
+.sp-status{overflow:hidden}
+.sp-status-top{display:flex;gap:20px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:22px 24px}
+.sp-status-main{min-width:0}
+.sp-status-hello{font-size:.9rem;font-weight:700;color:var(--sp-mute)}
+.sp-status-line{display:flex;align-items:center;gap:12px;font-size:1.5rem;font-weight:800;letter-spacing:-.02em;margin-top:8px;color:var(--sp-ink)}
+.sp-status-dot{flex:none;width:12px;height:12px;border-radius:50%;background:#94a3b8;box-shadow:0 0 0 5px rgba(148,163,184,.2)}
+.sp-status-ready .sp-status-dot{background:#16a34a;box-shadow:0 0 0 5px rgba(22,163,74,.18)}
+.sp-status-away .sp-status-dot{background:#f59e0b;box-shadow:0 0 0 5px rgba(245,158,11,.2)}
+.sp-status-closed .sp-status-dot{background:#8b5cf6;box-shadow:0 0 0 5px rgba(139,92,246,.18)}
+.sp-status-off .sp-status-dot{background:#dc2626;box-shadow:0 0 0 5px rgba(220,38,38,.16)}
+.sp-status-ready{border-top:3px solid #16a34a}.sp-status-away{border-top:3px solid #f59e0b}.sp-status-closed{border-top:3px solid #8b5cf6}.sp-status-off{border-top:3px solid #dc2626}
+.sp-status-top p{margin:6px 0 0;color:var(--sp-mute);font-size:.92rem;max-width:56ch}
+.sp-status-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--sp-line);background:#fbfcfe}
+.sp-status-kpi{padding:14px 24px;border-left:1px solid var(--sp-line)}.sp-status-kpi:first-child{border-left:0}
+.sp-status-kpi b{display:block;font-size:1.6rem;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums;color:var(--sp-ink)}
+.sp-status-kpi span{font-size:.74rem;font-weight:700;color:var(--sp-mute)}
+.sp-status-kpi.hot b{color:#7c3aed}
+@media (max-width:700px){.sp-status-top{padding:18px}.sp-status-line{font-size:1.2rem}.sp-status-kpi{padding:12px 14px}.sp-status-kpi b{font-size:1.3rem}}

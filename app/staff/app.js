@@ -428,65 +428,38 @@ function setView(v) { if (navLocked() && v !== 'inbound') return lockHint(); if 
 // ───────────── my day (dashboard) ─────────────
 function drawDay() {
   const me = S.me, st = S.stats || {}, ready = me.state === 'ready', on = !!S.config.enabled;
-  const cbs = (S.callbacks || []).filter(c => c.callback_status !== 'done');
-  const mineCb = cbs.filter(c => c.callback_status === 'claimed' && c.callback_agent_id === me.id).sort((a, b) => Date.parse(a.started_at) - Date.parse(b.started_at));
-  const openCb = cbs.filter(c => c.callback_status === 'open').sort((a, b) => Date.parse(a.started_at) - Date.parse(b.started_at));
   const rec = S.recent || [];
-  const follow = rec.filter(c => c.callback_at).sort((a, b) => Date.parse(a.callback_at) - Date.parse(b.callback_at));
   const nm = (c) => (c.answers && c.answers.caller_name) || callerName(c.caller);
   const hr = new Date().getHours();
   const hello = (hr < 12 ? 'Good morning' : (hr < 17 ? 'Good afternoon' : 'Good evening')) + ', ' + first(me.name);
   const today = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
-  const kpi = (n, l) => el('div', { class: 'sp-kpi' }, [el('b', null, String(n || 0)), el('span', null, l)]);
 
-  const hero = el('section', { class: 'sp-card sp-day-hero' }, el('div', { class: 'sp-card-b' }, [
-    el('div', { class: 'sp-day-hello' }, [
-      el('div', null, [
+  // Status: everything here comes from the Command Center (line switch, duty hours) and the server's counts
+  const waiting = (S.queue || []).length;
+  const mode = !on ? 'off' : (offDuty() ? 'closed' : (ready ? 'ready' : 'away'));
+  const MODE = {
+    off: ['The support line is off', 'Your lead switches it on in the Command Center. Until then no calls reach this screen.'],
+    closed: ['Outside duty hours', 'Riley answers the line and tells callers the hours: ' + ((S.duty && S.duty.text) || '') + '.'],
+    ready: ['You are ready for calls', 'The next main-line call rings on your screen.'],
+    away: ['You are away', 'Calls go to the rest of the team, then to Riley. Go ready when you are at your desk.'],
+  }[mode];
+  const kpi = (n, l, hot) => el('div', { class: 'sp-status-kpi' + (hot ? ' hot' : '') }, [el('b', null, String(n || 0)), el('span', null, l)]);
+  const hero = el('section', { class: 'sp-card sp-status sp-status-' + mode, 'aria-label': 'My status' }, [
+    el('div', { class: 'sp-status-top' }, [
+      el('div', { class: 'sp-status-main' }, [
         el('div', { class: 'sp-day-date' }, today),
-        el('h2', null, hello),
-        el('p', null, !on ? 'The support line is switched off. Your lead can switch it on in the Command Center.'
-          : (offDuty() ? 'It is outside duty hours (' + S.duty.text + '). Riley answers the line and tells callers these hours.'
-          : (ready ? 'You are on the line. The next main-line call rings on your screen.' : 'You are away, so calls go to Riley. Go ready when you are at your desk.'))),
+        el('div', { class: 'sp-status-hello' }, hello),
+        el('div', { class: 'sp-status-line', role: 'status' }, [el('span', { class: 'sp-status-dot', 'aria-hidden': 'true' }), MODE[0]]),
+        el('p', null, MODE[1]),
       ]),
-      el('div', { class: 'sp-day-cta' }, [
-        on && !ready ? el('button', { class: 'sp-btn green', onClick: () => setState('ready') }, 'Go ready for calls') : null,
-        el('button', { class: 'sp-btn ghost', onClick: () => setView('inbound') }, 'Open inbound calls'),
-      ]),
+      mode === 'away' ? el('button', { class: 'sp-btn green', onClick: () => setState('ready') }, 'Go ready for calls')
+        : (mode === 'ready' ? el('button', { class: 'sp-btn ghost', onClick: () => setState('away') }, 'Take a break') : null),
     ]),
-    el('div', { class: 'sp-kpis' }, [kpi(st.mine, 'My calls today'), kpi(mineCb.length, 'Callbacks I took'), kpi(openCb.length, 'Callbacks nobody took yet'),
-      kpi(st.team, 'Answered by the team'), kpi(st.riley, 'Taken by Riley')]),
-  ]));
-
-  // next best call: my own promise first, then the caller who has waited longest
-  const nb = mineCb[0] || openCb[0] || null;
-  const nextCard = el('section', { class: 'sp-card sp-next' }, [
-    el('div', { class: 'sp-card-h' }, [el('h2', null, 'Next best call'), el('span', { class: 'sp-sub' }, nb ? (mineCb[0] ? 'You took this one' : 'Waiting the longest') : '')]),
-    el('div', { class: 'sp-card-b' }, !nb ? el('div', { class: 'sp-empty' }, 'Nobody is waiting for a call back. Stay ready for the next inbound call.') : [
-      el('div', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' }, [el('b', { class: 'sp-next-name' }, callerName(nb.caller)), kindChip(nb.caller), statusChip(nb.caller && nb.caller.status)]),
-      el('div', { class: 'sp-next-phone' }, [regLine(nb.caller), ' · waiting ', el('span', { dataset: { since: nb.started_at } }, '')]),
-      el('button', { class: 'sp-next-note', type: 'button', onClick: () => openCallCard(nb.id) }, [el('small', null, 'Riley took this call'), el('p', null, nb.riley_note || 'Riley took this call. Her notes will show here.'),
-        el('span', { class: 'sp-open' }, 'Open the call card →')]),
-      el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, mineCb[0]
-        ? [el('button', { class: 'sp-btn green', onClick: () => cbSet(nb.id, 'done') }, 'Called back'), el('button', { class: 'sp-btn ghost', onClick: () => cbSet(nb.id, 'release') }, 'Give back')]
-        : [el('button', { class: 'sp-btn', onClick: () => cbSet(nb.id, 'claim') }, 'I will call back')]),
+    el('div', { class: 'sp-status-kpis' }, [
+      kpi(st.mine, 'My calls today'),
+      kpi(waiting, 'Waiting with Riley now', waiting > 0),
+      kpi(st.riley, 'Taken by Riley today'),
     ]),
-  ]);
-
-  // my plan, in the order to do it
-  const plan = [];
-  mineCb.forEach(c => plan.push({ go: () => openCallCard(c.id), t: 'Call back ' + callerName(c.caller), d: (c.riley_note || 'Riley took this call.'), m: regLine(c.caller), chip: el('span', { class: 'sp-chip blue' }, 'Yours') }));
-  follow.forEach(c => { const late = Date.parse(c.callback_at) < Date.now();
-    plan.push({ go: () => openCallCard(c.id), t: 'Follow up with ' + nm(c), d: c.outcome || c.note || 'You promised a follow-up on this call.', m: regLine(c.caller) + ' · ' + fmtWhen(c.callback_at),
-      chip: el('span', { class: 'sp-chip ' + (late ? 'red' : 'amber') }, late ? 'Due now' : 'Later today') }); });
-  openCb.forEach(c => plan.push({ go: () => openCallCard(c.id), t: 'Take the call back for ' + callerName(c.caller), d: (c.riley_note || 'Riley took this call.'), m: regLine(c.caller), chip: el('span', { class: 'sp-chip new' }, 'Open') }));
-  plan.push({ go: () => { setView('inbound'); window.scrollTo({ top: 0 }); }, t: 'Stay ready for inbound calls', d: ready ? 'You are on the line now.' : 'You are away. Go ready when you are at your desk.', m: 'Main line', chip: el('span', { class: 'sp-chip ' + (ready ? 'green' : 'amber') }, ready ? 'Ready' : 'Away') });
-  const planCard = el('section', { class: 'sp-card' }, [
-    el('div', { class: 'sp-card-h' }, [el('h2', null, 'My plan today'), el('span', { class: 'sp-sub' }, 'Do these in this order')]),
-    el('div', { class: 'sp-card-b' }, el('ol', { class: 'sp-plan' }, plan.slice(0, 8).map((x, i) => el('li', null, el('button', { type: 'button', class: 'sp-plan-go', onClick: x.go }, [
-      el('span', { class: 'sp-plan-n' }, String(i + 1)),
-      el('div', { class: 'sp-row-main' }, [el('div', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' }, [el('b', null, x.t), x.chip]), el('p', null, x.d), el('div', { class: 'sp-row-meta' }, x.m)]),
-      el('span', { class: 'sp-plan-arrow', 'aria-hidden': 'true' }, '›'),
-    ]))))),
   ]);
 
   const stChip = (a) => a.on_call ? el('span', { class: 'sp-chip blue' }, 'On a call') : (a.state === 'ready' ? el('span', { class: 'sp-chip green' }, 'Ready')
@@ -504,7 +477,8 @@ function drawDay() {
         el('p', null, c.outcome || ''), el('div', { class: 'sp-row-meta' }, [regLine(c.caller), '·', fmtWhen(c.started_at)])])]))) : el('div', { class: 'sp-empty' }, 'Calls you finish show here.')),
   ]);
 
-  mount(refs.stage, el('div', { class: 'sp-day' }, [hero, (S.queue || []).length ? queueCard() : null, el('div', { class: 'sp-day-2' }, [nextCard, planCard]), el('div', { class: 'sp-cols' }, [teamCard, lastCard])]));
+  // callbacks (Next best call, My plan) come back with the callbacks phase; inbound first
+  mount(refs.stage, el('div', { class: 'sp-day' }, [hero, waiting ? queueCard() : null, el('div', { class: 'sp-cols' }, [teamCard, lastCard])]));
 }
 
 // ───────────── idle ─────────────
