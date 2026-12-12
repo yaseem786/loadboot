@@ -5,9 +5,9 @@
 import { el, mount, clear } from '../shared/ui/dom.js';
 import { getClient } from '../shared/supabaseClient.js';
 import { getSession, signInWithPassword, signOut } from '../shared/session.js';
-import { phone } from './phone.js?v=20261212-0669b';
-import { dock } from './dock.js?v=20261212-0669b';
-import { liveJoin } from './live.js?v=20261212-0669b';
+import { phone } from './phone.js?v=20261212-0669c';
+import { dock } from './dock.js?v=20261212-0669c';
+import { liveJoin } from './live.js?v=20261212-0669c';
 
 const root = document.getElementById('sp-app');
 const POLL_MS = 2500;        // the poll when the live wire is down
@@ -107,8 +107,18 @@ function ringOn() { if (ringInt) return; beep(); ringInt = setInterval(beep, 180
 function ringOff() { clearInterval(ringInt); ringInt = null; }
 
 // ───────────── boot / login ─────────────
+// Design preview: on a Netlify deploy preview only, ?demo=ring or ?demo=day draws the portal from sample data in
+// demo.js, with no sign-in and no server calls. Production hosts never match, so this never runs there.
+const DEMO = /^deploy-preview-\d+--[a-z0-9-]+\.netlify\.app$/.test(location.hostname) ? new URLSearchParams(location.search).get('demo') : null;
 async function boot() {
   stopLoops();
+  if (DEMO === 'ring' || DEMO === 'day') {
+    const m = await import('./demo.js?v=20261212-0669c');
+    S = m.demoSnapshot(DEMO);
+    renderShell(); paint();
+    tickTimer = setInterval(tick, 1000);
+    return;
+  }
   let session = null;
   try { session = await getSession(); } catch (_) {}
   if (!session) return renderLogin();
@@ -256,6 +266,7 @@ async function setState(st) {
 }
 
 async function poll() {
+  if (DEMO) return;
   try {
     const b = await rpc('sp_bootstrap');
     if (!b || b.error) { stopLoops(); return boot(); }
@@ -697,29 +708,6 @@ function openHandoff(c) {
   ];
   openCard('ho:' + c.id, hoName(c), 'What Riley heard before they asked for a person', body, { short: first(hoName(c)) || 'Caller', icon: 'AI' });
 }
-// The ringing screen for a caller Riley is handing over: who is with them, how long they have waited, why they called,
-// Riley's summary and what she collected, and one button to read the conversation so far.
-function hoLive(c) {
-  const h = c.handoff || {};
-  const facts = [['Name', h.caller_name], ['Company', h.company], ['MC', h.mc], ['DOT', h.dot], ['Equipment', h.equipment]]
-    .filter(f => f[1]).map(f => el('span', { class: 'sp-hl-fact' }, [el('small', null, f[0]), el('b', null, f[1])]));
-  const more = h.transcript || h.summary;
-  return el('div', { class: 'sp-hl' }, [
-    el('div', { class: 'sp-hl-h' }, [
-      el('span', { class: 'sp-hl-ava', 'aria-hidden': 'true' }, 'AI'),
-      el('div', { class: 'sp-hl-ht' }, [el('b', null, 'Riley is with the caller'), el('small', null, 'They asked for a person. Riley stays on until you answer.')]),
-      el('span', { class: 'sp-hl-timer', title: 'Time since they asked for a person' }, [el('i', { 'aria-hidden': 'true' }), 'Waiting ',
-        el('b', { dataset: { since: c.wants_human_at } }, fmtDur((Date.now() - Date.parse(c.wants_human_at)) / 1000))]),
-    ]),
-    h.reason || h.summary || facts.length ? el('div', { class: 'sp-hl-b' }, [
-      h.reason ? el('div', { class: 'sp-hl-why' }, [el('small', null, 'Why they called'), el('h3', null, h.reason)]) : null,
-      h.summary ? el('p', { class: 'sp-hl-sum' }, h.summary) : null,
-      facts.length ? el('div', { class: 'sp-hl-facts' }, facts) : null,
-    ]) : el('div', { class: 'sp-hl-b' }, el('p', { class: 'sp-hl-sum' }, 'Riley has not passed on a summary for this caller yet.')),
-    more ? el('div', { class: 'sp-hl-f' }, el('button', { class: 'sp-btn ghost sp-hl-btn', type: 'button', onClick: () => openHandoff(c) },
-      [svgIcon('bot'), 'See what Riley heard'])) : null,
-  ]);
-}
 function queueNext() {
   const n = ((S.seats && S.seats.agents) || []).find(a => a.next);
   if (!S.config.enabled) return ['riley', 'AI', 'The line is switched off', 'Riley keeps every caller until it is switched on.'];
@@ -886,29 +874,53 @@ function cbButtons(c, opts) {
 }
 
 // ───────────── incoming ─────────────
+// The ringing screen is one card: a header (ring mark, caller, tags, timer), the body (what Riley heard, or the caller's
+// history with Riley) and an action bar along the bottom edge (secondary link on the left, countdown and Answer on the right).
 function drawIncoming(c) {
-  const who = c.caller || {}, h = c.history || {}, rl = h.riley || [];
+  const who = c.caller || {}, hist = c.history || {}, rl = hist.riley || [];
   const until = new Date(Date.parse(c.ring_started_at || c.started_at) + (S.config.ring_secs || 20) * 1000).toISOString();
   const last = rl[0];
   const fromQ = c.queue_state === 'offered' || c.queue_state === 'taking';   // a caller Riley is talking to, who asked for a person
   const busy = taking === c.id || c.queue_state === 'taking';
-  mount(refs.stage, el('section', { class: 'sp-incoming' + (fromQ ? ' q' : ''), role: 'alert' }, [
-    el('div', { class: 'sp-ringer' }, '✆'),
-    el('div', null, [
-      el('div', { class: 'sp-in-tags' }, [el('span', { class: 'sp-chip dark' }, fromQ ? 'Handover from Riley' : 'Incoming call · Line ' + (c.line_no || '')), kindChip(who), statusChip(who.status), c.is_test ? el('span', { class: 'sp-chip amber' }, 'Test call') : null]),
-      el('div', { class: 'sp-in-name' }, fromQ ? hoName(c) : callerName(who)),
-      el('div', { class: 'sp-in-sub' }, [who.company && who.company !== who.name ? who.company + ' · ' : '', regLine(who)]),
-      fromQ ? hoLive(c)
-      : last ? el('div', { class: 'sp-in-riley' }, [el('b', null, 'Riley spoke to this caller ' + (rl.length === 1 ? 'once' : rl.length + ' times') + '. '), 'Last time (' + fmtWhen(last.at) + '): ', last.summary || last.topic || 'no summary saved.'])
-        : el('div', { class: 'sp-in-riley', style: 'background:#f8fafc;border-color:#e2e8f0;color:#475569' }, who.known ? 'Riley has not spoken to this caller before.' : 'First time this number has called. Nothing on file.'),
-      !fromQ && last ? el('button', { class: 'sp-link', type: 'button', style: 'margin-top:8px', onClick: () => rileyCard(last, null, null, 'riley:' + last.id) }, 'Open Riley’s last call card →') : null,
+  const h = (fromQ && c.handoff) || {};
+  const tags = [el('span', { class: 'sp-ri-tag dark' }, fromQ ? 'Handover from Riley' : 'Incoming · Line ' + (c.line_no || '')), kindChip(who), statusChip(who.status),
+    c.is_test ? el('span', { class: 'sp-ri-tag amber' }, 'Test call') : null];
+  const sub = [who.company && who.company !== who.name ? who.company : null, regLine(who)].filter(Boolean).join(' · ');
+  const head = el('header', { class: 'sp-ri-h' }, [
+    el('span', { class: 'sp-ri-mark', 'aria-hidden': 'true' }, svgIcon('calls')),
+    el('div', { class: 'sp-ri-who' }, [el('h2', null, fromQ ? hoName(c) : callerName(who)), el('p', null, sub)]),
+    el('div', { class: 'sp-ri-tags' }, tags),
+    fromQ ? el('span', { class: 'sp-ri-timer', title: 'Time since they asked for a person' }, [el('i', { 'aria-hidden': 'true' }), 'Waiting ',
+      el('b', { dataset: { since: c.wants_human_at } }, fmtDur((Date.now() - Date.parse(c.wants_human_at)) / 1000))]) : null,
+  ]);
+  const facts = [['Name', h.caller_name], ['Company', h.company], ['MC', h.mc], ['DOT', h.dot], ['Equipment', h.equipment]]
+    .filter(f => f[1]).map(f => el('div', { class: 'sp-ri-fact' }, [el('small', null, f[0]), el('b', { title: f[1] }, f[1])]));
+  const body = fromQ
+    ? el('div', { class: 'sp-ri-b' }, [
+        el('div', { class: 'sp-ri-riley' }, [el('span', { class: 'sp-ri-ai', 'aria-hidden': 'true' }, 'AI'),
+          el('p', null, [el('b', null, 'Riley is with the caller. '), 'They asked for a person, and Riley stays on until you answer.'])]),
+        h.reason ? el('div', { class: 'sp-ri-why' }, [el('small', null, 'Why they called'), el('h3', null, h.reason)]) : null,
+        h.summary ? el('p', { class: 'sp-ri-sum' }, h.summary) : (h.reason ? null : el('p', { class: 'sp-ri-sum' }, 'Riley has not passed on a summary for this caller yet.')),
+        facts.length ? el('div', { class: 'sp-ri-facts' }, facts) : null,
+      ])
+    : el('div', { class: 'sp-ri-b' }, [
+        el('div', { class: 'sp-ri-riley' + (last ? '' : ' none') }, [el('span', { class: 'sp-ri-ai', 'aria-hidden': 'true' }, 'AI'),
+          last ? el('p', null, [el('b', null, 'Riley spoke to this caller ' + (rl.length === 1 ? 'once' : rl.length + ' times') + '. '), 'Last time (' + fmtWhen(last.at) + '): ' + (last.summary || last.topic || 'no summary saved.')])
+               : el('p', null, who.known ? 'Riley has not spoken to this caller before.' : 'First time this number has called. Nothing on file.')]),
+      ]);
+  const link = fromQ && (h.transcript || h.summary)
+      ? el('button', { class: 'sp-btn ghost sp-ri-link', type: 'button', onClick: () => openHandoff(c) }, [svgIcon('bot'), 'See what Riley heard'])
+    : !fromQ && last ? el('button', { class: 'sp-btn ghost sp-ri-link', type: 'button', onClick: () => rileyCard(last, null, null, 'riley:' + last.id) }, [svgIcon('bot'), 'Riley\u2019s last call'])
+    : el('span');
+  const foot = el('footer', { class: 'sp-ri-f' }, [
+    link,
+    el('div', { class: 'sp-ri-go' }, [
+      busy ? el('span', { class: 'sp-ri-count' }, 'Moving the caller from Riley to you')
+           : el('span', { class: 'sp-ri-count' }, [fromQ ? 'Next agent in ' : 'Goes to Riley in ', el('b', { dataset: { until } }, ''), 's']),
+      el('button', { class: 'sp-btn green sp-ri-answer', disabled: busy, onClick: () => answer(c.id) }, busy ? 'Connecting\u2026' : 'Answer'),
     ]),
-    el('div', { class: 'sp-in-act' }, [
-      el('button', { class: 'sp-btn green lg', disabled: busy, onClick: () => answer(c.id) }, busy ? 'Connecting…' : 'Answer'),
-      busy ? el('div', { class: 'sp-in-count' }, 'Moving the caller from Riley to you')
-           : el('div', { class: 'sp-in-count' }, [fromQ ? 'Offered to the next agent in ' : 'Goes to Riley in ', el('span', { dataset: { until } }, ''), ' sec']),
-    ]),
-  ]));
+  ]);
+  mount(refs.stage, el('section', { class: 'sp-ring' + (fromQ ? ' q' : ''), role: 'alert' }, [head, body, foot]));
 }
 async function answer(id) {
   const c = S.call;
