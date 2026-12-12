@@ -58,7 +58,7 @@ const stPill = (st) => { const m = STL[st] || [st || '—', '']; return pill(m[0
 // deep-link chip: the href is the full route, the label is the short form (#/dispatcher/…/money)
 const lnk = (href, label) => el('a', { class: 'd3-lnk', href, title: href }, [icon('link', 12), label || href.replace(/^#\/dispatcher\?id=[^&]+&tab=/, '#/dispatcher/…/').replace(/^#/, '')]);
 const kbd = (k) => el('kbd', null, k);
-const btn = (label, onClick, tone, ic, extra) => el('button', Object.assign({ class: 'd3-btn ' + (tone || ''), type: 'button', onClick }, extra || {}), [ic ? icon(ic, 15) : '', label]);
+const btn = (label, onClick, tone, ic, extra) => el('button', Object.assign({ class: 'd3-btn ' + (tone || '') + (label ? '' : ' ic'), type: 'button', onClick }, extra || {}), [ic ? icon(ic, 15) : '', label]);
 const addWorkingDays = (d, n) => { const x = dAt(d); let c = 0;
   while (c < n) { x.setDate(x.getDate() + 1); if (x.getDay() !== 0 && x.getDay() !== 6) c++; }
   return [x.getFullYear(), String(x.getMonth() + 1).padStart(2, '0'), String(x.getDate()).padStart(2, '0')].join('-'); };
@@ -253,6 +253,182 @@ function style() {
   .d3-scroll{overflow-x:auto}.d3-tbl{min-width:640px}
   .d3-mnav{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:40;background:#fff;border-top:1px solid var(--line);padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px));gap:6px;box-shadow:0 -8px 24px -14px rgba(16,34,59,.35)}
   .d3-mnav .d3-btn{flex:1;justify-content:center}
+}
+/* ================= Dec 2026 — enterprise polish layer (overrides above; logic untouched) ================= */
+.d3{--line:#e4e8ef;--line2:#eef1f6;--bg:#f4f6fa;--sh1:0 1px 2px rgba(16,34,59,.05);--sh2:0 1px 2px rgba(16,34,59,.04),0 6px 18px -8px rgba(16,34,59,.10);--sh3:0 2px 4px rgba(16,34,59,.05),0 16px 36px -14px rgba(16,34,59,.20);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;font-feature-settings:"cv11","ss01","tnum"}
+.d3-top{height:56px;background:rgba(255,255,255,.92);backdrop-filter:saturate(1.4) blur(8px)}
+.d3-url{border-radius:10px;transition:border-color .15s,background .15s}.d3-url:hover{border-color:#c9d4e3;background:#fff}
+.d3-hero{background:radial-gradient(1200px 420px at 85% -20%,rgba(8,131,247,.28),transparent 60%),radial-gradient(700px 300px at -10% 120%,rgba(124,58,237,.16),transparent 60%),linear-gradient(135deg,#091527 0%,#0f2038 55%,#132a48 100%);padding:26px 28px 0}
+.d3-hero:after{display:none}
+.d3-hero:before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.025) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.025) 1px,transparent 1px);background-size:32px 32px;mask-image:linear-gradient(180deg,#000,transparent 85%);-webkit-mask-image:linear-gradient(180deg,#000,transparent 85%);pointer-events:none}
+.d3-hrow{gap:22px}
+.d3-ava{width:72px;height:72px;border-radius:22px;font-size:24px;box-shadow:0 0 0 1px rgba(255,255,255,.14) inset,0 18px 36px -14px rgba(8,131,247,.85)}
+.d3-hname{gap:8px}.d3-hname h1{font-size:28px;letter-spacing:-.03em;line-height:1.15}
+.d3-hero .d3-pill{backdrop-filter:blur(6px);padding:4px 10px;font-size:11.2px}
+.d3-hero .d3-pill.blue{background:rgba(8,131,247,.20);color:#9fd0ff}.d3-hero .d3-pill.green{background:rgba(22,163,74,.20);color:#86efac}
+.d3-hero .d3-pill.red{background:rgba(220,38,38,.22);color:#fecaca}.d3-hero .d3-pill.amber{background:rgba(217,119,6,.22);color:#fde68a}.d3-hero .d3-pill.violet{background:rgba(124,58,237,.24);color:#ddd6fe}
+.d3-hsub{gap:8px 18px;margin-top:9px;font-size:12.8px;color:#a9bcd6}
+.d3-hstats{display:grid;grid-template-columns:repeat(auto-fit,minmax(108px,1fr));margin-top:20px;border-radius:14px;background:rgba(255,255,255,.045);border-color:rgba(255,255,255,.09);box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
+.d3-hstats a{padding:12px 16px 11px;border-right:1px solid rgba(255,255,255,.07);min-width:0;transition:background .15s}
+.d3-hstats a:hover{background:rgba(255,255,255,.06)}
+.d3-hstats b{font-size:21px;letter-spacing:-.02em;white-space:nowrap}
+.d3-hstats span{margin-top:5px;font-size:10px;letter-spacing:.08em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex}
+.d3-hstats span .cc-ico{flex:none;opacity:.8}
+.d3-ring{filter:drop-shadow(0 10px 22px rgba(8,131,247,.35))}
+.d3-hbtns .d3-btn{height:40px;padding:0 16px;justify-content:center;border-radius:12px}
+.d3-btn.dk{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.16);backdrop-filter:blur(6px)}.d3-btn.dk:hover{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.26)}
+.d3-rail{margin:22px -28px 0;padding:0 28px;background:rgba(3,10,22,.28);border-top:1px solid rgba(255,255,255,.07)}
+.d3-st{padding:14px 0 15px}.d3-st .d{width:26px;height:26px;border-radius:9px}
+.d3-st b{font-size:12.6px;letter-spacing:-.005em}.d3-st span{font-size:11px;margin-top:1px;display:block}
+.d3-st:before{top:27px;left:34px;right:12px;border-radius:2px}
+.d3-tabs{padding:0 20px;gap:4px;background:rgba(255,255,255,.95);backdrop-filter:saturate(1.4) blur(10px);box-shadow:0 1px 0 var(--line),0 8px 20px -18px rgba(16,34,59,.35);border-bottom:0}
+.d3-tabs a{padding:15px 12px 14px;font-size:13.2px;border-bottom-width:2.5px;border-radius:0;transition:color .15s,border-color .15s}
+.d3-tabs a:hover{color:var(--ink)}.d3-tabs a:hover .cc-ico{color:var(--ink2)}
+.d3-tabs a.on{color:var(--ink);border-color:var(--ink)}.d3-tabs a.on .cc-ico{color:var(--ink)}
+.d3-tabs a i{min-width:20px;text-align:center;padding:1px 7px;font-size:10.8px}.d3-tabs a.on i{background:var(--ink);color:#fff}
+.d3-body{padding:24px 28px 56px;background:var(--bg)}
+.d3-grid{gap:20px}.d3-col{gap:18px}
+.d3-card{border-radius:16px;border-color:var(--line);box-shadow:var(--sh2);transition:box-shadow .2s,border-color .2s}
+.d3-card:hover{box-shadow:var(--sh3);border-color:#d9e0ea}
+.d3-ch{padding:15px 20px;gap:12px;border-radius:16px 16px 0 0;border-bottom-color:var(--line2);background:linear-gradient(180deg,#fff,#fbfcfe)}
+.d3-ch .ico{width:34px;height:34px;border-radius:11px;background:linear-gradient(145deg,#eef4ff,#e6eefb);color:#0b4fa0;box-shadow:inset 0 0 0 1px rgba(8,131,247,.12)}
+.d3-ch h3{font-size:14.5px;letter-spacing:-.015em}.d3-ch .sub{font-size:12px;margin-top:1px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.d3-pad{padding:18px 20px}
+.d3-btn{height:36px;padding:0 14px;border-radius:11px;font-weight:700;font-size:12.8px;transition:transform .08s,box-shadow .15s,background .15s,border-color .15s}
+.d3-btn:hover{border-color:#c8d2e0;box-shadow:var(--sh2)}.d3-btn:active{transform:translateY(1px)}
+.d3-btn:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(8,131,247,.28)}
+.d3-btn.p{background:linear-gradient(180deg,#1a8fff,#0679e6);border-color:#0672d8}.d3-btn.p:hover{background:linear-gradient(180deg,#2b98ff,#0a80ef);box-shadow:0 10px 22px -10px rgba(8,131,247,.85)}
+.d3-btn.o{background:linear-gradient(180deg,#ff6a22,#f04b00);border-color:#e64800}.d3-btn.o:hover{box-shadow:0 10px 22px -10px rgba(252,83,5,.8)}
+.d3-btn.sm{height:30px;padding:0 11px;font-size:12px;border-radius:9px}
+.d3-btn.g:hover{background:var(--bg);box-shadow:none}
+.d3-btn.danger:hover{background:#fff5f5;border-color:#fca5a5}
+.d3-pill{padding:3px 10px;font-size:11px;font-weight:700;letter-spacing:.005em}
+.d3-pill.blue{background:#eaf3ff;color:#0459b5;box-shadow:inset 0 0 0 1px rgba(8,131,247,.14)}.d3-pill.green{background:#ebf8f0;color:#136c34;box-shadow:inset 0 0 0 1px rgba(22,163,74,.16)}
+.d3-pill.amber{background:#fff6e6;color:#9a4a06;box-shadow:inset 0 0 0 1px rgba(217,119,6,.18)}.d3-pill.red{background:#fff0f0;color:#a61b1b;box-shadow:inset 0 0 0 1px rgba(220,38,38,.16)}
+.d3-pill.violet{background:#f4efff;color:#5b21b6;box-shadow:inset 0 0 0 1px rgba(124,58,237,.16)}.d3-pill.orange{background:#fff2ea;color:#b03a05;box-shadow:inset 0 0 0 1px rgba(252,83,5,.16)}
+.d3-in{height:38px;border-radius:11px;padding:0 12px;transition:border-color .15s,box-shadow .15s}textarea.d3-in{height:auto;padding:9px 12px}
+.d3-in:hover{border-color:#c8d2e0}
+.d3-cc{border-radius:14px;padding:16px 17px;box-shadow:var(--sh1);transition:box-shadow .2s,border-color .2s}.d3-cc:hover{box-shadow:var(--sh2)}
+.d3-cc .lg{width:40px;height:40px;border-radius:12px;font-size:13px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}
+.d3-spec{gap:12px 14px;margin-top:14px;padding-top:13px}
+.d3-spec>div{background:var(--bg);border:1px solid var(--line2);border-radius:10px;padding:8px 10px}
+.d3-kpi,.d3-mini>div,.d3-rl-stat{border-radius:14px;box-shadow:var(--sh1);transition:box-shadow .2s}.d3-kpi:hover,.d3-mini>div:hover{box-shadow:var(--sh2)}
+.d3-kpi{padding:13px 15px}.d3-kpi b{font-size:22px;letter-spacing:-.02em}
+.d3-tbl th{position:sticky;top:0;background:#fff;padding:10px 12px;border-bottom:1px solid var(--line)}
+.d3-tbl td{padding:12px}.d3-tbl tbody tr{transition:background .12s}.d3-tbl tbody tr:hover td{background:#f8fafd}
+.d3-nba{border-left:0;position:relative}.d3-nba:before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:linear-gradient(180deg,var(--o),#ff9a5c)}
+.d3-nba .row{padding:14px 20px;transition:background .12s}.d3-nba .row:hover{background:#fbfcfe}.d3-nba .ic{width:38px;height:38px;border-radius:12px}
+.d3-doc{border-radius:12px;padding:11px 13px;transition:box-shadow .15s}.d3-doc:hover{box-shadow:var(--sh1)}
+.d3-msgs{border-radius:14px}
+.d3-empty{padding:26px 18px;border:1.5px dashed var(--line);border-radius:14px;background:#fbfcfe}
+.d3-lnk{border-radius:8px}
+.d3-tl .e:before{box-shadow:0 0 0 3px #fff}
+/* searchable carrier picker */
+.d3-cp-wrap{border:1px solid var(--line);border-radius:16px;background:linear-gradient(180deg,#fbfcff,#fff);padding:16px 16px 14px;box-shadow:var(--sh1)}
+.d3-cp-head b{display:block;font-size:14px;letter-spacing:-.01em}.d3-cp-head span{display:block;font-size:12px;color:var(--mut);margin-top:2px}
+.d3-cp-bar{display:flex;gap:10px;align-items:flex-start;margin-top:12px}
+.d3-cp{position:relative;flex:1;min-width:0}
+.d3-cp-field{display:flex;align-items:center;gap:9px;height:44px;padding:0 12px 0 14px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--faint);transition:border-color .15s,box-shadow .15s}
+.d3-cp-field:focus-within{border-color:var(--b);box-shadow:0 0 0 4px rgba(8,131,247,.14);color:var(--b)}
+.d3-cp-q{flex:1;min-width:0;border:0;outline:0;background:transparent;font:500 14px var(--lb-font,inherit);color:var(--ink);height:100%}
+.d3-cp-q::placeholder{color:#94a3b8}
+.d3-cp-list{display:none;position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:30;max-height:360px;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 24px 48px -18px rgba(16,34,59,.35),0 2px 6px rgba(16,34,59,.06);padding:6px}
+.d3-cp.open .d3-cp-list{display:block}
+.d3-cp-row{display:flex;align-items:center;gap:11px;padding:9px 10px;border-radius:10px;cursor:pointer}
+.d3-cp-row.hi{background:#f0f6ff}.d3-cp-row.own{opacity:.6;cursor:not-allowed}
+.d3-cp-row .lg,.d3-cp-card .lg{width:34px;height:34px;border-radius:10px;color:#fff;display:grid;place-items:center;font:800 12px var(--lb-head,inherit);flex:none}
+.d3-cp-row .tx{flex:1;min-width:0}.d3-cp-row .tx b{display:block;font-size:13.4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.d3-cp-row .tx span{display:block;font-size:11.8px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.d3-cp-row .tg{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none;max-width:42%}
+.d3-cp-row .eq{font-size:11.2px;font-weight:700;color:var(--ink2);background:var(--bg);border:1px solid var(--line2);border-radius:7px;padding:2px 7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.d3 .na,.d3-cp-row .eq.na{color:var(--faint);font-weight:500;font-style:italic}
+.d3-cp-empty{padding:16px 12px;text-align:center;font-size:12.5px;color:var(--mut)}
+.d3-cp-bar .d3-btn{height:44px;padding:0 18px;border-radius:12px;font-size:13.4px}
+.d3-cp-meta{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:11.8px;color:var(--mut);font-weight:600}
+.d3-cp-chosen:not(:empty){margin-top:12px}
+.d3-cp-card{position:relative;display:grid;grid-template-columns:auto 1fr;gap:4px 12px;align-items:center;border:1px solid #cfe2fb;background:linear-gradient(180deg,#f5f9ff,#fff);border-radius:14px;padding:13px 42px 13px 14px}
+.d3-cp-card .tx b{display:block;font-size:14px}.d3-cp-card .tx span{font-size:12px;color:var(--mut)}
+.d3-cp-card .grid{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:10px}
+.d3-cp-card .grid>div{background:#fff;border:1px solid var(--line2);border-radius:10px;padding:7px 10px;font-size:12.4px;font-weight:600}
+.d3-cp-card .grid em{display:block;font-style:normal;font-size:9.8px;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);font-weight:800;margin-bottom:1px}
+.d3-cp-card .x{position:absolute;right:10px;top:10px;width:28px;height:28px;border-radius:8px;border:1px solid var(--line);background:#fff;color:var(--mut);display:grid;place-items:center;cursor:pointer}
+.d3-cp-card .x:hover{color:var(--ink);border-color:#c8d2e0}
+.d3-cp-note{display:flex;gap:7px;align-items:flex-start;margin-top:12px;padding-top:11px;border-top:1px solid var(--line2);font-size:11.8px;color:var(--mut);line-height:1.5}.d3-cp-note .cc-ico{color:#16a34a;margin-top:1px}
+@media (max-width:760px){
+  .d3-hero{padding:18px 14px 0}.d3-hname h1{font-size:22px}.d3-rail{margin:16px -14px 0;padding:0 14px}
+  .d3-hstats{display:flex}.d3-body{padding:14px 14px 90px}
+  .d3-cp-bar{flex-direction:column;align-items:stretch}.d3-cp-bar .d3-btn{width:100%;justify-content:center}
+  .d3-cp-row .tg{display:none}
+}
+/* ================= Dec 2026 v2 (owner review 12 Dec) — Command Center theme on every card, aligned action bars ================= */
+.d3{--line:#e6ebf3;--line2:#eef2f7;--bg:#f5f7fb;--sh1:0 1px 2px rgba(16,34,59,.05);--sh2:0 10px 28px -22px rgba(16,34,59,.28),0 1px 2px rgba(16,34,59,.04);--sh3:0 16px 36px -22px rgba(16,34,59,.36),0 1px 2px rgba(16,34,59,.05)}
+.d3-tabs a{color:#5b6b84}.d3-tabs a.on{color:var(--b);border-color:var(--b)}.d3-tabs a.on .cc-ico{color:var(--b)}.d3-tabs a.on i{background:var(--b);color:#fff}
+.d3-grid{grid-template-columns:minmax(0,1fr) 372px;align-items:start}
+.d3-card{border-color:var(--line)}.d3-card:hover{border-color:#dbe3ee}
+.d3-ch{align-items:flex-start;padding:16px 20px;gap:13px;background:#fff}
+.d3-ch .ico{width:38px;height:38px;border-radius:12px;background:var(--lb-blue-soft,#EFF6FF);color:var(--b);box-shadow:none}
+.d3-ch>div:nth-child(2){padding-top:1px}
+.d3-ch h3{font-size:15px;line-height:1.3;white-space:normal;color:var(--n)}
+.d3-ch .sub{margin-top:3px;font-size:12.2px;line-height:1.45;color:#6b7d99;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.d3-ch .sp{align-self:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:58%}
+.d3-cl{width:32px;height:32px;border-radius:10px;border:1px solid transparent;background:transparent;color:var(--faint);display:grid;place-items:center;cursor:pointer;flex:none;padding:0;opacity:0;transition:opacity .15s,background .15s,color .15s,border-color .15s}
+.d3-card:hover .d3-cl,.d3-cl:focus-visible{opacity:1}.d3-cl:hover{background:var(--bg);border-color:var(--line);color:var(--b)}.d3-cl:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(8,131,247,.28)}
+@media (hover:none){.d3-cl{opacity:1}}
+/* buttons: one height per size, label centred, icon-only = square */
+.d3-btn{height:38px;padding:0 15px;border-radius:11px;justify-content:center;font-size:12.8px;line-height:1;color:var(--n);border-color:#dfe6f0;box-shadow:none}
+.d3-btn:hover{background:#f8fafd;border-color:#c8d2e0;box-shadow:var(--sh1)}
+.d3-btn.p,.d3-btn.p:hover{background:linear-gradient(135deg,#0883F7,#0a6fd6);border-color:transparent;color:#fff;box-shadow:0 8px 18px -10px rgba(8,131,247,.6)}.d3-btn.p:hover{filter:brightness(1.06)}
+.d3-btn.o,.d3-btn.o:hover{background:linear-gradient(135deg,#ff6a22,#f04b00);border-color:transparent;color:#fff;box-shadow:0 8px 18px -10px rgba(252,83,5,.6)}.d3-btn.o:hover{filter:brightness(1.05)}
+.d3-btn.g{background:#eef3fb;border-color:transparent;color:var(--n)}.d3-btn.g:hover{background:#e3ebf7;border-color:transparent;box-shadow:none}
+.d3-btn.danger{background:#fff;border-color:#f3c9c9;color:#b91c1c}.d3-btn.danger:hover{background:#fff5f5;border-color:#f0a8a8}
+.d3-btn.dk,.d3-btn.dk:hover{color:#fff;box-shadow:none}
+.d3-btn.sm{height:32px;padding:0 12px;font-size:12.2px;border-radius:10px}
+.d3-btn.ic{width:38px;padding:0}.d3-btn.sm.ic{width:32px}
+.d3-hbtns{min-width:176px}.d3-hbtns .d3-btn{height:40px}
+.d3-in.sm{height:32px;padding:0 9px;font-size:12.2px;border-radius:10px;font-weight:700;color:var(--n)}
+.d3-acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:14px;padding-top:14px;border-top:1px solid var(--line2)}
+.d3-lnk{font:700 11.6px var(--lb-font,inherit);padding:4px 9px;color:#5b6b84}
+.d3-bars .b{grid-template-columns:200px 1fr 46px minmax(110px,auto);padding:10px 0}.d3-bars .d3-lnk{justify-content:space-between}
+/* carrier card: identity, facts, then ONE action bar */
+.d3-cc{display:flex;flex-direction:column;padding:0;border-radius:14px;border-color:var(--line);box-shadow:var(--sh1)}
+.d3-cc.warn{background:#fff;border-color:#f5cbb0;box-shadow:inset 3px 0 0 var(--o),var(--sh1)}.d3-cc.pause{background:#fff;border-color:#fde68a;box-shadow:inset 3px 0 0 #f59e0b,var(--sh1)}
+.d3-cc .h{padding:16px 18px 0;align-items:flex-start;flex-wrap:nowrap;gap:12px}
+.d3-cc .h b:first-child{font-size:14.5px;letter-spacing:-.01em;color:var(--n);margin-right:4px}
+.d3-cc .h .d3-pill{vertical-align:1px}
+.d3-cc>*:not(.h):not(.d3-cc-acts){margin-left:18px;margin-right:18px}
+.d3-spec{grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:8px;margin-top:14px;padding-top:0;border-top:0}
+.d3-spec>div{min-width:0;overflow-wrap:anywhere;line-height:1.4}
+.d3-cc-tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+.d3-cc-acts{order:10;display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:16px;padding:12px 18px;background:#f8fafd;border-top:1px solid var(--line2);border-radius:0 0 13px 13px}
+.d3-cc-acts .gap{flex:1}
+.d3-cc-acts .d3-btn{background:#fff;border-color:#dfe6f0}.d3-cc-acts .d3-btn:hover{background:#fff;border-color:#b9c6d8}
+.d3-cc-acts .d3-btn.danger{border-color:#f3c9c9}.d3-cc-acts .d3-pill{height:24px}
+/* loads: lane + amount, fact tiles, action row */
+.d3-ld{padding:16px 20px;border-top:1px solid var(--line2);transition:background .12s}.d3-ld:first-child{border-top:0}.d3-ld:hover{background:#fbfcfe}.d3-ld.hot{background:#fffbeb}
+.d3-ld .top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.d3-ld .lane{display:flex;gap:8px;align-items:center;font-size:14.5px;color:var(--n);margin-right:4px;min-width:0}.d3-ld .lane .cc-ico{color:var(--faint)}
+.d3-ld .amt{margin-left:auto;text-align:right;font-variant-numeric:tabular-nums}.d3-ld .amt b{display:block;font:800 17px/1.15 var(--lb-head,inherit);color:var(--n)}.d3-ld .amt span{font-size:11.5px;color:var(--mut);font-weight:700}
+.d3-ld .facts{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:12px}
+.d3-ld .facts>div{background:var(--bg);border:1px solid var(--line2);border-radius:10px;padding:7px 10px;font-size:12.4px;font-weight:600;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.d3-ld .facts em{display:block;font-style:normal;font-size:9.8px;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);font-weight:800;margin-bottom:1px}
+.d3-ld .nt{margin-top:8px;font-size:12.2px;color:var(--mut);line-height:1.5;white-space:pre-line}.d3-ld .nt b{color:var(--ink2)}.d3-ld .nt.bad,.d3-ld .nt.bad b{color:#b91c1c}
+.d3-ld .acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
+/* label / value rows, tiles, tables */
+.d3-kv{display:grid;grid-template-columns:160px minmax(0,1fr);gap:14px;padding:9px 0;border-top:1px solid var(--line2);font-size:12.8px;overflow-wrap:anywhere}.d3-kv:first-child{border-top:0}
+.d3-kv>span:first-child{color:var(--mut);font-weight:600}.d3-kv>span:last-child{font-weight:600;color:var(--ink)}
+.d3-mini>div{padding:13px 14px;border-radius:14px;background:linear-gradient(180deg,#fbfcff,#fff)}.d3-mini b{font-size:22px;letter-spacing:-.02em;color:var(--n)}.d3-mini span{display:block;margin-top:3px}
+.d3-kpi b{color:var(--n)}
+.d3-tbl th{color:#6b7d99}.d3-tbl td{color:#1c2f4d}.d3-tbl td:last-child,.d3-tbl th:last-child{text-align:right}
+.d3-tbl td:last-child .d3-btn{vertical-align:middle}
+.d3-doc{gap:12px}.d3-doc .d3-btn{flex:none}
+@media (max-width:760px){
+  .d3-grid{grid-template-columns:1fr}.d3-ch{padding:14px}.d3-ch .sp{max-width:none}
+  .d3-cc .h{padding:14px 14px 0}.d3-cc>*:not(.h):not(.d3-cc-acts){margin-left:14px;margin-right:14px}
+  .d3-spec{grid-template-columns:1fr 1fr}.d3-ld .facts{grid-template-columns:1fr 1fr}
+  .d3-cc-acts{padding:12px 14px}.d3-cc-acts .gap{display:none}.d3-cc-acts .d3-btn{flex:1 1 calc(50% - 4px);height:40px}
+  .d3-ld{padding:14px}.d3-ld .amt{margin-left:0;width:100%;text-align:left;display:flex;gap:8px;align-items:baseline}
+  .d3-kv{grid-template-columns:1fr;gap:2px}.d3-acts .d3-btn{flex:1 1 auto;height:40px}
+  .d3-bars .b{grid-template-columns:1fr 40px}
 }`;
   document.head.appendChild(s);
 }
@@ -576,7 +752,7 @@ export async function renderDispatcher360(host, query) {
     const rd = readiness(dd, state.test, state.kpi, state.bookings, state.comm);
     const trialDay = pp.status === 'trial' && pp.trial_start && pp.trial_end ? { d: workingDays(pp.trial_start, new Date().toISOString().slice(0, 10)), n: workingDays(pp.trial_start, pp.trial_end) } : null;
     const dash = 2 * Math.PI * 39; const off = dash * (1 - Math.max(0, Math.min(100, rd.total)) / 100);
-    const stat = (v, l, ic, t2) => el('a', { onClick: () => go(t2) }, [el('b', null, v == null ? '—' : String(v)), el('span', null, [icon(ic, 11), l])]);
+    const stat = (v, l, ic, t2, tip) => el('a', { onClick: () => go(t2), title: tip || l }, [el('b', null, v == null ? '—' : String(v)), el('span', null, [icon(ic, 11), l])]);
     return el('div', { class: 'd3-hero' }, [
       el('div', { class: 'd3-hrow' }, [
         el('div', { class: 'd3-ava', style: 'background:linear-gradient(140deg,' + hue(pp.user_id) + ',#5b3df7)' }, initials(pp.full_name)),
@@ -598,7 +774,7 @@ export async function renderDispatcher360(host, query) {
             stat(k ? k.bookings : (state.bookings ? state.bookings.length : null), 'Loads booked', 'route', 'loads'),
             // bl_disp_0549 — 3rd-party loads posted on the carrier's board: effort (posted) and outcome (accepted / declined / expired)
             stat(dd.posts ? dd.posts.posted : null, 'Loads posted', 'route', 'carriers'),
-            stat(dd.posts ? (dd.posts.accepted || 0) + ' / ' + (dd.posts.declined || 0) + ' / ' + (dd.posts.expired || 0) : null, 'Posts accepted / declined / expired', 'trend', 'carriers'),
+            stat(dd.posts ? (dd.posts.accepted || 0) + ' · ' + (dd.posts.declined || 0) + ' · ' + (dd.posts.expired || 0) : null, 'Acc · dec · exp', 'trend', 'carriers', 'Posts accepted · declined · expired'),
             stat(k && k.avg_rpm != null ? '$' + Number(k.avg_rpm).toFixed(2) : null, 'Avg $/mi', 'trend', 'performance'),
             stat(k && k.deadhead_pct != null ? k.deadhead_pct + '%' : null, 'Deadhead', 'fuel', 'performance'),
             stat(money(owed), 'Owed', 'wallet', 'money'),
@@ -650,9 +826,11 @@ export async function renderDispatcher360(host, query) {
   }
 
   // ---- shared card builders
+  // Dec 2026 v2: the card's deep link is a quiet copy button — the mono chip squeezed the title and the buttons
+  const copyLink = (t) => el('button', { class: 'd3-cl', type: 'button', title: 'Copy the link to this card', 'aria-label': 'Copy the link to this card', onClick: () => { const u = location.origin + location.pathname + '#/dispatcher?id=' + id + '&tab=' + t; try { navigator.clipboard.writeText(u); toast('Link copied'); } catch (_) { toast(u); } } }, icon('link', 14));
   const card = (title, sub, ic, body, actions, link) => el('div', { class: 'd3-card' }, [
     el('div', { class: 'd3-ch' }, [el('div', { class: 'ico' }, icon(ic, 15)), el('div', null, [el('h3', null, title), sub ? el('div', { class: 'sub' }, sub) : '']),
-      el('div', { class: 'sp' }, [link ? lnk('#/dispatcher?id=' + id + '&tab=' + link) : ''].concat(actions || []))]), body]);
+      el('div', { class: 'sp' }, (actions || []).concat([link ? copyLink(link) : '']))]), body]);
 
   function nbaCard() {
     const acts = nextActions(state.dd, state.test, state.kpi, state.bookings, state.comm, go, act);
@@ -799,7 +977,10 @@ export async function renderDispatcher360(host, query) {
       el('div', { class: 'h' }, [el('div', { class: 'lg', style: 'background:' + hue(a.carrier_org_id) }, initials(a.carrier)),
         el('div', { style: 'flex:1;min-width:0' }, [el('b', { style: 'font-size:14px' }, a.carrier || a.carrier_org_id), ' ', a.status === 'active' ? (warn ? pill('Needs attention', 'orange', 'alert') : pill('Active', 'green')) : pill(a.status, 'amber'), ' ', a.carrier_mc ? pill('MC ' + a.carrier_mc, 'line') : '',
           el('div', { class: 'd3-mut', style: 'font-size:11.8px;margin-top:2px' }, 'Assigned ' + dShort(a.assigned_at) + (a.carrier_ack_at ? ' · owner confirmed ' + dShort(a.carrier_ack_at) : a.carrier_notified_at ? ' · intro sent ' + dShort(a.carrier_notified_at) + ', not confirmed yet' : ' · intro e-mail not sent') + (a.end_reason && a.status === 'paused' ? ' · ' + a.end_reason : ''))]),
-        lnk('#/carriers?id=' + encodeURIComponent(a.carrier_org_id), 'carrier 360'),
+      ]),
+      // Dec 2026 v2: one aligned action bar at the foot of the card (was a wrapped row beside the name)
+      el('div', { class: 'd3-cc-acts' }, [
+        el('a', { class: 'd3-btn sm', href: '#/carriers?id=' + encodeURIComponent(a.carrier_org_id), title: 'Open the carrier 360' }, [icon('ext', 14), 'Carrier 360']),
         btn('SOP', () => editSop(a), 'sm g', 'doc'), btn('Thread' + (a.unread ? ' · ' + a.unread : ''), () => go('messages'), 'sm g', 'chat'),
         // bl_disp_0408 — release / withdraw the dispatcher's LoadBoot line + mailbox + WhatsApp in the carrier's Dispatcher tab
         a.status !== 'ended' ? btn(a.contact_released_at ? 'Contact released ✓' : 'Release contact', async () => {
@@ -810,17 +991,18 @@ export async function renderDispatcher360(host, query) {
           toast(rel ? 'Released — carrier notified.' : 'Contact details hidden.'); await load(); rerender('dd');
         }, 'sm ' + (a.contact_released_at ? 'g' : ''), a.contact_released_at ? 'check' : 'phone') : null,
         btn(a.carrier_notified_at ? 'Re-send intro' : 'Send intro', async () => { if (!(await askConfirm('Send the intro e-mail to ' + (a.carrier || 'the carrier') + '?', { body: 'Branded e-mail to the owner: what the dispatcher can and cannot see, how a load moves, the one-channel rule, the SOP rules, and a one-tap "Got it" link.' }))) return; const r = await ccDispatcherResendIntro(a.id).catch((e) => ({ error: humanizeError(e) })); if (r && r.error) { toast(r.error); return; } toast('✓ intro sent to ' + r.to); rerender('dd'); }, 'sm g', 'send'),
+        el('span', { class: 'gap' }),
         a.status === 'active' ? btn('Pause', async () => { const reason = await askReason('Pause this assignment — why? (dispatcher + carrier see it)'); if (reason === null) return; const r = await ccDispatcherUnassign(a.id, reason, true).catch((e) => ({ error: humanizeError(e) })); if (r && r.error) { toast(r.error); return; } toast('✓ paused'); rerender('dd'); }, 'sm g', 'pause') : '',
         // bl_disp_0534 — carrier unreachable: the flag, and after 48 h the one-click end (reason prefilled; nothing ends by itself)
-        a.flagged_at ? el('span', { class: 'lb-pill', style: 'background:#fff4e2;color:#b86e00;border:1px solid #f5d9a8;margin-right:6px', title: 'Flagged ' + new Date(a.flagged_at).toLocaleString() + (a.flag_stats ? ' · ' + (a.flag_stats.attempts || 0) + ' attempts on ' + (a.flag_stats.days || 0) + ' days, none answered' : '') }, 'Carrier unreachable' + (a.unreachable_end_ready ? ' · 48 h' : '')) : '',
-        a.flagged_at && a.status === 'active' ? el('button', { class: 'lb-btn lb-btn-ghost', style: 'margin-right:6px', title: 'They called / texted / e-mailed somewhere LoadBoot cannot see — clear the flag by hand', onClick: async () => {
+        a.flagged_at ? el('span', { class: 'd3-pill amber', title: 'Flagged ' + new Date(a.flagged_at).toLocaleString() + (a.flag_stats ? ' · ' + (a.flag_stats.attempts || 0) + ' attempts on ' + (a.flag_stats.days || 0) + ' days, none answered' : '') }, 'Carrier unreachable' + (a.unreachable_end_ready ? ' · 48 h' : '')) : '',
+        a.flagged_at && a.status === 'active' ? el('button', { class: 'd3-btn sm', type: 'button', title: 'They called / texted / e-mailed somewhere LoadBoot cannot see — clear the flag by hand', onClick: async () => {
           const note = await askReason('Carrier made contact — clear the flag', { optional: true, rows: 3, submitLabel: 'Clear flag', placeholder: 'How did they reach us? (optional)', note: 'Answered calls, inbound calls, WhatsApp/SMS replies, thread messages, e-mail replies and portal logins clear it by themselves within the hour. Use this for anything else.' });
           if (note === null) return;
           const r = await ccDispatcherUnreachableClear(a.id, note || null).catch((e) => ({ error: humanizeError(e) }));
           if (r && r.error) { toast(r.error); return; }
           toast('✓ flag cleared'); rerender('dd');
         } }, 'Carrier made contact') : '',
-        a.flagged_at && a.unreachable_end_ready && a.status === 'active' ? el('button', { class: 'lb-btn lb-btn-danger', style: 'margin-right:6px', onClick: async () => {
+        a.flagged_at && a.unreachable_end_ready && a.status === 'active' ? el('button', { class: 'd3-btn sm danger', type: 'button', onClick: async () => {
           const st = a.flag_stats || {};
           const pre = 'Carrier unresponsive: ' + (st.attempts || 0) + ' call attempts on ' + (st.days || 0) + ' days with none answered, no reply on any channel, e-mailed ' + (a.flagged_at ? new Date(a.flagged_at).toLocaleDateString() : '') + ', no contact in 48 hours. Assignment ended so the dispatcher can take another carrier; the carrier can restart from their portal.';
           const reason = await askReason('End assignment — carrier unresponsive', { value: pre, rows: 6, submitLabel: 'End assignment', note: 'Reason is prefilled from the call record; edit if you like. Dispatcher + carrier see it.' });
@@ -842,15 +1024,28 @@ export async function renderDispatcher360(host, query) {
         el('div', null, [el('b', null, [icon('route', 11), 'Lanes / equipment']), [sop.lanes, sop.equipment].filter(Boolean).join(' · ') || '—']),
         el('div', null, [el('b', null, [icon('cal', 11), 'Last load']), quiet ? dShort(quiet.last) + (quiet.d >= 3 ? ' · ' + quiet.d + ' days quiet' : '') : 'none since assignment']),
       ]),
-      el('div', { style: 'display:flex;gap:6px;margin-top:10px;flex-wrap:wrap' }, [pill(bk.length + ' loads booked', 'blue'), delivered ? pill(delivered + ' delivered', 'green') : '', avgRpm != null ? pill('avg $' + avgRpm.toFixed(2) + '/mi', '') : '', under ? pill(under + ' booked under floor', 'amber') : '', !sop.min_rate ? pill('No SOP floor', 'red', 'alert') : '']),
+      el('div', { class: 'd3-cc-tags' }, [pill(bk.length + ' loads booked', 'blue'), delivered ? pill(delivered + ' delivered', 'green') : '', avgRpm != null ? pill('avg $' + avgRpm.toFixed(2) + '/mi', '') : '', under ? pill(under + ' booked under floor', 'amber') : '', !sop.min_rate ? pill('No SOP floor', 'red', 'alert') : '']),
     ]);
   }
-  async function loadCarriers(sel) {
-    try { const r = await getCarriersDirectory({}); const arr = Array.isArray(r) ? r : (r && r.rows) || [];
-      state.carriers = arr.map((c) => ({ id: c.id || c.org_id || c.carrier_id, name: c.name || c.company || c.legal_name })).filter((c) => c.id);
-      if (sel) state.carriers.forEach((c) => sel.appendChild(el('option', { value: c.id }, c.name || c.id)));
-    } catch (e) { /* leave empty */ }
+  // ---- Dec 2026: searchable carrier picker. Was a <select> of the 100 newest carriers (cc_list_carriers' default
+  // p_limit), so older ACTIVE carriers could not be chosen at all. Now: every active carrier (server cap 500), searched
+  // in the browser by company, MC, USDOT, contact, e-mail, home base or equipment; when the list is at the server cap,
+  // each search also asks the server (company / e-mail / MC) so nothing beyond the first 500 is hidden.
+  const CAR_CAP = 500;
+  const carRow = (c) => ({ id: c.id || c.org_id || c.carrier_id, name: c.company || c.name || c.legal_name || null, contact: c.contact_name || null,
+    email: c.email || null, phone: c.phone || null, mc: c.mc || null, dot: c.dot || null, status: c.status || null,
+    eq: Array.isArray(c.equipment_types) ? c.equipment_types.filter(Boolean) : [], base: c.home_base || null,
+    docOk: c.doc_approved != null ? Number(c.doc_approved) : null, docPend: c.doc_pending != null ? Number(c.doc_pending) : null, created: c.created_at || null });
+  async function loadCarriers() {
+    if (state.carriersLoading) return state.carriersLoading;
+    state.carriersLoading = (async () => {
+      const r = await getCarriersDirectory({ status: 'active', limit: CAR_CAP }); const arr = Array.isArray(r) ? r : (r && r.rows) || [];
+      state.carriers = arr.map(carRow).filter((c) => c.id).sort((x, y) => String(x.name || '~').localeCompare(String(y.name || '~')));
+      state.carriersCapped = arr.length >= CAR_CAP; state.carriersErr = null;
+    })().catch((e) => { state.carriersErr = humanizeError(e); }).finally(() => { state.carriersLoading = null; });
+    return state.carriersLoading;
   }
+  const carHay = (c) => [c.name, c.contact, c.email, c.mc, c.dot, c.mc ? 'mc' + c.mc : '', c.dot ? 'dot' + c.dot : '', c.base, c.eq.join(' ')].filter(Boolean).join(' ').toLowerCase();
   // bl_disp_0481: the SOP drawer is module-level (sopDrawer) so CC → Carrier choices runs the identical flow.
   function editSop(a, onSave) {
     return sopDrawer(a, onSave || (async (sop) => {
@@ -862,18 +1057,101 @@ export async function renderDispatcher360(host, query) {
   function assignPicker() {
     const pp = state.dd.profile;
     if (!['trial', 'verified', 'active'].includes(pp.status)) return el('div', { class: 'd3-mut', style: 'font-size:12.3px' }, 'Carriers can be assigned once the dispatcher is on trial, verified or active.');
-    const sel = el('select', { class: 'd3-in', style: 'min-width:240px' }, [el('option', { value: '' }, 'Choose a carrier…')].concat(state.carriers.map((c) => el('option', { value: c.id }, c.name || c.id))));
-    if (!state.carriers.length) loadCarriers(sel);
-    const b = btn('Assign — SOP first', () => {
-      if (!sel.value) { toast('Pick a carrier'); return; }
-      const c = state.carriers.find((k2) => k2.id === sel.value) || { id: sel.value };
+    const mine = new Set((state.dd.assignments || []).filter((a) => a.status === 'active' || a.status === 'paused').map((a) => String(a.carrier_org_id)));
+    const isMine = (c) => mine.has(String(c.id));
+    let open = false; let q = ''; let hi = 0; let picked = null; let shown = []; let remote = null; let tmr = null; let seq = 0;
+    const input = el('input', { class: 'd3-cp-q', type: 'search', placeholder: 'Search active carriers — company, MC, USDOT, contact, city, equipment…', autocomplete: 'off', spellcheck: 'false', 'aria-label': 'Search carriers', role: 'combobox', 'aria-expanded': 'false' });
+    const list = el('div', { class: 'd3-cp-list', role: 'listbox' });
+    const meta = el('div', { class: 'd3-cp-meta' });
+    const chosen = el('div', { class: 'd3-cp-chosen' });
+    const box = el('div', { class: 'd3-cp' }, [el('div', { class: 'd3-cp-field' }, [icon('search', 16), input]), list]);
+    const assignBtn = btn('Assign — SOP first', () => {
+      if (!picked) { toast('Pick a carrier'); input.focus(); return; }
+      const c = picked;
       editSop({ carrier_org_id: c.id, carrier: c.name, sop: {} }, async (sop) => {
         const r = await ccDispatcherAssign(id, c.id, sop).catch((e) => ({ error: humanizeError(e) }));
         if (r && r.error) { toast(r.error); return false; }
         toast('✓ assigned — carrier and dispatcher notified'); rerender(); return true;
       });
-    }, 'p', 'handshake');
-    return el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;align-items:center' }, [sel, b, el('span', { class: 'd3-mut', style: 'font-size:11.8px' }, 'The carrier gets an e-mail + a confirm card in their portal saying exactly what the dispatcher can see — never bank details. They can pause the dispatcher themselves.')]);
+    }, 'p', 'handshake', { disabled: '' });
+    const na = (t) => el('span', { class: 'na' }, t);
+    const ids = (c) => [c.mc ? 'MC ' + c.mc : null, c.dot ? 'USDOT ' + c.dot : null].filter(Boolean).join(' · ');
+    function row(c, i) {
+      const own = isMine(c);
+      return el('div', { class: 'd3-cp-row' + (i === hi ? ' hi' : '') + (own ? ' own' : ''), role: 'option', 'aria-selected': i === hi ? 'true' : 'false',
+        onMousedown: (e) => { e.preventDefault(); if (!own) choose(c); }, onMouseenter: () => { if (hi !== i) { hi = i; paintRows(); } } }, [
+        el('div', { class: 'lg', style: 'background:' + hue(c.id) }, initials(c.name || '?')),
+        el('div', { class: 'tx' }, [
+          el('b', null, c.name || na('Company name not on file')),
+          el('span', null, [ids(c) || na('MC / USDOT not on file'), ' · ', c.base || na('home base not on file')]),
+        ]),
+        el('div', { class: 'tg' }, [
+          c.eq.length ? el('span', { class: 'eq', title: c.eq.join(', ') }, c.eq.slice(0, 2).join(' · ') + (c.eq.length > 2 ? ' +' + (c.eq.length - 2) : '')) : el('span', { class: 'eq na' }, 'equipment not on file'),
+          own ? pill('Assigned here', 'blue') : c.docPend ? pill(c.docPend + ' doc' + (c.docPend > 1 ? 's' : '') + ' pending', 'amber') : '',
+        ]),
+      ]);
+    }
+    function paintRows() { [...list.children].forEach((n, i) => { if (n.classList.contains('d3-cp-row')) { n.classList.toggle('hi', i === hi); n.setAttribute('aria-selected', i === hi ? 'true' : 'false'); } }); }
+    function filtered() {
+      const terms = q.toLowerCase().replace(/[#,]/g, ' ').split(/\s+/).filter(Boolean);
+      const base = state.carriers.slice();
+      (remote || []).forEach((c) => { if (!base.some((b) => String(b.id) === String(c.id))) base.push(c); });
+      return terms.length ? base.filter((c) => { const h = carHay(c); return terms.every((t) => h.includes(t)); }) : base;
+    }
+    function paint() {
+      input.setAttribute('aria-expanded', open ? 'true' : 'false'); box.classList.toggle('open', open);
+      const total = state.carriers.length;
+      meta.textContent = '';
+      if (state.carriersLoading && !total) meta.append(icon('timer', 12), ' Loading active carriers…');
+      else if (state.carriersErr) meta.append(el('span', { style: 'color:var(--bad)' }, [icon('alert', 12), ' Could not load carriers — ' + state.carriersErr]));
+      else meta.append(icon('truck', 12), ' ' + total + ' active carrier' + (total === 1 ? '' : 's') + (q ? ' · ' + filtered().length + ' match' : '') + (state.carriersCapped ? ' · list is at the ' + CAR_CAP + ' cap, searches also ask the server' : ''));
+      if (!open) { list.textContent = ''; return; }
+      shown = filtered(); if (hi >= shown.length) hi = Math.max(0, shown.length - 1);
+      list.textContent = '';
+      if (state.carriersLoading && !total) { list.append(el('div', { class: 'd3-cp-empty' }, 'Loading active carriers…')); return; }
+      if (!shown.length) { list.append(el('div', { class: 'd3-cp-empty' }, q ? 'No active carrier matches “' + q + '”.' : 'No active carriers found.')); return; }
+      shown.slice(0, 200).forEach((c, i) => list.append(row(c, i)));
+      if (shown.length > 200) list.append(el('div', { class: 'd3-cp-empty' }, (shown.length - 200) + ' more — keep typing to narrow it down.'));
+    }
+    function paintChosen() {
+      chosen.textContent = ''; assignBtn.disabled = !picked;
+      if (!picked) return;
+      const c = picked;
+      chosen.append(el('div', { class: 'd3-cp-card' }, [
+        el('div', { class: 'lg', style: 'background:' + hue(c.id) }, initials(c.name || '?')),
+        el('div', { class: 'tx' }, [el('b', null, c.name || na('Company name not on file')), el('span', null, (ids(c) || 'MC / USDOT not on file') + ' · ' + (c.status || 'status unknown'))]),
+        el('div', { class: 'grid' }, [
+          el('div', null, [el('em', null, 'Contact'), c.contact || na('not on file')]),
+          el('div', null, [el('em', null, 'Home base'), c.base || na('not on file')]),
+          el('div', null, [el('em', null, 'Equipment'), c.eq.length ? c.eq.join(', ') : na('not on file')]),
+          el('div', null, [el('em', null, 'Documents'), c.docOk == null ? na('not available') : c.docOk + ' approved' + (c.docPend ? ' · ' + c.docPend + ' pending' : '')]),
+        ]),
+        el('button', { class: 'x', type: 'button', title: 'Clear', onClick: () => { picked = null; input.value = ''; q = ''; paintChosen(); input.focus(); } }, icon('x', 14)),
+      ]));
+    }
+    function choose(c) { picked = c; open = false; input.value = c.name || ids(c) || ''; q = ''; paint(); paintChosen(); assignBtn.focus(); }
+    function serverSearch() {
+      if (!state.carriersCapped || q.trim().length < 2) { remote = null; return; }
+      const my = ++seq;
+      getCarriersDirectory({ status: 'active', search: q.trim(), limit: 50 }).then((r) => { if (my !== seq) return; const arr = Array.isArray(r) ? r : (r && r.rows) || []; remote = arr.map(carRow).filter((c) => c.id); paint(); }).catch(() => {});
+    }
+    input.addEventListener('focus', () => { open = true; paint(); });
+    input.addEventListener('blur', () => { setTimeout(() => { open = false; paint(); }, 120); });
+    input.addEventListener('input', () => { q = input.value; hi = 0; open = true; if (picked && q !== (picked.name || '')) { picked = null; paintChosen(); } paint(); clearTimeout(tmr); tmr = setTimeout(serverSearch, 250); });
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown') { e.preventDefault(); open = true; hi = Math.min(hi + 1, Math.max(0, Math.min(shown.length, 200) - 1)); paint(); const n = list.children[hi]; if (n) n.scrollIntoView({ block: 'nearest' }); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); hi = Math.max(0, hi - 1); paint(); const n = list.children[hi]; if (n) n.scrollIntoView({ block: 'nearest' }); }
+      else if (e.key === 'Enter') { e.preventDefault(); const c = shown[hi]; if (open && c && !isMine(c)) choose(c); else if (picked) assignBtn.click(); }
+      else if (e.key === 'Escape') { if (open) { e.stopPropagation(); open = false; paint(); } }
+    });
+    const wrap = el('div', { class: 'd3-cp-wrap' }, [
+      el('div', { class: 'd3-cp-head' }, [el('div', null, [el('b', null, 'Assign a carrier'), el('span', null, 'Every active carrier on LoadBoot, searchable. Reminder: LoadBoot line and @loadboot.com mailbox first, then the carrier — the SOP is set before anything goes out.')])]),
+      el('div', { class: 'd3-cp-bar' }, [box, assignBtn]), meta, chosen,
+      el('div', { class: 'd3-cp-note' }, [icon('shield', 13), 'The carrier gets an e-mail + a confirm card in their portal saying exactly what the dispatcher can see — never bank details. They can pause the dispatcher themselves.']),
+    ]);
+    if (!state.carriers.length && !state.carriersErr) loadCarriers().then(() => { paint(); });
+    paint();
+    return wrap;
   }
   // ---- bl_disp_0442: the candidate's carrier choice (from the Fleet Book in their portal)
   function acceptChoice(c) { choiceAcceptFlow(c, state.dd.profile, id, () => rerender()); }
@@ -891,7 +1169,7 @@ export async function renderDispatcher360(host, query) {
           el('br'), 'Candidate knows ' + ((dp.equipment || []).join(' / ') || 'nothing listed') + (dp.years_exp != null ? ' · ' + dp.years_exp + ' yr US dispatch' : '') + (dp.score ? ' · test ' + dp.score : '') + ' · status ' + (pp.status || '—'),
         ]),
         c.note ? el('div', { style: 'margin-top:8px;padding:8px 10px;border-left:3px solid #FC5305;background:rgba(252,83,5,.06);font-size:12.5px;line-height:1.5' }, ['“', c.note, '”']) : '',
-        el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;margin-top:12px' }, [
+        el('div', { class: 'd3-acts' }, [
           btn(['trial', 'verified', 'active'].includes(pp.status) ? 'Accept — assign this carrier' : 'Accept — start trial + assign', () => acceptChoice(c), 'p', 'handshake', gone ? { disabled: '' } : {}),
           btn('Decline — candidate chooses again', () => declineChoice(c), 'danger', 'x'),
         ]),
@@ -921,7 +1199,7 @@ export async function renderDispatcher360(host, query) {
         ]),
         r.detail ? el('div', { style: 'margin-top:8px;padding:8px 10px;border-left:3px solid #dc2626;background:rgba(220,38,38,.06);font-size:12.5px;line-height:1.5' }, ['“', r.detail, '”']) : '',
         el('div', { class: 'd3-mut', style: 'font-size:12px;margin-top:8px' }, 'Check the call log and the shared thread first: the LoadBoot line is the only number the dispatcher may use. Uphold blocks the account permanently and ends every assignment; the carrier and the dispatcher are both e-mailed.'),
-        el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;margin-top:12px' }, [
+        el('div', { class: 'd3-acts' }, [
           btn('Uphold — permanent block', () => decideReport(r, 'uphold'), 'danger', 'x'),
           btn('Dismiss — no breach found', () => decideReport(r, 'dismiss'), '', 'check'),
           r.status !== 'reviewing' ? btn('Mark reviewing', () => decideReport(r, 'reviewing'), '', 'eye') : '',
@@ -1012,7 +1290,7 @@ export async function renderDispatcher360(host, query) {
     const k = state.kpi; const pp = state.dd.profile;
     const trialDays = pp.trial_start && pp.trial_end ? Math.max(1, daysBetween(pp.trial_start, pp.trial_end) + 1) : null;
     const opts = [trialDays ? [trialDays, 'Trial window (' + pp.trial_start + ' → ' + pp.trial_end + ')'] : null, [7, 'Last 7 days'], [30, 'Last 30 days'], [90, 'Last 90 days']].filter(Boolean);
-    const sel = el('select', { class: 'd3-in', style: 'font-size:12px;padding:5px 9px' }, opts.map(([v, l]) => el('option', { value: v, selected: Number(v) === state.kpiDays ? '' : undefined }, l)));
+    const sel = el('select', { class: 'd3-in sm' }, opts.map(([v, l]) => el('option', { value: v, selected: Number(v) === state.kpiDays ? '' : undefined }, l)));
     sel.addEventListener('change', async () => { state.kpiDays = Number(sel.value); await rerender('kpi'); });
     let body;
     if (!k || k.error) body = el('div', { class: 'd3-empty' }, (k && k.error) || 'KPIs unavailable');
@@ -1124,7 +1402,7 @@ export async function renderDispatcher360(host, query) {
         c.enabled && !c.enforce_apply ? btn('Switch code sending off', () => set({ enabled: false }, 'sending is off'), '') : null,
       ].filter(Boolean)), { size: 'sm' });
     };
-    return [card('Phone verification', 'WhatsApp one-time code', 'phone', el('div', null, rows),
+    return [card('Phone verification', 'WhatsApp one-time code', 'phone', el('div', { class: 'd3-pad' }, rows),
       [!ph.verified && ph.phone_on_file ? btn('Mark verified…', manual, '') : null, btn('Settings', settings, '')].filter(Boolean))];
   }
 
@@ -1199,7 +1477,7 @@ export async function renderDispatcher360(host, query) {
     }, '', 'check'));
     return [card(hold && hold.open ? (devHold ? 'Shared device — needs a decision' : 'Duplicate application') : 'Identity & previous record',
       hold && hold.open && devHold ? 'Same device as a blocked dispatcher; nothing else matches' : hold && hold.open ? 'One person, one application — a new e-mail does not start a clean record' : 'Other applications sharing this ID number, phone, e-mail or name', 'id',
-      el('div', { class: 'd3-pad' }, [...rows, acts.length ? el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;margin-top:10px' }, acts) : '']),
+      el('div', { class: 'd3-pad' }, [...rows, acts.length ? el('div', { class: 'd3-acts' }, acts) : '']),
       [hold && hold.open ? pill('Needs a decision', 'red', 'alert') : ms.length ? pill(ms.length + ' on file', 'amber') : pill('No earlier record', 'green', 'check')], 'documents')];
   }
   function noteCard() {
@@ -1235,7 +1513,7 @@ export async function renderDispatcher360(host, query) {
   }
   function loadsCard() {
     const BST = { pending_rc: ['awaiting RC', 'amber'], rc_received: ['RC in — approve?', 'orange'], approved: ['approved', 'green'], dispatched: ['dispatched', 'green'], picked_up: ['in transit', 'green'], delivered: ['delivered', 'green'], invoiced: ['invoiced', 'green'], paid: ['paid', 'green'], cancelled: ['cancelled', 'violet'], rejected: ['rejected', 'red'] };
-    const filt = el('select', { class: 'd3-in', style: 'font-size:12px;padding:5px 9px' }, [['open', 'Open'], ['all', 'All'], ['rc_received', 'RC to approve'], ['moving', 'Moving'], ['done', 'Delivered / closed']].map(([v, l]) => el('option', { value: v, selected: v === (focusBooking ? 'all' : 'open') ? '' : undefined }, l)));
+    const filt = el('select', { class: 'd3-in sm' }, [['open', 'Open'], ['all', 'All'], ['rc_received', 'RC to approve'], ['moving', 'Moving'], ['done', 'Delivered / closed']].map(([v, l]) => el('option', { value: v, selected: v === (focusBooking ? 'all' : 'open') ? '' : undefined }, l)));
     const box = el('div');
     const reject = async (b) => { const note = await askReason('Why not? (the dispatcher sees this)'); if (note === null) return; const r = await ccDispatcherBookingDecide(b.id, 'reject', note).catch((e) => ({ error: humanizeError(e) })); if (r && r.error) { toast(r.error); return; } toast('✓ rejected'); rerender('bookings'); };
     const paintRows = () => {
@@ -1243,11 +1521,14 @@ export async function renderDispatcher360(host, query) {
       rows = rows.filter((b) => v === 'all' || (v === 'open' ? OPEN.includes(b.status) : v === 'rc_received' ? b.status === 'rc_received' : v === 'moving' ? ['approved', 'dispatched', 'picked_up'].includes(b.status) : !OPEN.includes(b.status)));
       mount(box, rows.length ? rows.map((b) => {
         const rpm = b.miles > 0 ? (Number(b.gross) / Number(b.miles)).toFixed(2) : null; const hot = focusBooking === b.id; const m = BST[b.status] || [b.status, 'violet'];
-        const node = el('div', { id: 'ccb-' + b.id, style: 'padding:12px 18px;border-top:1px solid var(--line2)' + (hot ? ';background:#fffbeb' : '') }, [
-          el('div', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' }, [el('b', { style: 'flex:1;min-width:200px;font-size:13.4px' }, b.origin + ' → ' + b.destination), pill(m[0], m[1]), b.below_min ? pill('below floor', 'red', 'alert') : '', b.source === 'loadboot' ? pill('LoadBoot board', 'violet') : '', el('span', { class: 'd3-mono', style: 'font-weight:800' }, money(b.gross)), rpm ? el('span', { class: 'd3-mut d3-mono' }, '$' + rpm + '/mi') : '']),
-          el('div', { class: 'd3-mut', style: 'font-size:12px;margin-top:3px' }, [b.carrier || '', b.truck ? ' · unit ' + b.truck : '', b.broker ? ' · ' + b.broker : '', b.broker_mc ? ' (MC ' + b.broker_mc + ')' : '', b.miles ? ' · ' + b.miles + ' mi' : '', b.pickup_at ? ' · PU ' + et(b.pickup_at) : '', b.delivery_at ? ' · DEL ' + et(b.delivery_at) : '', b.rc_number ? ' · RC ' + b.rc_number : '', b.commodity ? ' · ' + b.commodity : '', b.weight_lbs ? ' · ' + Number(b.weight_lbs).toLocaleString() + ' lb' : ''].join('')),
-          b.notes ? el('div', { class: 'd3-mut', style: 'font-size:12px' }, b.notes) : '', b.decision_note ? el('div', { class: 'd3-mut', style: 'font-size:12px' }, 'Decision: ' + b.decision_note) : '', b.cancel_reason ? el('div', { style: 'font-size:12px;color:#b91c1c' }, 'Cancelled: ' + b.cancel_reason) : '',
-          el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;margin-top:8px' }, [
+        const node = el('div', { id: 'ccb-' + b.id, class: 'd3-ld' + (hot ? ' hot' : '') }, [
+          el('div', { class: 'top' }, [el('div', { class: 'lane' }, [el('b', null, b.origin || '—'), icon('arrow', 14), el('b', null, b.destination || '—')]), pill(m[0], m[1]), b.below_min ? pill('below floor', 'red', 'alert') : '', b.source === 'loadboot' ? pill('LoadBoot board', 'violet') : '',
+            el('div', { class: 'amt' }, [el('b', null, money(b.gross)), rpm ? el('span', null, '$' + rpm + '/mi') : ''])]),
+          el('div', { class: 'facts' }, [['Carrier', b.carrier], ['Truck', b.truck], ['Broker', b.broker ? b.broker + (b.broker_mc ? ' · MC ' + b.broker_mc : '') : null], ['Miles', b.miles ? Number(b.miles).toLocaleString() + ' mi' : null],
+            ['Pickup', b.pickup_at ? et(b.pickup_at) : null], ['Delivery', b.delivery_at ? et(b.delivery_at) : null], ['RC #', b.rc_number], ['Freight', [b.commodity, b.weight_lbs ? Number(b.weight_lbs).toLocaleString() + ' lb' : null].filter(Boolean).join(' · ') || null]]
+            .filter((x) => x[1]).map(([k9, v9]) => el('div', { title: String(v9) }, [el('em', null, k9), String(v9)]))),
+          b.notes ? el('div', { class: 'nt' }, b.notes) : '', b.decision_note ? el('div', { class: 'nt' }, [el('b', null, 'Decision: '), b.decision_note]) : '', b.cancel_reason ? el('div', { class: 'nt bad' }, [el('b', null, 'Cancelled: '), b.cancel_reason]) : '',
+          el('div', { class: 'acts' }, [
             b.rc_doc_path ? btn('View RC', () => previewRc(b), 'sm g', 'doc') : pill('No RC attached — cannot approve', 'amber', 'alert'),
             b.status === 'rc_received' ? btn('Approve → create trip', async () => { if (await approveFlow(b)) rerender('bookings'); }, 'sm p', 'check') : '',
             ['pending_rc', 'rc_received'].includes(b.status) ? btn('Reject', () => reject(b), 'sm danger', 'x') : '',
@@ -1318,7 +1599,7 @@ export async function renderDispatcher360(host, query) {
   }
   function applicationCard() {
     const pp = state.dd.profile; const s = pp.skills || {};
-    const kv = (k2, v) => el('div', { style: 'display:grid;grid-template-columns:150px 1fr;gap:10px;padding:6px 0;border-top:1px solid var(--line2);font-size:12.6px' }, [el('span', { class: 'd3-mut', style: 'font-weight:600' }, k2), el('span', null, v == null || v === '' ? '—' : String(v))]);
+    const kv = (k2, v) => el('div', { class: 'd3-kv' }, [el('span', null, k2), el('span', null, v == null || v === '' ? '—' : String(v))]);
     return card('Application & screening', 'What the candidate told us', 'user', el('div', { class: 'd3-pad', style: 'padding-top:4px' }, [
       kv('English', pp.english_level), kv('Experience', (pp.years_exp || 0) + ' yrs · trucks handled: ' + (s.trucks_handled || '—')),
       kv('Availability', (s.availability_hours || '—') + ' hrs/wk · ' + (s.timezone || '') + (s.us_hours_overlap ? ' · US-hours overlap' : ' · no US-hours overlap stated')),
