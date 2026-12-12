@@ -158,6 +158,12 @@ export function DocsStep({ hazmat, carrier, onComp }: { hazmat: boolean; carrier
                     <View style={{ flex: 1 }}>
                       <RowT style={{ fontSize: 14.08 }}>{r.name}</RowT>
                       <RowS>{sub}</RowS>
+                      {/* the early warning stays on the row as one line: it opens the same popup before he phones his agent */}
+                      {isCoiReq(r) && !okd && !rev ? (
+                        <Text accessibilityRole="button" onPress={() => setCoi({ r, bad })} style={{ alignSelf: 'flex-start', marginTop: 5, paddingVertical: 4, fontFamily: w[800], fontSize: 12.8, color: link }}>
+                          What to ask your agent →
+                        </Text>
+                      ) : null}
                     </View>
                     {okd ? <Pill label="Approved" tone="green" /> : rev ? <Pill label="Uploaded ✓ In review" tone="blue" /> : null}
                   </View>
