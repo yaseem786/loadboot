@@ -21,6 +21,10 @@ if (mode === 'fleet') { RPC.cc_pocket_trucks = []; RPC.cc_pocket_drivers = []; }
 if (mode === 'docs' || mode === 'scan') { RPC.cc_pocket_compliance = DOCS_REQS; RPC.cc_pocket_get_profile = { company: 'TRUCKING ENTERPRISE INC', legal_owner_name: 'Sam Carter' }; RPC.cc_carrier_agreement_signature = null; } // no fleet yet: the Post button shows the "add your truck and driver first" gate
 if (mode === 'onb' && process.env.NEW) { Object.keys(ONB_PROFILE).forEach((k) => delete ONB_PROFILE[k]); ONB_PROFILE.contact_name = 'Sam Carter'; Object.keys(ONB_PREFS).forEach((k) => delete ONB_PREFS[k]); RPC.cc_pocket_trucks = []; RPC.cc_pocket_drivers = []; }
 if (mode === 'onb') { RPC.cc_pocket_overview = { ...RPC.cc_pocket_overview, onboarding_stage: 'pending' }; RPC.cc_carrier_dashboard = { ...RPC.cc_carrier_dashboard, account: { onboarding_complete: false, onboarding_stage: 'pending' } }; RPC.cc_pocket_compliance = DOCS_REQS; RPC.cc_pocket_get_profile = ONB_PROFILE; RPC.cc_get_dispatch_prefs = ONB_PREFS; }
+// ELD card states (13 Dec 2026): `ELD=wait|tok|fail` — a webhook that never received anything, a saved token before its first poll, a failing token
+if (process.env.ELD) RPC.carrier_eld_status = process.env.ELD === 'fail' ? [{ provider: 'samsara', status: 'active', has_api_token: true, org_name: 'Trucking Enterprise', last_error: 'Samsara rejected the token (401 Unauthorized)', last_error_at: new Date(Date.now() - 22 * 60e3).toISOString() }]
+  : process.env.ELD === 'tok' ? [{ provider: 'motive', status: 'active', has_api_token: true, org_name: 'Trucking Enterprise', updated_at: new Date(Date.now() - 2 * 60e3).toISOString() }]
+  : [{ provider: 'generic', status: 'active', has_api_token: false }];
 // Premium pass (7 Dec 2026): prem = a brand-new carrier (0 trucks, 0 drivers, nothing verified), premb = an established one.
 const STRONG = [['lanes', 15], ['home_base', 15], ['equipment', 15], ['rate_floor', 10], ['home_time', 10], ['load_size', 10], ['facility', 10], ['weekends', 5], ['boards', 10]];
 // Dashboard match card: `M=10|75|100|disp node nat.mjs dmatch <off|on>`
@@ -838,6 +842,7 @@ if (/^confirm/.test(mode)) {
   await page.mouse.click(309, 745); await page.waitForTimeout(400); // the dev-only error strip of the browser preview covers the bottom bar
   await page.getByText('Fleet', { exact: true }).last().click(); await page.waitForTimeout(5000);
   await tall('fleetpage');
+  if (process.env.ELD) { const b = await page.getByText('ELD & TELEMATICS').last().boundingBox(); await page.setViewportSize({ width: 360, height: 9000 }); await page.waitForTimeout(600); const q = await page.getByText('ELD & TELEMATICS').last().boundingBox(); await page.screenshot({ path: out('eld-' + process.env.ELD), clip: { x: 0, y: Math.max(0, q.y - 30), width: 360, height: 620 } }); await browser.close(); process.exit(0); }
   await page.getByText('Invite & set permissions', { exact: true }).first().click(); await page.waitForTimeout(1500);
   await tall('fleetpage-invite', 2600);
   await page.getByText('Send invite', { exact: true }).click(); await page.waitForTimeout(1500);

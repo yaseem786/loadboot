@@ -123,9 +123,34 @@ function Note({ tone, children }: { tone: Tone; children: ReactNode }) {
     </View>
   );
 }
+/** one status of a connection: icon, a title line, a quiet sentence, and (only when stuck) an action underneath */
+function Status({ tone, ic, title, body, children }: { tone: Tone; ic: string; title: string; body: string; children?: ReactNode }) {
+  const { p, x, dark } = useCp();
+  // the dark theme has no colour roles of its own, so it gets the web's dark values
+  const t = {
+    red: ['rgba(239,68,68,0.08)', 'rgba(239,68,68,0.36)', dark ? '#f87171' : x('danger', '#dc2626'), 'rgba(239,68,68,0.16)'],
+    green: ['rgba(34,197,94,0.09)', 'rgba(34,197,94,0.32)', dark ? '#34d399' : x('ok', '#15803d'), 'rgba(34,197,94,0.18)'],
+    amber: ['rgba(245,158,11,0.09)', 'rgba(245,158,11,0.32)', dark ? '#fbbf24' : x('gold', '#b45309'), 'rgba(245,158,11,0.18)'],
+  }[tone];
+  return (
+    <View style={{ backgroundColor: t[0], borderWidth: 1, borderColor: t[1], borderRadius: 14, padding: 12, gap: 11 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
+        <View style={{ width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: t[3] }}>
+          <Icon name={ic} size={16} color={t[2]} sw={2.2} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={{ fontFamily: w[800], fontSize: 13.76, lineHeight: 19.5, color: p.ink }}>{title}</Text>
+          <Text style={{ fontFamily: w[400], fontSize: 12.8, lineHeight: 19.5, marginTop: 2, color: dark ? '#a9b8cf' : x('ink2', '#5b6b82') }}>{body}</Text>
+        </View>
+      </View>
+      {children}
+    </View>
+  );
+}
 const B = ({ children }: { children: ReactNode }) => <Text style={{ fontFamily: w[700] }}>{children}</Text>;
-const WaBtn = ({ title, msg, wide }: { title: string; msg: string; wide?: boolean }) => (
-  <Pressable accessibilityRole="link" onPress={() => wa(msg)} style={{ alignSelf: wide ? 'stretch' : 'flex-start', alignItems: 'center', minHeight: wide ? 46 : 44, justifyContent: 'center', borderRadius: 12, paddingVertical: 8, paddingHorizontal: 13, backgroundColor: '#25D366' }}>
+const WaBtn = ({ title, msg, wide, ic }: { title: string; msg: string; wide?: boolean; ic?: string }) => (
+  <Pressable accessibilityRole="link" onPress={() => wa(msg)} style={({ pressed }) => ({ alignSelf: wide ? 'stretch' : 'flex-start', flexDirection: 'row', gap: 8, alignItems: 'center', minHeight: wide ? 46 : 44, justifyContent: 'center', borderRadius: 12, paddingVertical: 8, paddingHorizontal: 13, backgroundColor: '#25D366', opacity: pressed ? 0.9 : 1 })}>
+    {ic ? <Icon name={ic} size={16} color="#0b1526" sw={2.2} /> : null}
     <Text style={{ fontFamily: w[800], fontSize: 13.44, color: '#0b1526' }}>{title}</Text>
   </Pressable>
 );
@@ -183,38 +208,17 @@ export function EldCard() {
 
   const statusLine = (r: Row) => {
     if (!r || r.status !== 'active') return <RowS>Not connected.</RowS>;
-    if (r.last_error)
-      return (
-        <Note tone="red">
-          <B>Connection failing</B>{' — ' + r.last_error + (r.last_error_at ? ' (' + ago(r.last_error_at) + ')' : '') + '. Reconnect with a fresh token below.'}
-        </Note>
-      );
-    if (r.last_ok_at)
-      return (
-        <Note tone="green">
-          <B>Connected</B>{(r.org_name ? ' · ' + r.org_name : '') + ' · last successful sync ' + ago(r.last_ok_at) + '. LoadBoot polls every 5 minutes.'}
-        </Note>
-      );
-    if (r.has_api_token)
-      return (
-        <Note tone="amber">
-          <B>Token saved</B>{(r.org_name ? ' · ' + r.org_name : '') + ' · waiting for the first 5-minute poll' + (r.updated_at ? ' (saved ' + ago(r.updated_at) + ')' : '') + '.'}
-        </Note>
-      );
+    const org = r.org_name ? r.org_name + ' · ' : '';
+    if (r.last_error) return <Status tone="red" ic="alert" title="Connection failing" body={r.last_error + (r.last_error_at ? ' (' + ago(r.last_error_at) + ')' : '') + '. Reconnect with a fresh token below.'} />;
+    if (r.last_ok_at) return <Status tone="green" ic="check" title="Connected" body={org + 'Last successful sync ' + ago(r.last_ok_at) + '. LoadBoot polls every 5 minutes.'} />;
+    if (r.has_api_token) return <Status tone="amber" ic="clock" title="Token saved" body={org + 'Waiting for the first 5-minute poll' + (r.updated_at ? ' (saved ' + ago(r.updated_at) + ')' : '') + '.'} />;
     // a webhook that has never been called is not a connection; say so, and offer the way out
-    if (r.last_ping_at)
-      return (
-        <Note tone="green">
-          <B>Webhook receiving</B>{' · last position ' + ago(r.last_ping_at) + '.'}
-        </Note>
-      );
+    if (r.last_ping_at) return <Status tone="green" ic="check" title="Webhook receiving" body={'Last position ' + ago(r.last_ping_at) + '.'} />;
     return (
-      <View style={{ gap: 7 }}>
-        <Note tone="amber">
-          <B>Nothing received yet</B> — the webhook address exists, but your telematics platform has never sent us a position, so nothing is tracking.
-        </Note>
-        <WaBtn title="WhatsApp us — 10 minutes to finish it" msg="Hi LoadBoot — I set up the ELD webhook in LoadBoot but no positions are arriving. Can you help me finish it?" />
-      </View>
+      <Status tone="amber" ic="alert" title="Nothing received yet" body="The webhook address exists, but your telematics platform has never sent us a position, so nothing is tracking.">
+        <WaBtn wide ic="phone" title="Finish setup on WhatsApp" msg="Hi LoadBoot — I set up the ELD webhook in LoadBoot but no positions are arriving. Can you help me finish it?" />
+        <Text style={{ fontFamily: w[400], fontSize: 11.5, lineHeight: 16, marginTop: -4, textAlign: 'center', color: dark ? '#93a4bd' : x('ink3', '#64748b') }}>About 10 minutes — we do it with you.</Text>
+      </Status>
     );
   };
 
@@ -335,14 +339,14 @@ export function EldCard() {
                 <View style={{ flexDirection: 'row', gap: 8 }}>
                   {(
                     [
-                      ['Last data', last ? ago(last) : '—'],
-                      ['Checks every', r.provider === 'generic' ? 'On push' : '5 min'],
+                      ['Last data', last ? ago(last) : 'None yet'],
+                      ['Updates', r.provider === 'generic' ? 'On push' : '5 min'],
                       ['Feeds', r.provider === 'generic' ? 'GPS' : 'GPS + hrs'],
                     ] as [string, string][]
                   ).map(([l, v]) => (
-                    <View key={l} style={{ flex: 1, borderWidth: 1, borderColor: x('line', 'rgba(148,163,184,0.2)'), borderRadius: 12, paddingVertical: 8, paddingHorizontal: 8, backgroundColor: dark ? 'rgba(255,255,255,0.03)' : '#FFFFFF' }}>
-                      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ fontFamily: w[800], fontSize: 12.8, lineHeight: 19, color: p.ink }}>{v}</Text>
-                      <Text style={{ fontFamily: w[400], fontSize: 11.2, lineHeight: 15, color: x('ink3', '#94a3b8') }}>{l}</Text>
+                    <View key={l} style={{ flex: 1, alignItems: 'center', borderWidth: 1, borderColor: x('line', 'rgba(148,163,184,0.2)'), borderRadius: 12, paddingVertical: 9, paddingHorizontal: 6, backgroundColor: dark ? 'rgba(255,255,255,0.03)' : '#FFFFFF' }}>
+                      <Text numberOfLines={1} style={{ fontFamily: w[700], fontSize: 9.9, lineHeight: 14, letterSpacing: 0.6, textTransform: 'uppercase', color: x('ink3', '#94a3b8') }}>{l}</Text>
+                      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ fontFamily: w[800], fontSize: 13.44, lineHeight: 19.5, marginTop: 2, color: p.ink }}>{v}</Text>
                     </View>
                   ))}
                 </View>
