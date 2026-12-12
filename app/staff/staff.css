@@ -432,5 +432,5 @@ button.sp-next-note:hover{border-color:#a78bfa}
   body.sp-dock-open.sp-dock-wide .sp-top{padding-right:26px}
 }
 /* the minimised bar sits bottom left of the page: never over the call bar, clear of anything pinned to the bottom right corner */
-.sp-dock.min{top:auto;bottom:18px;right:auto;left:340px}
+.sp-dock.min{top:auto;bottom:18px;right:auto;left:250px}
 @media (max-width:820px){.sp-dock.min{left:10px;right:10px;bottom:64px}}
