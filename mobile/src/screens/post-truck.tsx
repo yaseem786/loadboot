@@ -10,7 +10,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } fro
 import { Platform, Pressable, Text, View } from 'react-native';
 
 import { CpBtn, RowS, RowT } from '@/components/cp';
-import { Field, FormSec as Sec, Select, Sheet } from '@/components/cpx';
+import { Field, FormSec as Sec, NO_FLAGS, Req, Select, Sheet, type Flags } from '@/components/cpx';
 import { toast } from '@/components/toast';
 import { US_CITIES, US_STATES } from '@/data/us-places';
 import { rpc, useCarrier } from '@/lib/carrier';
@@ -240,6 +240,11 @@ function Quick({ d, close, goFleet }: { d: FleetData; close: () => void; goFleet
   const [to, setTo] = useState(isoDay(1));
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
+  // required answers a refused Post found empty; an answer leaves the list by itself once it is given
+  const [flag, setFlag] = useState<Flags>(NO_FLAGS);
+  const plNow = placeGet(place);
+  const missNow: Record<string, boolean> = { truck: !truck, place: !plNow.state || !plNow.city, dates: !from || !to };
+  const live: Flags = { n: flag.n, keys: flag.keys.filter((k) => missNow[k]) };
 
   const t9 = truck || {};
   const last = lastOf(t9.id) || lastOf(null) || {};
@@ -263,6 +268,7 @@ function Quick({ d, close, goFleet }: { d: FleetData; close: () => void; goFleet
     setMsg('');
     const pl = placeGet(place);
     const today = isoDay(0);
+    setFlag((f) => ({ keys: Object.keys(missNow).filter((k) => missNow[k]), n: f.n + 1 }));
     if (!truck) return setMsg('Pick which truck you are posting.');
     if (!pl.state) return setMsg('Pick the state first, then the city.');
     if (!pl.city) return setMsg('Pick the city (or choose "Other city" and type it).');
@@ -300,6 +306,7 @@ function Quick({ d, close, goFleet }: { d: FleetData; close: () => void; goFleet
       {trucks.length > 1 ? (
         <>
           {lbl('Which truck?')}
+          <Req f={live} k="truck" text="Required — pick the truck to continue">
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
             {trucks.map((t) => (
               <Chip2 key={String(t.id)} on={!!truck && truck.id === t.id} onPress={() => { setTruck(t); setPlace(placeFor(t)); }}>
@@ -307,10 +314,13 @@ function Quick({ d, close, goFleet }: { d: FleetData; close: () => void; goFleet
               </Chip2>
             ))}
           </View>
+          </Req>
         </>
       ) : null}
       {lbl('Where is the truck?')}
-      <PlacePicker value={place} onChange={setPlace} />
+      <Req f={live} k="place" text="Required — pick the state, then the city">
+        <PlacePicker value={place} onChange={setPlace} />
+      </Req>
       {lbl('Available')}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
         <Chip2 on={when === 'today'} onPress={() => pickWhen('today')} sub="until tomorrow">Today</Chip2>
@@ -360,6 +370,7 @@ function Full({ d, existing, kindPreset, preset, close, goFleet }: { d: FleetDat
   const [hos, setHos] = useState(existing && existing.hos_drive_left_h != null ? String(existing.hos_drive_left_h) : '');
   const [auto, setAuto] = useState(!!(existing && existing.auto_request));
   const [busy, setBusy] = useState(false);
+  const [flag, setFlag] = useState<Flags>(NO_FLAGS);
   const [cover, setCover] = useState<{ vin: string; state: string } | null>(null);
 
   // Unfinished-post recovery (attachDraft :4492, shared/ui/formDraft.js). 60 minutes only: this form says
@@ -462,8 +473,14 @@ function Full({ d, existing, kindPreset, preset, close, goFleet }: { d: FleetDat
   const noteTxt = { fontFamily: w[400], fontSize: 13.28, lineHeight: 21.25 } as const;
   const saveTitle = existing ? (existing.status === 'paused' ? 'Post availability' : 'Save changes') : bh ? 'Post backhaul' : 'Post availability';
 
+  // required answers a refused Post found empty; an answer leaves the list by itself once it is given
+  const plNow = placeGet(place);
+  const missNow: Record<string, boolean> = { truck: !truckId, place: !plNow.state || !plNow.city, dest: !destValid(dest) || (bh && !destGet(dest)), dates: !from || !to };
+  const live: Flags = { n: flag.n, keys: flag.keys.filter((k) => missNow[k]) };
+
   const save = async () => {
     const pl = placeGet(place);
+    setFlag((f) => ({ keys: Object.keys(missNow).filter((k) => missNow[k]), n: f.n + 1 }));
     if (!truckId) return toast('Pick which truck you are posting.', 'urgent', 'Truck required');
     if (!pl.state) return toast('Pick the state first, then the city.', 'urgent', 'Where is the truck?');
     if (!pl.city) return toast('Pick the city (or choose "Other city" and type it).', 'urgent', 'City required');
@@ -526,8 +543,10 @@ function Full({ d, existing, kindPreset, preset, close, goFleet }: { d: FleetDat
       {lbl('Situation')}
       <Select title="Situation" value={kind} onChange={pickKind} options={[['empty', 'Truck is EMPTY — post where it sits now'], ['backhaul', 'Truck is BOOKED — post where it delivers, I need a backhaul']]} />
       {lbl('Which truck *')}
+      <Req f={live} k="truck" text="Required — pick the truck to continue">
       <Select title="Which truck *" value={truckId} onChange={pickTruck}
         options={[['', 'Which truck? *'] as [string, string]].concat(trucks.map((t) => [String(t.id), 'Unit ' + (t.unit_no || '?') + (t.equipment ? ' · ' + t.equipment : '') + (t.vin ? ' · VIN …' + String(t.vin).slice(-6) : ' · no VIN')] as [string, string]))} />
+      </Req>
       {t9 ? (
         <View style={{ gap: 4 }}>
           <Note tone="ok">
@@ -552,18 +571,22 @@ function Full({ d, existing, kindPreset, preset, close, goFleet }: { d: FleetDat
       </Sec>
       <Sec icon="pin" title="Where" sub={bh ? 'Where it delivers, and where you want the backhaul to take you.' : 'Where it sits now, how far you will drive to pick up, and where you want to end up.'}>
       {lbl(bh ? 'Where the truck DELIVERS * (state → city, ZIP if you know it)' : 'Where the truck is / frees up * (state → city, ZIP if you know it)')}
-      <PlacePicker value={place} onChange={setPlace} withZip />
+      <Req f={live} k="place" text="Required — pick the state, then the city">
+        <PlacePicker value={place} onChange={setPlace} withZip />
+      </Req>
       {lbl('How far I will drive to pick up (miles)')}
       <Field keyboardType="number-pad" placeholder="Miles I will drive to pick up" value={rad} onChangeText={setRad} />
       {lbl(bh ? 'Backhaul toward * — home base or a market' : 'Where I want to end up (optional)')}
-      <DestPicker value={dest} onChange={setDest} allowAnywhere={!bh} />
+      <Req f={live} k="dest" text={bh ? 'Required — pick where the backhaul should go' : 'Finish this, or choose Anywhere'}>
+        <DestPicker value={dest} onChange={setDest} allowAnywhere={!bh} />
+      </Req>
       </Sec>
       <Sec icon="clock" title="When" sub={'Every post expires 24 hours after you last confirm it.'}>
       {lbl(bh ? 'Delivery date → how long you can wait for the reload *' : 'Available from → until * · every post expires 24h after you last confirm it')}
-      <View style={{ gap: 10 }}>
+      <Req f={live} k="dates" text="Required — enter both dates" style={{ gap: 10 }}>
         <DateField label="From" value={from} onChange={setFrom} />
         <DateField label="Until" value={to} onChange={setTo} />
-      </View>
+      </Req>
       {existing ? <RowS style={{ marginTop: -6, color: x('gold', '#fbbf24'), fontSize: 12.8, lineHeight: 19.2 }}>Dates start blank on purpose — tell us today’s window, not the one you saved last time.</RowS> : null}
       </Sec>
       <Sec icon="chart" title="Equipment, rate and hours" sub={'Your floor rate and drive hours are the first things a dispatcher checks.'}>

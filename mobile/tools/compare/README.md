@@ -90,3 +90,5 @@ to the table in `web.mjs` and its selectors/steps to `steps.mjs` / `nat.mjs`.
   (a webhook that never received anything, a saved token before its first poll, a failing token).
 - Onboarding required blanks (red after a refused Continue): `NEW=1 COIMISS=1 STEPS=./steps-req.mjs node web.mjs onb <off|on> '#onboarding'` then
   `REQ=1 NEW=1 node nat.mjs onb <off|on>` (each step: Continue with the answers empty, which ones turn red, typing clears one).
+- Popup forms' required blanks (Add driver, Add truck, the posting form): `STEPS=./steps-req2.mjs node web.mjs fleet <off|on> '#fleet'` and
+  `STEPS=./steps-req2.mjs node web.mjs post <off|on> '#tab/loads'`, then `REQ=1 node nat.mjs <fleet|post> <off|on>`.

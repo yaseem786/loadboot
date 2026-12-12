@@ -252,6 +252,14 @@ if (/^confirm/.test(mode)) {
   await page.getByText('Available loads').click(); await page.waitForTimeout(500);
   await page.getByText('+ Post availability', { exact: true }).first().click(); await page.waitForTimeout(1500);
   await page.screenshot({ path: out('post-quick') });
+  if (process.env.REQ) { // the full posting form with the dates emptied; web twin: steps-req2.mjs
+    await page.getByText('More details', { exact: true }).click(); await page.waitForTimeout(1500);
+    await page.getByLabel('From', { exact: true }).fill(''); await page.getByLabel('Until', { exact: true }).fill('');
+    await page.getByText(/^(Post availability|Save changes)$/).last().click(); await page.waitForTimeout(900);
+    console.log('post red:', (await page.getByRole('alert').allInnerTexts()).filter((t) => !/\n/.test(t)));
+    await page.screenshot({ path: out('req-post') }); await tall('req-post-tall');
+    await browser.close(); process.exit(0);
+  }
   await page.getByText('More details', { exact: true }).click(); await page.waitForTimeout(1500);
   await tall('post-full');
   await shut();
@@ -279,6 +287,19 @@ if (/^confirm/.test(mode)) {
   const tall = async (n, h = 3600) => { await page.setViewportSize({ width: 360, height: h }); await page.waitForTimeout(700); await page.screenshot({ path: out(n) }); await page.setViewportSize({ width: 360, height: 780 }); await page.waitForTimeout(300); };
   const post = async () => { await page.mouse.click(180, 745); await page.waitForTimeout(2500); };
   await page.mouse.click(309, 745); await page.waitForTimeout(400); // the dev-only error strip of the browser preview covers the bottom bar
+  if (process.env.REQ) { // required blanks turn red after a refused Save (13 Dec 2026); web twin: steps-req2.mjs
+    const red = async (n, h) => { await page.waitForTimeout(900); console.log(n, 'red:', (await page.getByRole('alert').allInnerTexts()).filter((t) => !/\n/.test(t))); await page.screenshot({ path: out('req-' + n) }); if (h) await tall('req-' + n + '-tall', h); };
+    await post();
+    await page.getByText('+ Add driver', { exact: true }).last().click(); await page.waitForTimeout(1000);
+    await page.getByText('Save driver', { exact: true }).click(); await red('driver');
+    await page.getByPlaceholder('Driver name *').fill('Marcus Reed'); await page.getByPlaceholder('License #').fill('TX1234567'); await page.waitForTimeout(300);
+    await page.getByText('Save driver', { exact: true }).click(); await red('driver-state');
+    await page.getByLabel('Close').last().click(); await page.waitForTimeout(500);
+    await post();
+    await page.getByText('+ Add truck', { exact: true }).last().click(); await page.waitForTimeout(1000);
+    await page.getByText('Save truck', { exact: true }).click(); await red('truck', 3600);
+    await browser.close(); process.exit(0);
+  }
   await post();
   await page.getByText('+ Add driver', { exact: true }).last().click(); await page.waitForTimeout(1000);
   await tall('fleet-driver', 1500);

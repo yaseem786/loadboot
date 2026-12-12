@@ -10,7 +10,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } fro
 import { Pressable, Text, View } from 'react-native';
 
 import { CpBtn, Icon, RowS } from '@/components/cp';
-import { Field, FormSec as Sec, Select, Sheet } from '@/components/cpx';
+import { Field, FormSec as Sec, NO_FLAGS, Req, Select, Sheet, type Flags } from '@/components/cpx';
 import { alertToast, toast } from '@/components/toast';
 import { rpc, useCarrier } from '@/lib/carrier';
 import { fpDone, useFpWatch } from '@/lib/form-progress';
@@ -109,16 +109,24 @@ function DriverForm({ d, close }: { d: any | null; close: () => void }) {
     name: (d && d.name) || '', phone: (d && d.phone) || '', email: (d && d.email) || '', lic: (d && d.license_no) || '',
     st: (d && d.license_state) || '', lexp: (d && d.license_exp) || '', mexp: (d && d.medical_exp) || '',
   });
-  const set = (patch: Partial<DriverV>) => setV((c) => ({ ...c, ...patch }));
+  const [flag, setFlag] = useState<Flags>(NO_FLAGS); // required answers a refused Save found wrong — red until touched
+  const set = (patch: Partial<DriverV>) => {
+    setV((c) => ({ ...c, ...patch }));
+    setFlag((f) => (f.keys.some((k) => k in patch) ? { ...f, keys: f.keys.filter((k) => !(k in patch)) } : f));
+  };
+  const mark = (k: string) => setFlag((f) => ({ keys: [k], n: f.n + 1 }));
   const [busy, setBusy] = useState(false);
   const draft = useDraft('lb:draft:driver:' + ((d && d.id) || 'new'), v, setV);
   useFpWatch('driver', v, draft.ready); // fpWatch('driver', …) :6663
 
   const save = async () => {
+    if (!v.name.trim()) mark('name');
     if (!v.name.trim()) return toast('A driver needs a name — it is what the broker packet and the HOS clock are matched on.', 'urgent', 'Driver name required');
     if (!futureDate(v.lexp, 'License expiry') || !futureDate(v.mexp, 'Medical expiry')) return;
     // FMCSA sanity — catches typos and fake entries at the door:
     const lic = v.lic.trim();
+    if (lic && !/^[A-Za-z0-9-]{4,20}$/.test(lic)) mark('lic');
+    else if (lic && !/^[A-Za-z]{2}$/.test(v.st.trim())) mark('st');
     if (lic && !/^[A-Za-z0-9-]{4,20}$/.test(lic)) return toast('License # looks wrong — CDL numbers are 4–20 letters/digits. Copy it exactly from the card.', 'urgent', 'Check the license #');
     if (lic && !/^[A-Za-z]{2}$/.test(v.st.trim())) return toast('License STATE is required with the license # (2 letters, e.g. TX) — CDLs are state-issued and verified against the issuing state.', 'urgent', 'State required');
     if (v.mexp) {
@@ -154,13 +162,19 @@ function DriverForm({ d, close }: { d: any | null; close: () => void }) {
       <RowS style={{ marginBottom: 8, fontSize: 12.8, lineHeight: 19.84, color: x('ink3', '#94a3b8') }}>Fields marked * are required.</RowS>
       {draft.restored ? <DraftBanner minutes={draft.restored} onFresh={() => { draft.clear(); openDriverForm(d); }} /> : null}
       <Sec icon="user" title="The driver" sub={'The name is what the broker packet and the hours clock are matched on.'}>
-        <Field placeholder="Driver name *" value={v.name} onChangeText={(t) => set({ name: t })} style={{ height: 48 }} />
+        <Req f={flag} k="name">
+          <Field placeholder="Driver name *" value={v.name} onChangeText={(t) => set({ name: t })} style={{ height: 48 }} />
+        </Req>
         <Field placeholder="Phone" keyboardType="phone-pad" value={v.phone} onChangeText={(t) => set({ phone: t })} style={{ height: 48 }} />
         <Field placeholder="Email" keyboardType="email-address" autoCapitalize="none" value={v.email} onChangeText={(t) => set({ email: t })} style={{ height: 48 }} />
       </Sec>
       <Sec icon="idcard" title="License" sub={'CDLs are state-issued, so the state goes with the number. Copy both exactly from the card.'}>
-        <Field placeholder="License #" autoCapitalize="characters" value={v.lic} onChangeText={(t) => set({ lic: t })} style={{ height: 48 }} />
-        <Field placeholder="State" maxLength={2} autoCapitalize="characters" value={v.st} onChangeText={(t) => set({ st: t })} style={{ height: 48 }} />
+        <Req f={flag} k="lic" text="Check this — 4 to 20 letters or digits">
+          <Field placeholder="License #" autoCapitalize="characters" value={v.lic} onChangeText={(t) => set({ lic: t })} style={{ height: 48 }} />
+        </Req>
+        <Req f={flag} k="st" text="Required with the license #">
+          <Field placeholder="State" maxLength={2} autoCapitalize="characters" value={v.st} onChangeText={(t) => set({ st: t })} style={{ height: 48 }} />
+        </Req>
         <RowS>License expiry</RowS>
         <DateField label="License expiry" value={v.lexp} onChange={(t) => set({ lexp: t })} />
       </Sec>
@@ -234,6 +248,7 @@ function TruckForm({ t, close }: { t: any | null; close: () => void }) {
     };
   });
   const [flag, setFlag] = useState<string[]>([]); // flag9 — a red ring until the field is touched
+  const [flagN, setFlagN] = useState(0); // goes up on every refused Save, so the first flagged field scrolls into sight again
   const set = (patch: Partial<TruckV>) => {
     setV((c) => {
       const n = { ...c, ...patch };
@@ -343,15 +358,18 @@ function TruckForm({ t, close }: { t: any | null; close: () => void }) {
   const save = async () => {
     // Nothing in this form is allowed to fail in silence (the web's outer guard, :6967)
     try {
+      // reqMissing9 :6925 — the unit number is flagged together with everything else that is missing (13 Dec 2026)
+      const miss: [string, string][] = req.filter((k) => !String(v[k] || '').trim()).map((k) => [k, F[k][0]]);
+      if (!homeOk) miss.push([v.dCity.trim() ? 'dState' : 'dCity', 'Home base (city + state, or ZIP)']);
+      if (v.eq === 'Reefer' && v.tempCtl === 'none') miss.push(['tempCtl', 'Temperature (a reefer needs the range it holds)']);
+      NUMS.forEach((k) => { if (String(v[k]).trim() !== '' && Number(v[k]) < 0) miss.push([k, F[k][0] + ' (cannot be negative)']); });
+      if (miss.length) {
+        setFlag(miss.map((mm) => mm[0]));
+        setFlagN((n) => n + 1);
+      }
       if (!v.unit.trim()) return toast('Every truck needs a unit number — it is how you, your dispatcher and the broker all refer to this truck.', 'urgent', 'Unit number required');
       {
-        // reqMissing9 :6925
-        const miss: [string, string][] = req.filter((k) => !String(v[k] || '').trim()).map((k) => [k, F[k][0]]);
-        if (!homeOk) miss.push([v.dCity.trim() ? 'dState' : 'dCity', 'Home base (city + state, or ZIP)']);
-        if (v.eq === 'Reefer' && v.tempCtl === 'none') miss.push(['tempCtl', 'Temperature (a reefer needs the range it holds)']);
-        NUMS.forEach((k) => { if (String(v[k]).trim() !== '' && Number(v[k]) < 0) miss.push([k, F[k][0] + ' (cannot be negative)']); });
         if (miss.length) {
-          setFlag(miss.map((mm) => mm[0]));
           return toast('Please fill in: ' + miss.map((mm) => mm[1]).join(', ') + '. These are what load boards and LoadBoot need before this truck can get loads.', 'urgent', miss.length === 1 ? 'One field needed' : miss.length + ' fields needed');
         }
       }
@@ -471,7 +489,7 @@ function TruckForm({ t, close }: { t: any | null; close: () => void }) {
   const inp = (k: TextKey, extra?: object) => {
     const c = cap2(k);
     return (
-      <View key={k} style={[{ flex: 1, minWidth: 0, gap: 4 }, extra]}>
+      <Req key={k} f={{ keys: flag, n: flagN }} k={k} bare text="Required" style={[{ flex: 1, minWidth: 0, gap: 4 }, extra]}>
         <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.82} style={{ fontFamily: w[700], fontSize: 11.2, lineHeight: 15, color: x('ink3', '#94a3b8') }}>
           {c.name}
           {c.star ? <Text style={{ color: '#FC5305' }}> *</Text> : null}
@@ -486,7 +504,7 @@ function TruckForm({ t, close }: { t: any | null; close: () => void }) {
           maxLength={k === 'dState' ? 2 : undefined}
           style={[{ height: 48 }, ring(k)]}
         />
-      </View>
+      </Req>
     );
   };
   const row = (...kids: ReactNode[]) => <View style={{ flexDirection: 'row', gap: 9, alignItems: 'flex-end' }}>{kids}</View>;

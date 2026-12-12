@@ -2,11 +2,13 @@
 // (openModal() in app/carrier/app.js :391 → .cp-modal), chips (.cpx-chip), list rows (.cp-row),
 // text fields (.cp-in) and a picker that stands in for the web's <select class="cp-in">.
 // Sizes and colours were measured from the web portal in both themes (tools/compare/steps3.mjs).
-import { createContext, use, useEffect, useState, type ReactNode } from 'react';
-import { Animated, Easing, Keyboard, Modal, Platform, Pressable, ScrollView, Text, TextInput, useWindowDimensions, View, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
+import { createContext, use, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Animated, Easing, Keyboard, Modal, Platform, Pressable, Text, TextInput, useWindowDimensions, View, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Grad, Icon } from '@/components/cp';
+import { DeepScroll, useDeepReveal } from '@/lib/deep';
+import type { ViewNode } from '@/lib/tour-targets';
 import { useCp, w } from '@/theme/cp';
 
 /** openModal(title, children) — a sheet that rises from the bottom; ×, the dim area and Android back close it */
@@ -57,9 +59,10 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
               </Text>
             </View>
           </View>
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: 18, paddingHorizontal: 20, paddingBottom: 24 + (lift ? 0 : ins.bottom), gap: 12 }}>
+          {/* DeepScroll: a required answer left empty can scroll itself into sight (<Req>) */}
+          <DeepScroll keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: 18, paddingHorizontal: 20, paddingBottom: 24 + (lift ? 0 : ins.bottom), gap: 12 }}>
             {children}
-          </ScrollView>
+          </DeepScroll>
         </Animated.View>
       </View>
     </Modal>
@@ -111,6 +114,43 @@ export function KV({ k, v, vStyle }: { k: string; v?: unknown; vStyle?: StylePro
 }
 
 /** .cp-in */
+/** the required answers a refused Save / Post found empty; `n` goes up on every refusal so the first one scrolls into sight again */
+export type Flags = { keys: string[]; n: number };
+export const NO_FLAGS: Flags = { keys: [], n: 0 };
+/**
+ * Required blanks in the popup forms (13 Dec 2026; web twin: lbReq() in app/carrier/app.js). Wrap an answer: when its key
+ * is flagged it sits in a red box with a "Required" line under it, any <Field> inside gets a red edge, and the first
+ * flagged one scrolls into sight. `bare` = no box (a side-by-side row, where the field already draws its own red ring).
+ */
+export function Req({ f, k, text = 'Required — fill this in to continue', bare, style, children }: { f: Flags; k: string; text?: string; bare?: boolean; style?: StyleProp<ViewStyle>; children: ReactNode }) {
+  const { dark } = useCp();
+  const on = f.keys.includes(k);
+  const first = on && f.keys[0] === k;
+  const node = useRef<ViewNode | null>(null);
+  const reveal = useDeepReveal();
+  const go = useRef(reveal);
+  useEffect(() => {
+    go.current = reveal;
+  });
+  useEffect(() => {
+    if (!first) return;
+    const t = setTimeout(() => go.current(node.current), 60);
+    return () => clearTimeout(t);
+  }, [first, f.n]);
+  const red = dark ? '#f87171' : '#dc2626';
+  return (
+    <View ref={node} collapsable={false} style={[{ gap: 6 }, style, on && !bare ? { borderRadius: 14, padding: 8, borderWidth: 1, borderColor: 'rgba(220,38,38,0.55)', backgroundColor: 'rgba(220,38,38,0.06)' } : null]}>
+      <FieldBad value={on && !bare}>{children}</FieldBad>
+      {on ? (
+        <View accessibilityRole="alert" style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+          <Icon name="alert" size={13} color={red} sw={2.2} />
+          <Text numberOfLines={bare ? 1 : undefined} style={{ flex: 1, fontFamily: w[700], fontSize: bare ? 11.2 : 12.16, lineHeight: 17, color: red }}>{text}</Text>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 /** true around a field that must be filled before the form can go on: every <Field> inside draws a red edge */
 export const FieldBad = createContext(false);
 export function Field({ style, onFocus, onBlur, ...rest }: TextInputProps) {

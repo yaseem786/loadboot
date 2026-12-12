@@ -298,6 +298,24 @@ function lbTeamOf(txt) {
   const t = m[1].toLowerCase();
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
+// Required blanks in the popup forms (13 Dec 2026; native twin: <Req> in mobile/src/components/cpx.tsx): a refused Save /
+// Post paints every required answer that is still empty red, with a "Required" line under it where the layout has room
+// (not inside a side-by-side row), and scrolls the first one into sight. Typing in it or changing it clears the red.
+function lbReq(els, text) {
+  const list = (els || []).filter(Boolean); let first = null;
+  list.forEach((el) => { try {
+    first = first || el; if (el.classList.contains('lb-req-on')) return;
+    el.classList.add('lb-req-on');
+    const pd = el.parentElement ? getComputedStyle(el.parentElement) : null;
+    const side = pd && (pd.display.indexOf('grid') >= 0 || (pd.display.indexOf('flex') >= 0 && pd.flexDirection.indexOf('row') === 0));
+    const note = side ? null : el.insertAdjacentElement('afterend', h('div', { class: 'lb-req' }, [icon('alert', 13), h('span', null, text || 'Required — fill this in to continue')]));
+    const clr = () => { el.classList.remove('lb-req-on'); if (note) note.remove(); ['input', 'change', 'click'].forEach((ev) => el.removeEventListener(ev, clr, true)); };
+    ['input', 'change'].forEach((ev) => el.addEventListener(ev, clr, true));
+    if (!/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName)) el.addEventListener('click', clr, true);
+  } catch (_) {} });
+  if (first) { try { first.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (_) {} }
+  return list.length;
+}
 function lbFutureDate(inputEl, label) {
   const v = inputEl && inputEl.value;
   if (!v) return true; // optional fields stay optional
@@ -4425,6 +4443,7 @@ async function appView(user) {
     const post = h('button', { class: 'cp-btn', style: 'width:100%;margin-top:14px', onClick: async (ev) => {
       msg.textContent = '';
       const pl = place.get();
+      lbReq([!truck && truckHost, (!pl.state || !pl.city) && place.el, !from.value && from, !to.value && to]);
       if (!truck) { msg.textContent = 'Pick which truck you are posting.'; return; }
       if (!pl.state) { msg.textContent = 'Pick the state first, then the city.'; place.focusState(); return; }
       if (!pl.city) { msg.textContent = 'Pick the city (or choose "Other city" and type it).'; return; }
@@ -4584,12 +4603,13 @@ async function appView(user) {
 
         const save = h('button', { class: 'cp-btn', onClick: async (ev) => {
           const pl = place.get(); const bh = kind.value === 'backhaul';
-          if (!pick.value) { lbToast('Pick which truck you are posting.', 'urgent', 'Truck required'); pick.focus(); return; }
-          if (!pl.state) { lbToast('Pick the state first, then the city.', 'urgent', 'Where is the truck?'); place.focusState(); return; }
+          lbReq([!pick.value && pick, (!pl.state || !pl.city) && place.el, (!destPick.isValid() || (bh && !destPick.get())) && destPick.el, !from.value && from, !to.value && to]);
+          if (!pick.value) { lbToast('Pick which truck you are posting.', 'urgent', 'Truck required'); return; }
+          if (!pl.state) { lbToast('Pick the state first, then the city.', 'urgent', 'Where is the truck?'); return; }
           if (!pl.city) { lbToast('Pick the city (or choose "Other city" and type it).', 'urgent', 'City required'); return; }
           if (pl.zip && !/^\d{5}$/.test(pl.zip)) { lbToast('ZIP must be 5 digits — or leave it blank.', 'urgent', 'ZIP'); return; }
           if (!destPick.isValid() || (bh && !destPick.get())) { lbToast(bh ? 'Where do you want the backhaul to go? Pick a state or a city.' : 'Finish the destination, or choose Anywhere.', 'urgent', 'Destination'); return; }
-          if (!from.value || !to.value) { lbToast(bh ? 'Enter the delivery date and how long you can wait for the reload.' : 'Enter the dates this truck is available — we never reuse an old window.', 'urgent', 'Dates needed'); (from.value ? to : from).focus(); return; }
+          if (!from.value || !to.value) { lbToast(bh ? 'Enter the delivery date and how long you can wait for the reload.' : 'Enter the dates this truck is available — we never reuse an old window.', 'urgent', 'Dates needed'); return; }
           if (to.value < from.value) { lbToast('The end date cannot be before the start date.', 'urgent', 'Dates'); return; }
           if (to.value < new Date().toISOString().slice(0, 10)) { lbToast('That window has already passed — pick today or later.', 'urgent', 'Dates'); return; }
           const hosV = String(hos.value).trim();
@@ -6848,12 +6868,12 @@ function tripStepper(status) {
       const lexp = h('input', { class: 'cp-in', type: 'date', value: (d && d.license_exp) || '' });
       const mexp = h('input', { class: 'cp-in', type: 'date', value: (d && d.medical_exp) || '' });
       const save = h('button', { class: 'cp-btn cp-btn-sm', onClick: async (ev) => {
-        if (!name.value.trim()) { lbToast('A driver needs a name — it is what the broker packet and the HOS clock are matched on.', 'urgent', 'Driver name required'); name.focus(); return; }
+        if (!name.value.trim()) { lbToast('A driver needs a name — it is what the broker packet and the HOS clock are matched on.', 'urgent', 'Driver name required'); lbReq([name]); return; }
         if (!lbFutureDate(lexp, 'License expiry') || !lbFutureDate(mexp, 'Medical expiry')) return;
         // FMCSA sanity — catches typos and fake entries at the door:
         const licV9 = lic.value.trim();
-        if (licV9 && !/^[A-Za-z0-9-]{4,20}$/.test(licV9)) { lbToast('License # looks wrong \u2014 CDL numbers are 4\u201320 letters/digits. Copy it exactly from the card.', 'urgent', 'Check the license #'); lic.focus(); return; }
-        if (licV9 && !/^[A-Za-z]{2}$/.test(st.value.trim())) { lbToast('License STATE is required with the license # (2 letters, e.g. TX) \u2014 CDLs are state-issued and verified against the issuing state.', 'urgent', 'State required'); st.focus(); return; }
+        if (licV9 && !/^[A-Za-z0-9-]{4,20}$/.test(licV9)) { lbToast('License # looks wrong \u2014 CDL numbers are 4\u201320 letters/digits. Copy it exactly from the card.', 'urgent', 'Check the license #'); lbReq([lic], 'Check this — 4 to 20 letters or digits'); return; }
+        if (licV9 && !/^[A-Za-z]{2}$/.test(st.value.trim())) { lbToast('License STATE is required with the license # (2 letters, e.g. TX) \u2014 CDLs are state-issued and verified against the issuing state.', 'urgent', 'State required'); lbReq([st], 'Required with the license #'); return; }
         if (mexp.value) { const mx9 = new Date(mexp.value); const max9 = new Date(); max9.setMonth(max9.getMonth() + 24);
           if (mx9 > max9) { alert('DOT medical certificates are valid for a MAXIMUM of 24 months (FMCSA rule) \u2014 an expiry more than 2 years out cannot be real. Check the med card date.'); return; } }
         if (lexp.value) { const lx9 = new Date(lexp.value); const lmax9 = new Date(); lmax9.setFullYear(lmax9.getFullYear() + 10);
@@ -7182,8 +7202,9 @@ function tripStepper(status) {
         // single carrier.truck.upsert entry, so the click was never reaching the database.
         // Nothing in this form is allowed to fail in silence again.
         try {
-        if (!unit.value.trim()) { lbToast('Every truck needs a unit number — it is how you, your dispatcher and the broker all refer to this truck.', 'urgent', 'Unit number required'); unit.focus(); return; }
-        { const miss9 = reqMissing9(); if (miss9.length) { miss9.forEach(([el]) => flag9(el)); try { miss9[0][0].focus(); } catch (_) {}   // bl_fleet_0610
+        // the unit number is flagged together with everything else that is missing, so one Save shows the whole list (13 Dec 2026)
+        if (!unit.value.trim()) { [unit].concat(reqMissing9().map((x) => x[0])).forEach(flag9); try { unit.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (_) {} lbToast('Every truck needs a unit number — it is how you, your dispatcher and the broker all refer to this truck.', 'urgent', 'Unit number required'); return; }
+        { const miss9 = reqMissing9(); if (miss9.length) { miss9.forEach(([el]) => flag9(el)); try { miss9[0][0].scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (_) {}   // bl_fleet_0610
             lbToast('Please fill in: ' + miss9.map((x) => x[1]).join(', ') + '. These are what load boards and LoadBoot need before this truck can get loads.', 'urgent', miss9.length === 1 ? 'One field needed' : miss9.length + ' fields needed'); return; } }
         if (!lbFutureDate(insp, 'Inspection expiry')) return;
         const ww = numOf(wWell), cw = numOf(cWid);
