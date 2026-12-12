@@ -430,6 +430,26 @@ function goToRecord() {
 }
 function setView(v) { if (navLocked() && v !== 'inbound') return lockHint(); if (navLocked()) v = 'inbound'; if (v === view) return; view = v; paint(); }
 
+// Premium card header for My day: an icon tile, the title with a one-line subtitle under it, and an optional right side.
+const ICONS = {
+  team: 'M16 19v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1M9 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6M22 19v-1a4 4 0 0 0-3-3.87M16 4.13a3 3 0 0 1 0 5.74',
+  calls: 'M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z',
+  wait: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2',
+};
+function svgIcon(name) {
+  const NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path');
+  s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true');
+  p.setAttribute('d', ICONS[name] || ''); s.appendChild(p); return s;
+}
+function cardHead(icon, tone, title, sub, right) {
+  return el('header', { class: 'sp-ch' }, [
+    el('span', { class: 'sp-ch-i ' + tone }, svgIcon(icon)),
+    el('div', { class: 'sp-ch-t' }, [el('h2', null, title), sub ? el('p', null, sub) : null]),
+    right || null,
+  ]);
+}
+let callsTab = 'all';
+
 // ───────────── my day (dashboard) ─────────────
 function drawDay() {
   const me = S.me, st = S.stats || {}, ready = me.state === 'ready', on = !!S.config.enabled;
@@ -504,8 +524,8 @@ function drawDay() {
     ]);
   };
   const teamCard = el('section', { class: 'sp-card sp-teamc', 'aria-label': 'Team on the line' }, [
-    el('div', { class: 'sp-card-h' }, [el('h2', null, 'Team on the line'),
-      el('span', { class: 'sp-teamc-cov ' + (nxtCls === 'riley' ? 'riley' : 'ok') }, nxtCls === 'riley' ? 'Riley covering' : 'Line covered')]),
+    cardHead('team', 'blue', 'Team on the line', 'Who is covering the support line right now',
+      el('span', { class: 'sp-ch-pill ' + (nxtCls === 'riley' ? 'violet' : 'green') }, nxtCls === 'riley' ? 'Riley covering' : 'Line covered')),
     el('div', { class: 'sp-card-b' }, [
       el('div', { class: 'sp-teamc-next ' + nxtCls, role: 'status' }, [
         el('span', { class: 'sp-teamc-next-i', 'aria-hidden': 'true' }, nxtCls === 'riley' ? 'AI' : initials(nextA.name)),
@@ -521,41 +541,69 @@ function drawDay() {
         : el('div', { class: 'sp-empty' }, 'No agents yet. Your lead adds them in the Command Center.'),
     ]),
   ]);
-  // Calls I handled: the calls this agent answered and sent to the Command Center (sp_bootstrap.recent, CC's own
-  // records, newest first). Each line is what the record says: who, the outcome, any callback, talk time.
+  // Recent calls: the latest finished calls on the support line an agent should know about (sp_bootstrap.line_recent,
+  // bl_sp_0667): calls this agent answered, calls Riley handled alone, and every call with a callback. Each line says
+  // who the caller last spoke with and what came of it, exactly as the Command Center records it.
   const OUT_TONE = { 'Resolved on the call': 'green', 'Sent to dispatch': 'blue', 'Sent to documents team': 'blue', 'Sent to billing': 'blue',
     'Sign-up link to send': 'amber', 'Call back needed': 'amber', 'Needs the owner': 'amber', 'Wrong number or spam': 'grey' };
   const KIND_I = { carrier: 'C', broker: 'B', shipper: 'S', driver: 'D', dispatcher: 'D', lead: 'L' };
+  const lr = S.line_recent || rec;
   const dayKey = (iso) => { const d = new Date(iso); return d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate(); };
   const dayName = (iso) => { const w = fmtWhen(iso); return w.startsWith('Today') ? 'Today' : (w.startsWith('Yesterday') ? 'Yesterday' : new Date(iso).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })); };
-  const talk = (c) => (c.answered_at && c.ended_at) ? fmtDur((Date.parse(c.ended_at) - Date.parse(c.answered_at)) / 1000) : null;
+  const secs = (a, b) => (a && b) ? (Date.parse(b) - Date.parse(a)) / 1000 : null;
+  const who = (id, name) => id && id === me.id ? 'You' : (first(name) || 'An agent');
+  // who the caller last spoke with, and what happened
+  const lastWith = (c) => {
+    if (c.callback_status === 'done') return { p: 'agent', w: who(c.callback_agent_id, c.callback_agent), t: 'called back', tone: 'green' };
+    if (c.callback_status === 'claimed') return { p: 'riley', w: 'Riley', t: c.callback_agent_id === me.id ? 'promised a callback. You are calling back' : 'promised a callback. ' + first(c.callback_agent) + ' is calling back', tone: 'amber' };
+    if (c.callback_status === 'open') return { p: 'riley', w: 'Riley', t: 'promised a callback. Nobody has it yet', tone: 'red' };
+    if (c.agent_id && c.answered_at) return { p: c.agent_id === me.id ? 'me' : 'agent', w: who(c.agent_id, c.agent), t: c.outcome || 'record not sent yet', tone: OUT_TONE[c.outcome] || 'grey' };
+    if (c.handled_by === 'riley') return { p: 'riley', w: 'Riley', t: c.wants_human_at ? 'asked for a person, nobody took it' : 'handled it alone', tone: c.wants_human_at ? 'amber' : 'grey' };
+    return { p: 'agent', w: '', t: c.outcome || 'No outcome', tone: 'grey' };
+  };
+  // agents never see a phone number, also not one Riley wrote into its note
+  const rileyNote = (c) => c.riley_note ? String(c.riley_note).replace(/^TEST CALL\.\s*/i, '').replace(/\+?\d[\d\s().-]{6,}\d/g, '[number hidden]') : '';
   const callRow = (c) => {
-    const k = (c.caller && c.caller.kind) || 'new', tone = OUT_TONE[c.outcome] || 'grey', tk = talk(c);
-    const cb = c.callback_at ? 'Callback ' + fmtWhen(c.callback_at) + (c.callback_status === 'done' ? ', done' : '') : null;
+    const k = (c.caller && c.caller.kind) || 'new', L = lastWith(c);
+    const tk = c.answered_at ? secs(c.answered_at, c.ended_at) : null;
+    const note = (c.handled_by === 'riley' || c.queue_state === 'taken') ? rileyNote(c) : '';
     return el('li', { class: 'sp-hc', onClick: () => openCallCard(c.id), tabindex: '0', onKeydown: (e) => { if (e.key === 'Enter') openCallCard(c.id); } }, [
-      el('span', { class: 'sp-hc-k ' + (k === 'new' || k === 'private' ? 'new' : 'known'), title: (c.caller && c.caller.tag) || KIND_NAME[k] || 'Caller', 'aria-hidden': 'true' }, KIND_I[k] || '?'),
+      el('span', { class: 'sp-hc-k ' + (k === 'new' || k === 'private' ? 'new' : 'known'), title: (c.caller && c.caller.tag) || KIND_NAME[k] || 'Caller', 'aria-hidden': 'true' }, KIND_I[k] || 'N'),
       el('div', { class: 'sp-hc-main' }, [
         el('div', { class: 'sp-hc-name' }, [el('b', null, nm(c)),
-          (c.queue_state === 'taken' || c.riley_reason) ? el('span', { class: 'sp-hc-tag riley' }, 'From Riley') : null,
+          c.queue_state === 'taken' ? el('span', { class: 'sp-hc-tag riley' }, 'From Riley') : null,
           c.is_test ? el('span', { class: 'sp-hc-tag' }, 'Test') : null]),
-        el('div', { class: 'sp-hc-out ' + tone }, [el('i', { 'aria-hidden': 'true' }), el('span', null, c.outcome || 'No outcome'), cb ? el('em', null, ' · ' + cb) : null]),
+        el('div', { class: 'sp-hc-out ' + L.tone }, [
+          L.w ? el('span', { class: 'sp-hc-who ' + L.p }, L.w) : null, el('span', { class: 'sp-hc-what' }, L.t),
+          c.callback_at && c.callback_status !== 'done' ? el('em', null, ' · ' + fmtWhen(c.callback_at)) : null]),
+        note ? el('p', { class: 'sp-hc-note', title: note }, note) : null,
       ]),
-      el('div', { class: 'sp-hc-side' }, [el('b', null, new Date(c.started_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })), tk ? el('small', null, tk + ' talk') : null]),
+      el('div', { class: 'sp-hc-side' }, [el('b', null, new Date(c.started_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })),
+        tk != null ? el('small', null, fmtDur(tk) + ' talk') : null]),
     ]);
   };
+  const TABS = [['all', 'All', () => true], ['mine', 'Mine', (c) => c.agent_id === me.id && !!c.answered_at],
+    ['riley', 'Riley', (c) => c.handled_by === 'riley'], ['cb', 'Callbacks', (c) => !!c.callback_status]];
   const listOf = (rows) => { const out = []; let last = null;
     rows.forEach(c => { const dk = dayKey(c.started_at); if (dk !== last) { out.push(el('li', { class: 'sp-hc-day' }, dayName(c.started_at))); last = dk; } out.push(callRow(c)); });
     return el('ul', { class: 'sp-hc-list' }, out); };
-  const shown = rec.slice(0, 5), more = rec.slice(5);
-  const lastCard = el('section', { class: 'sp-card sp-hcard', 'aria-label': 'Calls I handled' }, [
-    el('div', { class: 'sp-card-h' }, [el('h2', null, 'Calls I handled'),
-      el('span', { class: 'sp-hcard-n' }, [el('b', null, String(st.mine || 0)), ' today'])]),
-    el('div', { class: 'sp-card-b' }, rec.length ? [
-      listOf(shown),
-      more.length ? el('details', { class: 'sp-hc-more' }, [el('summary', null, 'Show ' + more.length + ' earlier'), listOf(more)]) : null,
-      el('p', { class: 'sp-hc-foot' }, 'Every call here is saved in the Command Center. Open one to see the full record.'),
-    ] : el('div', { class: 'sp-empty' }, 'Calls you answer and send to the Command Center show here.')),
+  const cbOpen = lr.filter(c => c.callback_status === 'open').length;
+  const lastCard = el('section', { class: 'sp-card sp-hcard', 'aria-label': 'Recent calls' }, [
+    cardHead('calls', 'green', 'Recent calls', 'Who each caller last spoke with, and what came of it',
+      cbOpen ? el('span', { class: 'sp-ch-pill red' }, cbOpen + (cbOpen === 1 ? ' callback open' : ' callbacks open'))
+        : el('span', { class: 'sp-ch-pill' }, [el('b', null, String(st.mine || 0)), ' mine today'])),
+    (refs.callsBody = el('div', { class: 'sp-card-b' })),
   ]);
+  const drawCalls = () => {
+    const f = (TABS.find(x => x[0] === callsTab) || TABS[0])[2], rows = lr.filter(f), shown = rows.slice(0, 6), more = rows.slice(6);
+    mount(refs.callsBody, [
+      el('div', { class: 'sp-seg', role: 'tablist' }, TABS.map(([k, label, fn]) => el('button', { type: 'button', role: 'tab', 'aria-selected': String(callsTab === k),
+        class: callsTab === k ? 'on' : '', onClick: () => { callsTab = k; drawCalls(); } }, [label, el('i', null, String(lr.filter(fn).length))]))),
+      rows.length ? listOf(shown) : el('div', { class: 'sp-empty' }, lr.length ? 'Nothing here yet.' : 'Finished calls on the line show here.'),
+      more.length ? el('details', { class: 'sp-hc-more' }, [el('summary', null, 'Show ' + more.length + ' more'), listOf(more)]) : null,
+    ]);
+  };
+  drawCalls();
 
   // callbacks (Next best call, My plan) come back with the callbacks phase; inbound first
   mount(refs.stage, el('div', { class: 'sp-day' }, [hero, waiting ? queueCard() : null, el('div', { class: 'sp-cols' }, [teamCard, lastCard])]));
@@ -578,7 +626,8 @@ function queueCard() {
     ]);
   };
   return el('section', { class: 'sp-card sp-queue' + (q.length ? ' hot' : ''), id: 'sp-sec-q' }, [
-    el('div', { class: 'sp-card-h' }, [el('h2', null, 'Waiting with Riley'), el('span', { class: 'sp-sub' }, 'Callers who asked for a person. The next free agent gets them, longest wait first.')]),
+    cardHead('wait', 'amber', 'Waiting with Riley', 'Callers who asked for a person. The next free agent gets them, longest wait first.',
+      q.length ? el('span', { class: 'sp-ch-pill amber' }, q.length + ' waiting') : null),
     el('div', { class: 'sp-card-b' }, q.length ? el('div', { class: 'sp-list' }, q.map(row))
       : el('div', { class: 'sp-empty' }, 'Nobody is waiting. When a caller on Riley\u2019s line asks for a person, they show here and the next free agent\u2019s screen rings.')),
   ]);
