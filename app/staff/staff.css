@@ -361,8 +361,12 @@ button.sp-next-note:hover{border-color:#a78bfa}
 .sp-dock-ht{flex:1;min-width:0}
 .sp-dock-h h2{font-size:1.14rem;font-weight:800;letter-spacing:-.01em;line-height:1.3;color:#10223B;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sp-dock-h p{margin:3px 0 0;color:#6b7d99;font-size:.84rem}
-.sp-dock-x{flex:none;width:38px;height:38px;border-radius:12px;border:0;background:#f1f5f9;color:#475569;font-size:.95rem;font-weight:800;cursor:pointer;display:grid;place-items:center}
-.sp-dock-x:hover{background:#10223B;color:#fff}
+.sp-dock-tools{flex:none;display:flex;gap:8px}
+.sp-dock-x{flex:none;width:38px;height:38px;padding:0;border-radius:12px;border:1px solid #e2e8f0;background:#f8fafc;color:#475569;cursor:pointer;
+  display:grid;place-items:center;transition:background .15s,color .15s,border-color .15s}
+.sp-dock-x svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+.sp-dock-x:hover{background:#eef2f7;border-color:#cbd5e1;color:#10223B}
+.sp-dock-x.x:hover{background:#fef2f2;border-color:#fecaca;color:#b91c1c}
 .sp-dock-x:focus-visible{outline:2px solid #0883F7;outline-offset:2px}
 .sp-dock-b{flex:1 1 auto;overflow-y:auto;overflow-x:hidden;padding:22px 24px 26px;background:#fbfcfe;overscroll-behavior:contain}
 .sp-dock-b::-webkit-scrollbar{width:8px}
@@ -377,18 +381,20 @@ button.sp-next-note:hover{border-color:#a78bfa}
 .sp-dock .sp-tr-lg{max-height:360px;overflow:auto}
 body.sp-modal-open{overflow:hidden}
 /* the minimised cards: one small dark bar under the header, one chip per card */
-.sp-dock-bar{display:none;position:fixed;top:74px;right:18px;z-index:110;align-items:center;gap:6px;flex-wrap:wrap;max-width:calc(100vw - 36px);
+.sp-dock-bar{display:none;position:fixed;top:74px;right:18px;z-index:110;align-items:center;gap:6px;flex-wrap:nowrap;max-width:min(980px,calc(100vw - 36px));
   padding:8px 10px;border:1px solid #1e293b;border-radius:16px;background:#0b1220;box-shadow:0 22px 50px -18px rgba(11,18,32,.7);animation:spPopIn .18s ease-out}
 .sp-dock-bar.on{display:flex}
-.sp-dock-bar-t{color:#94a3b8;font-size:.74rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase;padding:0 6px}
+.sp-dock-chips{display:flex;gap:6px;min-width:0;overflow-x:auto;scrollbar-width:thin;scrollbar-color:rgba(148,163,184,.4) transparent}
+.sp-dock-chips .sp-dock-pill{flex:none}
+.sp-dock-bar-t{flex:none;white-space:nowrap;color:#94a3b8;font-size:.74rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase;padding:0 6px}
 .sp-dock-pill{display:inline-flex;align-items:center;border-radius:10px;background:rgba(255,255,255,.1);color:#fff}
 .sp-dock-pill:hover{background:rgba(255,255,255,.18)}
-.sp-dock-pill-b{display:inline-flex;align-items:center;gap:7px;max-width:190px;border:0;background:none;color:inherit;padding:7px 4px 7px 10px;font:inherit;font-weight:800;font-size:.8rem;cursor:pointer}
+.sp-dock-pill-b{display:inline-flex;align-items:center;gap:7px;max-width:150px;border:0;background:none;color:inherit;padding:7px 4px 7px 10px;font:inherit;font-weight:800;font-size:.8rem;cursor:pointer}
 .sp-dock-pill-b span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sp-dock-pill-b i{font-style:normal;flex:none;width:20px;height:20px;border-radius:6px;display:grid;place-items:center;font-size:.7rem;font-weight:800;background:rgba(8,131,247,.22);color:#60a5fa}
 .sp-dock-pill-x{border:0;background:none;color:#94a3b8;width:24px;height:24px;margin-right:4px;border-radius:7px;font-size:.66rem;cursor:pointer}
 .sp-dock-pill-x:hover{background:rgba(255,255,255,.14);color:#fff}
-.sp-dock-pill.x{border:0;background:none;color:#94a3b8;padding:7px 8px;font-size:.8rem;cursor:pointer}
+.sp-dock-pill.x{flex:none;border:0;background:none;color:#94a3b8;padding:7px 8px;font-size:.8rem;cursor:pointer}
 .sp-dock-pill.x:hover{background:rgba(255,255,255,.12);color:#fff}
 .sp-dock-pill-b:focus-visible,.sp-dock-pill-x:focus-visible,.sp-dock-pill.x:focus-visible{outline:2px solid #60a5fa;outline-offset:1px}
 body.sp-dock-min .sp-body{padding-top:76px}

@@ -5,18 +5,21 @@
 // Up to four cards stay at a time; opening another card minimises the one in front.
 import { el, mount, clear } from '../shared/ui/dom.js';
 
-const MAX = 4;
+const MAX = 11;              // owner 12 Dec 2026: up to ten cards wait minimised, plus the one in front
 let tabs = [];            // { id, title, sub, short, icon, nodes | render(box), live, usedAt }
 let active = null, seq = 0;
 let node = null, panel = null, head = null, body = null, ico = null, xBtn = null, bar = null, lastFocus = null;
 let listener = () => {};
+// a fixed, centred icon (static markup, no data in it)
+const ICON = { min: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg>', x: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>' };
+const iconBtn = (kind, title, onClick) => { const b = el('button', { type: 'button', class: 'sp-dock-x ' + kind, title, 'aria-label': title, onClick }); b.innerHTML = ICON[kind]; return b; };
 
 function build() {
   if (node) return;
   head = el('div', { class: 'sp-dock-ht' });
   body = el('div', { class: 'sp-dock-b' });
   ico = el('i', { class: 'sp-dock-i', 'aria-hidden': 'true' });
-  xBtn = el('button', { type: 'button', class: 'sp-dock-x', title: 'Close (Esc)', 'aria-label': 'Close', onClick: () => active && api.close(active) }, '✕');
+  xBtn = iconBtn('x', 'Close (Esc)', () => active && api.close(active));
   panel = el('section', { class: 'sp-dock', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Call card' }, [
     el('header', { class: 'sp-dock-h' }, [ico, head,
       el('button', { type: 'button', class: 'sp-dock-x', title: 'Minimise', 'aria-label': 'Minimise', onClick: () => api.minimise() }, '▁'),
@@ -46,11 +49,11 @@ function paint() {
   document.body.classList.toggle('sp-dock-min', waiting.length > 0);
   mount(bar, waiting.length ? [
     el('span', { class: 'sp-dock-bar-t' }, waiting.length + (waiting.length === 1 ? ' card open' : ' cards open')),
-    ...waiting.map(t => el('span', { class: 'sp-dock-pill' }, [
+    el('div', { class: 'sp-dock-chips' }, waiting.slice().sort((a, b) => b.usedAt - a.usedAt).map(t => el('span', { class: 'sp-dock-pill' }, [
       el('button', { type: 'button', class: 'sp-dock-pill-b', title: 'Open ' + t.title, onClick: () => api.activate(t.id) },
         [el('i', { 'aria-hidden': 'true' }, t.icon || '•'), el('span', null, t.short || t.title)]),
       el('button', { type: 'button', class: 'sp-dock-pill-x', title: 'Close this card', 'aria-label': 'Close ' + t.title, onClick: () => api.close(t.id) }, '✕'),
-    ])),
+    ]))),
     el('button', { type: 'button', class: 'sp-dock-pill x', title: 'Close all cards', 'aria-label': 'Close all cards', onClick: () => api.closeWhere(() => true) }, '✕'),
   ] : []);
   if (!cur) { clear(head); clear(body); if (wasOpen && lastFocus && lastFocus.focus && document.contains(lastFocus)) { try { lastFocus.focus({ preventScroll: true }); } catch (_) {} } return; }
