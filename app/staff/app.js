@@ -315,7 +315,9 @@ function tick() {
   });
 }
 
-// ───────────── cards (tabs in the drawer, dock.js) ─────────────
+// ───────────── cards (one popup at a time, dock.js) ─────────────
+// Only what was actually collected is shown: an empty field is left out, never drawn as a dash.
+const tilesBox = (list) => { const t = list.filter(Boolean); return t.length ? el('div', { class: 'sp-tiles' }, t) : null; };
 // A card opens as a tab. Up to four stay open; the agent switches, closes or minimises them.
 function closeCard(id) { dock.close(id); }
 function openCard(id, title, sub, body, opts) {
@@ -335,7 +337,7 @@ function rileyCard(r, sp, live, id, opts) {
   r = r || {}; const an = r.analysis && typeof r.analysis === 'object' ? r.analysis : {};
   const who = (sp && sp.caller) || (live && live.caller) || {};
   const name = an.caller_name || (r.name && r.name !== 'there' ? r.name : '') || who.name || '';
-  const tile = (k, v) => el('div', { class: 'sp-tile' }, [el('small', null, k), el('span', null, v == null || String(v).trim() === '' ? '—' : String(v))]);
+  const tile = (k, v) => (v == null || String(v).trim() === '' || String(v).trim() === '—') ? null : el('div', { class: 'sp-tile' }, [el('small', null, k), el('span', null, String(v))]);
   const stTxt = !r.status ? 'Taken by Riley' : (/ended|answered|completed/i.test(r.status) ? 'Answered' : pretty(r.status));
   const il = r.interest || an.interest_level;
   const at = r.at || (sp && sp.started_at);
@@ -350,7 +352,7 @@ function rileyCard(r, sp, live, id, opts) {
       el('span', { class: 'sp-card-when' }, [r.direction === 'outbound' ? 'Riley called them' : 'Inbound', at ? ' · ' + fmtWhen(at) : '', r.duration_sec ? ' · ' + fmtDur(r.duration_sec) : ''].join('')),
     ]),
     recRow(r, sp, live),
-    el('div', { class: 'sp-tiles' }, [
+    tilesBox([
       tile('Caller', name), tile('Registered as', who.known ? (who.tag || KIND_NAME[who.kind]) : 'Not registered'), tile('Company', an.company_name || who.company),
       tile('Type', KIND_NAME[an.caller_type] || an.caller_type || KIND_NAME[who.kind] || who.kind), tile('MC / DOT', an.mc_number || who.mc || who.dot),
       tile('Email', an.contact_email || who.email), tile('Equipment', an.equipment_type), tile('Trucks', an.truck_count),
@@ -394,7 +396,7 @@ function recRow(r, sp, live) {
 // One of my own finished calls (used by a follow-up step).
 function teamCallCard(c) {
   const who = c.caller || {}, a = c.answers || {};
-  const tile = (k, v) => el('div', { class: 'sp-tile' }, [el('small', null, k), el('span', null, v == null || String(v).trim() === '' ? '—' : String(v))]);
+  const tile = (k, v) => (v == null || String(v).trim() === '' || String(v).trim() === '—') ? null : el('div', { class: 'sp-tile' }, [el('small', null, k), el('span', null, String(v))]);
   const skip = { caller_name: 1, company: 1 };
   const extra = Object.keys(a).filter(k => !skip[k] && a[k] != null && typeof a[k] !== 'object' && String(a[k]).trim() !== '');
   const name = a.caller_name || callerName(who);
@@ -402,7 +404,7 @@ function teamCallCard(c) {
     el('div', { class: 'sp-card-row' }, [el('span', { class: 'sp-chip green' }, 'Sent to Command Center'), kindChip(who),
       c.callback_at ? el('span', { class: 'sp-chip ' + (Date.parse(c.callback_at) < Date.now() ? 'red' : 'amber') }, 'Follow up ' + fmtWhen(c.callback_at)) : null,
       el('span', { class: 'sp-card-when' }, 'Inbound · ' + fmtWhen(c.started_at))]),
-    el('div', { class: 'sp-tiles' }, [tile('Caller', name), tile('Registered as', who.known ? (who.tag || KIND_NAME[who.kind]) : 'Not registered'), tile('Company', a.company || who.company), tile('Type', KIND_NAME[who.kind] || who.kind),
+    tilesBox([tile('Caller', name), tile('Registered as', who.known ? (who.tag || KIND_NAME[who.kind]) : 'Not registered'), tile('Company', a.company || who.company), tile('Type', KIND_NAME[who.kind] || who.kind),
       tile('Result', c.outcome)].concat(extra.map(k => tile(pretty(k), a[k])))),
     el('div', { class: 'sp-card-sec' }, [el('h3', null, 'Your note'), el('p', null, c.note || 'No note was written.')]),
   ], { icon: 'C', short: 'Call \u00b7 ' + first(name) });
