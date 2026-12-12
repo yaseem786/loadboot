@@ -48,6 +48,10 @@ function fmtDur(sec) {
   const m = Math.floor(sec / 60), s = sec % 60;
   return (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
 }
+function fmtMins(iso) {
+  const m = Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 60000));
+  return m < 1 ? 'just now' : (m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + (m % 60) + ' min');
+}
 function fmtWhen(iso) {
   if (!iso) return '';
   const d = new Date(iso), now = new Date();
@@ -140,7 +144,7 @@ let lastPhoneCall = false;
 phone.onChange(() => {
   if (!S || !refs.phone) return;
   paintPhone();
-  if (taking && phone.ringing) phone.answer();   // Answer was already pressed on this caller; the leg only arrives now
+  if (taking && phone.ringing) phone.answer().then(ok => { if (!ok) toast(phone.msg || 'Could not answer the call.', true); });   // Answer was already pressed on this caller; the leg only arrives now
   // the phone leg ended (the caller hung up): fetch the new state now instead of waiting for the next poll
   if (lastPhoneCall && !phone.hasCall) poll();
   lastPhoneCall = phone.hasCall;
@@ -305,6 +309,7 @@ function tick() {
   document.querySelectorAll('[data-since]').forEach(n => {
     const t = Date.parse(n.dataset.since); if (!isNaN(t)) n.textContent = fmtDur((now - t) / 1000);
   });
+  document.querySelectorAll('[data-mins]').forEach(n => { if (!isNaN(Date.parse(n.dataset.mins))) n.textContent = fmtMins(n.dataset.mins); });
   document.querySelectorAll('[data-until]').forEach(n => {
     const t = Date.parse(n.dataset.until); if (!isNaN(t)) n.textContent = String(Math.max(0, Math.ceil((t - now) / 1000)));
   });
@@ -463,29 +468,57 @@ function drawDay() {
   ]);
 
   // Team on the line: seats and people come from the Command Center (seat count, active agents); state from the server
+  // Team on the line: who covers the support line right now, and where the next call rings. All of it comes from
+  // the server (sp_seats_json, bl_sp_0666); the portal only lays it out.
   const team = ((S.seats && S.seats.agents) || []).slice();
   const seats = (S.seats && S.seats.seats) || 0, seated = (S.seats && S.seats.seated) || 0;
-  const rank = (a) => a.on_call ? 0 : (a.state === 'ready' ? 1 : (a.state === 'away' ? 2 : 3));
+  const busyOf = (a) => a.busy || (a.on_call ? 'on_call' : null);
+  const rank = (a) => busyOf(a) ? 0 : (a.state === 'ready' ? 1 : (a.state === 'away' ? 2 : 3));
   team.sort((x, y) => rank(x) - rank(y) || (x.id === me.id ? -1 : (y.id === me.id ? 1 : 0)) || String(x.name).localeCompare(String(y.name)));
-  const ST = [['blue', 'On a call'], ['green', 'Ready'], ['amber', 'Away'], ['', 'Not signed in']];
-  const nReady = team.filter(a => a.state === 'ready' && !a.on_call).length, nCall = team.filter(a => a.on_call).length;
-  const why = !on ? 'The line is off, so no calls are routed.'
-    : (offDuty() ? 'Outside duty hours every call goes to Riley.'
-    : (nReady === 0 ? (nCall ? 'Everyone ready is on a call, so the next call goes to Riley.' : 'Nobody is ready, so every call goes to Riley.')
-    : (!ready && seats && seated >= seats ? 'All seats are taken. You can go ready when a seat frees up.'
-    : 'Calls ring a ready agent first. Riley takes the call if nobody answers.')));
+  const nFree = team.filter(a => a.state === 'ready' && !busyOf(a)).length;
+  const nBusy = team.filter(a => busyOf(a)).length;
+  const nextA = team.find(a => a.next);
+  const myPhoneOff = ready && S.config.real_calls && phone.state !== 'ready';
+  let nxtCls, nxtT, nxtP;
+  if (!on) { nxtCls = 'riley'; nxtT = 'The line is switched off'; nxtP = 'No calls come in until it is switched on in the Command Center.'; }
+  else if (offDuty()) { nxtCls = 'riley'; nxtT = 'Riley answers the next call'; nxtP = 'It is outside duty hours.'; }
+  else if (nextA && nextA.id === me.id) { nxtCls = 'me'; nxtT = 'The next call rings you'; nxtP = nFree > 1 ? 'You have been free the longest.' : 'You are the only free agent.'; }
+  else if (nextA) { nxtCls = 'mate'; nxtT = 'The next call rings ' + nextA.name; nxtP = myPhoneOff ? 'Your phone is not connected yet, so calls skip you.' : (ready && !busyOf(team.find(a => a.id === me.id) || {}) ? 'They have been free longer than you.' : 'They have been free the longest.'); }
+  else { nxtCls = 'riley'; nxtT = 'Riley answers the next call';
+    nxtP = myPhoneOff ? 'Your phone is not connected yet, so calls skip you.'
+      : nFree ? 'No ready agent has a connected phone yet.'
+      : nBusy ? 'Everyone who is ready is on a call.' : 'Nobody is ready for calls.'; }
+  const ST = { on_call: ['blue', 'On a call'], ringing: ['blue', 'Ringing'], wrap_up: ['violet', 'Wrapping up'], ready: ['green', 'Ready'], away: ['amber', 'Away'], off: ['', 'Not signed in'] };
+  const teamRow = (a) => {
+    const b = busyOf(a), k = ST[b || (a.state === 'ready' ? 'ready' : (a.state === 'away' ? 'away' : 'off'))];
+    const meta = b === 'on_call' || b === 'wrap_up'
+      ? [k[1] + ' · ', a.since ? el('span', { 'data-since': a.since }, fmtDur((Date.now() - Date.parse(a.since)) / 1000)) : null]
+      : (b === 'ringing' ? [k[1]] : (a.state === 'ready' && a.since ? [k[1] + ' · free ', el('span', { 'data-mins': a.since }, fmtMins(a.since))] : [k[1]]));
+    return el('li', { class: 'sp-tm' + (a.id === me.id ? ' me' : '') + (a.next ? ' next' : '') }, [
+      el('span', { class: 'sp-tm-ava' }, [el('span', { class: 'sp-ava sm' }, initials(a.name)), el('i', { class: 'sp-tm-dot ' + (k[0] || 'grey'), 'aria-hidden': 'true' })]),
+      el('div', { class: 'sp-tm-main' }, [
+        el('div', { class: 'sp-tm-name' }, [el('b', null, a.name), a.id === me.id ? el('span', { class: 'sp-tm-you' }, 'You') : null, a.next ? el('span', { class: 'sp-tm-next' }, 'Next') : null]),
+        el('div', { class: 'sp-tm-meta ' + (k[0] || 'grey') }, meta),
+      ]),
+      el('div', { class: 'sp-tm-n', title: 'Calls answered today' }, [el('b', null, String(a.calls_today || 0)), el('small', null, 'today')]),
+    ]);
+  };
   const teamCard = el('section', { class: 'sp-card sp-teamc', 'aria-label': 'Team on the line' }, [
-    el('div', { class: 'sp-card-h' }, [el('h2', null, 'Team on the line'), el('span', { class: 'sp-sub' }, seated + ' of ' + seats + ' seats taken')]),
+    el('div', { class: 'sp-card-h' }, [el('h2', null, 'Team on the line'),
+      el('span', { class: 'sp-teamc-cov ' + (nxtCls === 'riley' ? 'riley' : 'ok') }, nxtCls === 'riley' ? 'Riley covering' : 'Line covered')]),
     el('div', { class: 'sp-card-b' }, [
-      el('div', { class: 'sp-seatbar', role: 'img', 'aria-label': seated + ' of ' + seats + ' seats taken' },
-        Array.from({ length: Math.max(seats, 1) }, (_, i) => el('span', { class: i < seated ? 'on' : '' }))),
-      el('p', { class: 'sp-teamc-why' }, why),
-      team.length ? el('ul', { class: 'sp-teamc-list' }, team.map(a => { const k = ST[rank(a)];
-        return el('li', { class: a.id === me.id ? 'me' : '' }, [
-          el('span', { class: 'sp-ava sm' }, initials(a.name)),
-          el('b', null, a.name + (a.id === me.id ? ' (you)' : '')),
-          el('span', { class: 'sp-chip ' + k[0] }, k[1]),
-        ]); })) : el('div', { class: 'sp-empty' }, 'No agents yet. Your lead adds them in the Command Center.'),
+      el('div', { class: 'sp-teamc-next ' + nxtCls, role: 'status' }, [
+        el('span', { class: 'sp-teamc-next-i', 'aria-hidden': 'true' }, nxtCls === 'riley' ? 'AI' : initials(nextA.name)),
+        el('div', null, [el('b', null, nxtT), el('p', null, nxtP)]),
+      ]),
+      el('div', { class: 'sp-teamc-stats' }, [
+        el('div', null, [el('b', null, String(nFree)), el('small', null, 'Free')]),
+        el('div', null, [el('b', null, String(nBusy)), el('small', null, 'On calls')]),
+        el('div', { class: 'seats' }, [el('b', null, seated + '/' + seats), el('small', null, 'Seats taken'),
+          el('div', { class: 'sp-seatbar', 'aria-hidden': 'true' }, Array.from({ length: Math.max(seats, 1) }, (_, i) => el('span', { class: i < seated ? 'on' : '' })))]),
+      ]),
+      team.length ? el('ul', { class: 'sp-teamc-list' }, team.map(teamRow))
+        : el('div', { class: 'sp-empty' }, 'No agents yet. Your lead adds them in the Command Center.'),
     ]),
   ]);
   const lastCard = el('section', { class: 'sp-card' }, [
@@ -659,7 +692,7 @@ async function answer(id) {
   if (isReal(S.call)) {
     // the screen can show the call a moment before the phone leg reaches this browser
     if (!phone.ringing) return toast(phone.state === 'ready' ? 'The call is still reaching your browser. Press Answer again in a second.' : 'Your phone is not connected: ' + (phone.msg || 'press Ready for calls again.'), true);
-    if (!phone.answer()) return toast('Could not answer the call. Check your microphone.', true);
+    if (!(await phone.answer())) return toast(phone.msg || 'Could not answer the call.', true);
   }
   ringOff();
   try {

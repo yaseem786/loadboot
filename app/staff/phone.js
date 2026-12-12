@@ -8,7 +8,7 @@ import { getClient } from '../shared/supabaseClient.js';
 let SDK = null, client = null, call = null;
 let state = 'off';        // off | connecting | ready | error | mic
 let msg = '';
-let want = false, muted = false, micOk = false;
+let want = false, muted = false, micOk = false, reg = false;
 let beatTimer = null, retryTimer = null, retry = 0;
 let listener = () => {};
 
@@ -17,6 +17,7 @@ audio.id = 'sp-remote'; audio.autoplay = true; audio.setAttribute('playsinline',
 audio.style.display = 'none';
 document.body.appendChild(audio);
 
+const MIC_MSG = 'The microphone is blocked, so the caller cannot hear you. Allow it with the icon in the address bar, then press Answer again.';
 function emit() { try { listener(); } catch (_) {} }
 function set(st, m) { state = st; msg = m || ''; emit(); }
 
@@ -41,7 +42,8 @@ function beat(on) { rpc('sp_phone_beat', { p_on: on }).catch(() => {}); }
 function startBeat() { stopBeat(); beat(true); beatTimer = setInterval(() => { if (state === 'ready') beat(true); }, 30000); }
 function stopBeat() { clearInterval(beatTimer); beatTimer = null; }
 
-// Ask for the microphone when the agent sits down, not when the first caller is already waiting.
+// Ask for the microphone only when it is needed: when the agent answers a caller. Going Ready registers the phone
+// (so calls can ring this browser) without touching the microphone.
 async function askMic() {
   if (micOk) return true;
   try {
@@ -52,6 +54,7 @@ async function askMic() {
 }
 
 function teardown() {
+  reg = false;
   try { if (client) { client.off && client.off('telnyx.notification'); client.disconnect(); } } catch (_) {}
   client = null;
 }
@@ -65,7 +68,6 @@ async function connect() {
   if (!want) return;
   clearTimeout(retryTimer); retryTimer = null;
   set('connecting');
-  if (!(await askMic())) { set('mic', 'Microphone is blocked. Allow it in the browser address bar, then press Ready for calls again.'); beat(false); return; }
   try {
     if (!SDK) SDK = await import('../shared/vendor/telnyx-webrtc.js');
     const t = await token();
@@ -74,9 +76,9 @@ async function connect() {
     client = new SDK.TelnyxRTC({ login_token: t });
     const me = client;      // events from a client we already replaced must not touch the new one
     client.remoteElement = 'sp-remote';
-    client.on('telnyx.ready', () => { if (client !== me) return; retry = 0; set('ready'); startBeat(); });
+    client.on('telnyx.ready', () => { if (client !== me) return; retry = 0; reg = true; set('ready'); startBeat(); });
     client.on('telnyx.error', (e) => { if (client !== me) return; if (state !== 'ready') set('error', (e && e.error && e.error.message) || (e && e.message) || 'Phone service error'); });
-    const lost = () => { if (client !== me) return; stopBeat(); beat(false); set('connecting'); scheduleRetry(); };
+    const lost = () => { if (client !== me) return; reg = false; stopBeat(); beat(false); set('connecting'); scheduleRetry(); };
     client.on('telnyx.socket.close', lost);
     client.on('telnyx.socket.error', lost);
     client.on('telnyx.notification', (n) => { if (client === me) onNotification(n); });
@@ -90,7 +92,7 @@ async function connect() {
 
 function onNotification(n) {
   if (!n) return;
-  if (n.type === 'userMediaError') { micOk = false; set('mic', 'Microphone is blocked. Allow it in the browser address bar.'); return; }
+  if (n.type === 'userMediaError') { micOk = false; set('mic', MIC_MSG); return; }
   if (n.type !== 'callUpdate' || !n.call) return;
   const sdk = n.call, st = sdk.state;
   if (!call && sdk.direction === 'inbound' && st === 'ringing') { call = { sdk, state: 'ringing' }; muted = false; emit(); return; }
@@ -102,6 +104,7 @@ function onNotification(n) {
   if (st === 'hangup' || st === 'destroy' || st === 'purge') {
     call = null; muted = false;
     if (!want) { stopBeat(); beat(false); teardown(); state = 'off'; msg = ''; }   // went Away during the call
+    else if (state === 'mic' && reg) set('ready');   // the microphone is asked again on the next call
     else if (state !== 'ready') scheduleRetry();
   }
   emit();
@@ -124,8 +127,12 @@ export const phone = {
     if (call) return;
     stopBeat(); beat(false); teardown(); set('off');
   },
-  answer() {
+  // Resolves true once the phone leg is answered. The browser asks for the microphone here, the first time.
+  async answer() {
     if (!call || !call.sdk) return false;
+    if (!(await askMic())) { set('mic', MIC_MSG); return false; }
+    if (!call || !call.sdk) return false;          // the caller hung up while the browser was asking
+    if (state === 'mic') set(reg ? 'ready' : state);
     try { call.sdk.answer({ remoteElement: 'sp-remote' }); return true; } catch (_) { return false; }
   },
   hangup() { if (call && call.sdk) { try { call.sdk.hangup(); } catch (_) {} } },

@@ -483,13 +483,44 @@ body.sp-dock-min .sp-body{padding-top:76px}
 @media (max-width:700px){.sp-status-top{padding:18px}.sp-status-line{font-size:1.2rem}.sp-status-kpi{padding:12px 14px}.sp-status-kpi b{font-size:1.3rem}}
 
 /* My day: Team on the line (12 Dec) */
-.sp-seatbar{display:flex;gap:6px}
-.sp-seatbar span{flex:1;height:8px;border-radius:99px;background:#e2e8f0}
+/* Team on the line (bl_sp_0666) */
+.sp-teamc .sp-card-h{align-items:center}
+.sp-teamc-cov{margin-left:auto;display:inline-flex;align-items:center;gap:6px;font-size:.72rem;font-weight:800;padding:4px 10px;border-radius:99px}
+.sp-teamc-cov::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.sp-teamc-cov.ok{background:#dcfce7;color:#15803d}
+.sp-teamc-cov.riley{background:#ede9fe;color:#6d28d9}
+.sp-teamc-next{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:12px;border:1px solid var(--sp-line);background:#f8fafc}
+.sp-teamc-next b{display:block;font-size:.95rem;font-weight:800;color:var(--sp-ink)}
+.sp-teamc-next p{margin:2px 0 0;font-size:.82rem;color:var(--sp-mute);line-height:1.4}
+.sp-teamc-next-i{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-size:.75rem;font-weight:800;color:#fff;background:#64748b}
+.sp-teamc-next.me{background:#f0fdf4;border-color:#bbf7d0}.sp-teamc-next.me .sp-teamc-next-i{background:#16a34a}
+.sp-teamc-next.mate{background:#eff6ff;border-color:#bfdbfe}.sp-teamc-next.mate .sp-teamc-next-i{background:#0b63c4}
+.sp-teamc-next.riley{background:#f5f3ff;border-color:#ddd6fe}.sp-teamc-next.riley .sp-teamc-next-i{background:#7c3aed}
+.sp-teamc-stats{display:grid;grid-template-columns:1fr 1fr 1.4fr;margin-top:12px;border:1px solid var(--sp-line);border-radius:12px;overflow:hidden}
+.sp-teamc-stats>div{padding:10px 12px;border-left:1px solid var(--sp-line);min-width:0}
+.sp-teamc-stats>div:first-child{border-left:0}
+.sp-teamc-stats b{display:block;font-size:1.15rem;font-weight:800;color:var(--sp-ink);font-variant-numeric:tabular-nums;line-height:1.2}
+.sp-teamc-stats small{display:block;font-size:.72rem;font-weight:700;color:var(--sp-mute);text-transform:uppercase;letter-spacing:.04em}
+.sp-teamc-stats .sp-seatbar{margin-top:7px}
+.sp-seatbar{display:flex;gap:4px}
+.sp-seatbar span{flex:1;height:5px;border-radius:99px;background:#e2e8f0}
 .sp-seatbar span.on{background:#16a34a}
-.sp-teamc-why{margin:10px 0 0;font-size:.86rem;color:var(--sp-mute);line-height:1.45}
-.sp-teamc-list{list-style:none;margin:14px 0 0;padding:0;display:flex;flex-direction:column}
-.sp-teamc-list li{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid #eef2f7}
-.sp-teamc-list li:first-child{border-top:0}
-.sp-teamc-list b{flex:1;min-width:0;font-size:.9rem;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.sp-teamc-list li.me b{font-weight:800}
+.sp-teamc-list{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-direction:column}
+.sp-tm{display:flex;align-items:center;gap:11px;padding:10px 2px;border-top:1px solid #eef2f7}
+.sp-tm:first-child{border-top:0}
+.sp-tm-ava{position:relative;flex:none;display:flex}
+.sp-tm-dot{position:absolute;right:-2px;bottom:-2px;width:11px;height:11px;border-radius:50%;border:2px solid #fff;background:#94a3b8}
+.sp-tm-dot.green{background:#16a34a}.sp-tm-dot.blue{background:#0b63c4}.sp-tm-dot.violet{background:#7c3aed}.sp-tm-dot.amber{background:#d97706}
+.sp-tm-main{flex:1;min-width:0}
+.sp-tm-name{display:flex;align-items:center;gap:6px;min-width:0}
+.sp-tm-name b{font-size:.9rem;font-weight:700;color:var(--sp-ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sp-tm.me .sp-tm-name b{font-weight:800}
+.sp-tm-you,.sp-tm-next{flex:none;font-size:.62rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase;padding:2px 6px;border-radius:6px}
+.sp-tm-you{background:#f1f5f9;color:#475569}
+.sp-tm-next{background:#dcfce7;color:#15803d}
+.sp-tm-meta{margin-top:1px;font-size:.78rem;font-weight:600;color:var(--sp-mute);font-variant-numeric:tabular-nums}
+.sp-tm-meta.green{color:#15803d}.sp-tm-meta.blue{color:#0b63c4}.sp-tm-meta.violet{color:#6d28d9}.sp-tm-meta.amber{color:#92400e}
+.sp-tm-n{flex:none;text-align:right;min-width:44px}
+.sp-tm-n b{display:block;font-size:1rem;font-weight:800;color:var(--sp-ink);font-variant-numeric:tabular-nums;line-height:1.1}
+.sp-tm-n small{font-size:.66rem;font-weight:700;color:var(--sp-mute);text-transform:uppercase;letter-spacing:.04em}
 .sp-ava.sm{width:28px;height:28px;font-size:.72rem;flex:none}
