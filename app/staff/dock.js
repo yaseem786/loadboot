@@ -43,6 +43,7 @@ function paint() {
   node.className = 'sp-dock' + (open ? ' on' : '') + (min ? ' min' : '') + (wide ? ' wide' : '');
   document.body.classList.toggle('sp-dock-open', open && !min);
   document.body.classList.toggle('sp-dock-wide', open && !min && wide);
+  document.body.classList.toggle('sp-dock-min', open && min);
 
   mount(strip, tabs.map(t => el('div', { class: 'sp-dock-tab' + (t.id === active ? ' on' : ''), role: 'presentation' }, [
     el('button', { type: 'button', class: 'sp-dock-tab-b', role: 'tab', 'aria-selected': t.id === active ? 'true' : 'false', title: t.title, onClick: () => api.activate(t.id) },
