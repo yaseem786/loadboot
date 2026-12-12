@@ -131,7 +131,6 @@ export const STEP_ICON = ['shield', 'truck', 'wallet', 'nav', 'file', 'check'];
 /** "How far do you run?" — one question for how they run AND the search radius (10 Dec 2026; web twin in app/carrier/app.js) */
 export const HAUL: [string, string, string][] = [['local', 'Local', 'up to 250 mi'], ['regional', 'Regional', '250–800 mi'], ['otr', 'OTR', '800+ mi']];
 export const haulRadius = (ht: string[]) => (ht.includes('otr') ? '' : ht.includes('regional') ? '800' : ht.includes('local') ? '250' : '');
-export const RPM_QUICK = ['1.75', '2.00', '2.25', '2.50', '3.00'];
 export const DEADHEAD = ['50', '100', '150', '250'];
 
 const title = (s: string) => s.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase());

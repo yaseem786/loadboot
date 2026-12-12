@@ -81,7 +81,7 @@ h1, h2, h3, h4 { color: #eaf1fb; }
 .cp-ann.promo { background: rgba(124,58,237,.12); }
 .cp-ann-b { color: #b9c6db; }
 .cp-prompt { background: rgba(8,131,247,.08); border-color: rgba(59,157,255,.25); }
-.cp-prompt > .cp-ic { color: #3b9dff; }
+.cp-prompt > .cp-ic { color: #3b9dff; background: rgba(59,157,255,.16); }
 .cp-prompt-txt span { color: #8ea2c3; }
 
 /* ---------- inline forms / POD ---------- */
@@ -403,3 +403,10 @@ html[data-lbtheme="dark"] input[type="file"]:not([hidden])::file-selector-button
 .cp-eld-head .cp-fl-eyebrow,.cp-eld-steps li>i{color:#5fb0ff}
 .cp-eld-why,.cp-eld-conn,.cp-eld-facts>div,.cp-eld-prov{background:rgba(255,255,255,.03)}
 .cp-eld-prov.on{background:rgba(8,131,247,.14);color:#5fb0ff}
+.ob2-coi-warn { color: #ff9a62; background: rgba(252,83,5,.12); }
+.ob2-coi p { color: #c5d2e6; }
+.ob2-coi-box { background: rgba(252,83,5,.07); }
+.ob2-coi-box b { color: #e8eefb; }
+.ob2-coi-box small { color: #ff9a62; }
+.ob2-coi-cp { color: #cfe6ff; background: rgba(8,131,247,.22); border-color: rgba(95,176,255,.40); }
+.ob2-coi-go { border-top-color: rgba(255,255,255,.10); }

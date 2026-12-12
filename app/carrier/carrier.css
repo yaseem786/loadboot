@@ -134,11 +134,15 @@ body { background: var(--lb-bg, #f4f6fb); margin: 0; font-family: var(--lb-font,
 
 /* on-open prompts */
 .cp-prompts { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
-.cp-prompt { display: flex; align-items: center; gap: 13px; background: linear-gradient(135deg, #eff6ff, #fff); border: 1px solid #cfe0ff; border-radius: 14px; padding: 13px 16px; }
-.cp-prompt > .cp-ic { color: var(--lbc-x-link,#0883F7); flex: none; }
-.cp-prompt-txt { display: flex; flex-direction: column; flex: 1; min-width: 0; }
-.cp-prompt-txt b { font-size: .9rem; } .cp-prompt-txt span { font-size: .8rem; color: var(--lb-muted, #64748b); }
-.cp-prompt-x { background: none; border: 0; color: var(--lbc-x-ink3,#94a3b8); font-size: 1.3rem; line-height: 1; cursor: pointer; padding: 0 4px; }
+/* 13 Dec 2026: icon tile · title + text · × on the first line, the button under the text — the button used to sit
+   beside the text and squeezed it into a four-word column on a phone. Native twin: screens/dash/prompts.tsx. */
+.cp-prompt { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 12px; row-gap: 10px; align-items: start; background: linear-gradient(135deg, #eff6ff, #fff); border: 1px solid #cfe0ff; border-radius: 16px; padding: 14px; }
+.cp-prompt > .cp-ic { grid-column: 1; grid-row: 1; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: rgba(8,131,247,.10); color: var(--lbc-x-link,#0883F7); }
+.cp-prompt-txt { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; padding-top: 1px; }
+.cp-prompt-txt b { font-size: .92rem; line-height: 1.35; font-weight: 800; } .cp-prompt-txt span { font-size: .8rem; line-height: 1.5; color: var(--lb-muted, #64748b); }
+.cp-prompt > .cp-btn { grid-column: 2; grid-row: 2; justify-self: start; margin: 0; min-height: 40px; padding: 0 18px; border-radius: 12px; }
+.cp-prompt-x { grid-column: 3; grid-row: 1; width: 30px; height: 30px; margin: -4px -4px 0 0; border-radius: 50%; display: grid; place-items: center; background: none; border: 0; color: var(--lbc-x-ink3,#94a3b8); font-size: 1.3rem; line-height: 1; cursor: pointer; padding: 0; }
+.cp-prompt-x:hover { background: rgba(148,163,184,.16); }
 
 /* loads */
 .cp-loadgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; }
@@ -333,8 +337,6 @@ textarea.cp-in { resize: vertical; }
 .ob2-ratebox b { font-size: 1.35rem; font-weight: 800; color: var(--lbc-x-ink, #0f172a); }
 .ob2-ratebox .cp-in { flex: 1; min-width: 0; margin: 0; border: 0; background: transparent; box-shadow: none; outline: none; padding: 0; height: 48px; font-size: 1.35rem; font-weight: 800; }
 .ob2-ratebox span { font-size: .82rem; font-weight: 700; color: var(--lbc-x-ink3, #64748b); white-space: nowrap; }
-.ob2-chips.ob2-chips5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-.ob2-chips5 .cp-chip2 { padding: 8px 2px; }
 .ob2-pay { display: flex; gap: 8px; }
 .ob2-pay > div { flex: 1; min-width: 0; display: flex; flex-direction: column; border: 1px solid #e2e8f2; border-radius: 13px; padding: 9px 12px; background: #fff; }
 .ob2-pay span { font-size: .74rem; font-weight: 500; color: var(--lbc-x-ink3, #64748b); }
@@ -405,6 +407,21 @@ textarea.cp-in { resize: vertical; }
 .ob2-note { margin-top: 12px; display: flex; align-items: center; gap: 10px; border: 1px solid #e2e8f2; border-radius: 14px; padding: 12px; background: #fff; font-size: .82rem; line-height: 1.45; color: var(--lbc-x-ink2, #475569); }
 .ob2-note > .cp-ic { color: #10b981; flex: none; }
 .ob2-note > span:nth-child(2) { flex: 1; }
+/* the certificate-holder popup (onboarding Documents step, opens from Upload on the COI row) */
+.ob2-coi { display: flex; flex-direction: column; gap: 11px; }
+.ob2-coi p { margin: 0; font-size: .84rem; line-height: 1.5; color: var(--lbc-x-ink2, #475569); }
+.ob2-coi-warn { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 12px; background: rgba(252,83,5,.08); border: 1px solid rgba(252,83,5,.28); color: #c2410c; font-size: .86rem; font-weight: 800; line-height: 1.35; }
+.ob2-coi-warn .cp-ic { flex: none; display: grid; place-items: center; }
+.ob2-coi-box { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 13px 14px; border: 1.5px dashed rgba(252,83,5,.55); border-radius: 14px; background: rgba(252,83,5,.04); }
+.ob2-coi-box > div { display: flex; flex-direction: column; min-width: 0; }
+.ob2-coi-box small { font-size: .68rem; font-weight: 800; letter-spacing: .08em; color: #c2410c; margin-bottom: 4px; }
+.ob2-coi-box b { font-size: .94rem; font-weight: 800; line-height: 1.6; white-space: pre-line; color: var(--lbc-x-ink, #0f172a); }
+.ob2-coi-cp { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid rgba(8,131,247,.3); background: rgba(8,131,247,.08); color: #0b5cc0; font: inherit; font-size: .8rem; font-weight: 800; cursor: pointer; white-space: nowrap; }
+.ob2-coi-cp .cp-ic, .ob2-coi-msg .cp-ic { flex: none; display: grid; place-items: center; }
+.ob2-coi .cp-btn { margin: 0; width: 100%; height: 50px; min-height: 50px; padding: 0 14px; display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 14px; font-size: .9rem; font-weight: 800; line-height: 1.2; white-space: nowrap; }
+.ob2-coi-msg span:last-child { overflow: hidden; text-overflow: ellipsis; }
+.ob2-coi-go { display: grid; grid-template-columns: 1fr 1.7fr; gap: 10px; margin-top: 2px; padding-top: 12px; border-top: 1px solid #e2e8f2; }
+.ob2-coi-cp:focus-visible { outline: 3px solid rgba(8,131,247,.45); outline-offset: 2px; }
 .ob2-remit { margin-top: 12px; border: 1.5px solid rgba(139,92,246,.4); background: rgba(139,92,246,.07); border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 11px; }
 .ob2-fm { border: 1px solid #e2e8f2; border-radius: 14px; padding: 12px; background: #fff; }
 .ob2-fm.ok { border-color: rgba(16,185,129,.4); background: rgba(16,185,129,.08); }

@@ -10,6 +10,7 @@ import Svg, { Circle } from 'react-native-svg';
 
 import { Grad, Icon } from '@/components/cp';
 import { Sheet } from '@/components/cpx';
+import { LanePicker, WherePicker, runPicks } from '@/components/run-picker';
 import { rpc, useCarrier } from '@/lib/carrier';
 import { peekRpc, rpcCached } from '@/lib/rcache';
 import { useCp, w } from '@/theme/cp';
@@ -306,14 +307,11 @@ function Ask(props: {
       ts: eb.truckstop ? [String(eb.truckstop)] : [],
     };
   });
-  const [lanes, setLanes] = useState<string[]>(Array.isArray(p.preferred_lanes) ? p.preferred_lanes.map(String) : []);
-  const [from, setFrom] = useState('');
-  const [to, setTo] = useState('');
+  const [lanes, setLanes] = useState<string[]>(runPicks(Array.isArray(p.preferred_lanes) ? p.preferred_lanes.map(String) : []));
   const [city, setCity] = useState(String(p.home_base || ''));
   const [eqDetail, setEqDetail] = useState(String((p.equipment_detail && p.equipment_detail.note) || ''));
   const [rpm, setRpm] = useState(rpmCur && !RPM_STD.includes(rpmCur) ? rpmCur : '');
   const [btn, setBtn] = useState<'Save' | 'Pick one first' | 'Saving…' | 'Retry'>('Save');
-  const fromRef = useRef<ComponentRef<typeof TextInput>>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
 
@@ -354,36 +352,16 @@ function Ask(props: {
   const likesAll = FAC_LIKES.concat((p.facility_likes || []).map(String).filter((f: string) => FAC_LIKES.indexOf(f) < 0));
   const dislikesAll = FAC_DISLIKES.concat((p.facility_dislikes || []).map(String).filter((f: string) => FAC_DISLIKES.indexOf(f) < 0));
 
-  const addLane = () => {
-    if (!from.trim() || !to.trim()) return;
-    setLanes((l) => [...l, from.trim() + ' → ' + to.trim()]);
-    setFrom('');
-    setTo('');
-    fromRef.current?.focus();
-  };
-
   let body: ReactNode = null;
   switch (sec) {
     case 'lanes':
+      // the same picker as onboarding step 4: regions and states the matcher reads, then lanes
       body = (
-        <>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <MxIn ref={fromRef} value={from} onChangeText={setFrom} placeholder="From (City, ST)" style={{ flex: 1, minWidth: 0 }} />
-            <Text style={{ fontFamily: w[800], fontSize: 15, color: ink3 }}>→</Text>
-            <MxIn value={to} onChangeText={setTo} placeholder="To (City, ST)" style={{ flex: 1, minWidth: 0 }} onSubmitEditing={addLane} />
-          </View>
-          <Pressable accessibilityRole="button" accessibilityState={{ disabled: !from.trim() || !to.trim() }} onPress={addLane}
-            style={({ pressed }) => ({ height: 46, marginTop: 8, borderRadius: 12, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: '#0883F7', backgroundColor: pressed ? 'rgba(8,131,247,0.24)' : 'rgba(8,131,247,0.12)', opacity: from.trim() && to.trim() ? 1 : 0.55 })}>
-            <Text style={{ fontFamily: w[800], fontSize: 14.08, color: link }}>+ Add this lane</Text>
-          </Pressable>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
-            {lanes.map((lane, i) => (
-              <Pressable key={i + lane} accessibilityRole="button" accessibilityLabel={'Remove ' + lane} onPress={() => setLanes((l) => l.filter((_, j) => j !== i))} style={{ backgroundColor: 'rgba(8,131,247,0.14)', borderWidth: 1, borderColor: 'rgba(8,131,247,0.35)', borderRadius: 999, paddingVertical: 6, paddingHorizontal: 12 }}>
-                <Text style={{ fontFamily: w[700], fontSize: 13.44, lineHeight: 20.8, color: link }}>{lane + '  ✕'}</Text>
-              </Pressable>
-            ))}
-          </View>
-        </>
+        <View style={{ gap: 9 }}>
+          <WherePicker picks={lanes} save={setLanes} homeBase={String(p.home_base || '')} />
+          <Text style={{ fontFamily: w[800], fontSize: 11.2, letterSpacing: 1.1, color: ink3, marginTop: 6 }}>A LANE YOU RUN OFTEN · OPTIONAL</Text>
+          <LanePicker picks={lanes} save={setLanes} homeBase={String(p.home_base || '')} />
+        </View>
       );
       break;
     case 'home_base':

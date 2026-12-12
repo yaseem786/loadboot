@@ -9,7 +9,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Location from 'expo-location';
 import * as Notifications from 'expo-notifications';
 import { useEffect, useState, type ReactNode } from 'react';
-import { Linking, Text, View } from 'react-native';
+import { Linking, Pressable, Text, View } from 'react-native';
 import { alertToast } from '@/components/toast';
 import { ensurePushChannel, registerPush } from '@/lib/push';
 import Svg, { Path } from 'react-native-svg';
@@ -130,21 +130,21 @@ export function Prompts() {
   );
 }
 
-/** .cp-prompt — icon, two lines of text, optional button, × */
+/** .cp-prompt — icon tile, title + text and × on the first line; the button sits under the text, in line with it */
 function Card({ icon, title, text, onClose, children }: { icon: ReactNode; title: string; text: string; onClose: () => void; children?: ReactNode }) {
   const { p, x, dark } = useCp();
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 13, borderWidth: 1, borderColor: dark ? 'rgba(59,157,255,0.25)' : '#cfe0ff', backgroundColor: dark ? 'rgba(8,131,247,0.08)' : undefined, borderRadius: 14, paddingVertical: 13, paddingHorizontal: 16, overflow: 'hidden' }}>
+    <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12, borderWidth: 1, borderColor: dark ? 'rgba(59,157,255,0.25)' : '#cfe0ff', backgroundColor: dark ? 'rgba(8,131,247,0.08)' : undefined, borderRadius: 16, padding: 14, overflow: 'hidden' }}>
       {dark ? null : <Grad colors={['#eff6ff', '#ffffff']} angle={135} />}
-      {icon}
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={{ fontFamily: w[700], fontSize: 14.4, lineHeight: 22.3, color: p.ink }}>{title}</Text>
-        <Text style={{ fontFamily: w[400], fontSize: 12.8, lineHeight: 19.84, color: p.sub }}>{text}</Text>
+      <View style={{ width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: dark ? 'rgba(59,157,255,0.16)' : 'rgba(8,131,247,0.10)' }}>{icon}</View>
+      <View style={{ flex: 1, minWidth: 0, gap: 2, paddingTop: 1 }}>
+        <Text style={{ fontFamily: w[800], fontSize: 14.72, lineHeight: 20, color: p.ink }}>{title}</Text>
+        <Text style={{ fontFamily: w[400], fontSize: 12.8, lineHeight: 19.2, color: p.sub }}>{text}</Text>
+        {children ? <View style={{ flexDirection: 'row', marginTop: 8 }}>{children}</View> : null}
       </View>
-      {children}
-      <Text accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={{ fontSize: 20.8, lineHeight: 20.8, color: x('ink3', '#94a3b8'), paddingHorizontal: 4 }}>
-        ×
-      </Text>
+      <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} hitSlop={8} style={({ pressed }) => ({ width: 30, height: 30, borderRadius: 15, marginTop: -4, marginRight: -4, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? 'rgba(148,163,184,0.16)' : 'transparent' })}>
+        <Icon name="x" size={16} color={x('ink3', '#94a3b8')} sw={2.2} />
+      </Pressable>
     </View>
   );
 }

@@ -19,7 +19,7 @@ import { AgreementSheet } from '@/screens/documents/agreement';
 import { W9Wizard } from '@/screens/documents/w9';
 import { useCp, w } from '@/theme/cp';
 
-import { CoiHolderBlock } from './parts';
+import { CoiHolderSheet } from './parts';
 
 const errOf = (e: unknown, fb: string) => String((e && (e as Error).message) || fb);
 const ALL_EXTS = ['pdf', 'jpg', 'jpeg', 'png', 'webp', 'heic', 'doc', 'docx'];
@@ -43,6 +43,7 @@ export function DocsStep({ hazmat, carrier, onComp }: { hazmat: boolean; carrier
   const [docs, setDocs] = useState<Doc[] | null>(null);
   const [round, setRound] = useState(0);
   const [open, setOpen] = useState<'w9' | 'agreement' | null>(null);
+  const [coi, setCoi] = useState<{ r: Req; bad: boolean } | null>(null); // the certificate-holder popup, opened by Upload on an open COI row
 
   useEffect(() => {
     let on = true;
@@ -103,7 +104,11 @@ export function DocsStep({ hazmat, carrier, onComp }: { hazmat: boolean; carrier
       toast(errOf(e, 'Could not open the file.'), 'urgent');
     }
   };
-  const goUp = (r: Req, bad: boolean) => {
+  const isCoiReq = (r: Req) => r.doc_type === 'insurance' || r.doc_type === 'hazmat_coi' || /certificate of insurance/i.test(r.name || '');
+  const isOpenReq = (r: Req) => !['valid', 'pending', 'in_review', 'review', 'submitted'].includes(String(r.status || 'missing').toLowerCase());
+  /** an open COI row: the certificate-holder popup first, then the same upload as every other row */
+  const goUp = (r: Req, bad: boolean) => (isCoiReq(r) && isOpenReq(r) ? setCoi({ r, bad }) : goUp0(r, bad));
+  const goUp0 = (r: Req, bad: boolean) => {
     const dt = dtOf(r);
     if (dt === 'w9') return setOpen('w9');
     if (dt === 'agreement') return setOpen('agreement');
@@ -146,7 +151,6 @@ export function DocsStep({ hazmat, carrier, onComp }: { hazmat: boolean; carrier
               if (!(await confirmAsk('Replace “' + r.name + '”?\n\n' + (r.mandatory ? 'This is a required document. The new file goes back to In review and new bookings pause until it is approved — loads you have already booked are not affected.' : 'The new file goes back to In review. Your booking stays open.') + '\n\nContinue?'))) return;
               goUp(r, false);
             };
-            const isCoi = r.doc_type === 'insurance' || r.doc_type === 'hazmat_coi' || /certificate of insurance/i.test(r.name || '');
             return (
               <DeepTarget key={r.name + i} tab="onboarding" {...docDeep(r.doc_type || dt)} onOpen={() => goUp(r, bad)} radius={8}>
                 <View style={{ borderLeftWidth: 3, borderLeftColor: col, paddingLeft: 10, paddingVertical: 11, borderBottomWidth: 1, borderBottomColor: dark ? 'rgba(255,255,255,0.07)' : '#f1f5f9' }}>
@@ -180,7 +184,6 @@ export function DocsStep({ hazmat, carrier, onComp }: { hazmat: boolean; carrier
                     )}
                   </View>
                 </View>
-                {isCoi && !okd && !rev ? <CoiHolderBlock carrier={carrier} /> : null}
               </DeepTarget>
             );
           })}
@@ -223,6 +226,14 @@ export function DocsStep({ hazmat, carrier, onComp }: { hazmat: boolean; carrier
       {gates.ui}
       {open === 'w9' ? <W9Wizard carrier={carrier} onClose={() => setOpen(null)} onDone={refresh} /> : null}
       {open === 'agreement' ? <AgreementSheet onClose={() => setOpen(null)} onSigned={refresh} /> : null}
+      {coi ? (
+        <CoiHolderSheet carrier={carrier} bad={coi.bad} onClose={() => setCoi(null)}
+          onGo={() => {
+            const c = coi;
+            setCoi(null);
+            setTimeout(() => goUp0(c.r, c.bad), 350); // the sheet is gone before the file picker opens
+          }} />
+      ) : null}
     </View>
   );
 }

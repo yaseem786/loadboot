@@ -156,7 +156,7 @@ const ONB_PROFILE = { company: 'TRUCKING ENTERPRISE INC', contact_name: 'Sam Car
 const ONB_PREFS = { available: true, min_rpm: 2.25, preferred_equipment: ['Dry Van', 'Reefer'], preferred_lanes: ['TX', 'Atlanta', 'Midwest'], max_deadhead_miles: 250, home_base: 'Dallas, TX', haul_types: ['regional'] };
 const ONB_FMCSA = { carrier: { legalName: 'TRUCKING ENTERPRISE INC', dotNumber: '3456789', mcNumber: '1234567', authority: 'active', authorityVerified: true, carrierAuthority: true, brokerAuthority: true, safety_rating: 'Satisfactory', phone: '(214) 555-0142', physicalAddress: '4100 COMMERCE ST, DALLAS, TX 75226', powerUnits: 2, drivers: 2 } };
 // ---- Account (mode "acct"): a fleet owner in review, bank pending, auto-pay off, a dispatcher suggestion waiting ----
-const ACCT_PREFS = { available: true, min_rpm: 2.25, target_rpm: 2.9, cost_per_mile: 1.85, preferred_equipment: ['Dry Van', 'Reefer'], preferred_lanes: ['TX', 'Atlanta', 'Midwest'], avoid_states: ['NY'], max_deadhead_miles: 250, home_base: 'Dallas, TX', haul_types: ['regional'], min_trip_miles: 150, max_trip_miles: 900, max_weight_lbs: 44000, min_notice_hours: 4, home_time: 'weekly', round_trip_pref: 'prefer', min_rpm_basis: 'loaded', dat_seat: 'yes', hazmat: false, team_drivers: false, weekend_ok: null, updated_at: '2026-11-28T12:00:00Z' };
+const ACCT_PREFS = { available: true, min_rpm: 2.25, target_rpm: 2.9, cost_per_mile: 1.85, preferred_equipment: ['Dry Van', 'Reefer'], preferred_lanes: ['Texas', 'Atlanta', 'Midwest'], avoid_states: ['NY'], max_deadhead_miles: 250, home_base: 'Dallas, TX', haul_types: ['regional'], min_trip_miles: 150, max_trip_miles: 900, max_weight_lbs: 44000, min_notice_hours: 4, home_time: 'weekly', round_trip_pref: 'prefer', min_rpm_basis: 'loaded', dat_seat: 'yes', hazmat: false, team_drivers: false, weekend_ok: null, updated_at: '2026-11-28T12:00:00Z' };
 const ACCT = {
   cc_pocket_overview: { carrier: 'TRUCKING ENTERPRISE INC', compliance_ok: false, org_id: 'o1', onboarding_stage: 'docs_review', trips_active: 1, week_net: 4380, address: '1200 Commerce St, Dallas, TX 75201', mc_number: '1234567', dot_number: '3456789' },
   cc_account_health: { score: 82, deductions: [] },
@@ -352,7 +352,7 @@ const DRV = (() => {
 })();
 const mode = process.argv[2] || 'auth';
 const theme = process.argv[3] || 'off';
-if (mode === 'docs') { RPC.cc_pocket_compliance = DOCS_REQS; RPC.cc_pocket_get_profile = { company: 'TRUCKING ENTERPRISE INC', legal_owner_name: 'Sam Carter' }; RPC.cc_carrier_agreement_signature = null; }
+if (mode === 'docs') { RPC.cc_pocket_compliance = process.env.COIMISS ? { ...DOCS_REQS, requirements: (DOCS_REQS.requirements || []).map((r) => (r.doc_type === 'insurance' ? { ...r, status: 'missing' } : r)) } : DOCS_REQS; RPC.cc_pocket_get_profile = { company: 'TRUCKING ENTERPRISE INC', legal_owner_name: 'Sam Carter' }; RPC.cc_carrier_agreement_signature = null; }
 if (mode === 'acct') Object.assign(RPC, ACCT);
 if (mode === 'drv' || mode === 'drvbook') Object.assign(RPC, DRV);
 // "Driver + book loads" preset (cc_my_driver_context catalog presets.book): the core 11 + the five load permissions
@@ -372,7 +372,7 @@ if (mode === 'dispw' && process.env.HOLD) RPC.carrier_dispatcher_desk = { ...RPC
 if (mode === 'prof') Object.assign(RPC, PROF);
 if (mode === 'profn') Object.assign(RPC, PROFN);
 if (mode === 'onb' && process.env.NEW) { Object.keys(ONB_PROFILE).forEach((k) => delete ONB_PROFILE[k]); ONB_PROFILE.contact_name = 'Sam Carter'; Object.keys(ONB_PREFS).forEach((k) => delete ONB_PREFS[k]); RPC.cc_pocket_trucks = []; RPC.cc_pocket_drivers = []; }
-if (mode === 'onb') { RPC.cc_pocket_compliance = DOCS_REQS; RPC.cc_pocket_get_profile = ONB_PROFILE; RPC.cc_get_dispatch_prefs = ONB_PREFS; }
+if (mode === 'onb') { RPC.cc_pocket_compliance = process.env.COIMISS ? { ...DOCS_REQS, requirements: (DOCS_REQS.requirements || []).map((r) => (r.doc_type === 'insurance' ? { ...r, status: 'missing' } : r)) } : DOCS_REQS; RPC.cc_pocket_get_profile = ONB_PROFILE; RPC.cc_get_dispatch_prefs = ONB_PREFS; }
 if (mode === 'onb' && process.env.DOCSOK) RPC.cc_pocket_compliance = { ...DOCS_REQS, requirements: DOCS_REQS.requirements.map((r) => ({ ...r, status: r.mandatory ? 'pending' : r.status })) }; // every required document sent: the walk can pass the Documents step
 // Premium pass (7 Dec 2026): prem = a brand-new carrier (0 trucks, 0 drivers, nothing verified), premb = an established one.
 const STRONG = [['lanes', 15], ['home_base', 15], ['equipment', 15], ['rate_floor', 10], ['home_time', 10], ['load_size', 10], ['facility', 10], ['weekends', 5], ['boards', 10]];

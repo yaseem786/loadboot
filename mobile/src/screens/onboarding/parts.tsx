@@ -5,7 +5,7 @@ import { useState, type ReactNode } from 'react';
 import { Pressable, Text, View, type TextInputProps } from 'react-native';
 
 import { CpBtn, Icon, RowS, RowT } from '@/components/cp';
-import { Field } from '@/components/cpx';
+import { Field, Sheet } from '@/components/cpx';
 import { DOC_GUIDE, LB_COI_HOLDER_BLOCK } from '@/lib/documents';
 import { useCp, w } from '@/theme/cp';
 
@@ -45,34 +45,47 @@ export function SuggestField({ list, value, onChangeText, ...rest }: TextInputPr
   );
 }
 
-/** lbCoiHolderBlock — the box that sends most certificates back, copy-ready on the COI row */
-export function CoiHolderBlock({ carrier }: { carrier: string }) {
-  const { p } = useCp();
+/**
+ * lbCoiHolderPopup — the box that sends most certificates back. Opens when Upload is tapped on an open COI row,
+ * before the file picker (owner, 13 Dec 2026: it used to sit open on the row and made the step long).
+ */
+export function CoiHolderSheet({ carrier, bad, onClose, onGo }: { carrier: string; bad: boolean; onClose: () => void; onGo: () => void }) {
+  const { p, dark } = useCp();
   const [done, setDone] = useState('');
   const copy = async (k: string, text: string) => {
     await Clipboard.setStringAsync(text);
     setDone(k);
     setTimeout(() => setDone(''), 3000);
   };
+  const body = { fontFamily: w[400], fontSize: 13.44, lineHeight: 20, color: p.ink2 } as const;
   return (
-    <View style={{ marginTop: 8, marginBottom: 6, borderWidth: 1, borderColor: p.line, borderLeftWidth: 4, borderLeftColor: '#FC5305', borderRadius: 14, padding: 14, backgroundColor: 'rgba(252,83,5,0.06)' }}>
-      <View style={{ flexDirection: 'row', gap: 6, alignItems: 'flex-start' }}>
-        <View style={{ marginTop: 3 }}>
-          <Icon name="alert" size={15} color="#FC5305" sw={2} />
+    <Sheet title="Before you upload your certificate" onClose={onClose}>
+      <View style={{ gap: 11 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(252,83,5,0.28)', backgroundColor: dark ? 'rgba(252,83,5,0.12)' : 'rgba(252,83,5,0.08)' }}>
+          <Icon name="alert" size={16} color={dark ? '#ff9a62' : '#c2410c'} sw={2} />
+          <Text style={{ flex: 1, fontFamily: w[800], fontSize: 13.76, lineHeight: 18.5, color: dark ? '#ff9a62' : '#c2410c' }}>The box that sends most certificates back</Text>
         </View>
-        <RowT style={{ flex: 1, fontSize: 14.72 }}>Before you call your agent — the box that sends most certificates back</RowT>
+        <Text style={body}>Your coverage is usually already right. What gets a certificate rejected is the CERTIFICATE HOLDER box naming your own company, your factor, or a monitoring service. It has to read exactly this:</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 13, paddingHorizontal: 14, borderWidth: 1.5, borderStyle: 'dashed', borderColor: 'rgba(252,83,5,0.55)', borderRadius: 14, backgroundColor: dark ? 'rgba(252,83,5,0.07)' : 'rgba(252,83,5,0.04)' }}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={{ fontFamily: w[800], fontSize: 10.9, letterSpacing: 0.9, color: dark ? '#ff9a62' : '#c2410c', marginBottom: 4 }}>CERTIFICATE HOLDER</Text>
+            <Text selectable style={{ fontFamily: w[800], fontSize: 15, lineHeight: 24, color: p.ink }}>{LB_COI_HOLDER_BLOCK}</Text>
+          </View>
+          <Pressable accessibilityRole="button" accessibilityLabel="Copy the holder address" onPress={() => copy('a', LB_COI_HOLDER_BLOCK)} hitSlop={6}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 34, paddingHorizontal: 12, borderRadius: 17, borderWidth: 1, borderColor: dark ? 'rgba(95,176,255,0.40)' : 'rgba(8,131,247,0.30)', backgroundColor: dark ? 'rgba(8,131,247,0.22)' : 'rgba(8,131,247,0.08)' }}>
+            <Icon name={done === 'a' ? 'check' : 'copy'} size={15} color={dark ? '#cfe6ff' : '#0B5CC0'} sw={2} />
+            <Text style={{ fontFamily: w[800], fontSize: 12.8, color: dark ? '#cfe6ff' : '#0B5CC0' }}>{done === 'a' ? 'Copied' : 'Copy'}</Text>
+          </Pressable>
+        </View>
+        <Text style={body}>
+          Certificate holder ONLY — not additional insured. That means no endorsement and no extra premium, and it takes an agent about two minutes. While they have the file open, ask for $1,000,000 commercial auto liability, $100,000 motor truck cargo, and every truck scheduled with its VIN — we can only dispatch a truck the policy actually names.
+        </Text>
+        <CpBtn ghost icon={done === 'm' ? 'check' : 'mail'} title={done === 'm' ? 'Copied — paste it into a text or email' : 'Copy a ready message for your agent'} onPress={() => copy('m', DOC_GUIDE.insurance.script!(carrier || null))} style={{ alignSelf: 'stretch' }} />
+        <View style={{ flexDirection: 'row', gap: 10, marginTop: 2, paddingTop: 12, borderTopWidth: 1, borderTopColor: p.line }}>
+          <CpBtn ghost title="Not yet" onPress={onClose} style={{ flex: 1 }} />
+          <CpBtn title={bad ? 'Continue' : 'Choose my certificate'} onPress={onGo} style={{ flex: 1.7 }} />
+        </View>
       </View>
-      <RowS style={{ marginTop: 4 }}>Your coverage is usually already right. What gets a certificate rejected is the CERTIFICATE HOLDER box naming your own company, your factor, or a monitoring service. It has to read exactly this:</RowS>
-      <View style={{ marginVertical: 9, paddingVertical: 11, paddingHorizontal: 13, borderWidth: 1, borderStyle: 'dashed', borderColor: 'rgba(252,83,5,0.55)', borderRadius: 10 }}>
-        <Text style={{ fontFamily: w[800], fontSize: 14.4, lineHeight: 23, color: p.ink }}>{LB_COI_HOLDER_BLOCK}</Text>
-      </View>
-      <RowS style={{ marginTop: 0, marginBottom: 9 }}>
-        Certificate holder ONLY — not additional insured. That means no endorsement and no extra premium, and it takes an agent about two minutes. While they have the file open, ask for $1,000,000 commercial auto liability, $100,000 motor truck cargo, and every truck scheduled with its VIN — we can only dispatch a truck the policy actually names.
-      </RowS>
-      <View style={{ gap: 8 }}>
-        <CpBtn size="sm" ghost icon={done === 'a' ? 'check' : 'copy'} title={done === 'a' ? 'Copied' : 'Copy the holder address'} onPress={() => copy('a', LB_COI_HOLDER_BLOCK)} />
-        <CpBtn size="sm" ghost icon={done === 'm' ? 'check' : 'mail'} title={done === 'm' ? 'Copied — paste it into a text or email' : 'Copy the whole message for your agent'} onPress={() => copy('m', DOC_GUIDE.insurance.script!(carrier || null))} style={{ alignSelf: 'stretch' }} />
-      </View>
-    </View>
+    </Sheet>
   );
 }

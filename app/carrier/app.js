@@ -112,6 +112,7 @@ import '../shared/ui/waSupport.js';
 import { lockPage, unlockPage } from '../shared/ui/scrollLock.js';   // bl_ui_0413: page lock behind every sheet/drawer   // bl_wa_0411: WhatsApp support button in the premium header (official line, via lb_contact_channel)
 import { registerAppSW } from '../shared/sw-register.js';
 import { mountStrengthCard, maybeShowMicroAsk } from './prefs-strength.js';
+import { buildRunPicker } from './run-picker.js';
 import { mountOfflineBanner } from '../shared/connectivity.js';
 import { initTelemetry } from '../shared/telemetry.js';
 import { initBackNav, pushLayer, popLayer } from '../shared/backnav.js';
@@ -8510,24 +8511,28 @@ function tripStepper(status) {
   // CERTIFICATE HOLDER named the carrier itself, or DAT, or a policy monitoring service, never
   // LoadBoot. The coverage was almost always already right. The guide card that explains this only
   // appears once the carrier opens the upload dropdown — which is AFTER he has phoned his agent and
-  // been sent the wrong certificate. So the holder box now sits on the requirement row itself,
-  // copy-ready, at the moment he first reads that a COI is needed.
-  function lbCoiHolderBlock(nm9) {
-    const copyBtn9 = (label9, text9, done9) => h('button', { class: 'cp-btn cp-btn-sm ghost', style: 'margin:0 8px 6px 0', onClick: async (ev9) => {
-      const b9 = ev9.currentTarget;
-      try { await navigator.clipboard.writeText(text9()); b9.textContent = done9; } catch (_) { alert(text9()); }
-      setTimeout(() => { b9.textContent = label9; }, 3000);
-    } }, label9);
-    return h('div', { class: 'cp-card', 'data-lb': 'coi-holder', style: 'border-left:4px solid #FC5305;margin:8px 0 14px;background:rgba(252,83,5,.06)' }, [
-      h('div', { class: 'cp-row-t', style: 'font-size:.92rem' }, '⚠ Before you call your agent — the box that sends most certificates back'),
-      h('div', { class: 'cp-row-s', style: 'margin-top:4px' }, 'Your coverage is usually already right. What gets a certificate rejected is the CERTIFICATE HOLDER box naming your own company, your factor, or a monitoring service. It has to read exactly this:'),
-      h('div', { style: 'margin:9px 0;padding:11px 13px;border:1px dashed rgba(252,83,5,.55);border-radius:10px;font-weight:800;line-height:1.6;white-space:pre-line;font-size:.9rem' }, LB_COI_HOLDER_BLOCK),
-      h('div', { class: 'cp-row-s', style: 'margin-bottom:9px' }, 'Certificate holder ONLY — not additional insured. That means no endorsement and no extra premium, and it takes an agent about two minutes. While they have the file open, ask for $1,000,000 commercial auto liability, $100,000 motor truck cargo, and every truck scheduled with its VIN — we can only dispatch a truck the policy actually names.'),
-      h('div', null, [
-        copyBtn9('📋 Copy the holder address', () => LB_COI_HOLDER_BLOCK, '✓ Copied'),
-        copyBtn9('✉ Copy the whole message for your agent', () => LB_DOC_GUIDE.insurance.script(nm9), '✓ Copied — paste it into a text or email'),
+  // been sent the wrong certificate. So the holder box sat on the requirement row itself.
+  // 13 Dec 2026 (owner): the open card made the onboarding Documents step long. It is now a popup that opens when
+  // he taps Upload on an open COI row — before the file picker, so he still reads it before he sends a file.
+  // Native twin: CoiHolderSheet in mobile/src/screens/onboarding/parts.tsx.
+  function lbCoiHolderPopup(nm9, bad9, go9) {
+    const copyBtn9 = (cls9, ic9, label9, text9, done9) => { const t9 = h('span', null, label9);
+      return h('button', { type: 'button', class: cls9, onClick: async () => {
+        try { await navigator.clipboard.writeText(text9()); t9.textContent = done9; } catch (_) { alert(text9()); }
+        setTimeout(() => { t9.textContent = label9; }, 3000);
+      } }, [icon(ic9, 15), t9]); };
+    const close9 = openModal('Before you upload your certificate', [h('div', { class: 'ob2-coi', 'data-lb': 'coi-holder' }, [
+      h('div', { class: 'ob2-coi-warn' }, [icon('alert', 16), h('span', null, 'The box that sends most certificates back')]),
+      h('p', null, 'Your coverage is usually already right. What gets a certificate rejected is the CERTIFICATE HOLDER box naming your own company, your factor, or a monitoring service. It has to read exactly this:'),
+      h('div', { class: 'ob2-coi-box' }, [h('div', null, [h('small', null, 'CERTIFICATE HOLDER'), h('b', null, LB_COI_HOLDER_BLOCK)]),
+        copyBtn9('ob2-coi-cp', 'clipboard', 'Copy', () => LB_COI_HOLDER_BLOCK, 'Copied')]),
+      h('p', null, 'Certificate holder ONLY — not additional insured. That means no endorsement and no extra premium, and it takes an agent about two minutes. While they have the file open, ask for $1,000,000 commercial auto liability, $100,000 motor truck cargo, and every truck scheduled with its VIN — we can only dispatch a truck the policy actually names.'),
+      copyBtn9('cp-btn ghost ob2-coi-msg', 'mail', 'Copy a ready message for your agent', () => LB_DOC_GUIDE.insurance.script(nm9), 'Copied — paste it into a text or email'),
+      h('div', { class: 'ob2-coi-go' }, [
+        h('button', { type: 'button', class: 'cp-btn ghost', onClick: () => close9() }, 'Not yet'),
+        h('button', { type: 'button', class: 'cp-btn', onClick: () => { close9(); go9(); } }, bad9 ? 'Continue' : 'Choose my certificate'),
       ]),
-    ]);
+    ])]);
   }
   // bl_doc_0539 (item O.1): a check that did not run is now RECORDED as one — verdict 'unchecked' + ai_status
   // (timeout / http_401 / network / too_large / unsupported_type / no_session / …) — instead of returning null and
@@ -9397,113 +9402,33 @@ function tripStepper(status) {
       // A region is saved by its name and a state by its 2-letter code — that is what the matcher reads
       // (app_private.match_lane_states). The old "Texas" chip saved the word, which the matcher did not read: it is TX now.
       // One card asks one thing; every part repaints itself, so a tap never redraws (or scrolls) the page.
-      const ALL = 'All 48 states';
-      const RG = [['Southeast', ['VA', 'NC', 'SC', 'GA', 'FL', 'AL', 'MS', 'TN', 'KY']], ['Midwest', ['OH', 'MI', 'IN', 'IL', 'WI', 'MN', 'IA', 'MO', 'KS', 'NE', 'SD', 'ND']],
-        ['Northeast', ['ME', 'NH', 'VT', 'MA', 'RI', 'CT', 'NY', 'NJ', 'PA']], ['Southwest', ['AZ', 'NM', 'TX', 'OK', 'NV']], ['West Coast', ['CA', 'OR', 'WA']]];
-      const MORE = ['AR', 'LA', 'WV', 'DE', 'MD', 'CO', 'UT', 'ID', 'MT', 'WY'];
-      const CODES = RG.reduce((a, r) => a.concat(r[1]), []).concat(MORE);
-      const isRg = (v) => RG.some((r) => r[0] === v), isSt = (v) => CODES.indexOf(v) >= 0;
-      const stsOf = (rg) => { const r = RG.find((x) => x[0] === rg); return r ? r[1] : []; };
-      const rgOf = (st9) => { const r = RG.find((x) => x[1].indexOf(st9) >= 0); return r ? r[0] : ''; };
-      const picks = () => { const out = []; listOf(dpf.preferred_lanes).forEach((l) => { const v = l === 'Texas' ? 'TX' : l; if (out.indexOf(v) < 0) out.push(v); }); return out; };
-      const has = (v) => picks().indexOf(v) >= 0;
-      const lanesOf = () => picks().filter((v) => v !== ALL && !isRg(v) && !isSt(v));
-      const covered = () => { const pk = picks(); if (pk.indexOf(ALL) >= 0) return CODES.slice(); const o = []; pk.forEach((v) => (isSt(v) ? [v] : stsOf(v)).forEach((x) => { if (o.indexOf(x) < 0) o.push(x); })); return o; };
-      const save = (next) => { dpf.preferred_lanes = next.join(', '); delete AUTO.preferred_lanes; drawWhere(); drawLanes(); drawRule(); };
-      const toggle = (v) => save(has(v) ? picks().filter((c) => c !== v) : picks().filter((c) => c !== ALL).concat([v]));
-      // a state inside a picked region: tapping it keeps the rest of that region, state by state
-      const tapState = (x) => { const rg = rgOf(x); if (rg && has(rg)) return save(picks().filter((c) => c !== rg).concat(stsOf(rg).filter((y) => y !== x && !has(y)))); toggle(x); };
-      const tapRegion = (rg) => (has(rg) ? save(picks().filter((c) => c !== rg)) : save(picks().filter((c) => c !== ALL && stsOf(rg).indexOf(c) < 0).concat([rg])));
-      const homeM = String(f.home_base || '').match(/,\s*([A-Za-z]{2})\b/);
-      const home = homeM && isSt(homeM[1].toUpperCase()) ? homeM[1].toUpperCase() : '', homeRg = home ? rgOf(home) : '';
-      const pills = (arr) => h('div', { class: 'ob2-pills' }, arr.map((v) => h('button', { type: 'button', class: 'ob2-pill', 'aria-label': 'Remove ' + v, onClick: () => save(picks().filter((c) => c !== v)) }, [h('span', null, v), h('i', null, icon('x', 11))])));
+      // The where/lane picker is run-picker.js (shared with Account → Dispatch → Your favorite lanes).
+      const run = buildRunPicker({ picks: listOf(dpf.preferred_lanes), homeBase: f.home_base, onChange: (pk) => { dpf.preferred_lanes = pk.join(', '); delete AUTO.preferred_lanes; drawRule(); } });
 
       // ---- rate floor
       const rpm = h('input', { class: 'cp-in', type: 'text', inputmode: 'decimal', placeholder: '2.25', 'aria-label': 'Minimum rate, dollars per mile', value: dpf.min_rpm == null ? '' : dpf.min_rpm });
       const rateBox = h('div', { class: 'ob2-ratebox' }, [h('b', null, '$'), rpm, h('span', null, '/ mile')]);
       const payHost = h('div');
-      const rpmChips = chips(RPM_QUICK.map((r) => [r, '$' + r]), (v) => Number(dpf.min_rpm) === Number(v), (v) => { dpf.min_rpm = v; rpm.value = v; rateSync(); });
-      rpmChips.classList.add('ob2-chips5');
-      const rateSync = () => { rpmChips.__sync(); const n = Number(dpf.min_rpm) || 0; rateBox.classList.toggle('on', !!n);
+      // no quick-pick rate chips (owner, 13 Dec 2026): the box and − / + are enough
+      const rateSync = () => { const n = Number(dpf.min_rpm) || 0; rateBox.classList.toggle('on', !!n);
         mount(payHost, n ? h('div', { class: 'ob2-pay' }, [500, 1000].map((mi) => h('div', null, [h('span', null, mi.toLocaleString('en-US') + ' miles · at least'), h('b', null, '$' + Math.round(n * mi).toLocaleString('en-US'))])))
-          : h('div', { class: 'ob2-sub' }, 'Tap a rate, or use − / + to set it to the cent. You can change it any time in Account.'));
+          : h('div', { class: 'ob2-sub' }, 'Type your rate, or use − / + to set it to the cent. You can change it any time in Account.'));
         drawRule(); };
       rpm.oninput = () => { rpm.value = rpm.value.replace(/[^0-9.]/g, ''); dpf.min_rpm = rpm.value; rateSync(); };
       const stepRpm = (d) => { const n = Number(dpf.min_rpm) || 0; const v = Math.max(0.5, Math.min(15, Math.round(((n || 2.25 - d) + d) * 100) / 100)).toFixed(2); dpf.min_rpm = v; rpm.value = v; rateSync(); };
       const rateRow = h('div', { class: 'ob2-raterow' }, [h('button', { type: 'button', class: 'ob2-stepb', 'aria-label': '5 cents less', onClick: () => stepRpm(-0.05) }, '−'), rateBox, h('button', { type: 'button', class: 'ob2-stepb', 'aria-label': '5 cents more', onClick: () => stepRpm(0.05) }, '+')]);
 
-      // ---- where you like to run
-      let openSt = false;
-      const whereHost = h('div', { class: 'ob2-stack' });
-      const drawWhere = () => {
-        const pk = picks(), all = pk.indexOf(ALL) >= 0, cov = covered(), ln = lanesOf(), places = pk.filter((v) => ln.indexOf(v) < 0);
-        const kids = [];
-        if (home && !all && cov.indexOf(home) < 0) kids.push(h('div', { class: 'ob2-home' }, [
-          h('span', { class: 'ob2-auto' }, [icon('zap', 11), 'From your home base']), h('b', null, 'Start around home'),
-          h('p', null, 'You are based in ' + f.home_base + '. ' + (homeRg ? 'That is the ' + homeRg + ' region (' + stsOf(homeRg).join(', ') + ').' : 'Start with ' + home + ' and add more below.')),
-          h('div', { class: 'ob2-home-b' }, [
-            h('button', { type: 'button', class: 'cp-btn cp-btn-sm', onClick: () => save(picks().filter((c) => c !== ALL && !(homeRg && stsOf(homeRg).indexOf(c) >= 0)).concat([homeRg || home])) }, 'Add ' + (homeRg || home)),
-            homeRg ? h('button', { type: 'button', class: 'cp-btn cp-btn-sm ghost', onClick: () => toggle(home) }, 'Only ' + home) : null].filter(Boolean))]));
-        kids.push(h('button', { type: 'button', class: 'ob2-all' + (all ? ' on' : ''), role: 'switch', 'aria-checked': all ? 'true' : 'false', onClick: () => save(all ? picks().filter((c) => c !== ALL) : [ALL].concat(lanesOf())) }, [
-          h('span', { class: 'ob2-choice-ic' }, icon('nav', 18)),
-          h('span', { class: 'ob2-choice-b' }, [h('b', null, 'All 48 states'), h('small', null, all ? 'You see loads everywhere. Tap to pick regions instead.' : 'I run anywhere — show me every load.')]),
-          h('span', { class: 'ob2-sw' }, h('i'))]));
-        if (!all) {
-          kids.push(h('div', { class: 'ob2-cap' }, 'REGIONS'));
-          kids.push(h('div', { class: 'ob2-rgs' }, RG.map((r) => { const on = has(r[0]); const some = on ? r[1].length : r[1].filter((x) => has(x)).length;
-            return h('button', { type: 'button', class: 'ob2-rg' + (on ? ' on' : some ? ' some' : ''), role: 'checkbox', 'aria-checked': on ? 'true' : 'false', 'aria-label': r[0] + ', ' + r[1].length + ' states', onClick: () => tapRegion(r[0]) }, [
-              h('span', { class: 'ob2-rg-h' }, [h('b', null, r[0]), h('span', { class: 'ob2-radio' }, icon('check', 13))]),
-              h('em', null, on ? 'All ' + r[1].length + ' states' : some ? some + ' of ' + r[1].length + ' states' : r[1].length + ' states'),
-              h('small', null, r[1].join(' · '))]); })));
-          kids.push(h('button', { type: 'button', class: 'ob2-open' + (openSt ? ' on' : ''), 'aria-expanded': openSt ? 'true' : 'false', onClick: () => { openSt = !openSt; drawWhere(); } }, [
-            icon('pin', 16), h('span', { class: 'ob2-choice-b' }, [h('b', null, 'Pick exact states'), h('small', null, cov.length ? cov.length + ' of 48 chosen' : 'Choose state by state')]), h('span', { class: 'ob2-open-a' }, openSt ? 'Done' : 'Open')]));
-          if (openSt) kids.push(h('div', { class: 'ob2-states' }, RG.concat([['More states', MORE]]).map((r) => h('div', null, [h('div', { class: 'ob2-cap' }, r[0].toUpperCase()),
-            h('div', { class: 'ob2-sts' }, r[1].map((x) => { const on = cov.indexOf(x) >= 0; return h('button', { type: 'button', class: 'ob2-st' + (on ? ' on' : ''), role: 'checkbox', 'aria-checked': on ? 'true' : 'false', 'aria-label': x, onClick: () => tapState(x) }, x); }))]))));
-        }
-        if (places.length) kids.push(h('div', { class: 'ob2-picks' }, [h('div', { class: 'ob2-picks-h' }, [h('b', null, 'Your picks · ' + places.length), h('button', { type: 'button', class: 'cp-link', onClick: () => save(lanesOf()) }, 'Clear all')]), pills(places)]));
-        mount(whereHost, kids);
-      };
-
-      // ---- a lane you run often: From → To in one box; the open side lists 'City, ST' under it (typing filters it)
-      const from = h('input', { class: 'cp-in', placeholder: 'From: Dallas, TX', 'aria-label': 'Lane from', enterkeyhint: 'next', autocomplete: 'off' });
-      const to = h('input', { class: 'cp-in', placeholder: 'To: Chicago, IL', 'aria-label': 'Lane to', enterkeyhint: 'done', autocomplete: 'off' });
-      const pair = h('div', { class: 'ob2-pair' }, [from, h('span', null, '→'), to]);
-      const hitsHost = h('div'), laneHost = h('div');
-      const clean = (v) => String(v || '').replace(/,/g, ' ').replace(/\s+/g, ' ').trim(); // the saved list is comma-separated, so a lane carries no comma
-      const addLane = () => { const a = clean(from.value), b = clean(to.value); const v = a && b ? a + ' → ' + b : a || b; from.value = ''; to.value = ''; pairSync(); if (v && !has(v)) save(picks().filter((c) => c !== ALL).concat([v])); };
-      const addBtn = h('button', { type: 'button', class: 'cp-btn cp-btn-sm ob2-addlane', onClick: addLane }, '+ Add lane');
-      const pairSync = () => { const any = !!(from.value.trim() || to.value.trim()); pair.classList.toggle('on', any); addBtn.disabled = !any; };
-      let side = '';
-      const lc = (c) => c.toLowerCase();
-      const drawHits = () => {
-        const el9 = side === 'from' ? from : side === 'to' ? to : null;
-        if (!el9) return mount(hitsHost, []);
-        const q = el9.value.trim().toLowerCase();
-        const list = (q ? US_CITIES.filter((c) => lc(c).indexOf(q) === 0).concat(US_CITIES.filter((c) => lc(c).indexOf(q) !== 0 && (lc(c).indexOf(q) >= 0 || lc(c.slice(-2)) === q)))
-          : US_CITIES.filter((c) => c === f.home_base).concat(US_CITIES.filter((c) => c !== f.home_base && home && c.slice(-4) === ', ' + home), US_CITIES.filter((c) => !home || c.slice(-4) !== ', ' + home))
-        ).filter((c) => lc(c) !== q).slice(0, 7);
-        mount(hitsHost, list.length ? h('div', { class: 'ob2-hits' }, [h('div', { class: 'ob2-cap' }, side === 'from' ? 'FROM — PICK A CITY' : 'TO — PICK A CITY')].concat(list.map((c) =>
-          h('button', { type: 'button', 'aria-label': c, onClick: () => { el9.value = c; side = ''; drawHits(); pairSync(); } }, [icon('pin', 14), h('b', null, c.split(', ')[0]), h('em', null, c.split(', ')[1])])))) : []);
-      };
-      [[from, 'from'], [to, 'to']].forEach((pr) => { const el9 = pr[0], k = pr[1];
-        el9.addEventListener('focus', () => { side = k; drawHits(); });
-        el9.addEventListener('input', () => { side = k; drawHits(); pairSync(); });
-        el9.addEventListener('blur', () => setTimeout(() => { if (side === k) { side = ''; drawHits(); } }, 180)); });
-      to.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); addLane(); } };
-      const drawLanes = () => { const ln = lanesOf(); mount(laneHost, ln.length ? pills(ln) : []); };
-
       // ---- the answers in one line
       const ruleHost = h('div');
-      const drawRule = () => { const n = Number(dpf.min_rpm) || 0, all = has(ALL), cv = covered().length, ln = lanesOf().length;
-        const where = all ? 'all 48 states' : cv ? cv + (cv === 1 ? ' state' : ' states') + (ln ? ' + ' + ln + (ln === 1 ? ' lane' : ' lanes') : '') : ln ? ln + (ln === 1 ? ' lane' : ' lanes') : '';
+      const drawRule = () => { const n = Number(dpf.min_rpm) || 0, where = run.summary();
         mount(ruleHost, n && where ? h('div', { class: 'ob2-rule' }, [h('small', null, 'YOUR DISPATCH RULE'), h('b', null, 'Loads at $' + n.toFixed(2) + '/mile or better, in ' + where + (dpf.max_deadhead_miles ? ', within ' + dpf.max_deadhead_miles + ' empty miles' : '') + '.'), h('span', null, 'Your dispatcher works from this. Change it any time in Account.')]) : []); };
       const dead = chips(DEADHEAD.map((r) => [r, r + ' mi']), (v) => String(dpf.max_deadhead_miles || '') === v, (v) => { dpf.max_deadhead_miles = String(dpf.max_deadhead_miles || '') === v ? '' : v; drawRule(); });
 
-      rateSync(); drawWhere(); drawLanes(); pairSync();
+      rateSync();
       return h('div', null, [
-        sec('tag', 'Your rate floor *', 'We never offer you a load that pays less per mile than this.', [rateRow, rpmChips, payHost]),
-        sec('nav', 'Where you like to run *', 'One tap is enough. Add as many as you like.', [whereHost]),
-        sec('send', 'A lane you run often', 'Optional. From → To, or just one city.', [pair, hitsHost, addBtn, laneHost]),
+        sec('tag', 'Your rate floor *', 'We never offer you a load that pays less per mile than this.', [rateRow, payHost]),
+        sec('nav', 'Where you like to run *', 'One tap is enough. Add as many as you like.', [run.where]),
+        sec('send', 'A lane you run often', 'Optional. From → To, or just one city.', run.lane),
         sec('gps', 'Max deadhead', 'Empty miles you accept to reach a pickup.', [dead]),
         ruleHost,
         h('div', { class: 'ob2-note' }, [icon('pin', 16), h('span', null, ['Home base ', h('b', null, f.home_base || '—'), (f.radius_miles ? ' · ' + f.radius_miles + ' mi' : ''), ' · equipment ', h('b', null, (f.equipment_types || []).join(', ') || '—'), ' — already saved from step 2.']), h('button', { type: 'button', class: 'cp-link', onClick: () => { st = 1; draw(true); } }, 'Edit')]),
@@ -9552,8 +9477,7 @@ function tripStepper(status) {
     const STEP_ICON = ['shield', 'truck', 'wallet', 'nav', 'docs', 'check'];
     const HAUL = [['local', 'Local', 'up to 250 mi'], ['regional', 'Regional', '250–800 mi'], ['otr', 'OTR', '800+ mi']];
     const haulRadius = (ht) => (ht || []).indexOf('otr') >= 0 ? '' : (ht || []).indexOf('regional') >= 0 ? '800' : (ht || []).indexOf('local') >= 0 ? '250' : '';
-    const RPM_QUICK = ['1.75', '2.00', '2.25', '2.50', '3.00'], DEADHEAD = ['50', '100', '150', '250'];
-    const REGIONS = ['Texas', 'Southeast', 'Midwest', 'Northeast', 'Southwest', 'West Coast', 'All 48 states'];
+    const DEADHEAD = ['50', '100', '150', '250'];
     const AUTO = {};   // field -> where we filled it from; dropped the moment the carrier edits it
     const lbl = (label, key, ctl, sub) => {
       const tagHost = h('span');
@@ -9612,7 +9536,10 @@ function tripStepper(status) {
         const optHelp = (r) => (/mcs-?150/i.test(String(r.requirement_key || r.doc_type || r.name || '')) ? 'Optional \u2014 your latest MCS-150 (biennial update). Not required to get loads.' : 'Optional \u2014 not required to get loads.');
         mount(reqHost, h('div', { style: 'margin-bottom:10px', 'data-lb': 'doc-checklist' }, [h('div', { class: 'cp-row-t', style: 'margin-bottom:4px' }, 'Documents checklist'), h('div', { class: 'cp-row-s', style: 'margin-bottom:6px' }, 'Required ones first. Optional items are marked \u201cOptional\u201d and never hold up your approval.'), ...rs.map((r) => { const st = String(r.status || 'missing').toLowerCase(); const okd = st === 'valid'; const rev = st === 'pending' || st === 'in_review' || st === 'review' || st === 'submitted'; const bad = st === 'rejected' || st === 'expired'; const col = okd ? 'var(--lbc-x-ok,#34d399)' : rev ? 'var(--lbc-x-link,#3b9dff)' : (bad && r.mandatory) ? 'var(--lbc-x-danger,#f87171)' : r.mandatory ? 'var(--lbc-x-danger,#f87171)' : 'var(--lbc-x-ink3,#94a3b8)';
           let dt0 = r.doc_type || (/w-?9/i.test(r.name || '') ? 'w9' : /agreement/i.test(r.name || '') ? 'agreement' : ''); if (/agreement/i.test(dt0)) dt0 = 'agreement'; if (/^w-?9$/i.test(dt0)) dt0 = 'w9';
-          const goUp = () => {
+          const isCoi9 = (r.doc_type === 'insurance' || r.doc_type === 'hazmat_coi' || /certificate of insurance/i.test(r.name || ''));
+          // an open COI row: the certificate-holder popup first, then the same upload as every other row
+          const goUp = () => { if (isCoi9 && !okd && !rev) return lbCoiHolderPopup(ov && ov.carrier, bad, goUp0); goUp0(); };
+          const goUp0 = () => {
             if (dt0 === 'w9') { w9Btn.click(); return; }
             if (dt0 === 'agreement') { agrBtn.click(); return; }
             if (dt0) { try { typeSel.value = dt0; if (typeSel.value !== dt0) typeSel.value = 'other'; } catch (_) {} }
@@ -9635,10 +9562,7 @@ function tripStepper(status) {
           try { const _b9 = (act && act.tagName === 'BUTTON') ? act : (act && act.querySelector ? act.querySelector('button') : null); const _k9 = r.doc_type || dt0; if (_b9 && _k9) _b9.setAttribute('data-lb', 'docbtn-' + _k9); } catch (_) {}
           const why = bad && r.note ? h('div', { style: 'margin-top:6px;border-radius:10px;padding:9px 12px;background:rgba(239,68,68,.09);border:1px solid rgba(239,68,68,.28)' }, [h('div', { style: 'font-size:.68rem;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--lbc-x-danger,#f87171);margin-bottom:3px' }, 'Why it was ' + (st === 'expired' ? 'expired' : 'rejected') + (r.reviewed_at ? ' \u00b7 ' + new Date(r.reviewed_at).toLocaleDateString() : '')), h('div', { class: 'cp-row-s', style: 'color:var(--lbc-x-danger,#fca5a5);white-space:pre-wrap' }, r.note)]) : null;
           const row9 = h('div', { class: 'cp-row', 'data-lb': (r.doc_type || dt0) ? 'doc-' + (r.doc_type || dt0) : null, style: 'border-left:3px solid ' + col + ';padding-left:10px' }, [h('div', { style: 'min-width:0;flex:1' }, [h('div', { class: 'cp-row-t', style: 'font-size:.88rem' }, r.name), h('div', { class: 'cp-row-s' }, okd ? 'Approved \u2713' + (r.mandatory ? '' : ' \u00b7 Optional') : rev ? 'Submitted \u00b7 in review' : bad ? (st === 'expired' ? '\u2715 Expired \u2014 send a current one' : '\u2715 Rejected \u2014 fix it and re-upload') + (r.mandatory ? '' : ' (optional)') : (r.mandatory ? 'Required \u2014 not on file' : optHelp(r))), why].filter(Boolean)), act]);
-          // The holder block rides with the row while the item is still open — not once it is
-          // approved or already in review, where it would only be noise.
-          const isCoi9 = (r.doc_type === 'insurance' || r.doc_type === 'hazmat_coi' || /certificate of insurance/i.test(r.name || ''));
-          return (isCoi9 && !okd && !rev) ? h('div', null, [row9, lbCoiHolderBlock(ov && ov.carrier)]) : row9; })]));
+          return row9; })]));
         const hazLeft = rs.filter((r) => /hazmat|phmsa/i.test(r.name || '') && ['missing', 'expired', 'rejected'].indexOf(String(r.status || 'missing').toLowerCase()) >= 0);
         mount(hazHost, (f.hazmat && hazLeft.length) ? h('div', { class: 'cp-ann warning', style: 'margin:8px 0' }, [h('div', { class: 'cp-ann-t' }, 'Hazmat \u2014 ' + hazLeft.length + ' document(s) still needed'), h('div', { class: 'cp-ann-b' }, hazLeft.map((r) => r.name).join(' \u00b7 ') + ' \u2014 mandatory before hazmat loads can be booked.')]) : h('span'));
       } catch (_) {} }; loadReqs();

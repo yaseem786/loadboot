@@ -82,3 +82,7 @@ How each native screen is checked against the web portal (used for part 1, 2 Dec
 Run from a folder where `playwright` resolves (e.g. a scratch folder with
 `node_modules` linked to the global install). To check a new screen, add its RPC answers
 to the table in `web.mjs` and its selectors/steps to `steps.mjs` / `nat.mjs`.
+- Favorite lanes sheet with the onboarding where/lane picker (13 Dec 2026): `STEPS=./steps-lanes.mjs node web.mjs match <off|on> '#account'`
+  then `LANES=1 node nat.mjs match <off|on>` (saved picks, exact states, a lane, and the saved body — the canned "Texas" must leave as TX).
+- COI certificate-holder popup: `COIMISS=1 STEPS=./steps-coi.mjs node web.mjs onb <off|on> '#onboarding'` then `COI=1 node nat.mjs onb <off|on>`
+  (no card on the row; Upload opens the popup; its main button goes on to the file picker).

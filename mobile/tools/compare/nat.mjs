@@ -661,8 +661,23 @@ if (/^confirm/.test(mode)) {
   await page.getByText('Dispatch', { exact: true }).first().click(); await page.waitForTimeout(1500);
   await page.screenshot({ path: out(mode + '-0') });
   await page.setViewportSize({ width: 360, height: 1500 }); await page.waitForTimeout(1200); await page.screenshot({ path: out(mode + '-tall') }); await page.setViewportSize({ width: 360, height: 780 }); await page.waitForTimeout(500);
+  if (process.env.LANES) { // Your favorite lanes with the onboarding where/lane picker (13 Dec 2026); web twin: steps-lanes.mjs
+    page.on('request', (r) => { if (/rpc\/cc_prefs_save_section/.test(r.url())) console.log('RPC', r.postData()); });
+    const shot = async (n) => { await page.setViewportSize({ width: 360, height: 1500 }); await page.waitForTimeout(800); await page.screenshot({ path: out('lanes-' + n) }); await page.setViewportSize({ width: 360, height: 780 }); await page.waitForTimeout(400); };
+    await page.getByText('Favorite lanes', { exact: true }).first().click(); await page.waitForTimeout(1200);
+    await shot('1-saved');
+    await page.getByText('Pick exact states', { exact: true }).click(); await page.getByLabel('GA', { exact: true }).click(); await page.waitForTimeout(300);
+    await shot('2-states');
+    await page.getByText('Done', { exact: true }).click();
+    await page.getByLabel('Lane from').click(); await page.waitForTimeout(400); await page.getByLabel('Dallas, TX', { exact: true }).click();
+    await page.getByLabel('Lane to').fill('atl'); await page.waitForTimeout(400); await page.getByLabel('Atlanta, GA', { exact: true }).click();
+    await page.getByText('Add lane', { exact: true }).click(); await page.waitForTimeout(400);
+    await shot('3-lane');
+    await page.getByRole('button', { name: 'Save', exact: true }).last().click(); await page.waitForTimeout(2000);
+  } else {
   await page.getByText('Home time', { exact: true }).first().click(); await page.waitForTimeout(1200);
   await page.screenshot({ path: out(mode + '-ask') });
+  }
 } else if (mode === 'det') {
   // Account, edge-to-edge sections + Dispatch "More details" rows and the dispatcher's suggestions (9 Dec 2026)
   const tall = async (n, h) => { await page.setViewportSize({ width: 360, height: h }); await page.waitForTimeout(1200); await page.screenshot({ path: out(n) }); await page.setViewportSize({ width: 360, height: 780 }); await page.waitForTimeout(500); };
@@ -755,6 +770,19 @@ if (/^confirm/.test(mode)) {
       await page.screenshot({ path: out('onb-jump') });
     } else { await page.getByText('Resume onboarding →', { exact: true }).first().click(); await page.waitForTimeout(3500); } // the account-status card (11 Dec 2026)
     const at = Number(((await page.locator('body').innerText()).match(/STEP (\d) OF 6/) || [0, 1])[1]);
+    if (process.env.COI) { // the certificate-holder popup from Upload on the COI row (13 Dec 2026); web twin: steps-coi.mjs
+      for (let i = 0; i < 6 && !(await page.getByText('Documents checklist', { exact: true }).count()); i++) { const fct = page.getByPlaceholder('exactly as the factor wrote it'); if (await fct.count()) { await fct.fill('OTR Capital LLC'); await page.getByLabel('Factor’s bank *').fill('JPMorgan Chase'); } await go(); }
+      await page.screenshot({ path: out('coi-where') }); console.log('WHERE', (await page.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 400));
+      console.log('inline card on the page:', await page.getByText('Before you call your agent', { exact: false }).count());
+      { const c = page.getByText('Stuck on something?').locator('xpath=ancestor::*[.//*[@aria-label="Close"]][1]').getByLabel('Close'); if (await c.count()) await c.first().click().catch(() => {}); }
+      const up = page.getByText('Upload the corrected one', { exact: true }).first();
+      console.log('COI button:', await up.innerText()); await up.scrollIntoViewIfNeeded(); await page.screenshot({ path: out('coi-0-row') }); await up.click({ timeout: 8000 }); await page.waitForTimeout(1200);
+      await page.screenshot({ path: out('coi-1-popup') });
+      await page.getByText(/^(Choose my certificate|Continue)$/).click(); await page.waitForTimeout(1500);
+      console.log('popup open after continue:', await page.getByText('Before you upload your certificate', { exact: true }).count());
+      await page.screenshot({ path: out('coi-2-after') });
+      await browser.close(); process.exit(0);
+    }
     for (let i = 1; i < at; i++) { await page.getByText('Back', { exact: true }).click(); await page.waitForTimeout(700); }
   }
   if (process.env.NEW) { await page.getByLabel('MC number').fill('1234567'); }

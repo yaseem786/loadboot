@@ -8,6 +8,7 @@
 import { prefsProfileStrength, prefsSaveSection, getDispatchPrefs, setDispatchPrefs, myHazmatReadiness, carrierDispatcherDesk } from '../shared/api.js';
 import { getClient } from '../shared/supabaseClient.js';
 import { pushLayer, popLayer } from '../shared/backnav.js';
+import { buildRunPicker } from './run-picker.js';   // the where/lane picker onboarding step 4 uses
 import { lockPage, unlockPage } from '../shared/ui/scrollLock.js';   // bl_ui_0413: page lock behind every sheet/drawer
 
 const SEC = {
@@ -160,16 +161,11 @@ export async function openChecklist(refreshHost) {
 function chip(v, label, group, multi, on) {
   return '<button type="button" class="mx-chip' + (on ? ' on' : '') + '" data-g="' + group + '" data-v="' + String(v).replace(/"/g, '&quot;') + '" data-multi="' + (multi ? 1 : 0) + '">' + label + '</button>';
 }
-function laneChipHTML(lane) {
-  return '<span data-lane="' + lane.replace(/"/g, '&quot;') + '" style="background:rgba(8,131,247,.14);border:1px solid rgba(8,131,247,.35);color:var(--lbc-x-link,#7cc0ff);border-radius:999px;padding:6px 12px;font-size:.84rem;font-weight:700;cursor:pointer">' + lane + '  ✕</span>';
-}
 function bodyFor(key, p) {
   p = p || {};
   const eb = p.external_boards || {};
   switch (key) {
-    case 'lanes': return '<div style="display:flex;align-items:center;gap:6px"><input class="mx-in" id="mxFrom" list="lb-uscities" placeholder="From (City, ST)" style="flex:1;min-width:0;width:0"><span aria-hidden="true" style="color:var(--lbc-x-ink3,#8ea2c3);font-weight:800;font-size:15px">→</span><input class="mx-in" id="mxTo" list="lb-uscities" placeholder="To (City, ST)" style="flex:1;min-width:0;width:0"></div>'
-      + '<button type="button" id="mxAddLane" aria-disabled="true" style="display:block;width:100%;height:46px;margin-top:8px;border-radius:12px;border:1.5px solid #0883F7;background:rgba(8,131,247,.12);color:var(--lbc-x-link,#7cc0ff);font:inherit;font-weight:800;font-size:14.08px;cursor:pointer;opacity:.55">+ Add this lane</button>'
-      + '<div id="mxLaneList" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">' + (Array.isArray(p.preferred_lanes) ? p.preferred_lanes.map(laneChipHTML).join('') : '') + '</div>';
+    case 'lanes': return '<div id="mxRun"></div>';   // filled by buildRunPicker in openMicroAsk (same picker as onboarding step 4)
     case 'home_base': { const rad = p.operating_radius_miles;
       return '<input class="mx-in" id="mxCity" list="lb-uscities" placeholder="Home city (City, ST)" value="' + String(p.home_base || '').replace(/"/g, '&quot;') + '" style="width:100%;box-sizing:border-box;margin-bottom:10px">'
       + '<div class="mx-sub">How far out will you run?</div>'
@@ -197,7 +193,7 @@ function bodyFor(key, p) {
 function collect(modal, key) {
   const picked = (g) => Array.prototype.slice.call(modal.querySelectorAll('.mx-chip.on[data-g="' + g + '"]')).map((b) => b.dataset.v);
   switch (key) {
-    case 'lanes': { const lanes = Array.prototype.slice.call(modal.querySelectorAll('#mxLaneList [data-lane]')).map((x) => x.dataset.lane); return lanes.length ? { preferred_lanes: lanes } : null; }
+    case 'lanes': { const lanes = modal.__run ? modal.__run.picks() : []; return lanes.length ? { preferred_lanes: lanes } : null; }
     case 'home_base': { const c = modal.querySelector('#mxCity').value.trim(); const r = picked('radius')[0]; if (!c) return null; const out = { home_base: c }; if (r) out.operating_radius_miles = +r; return out; }
     case 'equipment': { const eq = picked('equip'); if (!eq.length) return null; const d = modal.querySelector('#mxEqDetail').value.trim(); return { preferred_equipment: eq, equipment_detail: d ? { note: d } : {} }; }
     case 'rate_floor': { const v = modal.querySelector('#mxRpm').value.trim() || picked('rpm')[0]; if (!v || isNaN(+v)) return null; return { min_rpm: v }; }
@@ -236,25 +232,16 @@ export async function openMicroAsk(key, refreshHost, opts) {
     if (b.dataset.multi === '1') { b.classList.toggle('on'); }
     else { wrap.querySelectorAll('.mx-chip[data-g="' + b.dataset.g + '"]').forEach((x) => x.classList.remove('on')); b.classList.add('on'); }
   }));
-  const addLane = () => {
-    const f = wrap.querySelector('#mxFrom'), t = wrap.querySelector('#mxTo');
-    if (!f || !t || !f.value.trim() || !t.value.trim()) return;
-    const lane = f.value.trim() + ' → ' + t.value.trim();
-    const list = wrap.querySelector('#mxLaneList'); const tmp = document.createElement('div');
-    tmp.innerHTML = laneChipHTML(lane); const el2 = tmp.firstChild; el2.onclick = () => el2.remove();
-    list.appendChild(el2); f.value = ''; t.value = ''; f.focus();
-  };
-  const al = wrap.querySelector('#mxAddLane');
-  if (al) {
-    al.addEventListener('click', addLane);
-    // the button is full strength only once both ends are typed; Enter in "To" adds the lane (as on the phone)
-    const f9 = wrap.querySelector('#mxFrom'), t9 = wrap.querySelector('#mxTo');
-    const ready = () => { const ok = !!(f9.value.trim() && t9.value.trim()); al.style.opacity = ok ? '1' : '.55'; al.setAttribute('aria-disabled', ok ? 'false' : 'true'); };
-    [f9, t9].forEach((i9) => i9.addEventListener('input', ready));
-    al.addEventListener('click', ready);
-    t9.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addLane(); ready(); } });
+  const runHost = wrap.querySelector('#mxRun');
+  if (runHost) {
+    // regions and states the matcher reads (the old sheet only took From → To, so "Texas"-style words were all it could hold)
+    const run = buildRunPicker({ picks: Array.isArray(p.preferred_lanes) ? p.preferred_lanes : [], homeBase: p.home_base || '' });
+    wrap.__run = run;
+    const cap = document.createElement('div'); cap.className = 'ob2-cap'; cap.style.marginTop = '8px'; cap.textContent = 'A LANE YOU RUN OFTEN · OPTIONAL';
+    const stack = document.createElement('div'); stack.className = 'ob2-stack';
+    [run.where, cap].concat(run.lane).forEach((n) => stack.appendChild(n));
+    runHost.appendChild(stack);
   }
-  wrap.querySelectorAll('#mxLaneList [data-lane]').forEach((el2) => { el2.onclick = () => el2.remove(); });
   const close = () => { psxUnwind(); wrap.remove(); refreshCard(); };
   wrap.querySelector('#psxX').onclick = close;
   const back = wrap.querySelector('#psxBack'); if (back) back.onclick = () => { refreshCard(); openChecklist(_host); };
