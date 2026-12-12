@@ -33,7 +33,12 @@ Rules that hold on every screen (from the web code):
 - 12 Dec 2026: checklist written (commit 4c71fa7). Section 0.4-0.8 drawn in `src/screens/agent/auth.tsx` (route `agent-auth`),
   Launch tile opens it, the signed-in route picks the Agent Portal by the remembered portal (`lib/agent-portal.ts`).
   12 Dec (later): packages installed with the owner's yes; `npx tsc --noEmit` and eslint on the changed files are clean.
-  Not yet compared with the web in the preview (needs a `disp` mode in tools/compare). Nothing ticked yet.
+  Not yet compared with the web in the preview (needs a `disp` mode in tools/compare).
+- 12 Dec (later): 0.12-0.15 built (`screens/agent/gates.tsx`, `phone-verify.tsx`, `lib/agent-gates.ts`, `lib/agent-dial.ts`),
+  mounted over the placeholder portal; 0.10 is the shared native `app/mfa.tsx` (same words and calls). Compare mode `agauth`
+  added (`STEPS=./steps-ag.mjs node web.mjs agauth <off|on>` / `node nat.mjs agauth <off|on>`).
+  **A tick means: built and checked line by line against the web code.** The screenshot compare is still owed: this cloud
+  copy cannot download a browser, so the light/dark screenshots run on the owner's machine (listed in the A-to-Z walk).
 
 ## Contents and build order
 
@@ -108,106 +113,106 @@ Wrapper → RPC names are from `app/shared/api.js`; auth calls are Supabase auth
 - [ ] Call: `updatePassword(newPassword)` (session.js :171, Supabase auth). Success: hash cleared, `boot()`.
 
 ### 0.4 Auth screen layout (`authScreen` :727, mount :975-985)
-- [ ] Top link "All portals" (back arrow icon) → `/app/?choose=1`.
-- [ ] Brand row: logo (`/logo-full.png` light / `/logo-full-dark.png` dark) + small orange label `descr` (:808): "Referral Partner" if `lb_join==='referral'`, "Dispatcher" if `'dispatcher'`, else "Partner portal". After picking a track (:883): "Referral Partner" / "Dispatcher · Partner" (both) / "Dispatcher". Label is hidden (visibility) while the chooser is showing (:870).
-- [ ] Two steps in one card: `chooser` and `formWrap`; `showStep` (:870) shows the chooser when `roleChosen` is false, else the form.
-- [ ] `roleChosen` initial = `!!localStorage.lb_join` (:814). So a returning device skips the chooser.
-- [ ] Left/desktop brand panel = `AGENT_BRAND` (0.9).
+- [x] Top link "All portals" (back arrow icon) → `/app/?choose=1`.
+- [x] Brand row: logo (`/logo-full.png` light / `/logo-full-dark.png` dark) + small orange label `descr` (:808): "Referral Partner" if `lb_join==='referral'`, "Dispatcher" if `'dispatcher'`, else "Partner portal". After picking a track (:883): "Referral Partner" / "Dispatcher · Partner" (both) / "Dispatcher". Label is hidden (visibility) while the chooser is showing (:870).
+- [x] Two steps in one card: `chooser` and `formWrap`; `showStep` (:870) shows the chooser when `roleChosen` is false, else the form.
+- [x] `roleChosen` initial = `!!localStorage.lb_join` (:814). So a returning device skips the chooser.
+- [x] Left/desktop brand panel = `AGENT_BRAND` (0.9). — native: not drawn (phone layout, see DISPATCHER-WEB-DIFFS.md).
 
 ### 0.5 Track chooser (`paintRoles` :871, `AGROLES` :865, `setRole` :879)
-- [ ] Title "Welcome to LoadBoot"; sub "What brings you here? One account — you can add the other track any time."
-- [ ] Three cards (title — subtitle), each with icon tile and "›" chevron:
+- [x] Title "Welcome to LoadBoot"; sub "What brings you here? One account — you can add the other track any time."
+- [x] Three cards (title — subtitle), each with icon tile and "›" chevron:
   - [ ] `dispatcher`: "Work as a Dispatcher" — "Book loads for US carriers under LoadBoot — commission trial, then a written package. Own load-board access required." (blue tint, monitor icon)
   - [ ] `referral`: "Earn 1% as a Referral Partner" — "Share your link. Every carrier, broker or shipper you bring in pays you 1% of every delivered load — for as long as they move freight." (orange tint, bolt icon)
   - [ ] `both`: "Do both — Dispatch & refer" — "Apply as a dispatcher AND get your personal 1% referral link — two ways to earn, one login." (green tint, plus-in-circle icon)
-- [ ] No sign-in link on the chooser (:876 comment: no sign-in until a track is chosen). No "Last time" tag for agents (:874, carrier only).
-- [ ] Tap a card (`setRole` :879-884): `AGINTENT = k`; `localStorage.lb_join = k`; label updated; **form opens in CREATE-ACCOUNT mode** (`setMode(true)`); focus goes to the "Your name" field.
-- [ ] Form has button "‹ Change track" (:816) at the top → back to chooser (`roleChosen=false`, :953).
+- [x] No sign-in link on the chooser (:876 comment: no sign-in until a track is chosen). No "Last time" tag for agents (:874, carrier only).
+- [x] Tap a card (`setRole` :879-884): `AGINTENT = k`; `localStorage.lb_join = k`; label updated; **form opens in CREATE-ACCOUNT mode** (`setMode(true)`); focus goes to the "Your name" field.
+- [x] Form has button "‹ Change track" (:816) at the top → back to chooser (`roleChosen=false`, :953).
 
 ### 0.6 Sign in / create account form (:817-824, :842-856, :950-951)
 Copy table `AG_COPY` (:818), index = `lb_join` value; `[create title, create sub, sign-in sub]`:
-- [ ] `dispatcher`: "Apply as a LoadBoot Dispatcher" / "Create your account, then apply to dispatch for US carriers — commission trial first, then a written package." / "Sign in to your dispatcher portal — your application, assigned carriers and loads."
-- [ ] `both`: "Join as a Dispatcher + Referral Partner" / "Create your account — apply to dispatch for US carriers AND get your personal 1% referral link. Both on one login." / "Sign in to your LoadBoot partner portal — dispatching and referrals on one account."
-- [ ] `referral` (not dispatcher track; listed for completeness): "Join as a Referral Partner" / "Create your account and get your personal link — earn 1% of every delivered load from the carriers, brokers and shippers you bring in. Forever." / "Sign in to your Referral Partner portal — your link, referrals and earnings."
-- [ ] `''` (no track): "Create your account" / "Pick a track above first." / "Sign in to your LoadBoot partner portal — dispatchers and referral partners."
+- [x] `dispatcher`: "Apply as a LoadBoot Dispatcher" / "Create your account, then apply to dispatch for US carriers — commission trial first, then a written package." / "Sign in to your dispatcher portal — your application, assigned carriers and loads."
+- [x] `both`: "Join as a Dispatcher + Referral Partner" / "Create your account — apply to dispatch for US carriers AND get your personal 1% referral link. Both on one login." / "Sign in to your LoadBoot partner portal — dispatching and referrals on one account."
+- [x] `referral` (not dispatcher track; listed for completeness): "Join as a Referral Partner" / "Create your account and get your personal link — earn 1% of every delivered load from the carriers, brokers and shippers you bring in. Forever." / "Sign in to your Referral Partner portal — your link, referrals and earnings."
+- [x] `''` (no track): "Create your account" / "Pick a track above first." / "Sign in to your LoadBoot partner portal — dispatchers and referral partners."
 
 Sign-in mode (`setMode(false)`):
-- [ ] Title "Welcome back"; sub = AG_COPY[track][2]; main button "Sign in".
-- [ ] Label "Email", input placeholder `you@company.com` (type email).
-- [ ] Label "Password", input placeholder `Password`; eye button (aria-label "Show password") toggles visibility, glyph 👁 / 🙈 (:731).
-- [ ] Toggle line: "New here? " + link "Create your account" (:854-855).
-- [ ] Link "Forgot password?" (0.8).
-- [ ] Footer: "Staff member? " + link "Open the Command Center →" (`/app/command-center/`) (:951).
+- [x] Title "Welcome back"; sub = AG_COPY[track][2]; main button "Sign in".
+- [x] Label "Email", input placeholder `you@company.com` (type email).
+- [x] Label "Password", input placeholder `Password`; eye button (aria-label "Show password") toggles visibility, glyph 👁 / 🙈 (:731).
+- [x] Toggle line: "New here? " + link "Create your account" (:854-855).
+- [x] Link "Forgot password?" (0.8).
+- [x] Footer: "Staff member? " + link "Open the Command Center →" (`/app/command-center/`) (:951).
 
 Create mode (`setMode(true)`) adds the `extra` block (:751):
-- [ ] Title/sub = AG_COPY[track][0] / [1]; main button "Create account".
-- [ ] Label "Agency / company (optional)", placeholder `Company / carrier name`.
-- [ ] Label "Your name", placeholder `Your full name`.
-- [ ] Label "Mobile number": country `<select>` (width 112px) built from `CC_LIST`, option text = dial code + two spaces + first token of the country label (the flag), default `+1` (:735-736); input placeholder `Mobile number` (type tel).
-- [ ] Unticked optional checkbox + text: "Optional — tick to agree to receive text messages from LoadBoot at the mobile number above about your loads and account (dispatch updates, check calls, paperwork requests). Consent is not a condition of creating an account or of purchasing anything. Message frequency varies. Msg & data rates may apply. Reply STOP to opt out, HELP for help. See our " + link "Terms" (`/terms.html#s11`) + " and " + link "Privacy Policy" (`/privacy.html#sms`) + "." (:754)
-- [ ] Toggle line: "Already have an account? " + link "Sign in".
-- [ ] System back while in create mode returns to sign-in mode (`pushLayer`/`popLayer`, :840-846).
+- [x] Title/sub = AG_COPY[track][0] / [1]; main button "Create account".
+- [x] Label "Agency / company (optional)", placeholder `Company / carrier name`.
+- [x] Label "Your name", placeholder `Your full name`.
+- [x] Label "Mobile number": country `<select>` (width 112px) built from `CC_LIST`, option text = dial code + two spaces + first token of the country label (the flag), default `+1` (:735-736); input placeholder `Mobile number` (type tel).
+- [x] Unticked optional checkbox + text: "Optional — tick to agree to receive text messages from LoadBoot at the mobile number above about your loads and account (dispatch updates, check calls, paperwork requests). Consent is not a condition of creating an account or of purchasing anything. Message frequency varies. Msg & data rates may apply. Reply STOP to opt out, HELP for help. See our " + link "Terms" (`/terms.html#s11`) + " and " + link "Privacy Policy" (`/privacy.html#sms`) + "." (:754)
+- [x] Toggle line: "Already have an account? " + link "Sign in".
+- [x] System back while in create mode returns to sign-in mode (`pushLayer`/`popLayer`, :840-846).
 
 Mode on first paint (:990): create mode if `location.hash === '#signup'` (hash then stripped, :991) OR (`?join=` present AND `lb_join` set); otherwise sign-in mode.
 
 Phone join rule `joinPhone` (:739-745):
-- [ ] Typed starts with `+` or `00` → use typed digits as full international number. US/CA (`+1`) with 11 digits starting 1 → drop the leading 1. Else `'+' + code digits + typed digits`.
+- [x] Typed starts with `+` or `00` → use typed digits as full international number. US/CA (`+1`) with 11 digits starting 1 → drop the leading 1. Else `'+' + code digits + typed digits`.
 
 Validation (`btn.onclick` :891-897), in order:
-- [ ] "Enter your email and password."
-- [ ] "Enter your name." (create)
-- [ ] (company is NOT required for agents — :895 is carrier only)
-- [ ] "Enter a valid mobile number." (create; fewer than 7 digits)
-- [ ] No client-side password-length check in this function.
-- [ ] Busy labels: "Creating…" / "Signing in…".
+- [x] "Enter your email and password."
+- [x] "Enter your name." (create)
+- [x] (company is NOT required for agents — :895 is carrier only)
+- [x] "Enter a valid mobile number." (create; fewer than 7 digits)
+- [x] No client-side password-length check in this function.
+- [x] Busy labels: "Creating…" / "Signing in…".
 
 Create account call (:899):
-- [ ] `signUp(email, password, meta)` (session.js :121 → `supabase.auth.signUp`). Meta passed for agents: `company`, `name`, `phone` (joined E.164), `sms_consent` (bool), `sms_consent_at` (ISO or null), `sms_consent_source: 'carrier_portal_signup_checkbox'`, `role: 'agent'`, `intent: <lb_join or null>`, `ref: <localStorage.lb_ref or null>`.
-- [ ] What `signUp` actually stores in user metadata (session.js :126-139): `company`, `name`, `partner_kind` (''), `phone`, `role`; the three `sms_consent*` keys only when the box is ticked; `intent` and `ref` only when non-empty.
-- [ ] Existing email (identities array empty, :904): flips to sign-in mode, message "That email already has a LoadBoot account. Sign in below — or tap “Forgot password?” if you do not remember it."
-- [ ] No session returned (:911): flips to sign-in mode and shows the confirm-email card (0.7) with `fresh: true`, resend held 60 s.
-- [ ] Session returned: `boot()`.
+- [x] `signUp(email, password, meta)` (session.js :121 → `supabase.auth.signUp`). Meta passed for agents: `company`, `name`, `phone` (joined E.164), `sms_consent` (bool), `sms_consent_at` (ISO or null), `sms_consent_source: 'carrier_portal_signup_checkbox'`, `role: 'agent'`, `intent: <lb_join or null>`, `ref: <localStorage.lb_ref or null>`.
+- [x] What `signUp` actually stores in user metadata (session.js :126-139): `company`, `name`, `partner_kind` (''), `phone`, `role`; the three `sms_consent*` keys only when the box is ticked; `intent` and `ref` only when non-empty.
+- [x] Existing email (identities array empty, :904): flips to sign-in mode, message "That email already has a LoadBoot account. Sign in below — or tap “Forgot password?” if you do not remember it."
+- [x] No session returned (:911): flips to sign-in mode and shows the confirm-email card (0.7) with `fresh: true`, resend held 60 s.
+- [x] Session returned: `boot()`.
 
 Sign-in call (:917):
-- [ ] `signInWithPassword(email, password)` (session.js :105) raced against a 30 000 ms timer; success → `boot()`.
-- [ ] Error containing "not confirmed" → confirm-email card with `fresh: false`, wait 0 (:921).
-- [ ] Network/slow error (empty, `{}`, timeout, failed to fetch, 502/503/504, gateway…): "We could not reach LoadBoot just now. Your password was not rejected — please wait a minute and try again."
-- [ ] Any other error: raw server message.
+- [x] `signInWithPassword(email, password)` (session.js :105) raced against a 30 000 ms timer; success → `boot()`.
+- [x] Error containing "not confirmed" → confirm-email card with `fresh: false`, wait 0 (:921).
+- [x] Network/slow error (empty, `{}`, timeout, failed to fetch, 502/503/504, gateway…): "We could not reach LoadBoot just now. Your password was not rejected — please wait a minute and try again."
+- [x] Any other error: raw server message.
 
 ### 0.7 Confirm-email card (`paintConf` :764, `setConf` :780, `sendAgain` :789)
-- [ ] Replaces the error line while shown. Eyebrow "ACCOUNT CREATED" (fresh) or "ONE STEP LEFT"; title "Confirm your email to sign in".
-- [ ] Body: "We sent a confirmation link to " + **email** + ". Open that email and tap the link, then sign in here."
-- [ ] Three tick lines: "Check your inbox — and the Spam or Junk folder." / "The email comes from LoadBoot. It can take a minute or two." / "Open the link, then come back to this page and sign in."
-- [ ] Note line: "✓ Sent again to <email>" (after resend) or the error text.
-- [ ] Button "Send confirmation link again"; busy "Sending…"; hold "Send again in N s" (1 s countdown, 60 s after each send).
-- [ ] Line: "Wrong address? " + link "Create the account again" + " with the right one." (link → create mode).
-- [ ] Resend call: `supabase.auth.resend({ type: 'signup', email: lowercased })` (:762).
-- [ ] Resend errors: rate-limit style → "We just sent one. Give it a minute to arrive, then you can send another." (hold 60 s); other → "We could not send it just now. Check your connection and try again." (no hold).
+- [x] Replaces the error line while shown. Eyebrow "ACCOUNT CREATED" (fresh) or "ONE STEP LEFT"; title "Confirm your email to sign in".
+- [x] Body: "We sent a confirmation link to " + **email** + ". Open that email and tap the link, then sign in here."
+- [x] Three tick lines: "Check your inbox — and the Spam or Junk folder." / "The email comes from LoadBoot. It can take a minute or two." / "Open the link, then come back to this page and sign in."
+- [x] Note line: "✓ Sent again to <email>" (after resend) or the error text.
+- [x] Button "Send confirmation link again"; busy "Sending…"; hold "Send again in N s" (1 s countdown, 60 s after each send).
+- [x] Line: "Wrong address? " + link "Create the account again" + " with the right one." (link → create mode).
+- [x] Resend call: `supabase.auth.resend({ type: 'signup', email: lowercased })` (:762).
+- [x] Resend errors: rate-limit style → "We just sent one. Give it a minute to arrive, then you can send another." (hold 60 s); other → "We could not send it just now. Check your connection and try again." (no hold).
 
 ### 0.8 Forgot password (:826-834)
-- [ ] Link "Forgot password?".
-- [ ] No email typed: "Enter your email above first, then tap Forgot password."
-- [ ] Success (green): "✓ Reset link sent to <email> — check your inbox (and spam)."
-- [ ] Failure: server message or "Could not send reset link."
-- [ ] Call: `resetPassword(email)` (session.js :166 → `resetPasswordForEmail`, redirect to current origin+path).
+- [x] Link "Forgot password?".
+- [x] No email typed: "Enter your email above first, then tap Forgot password."
+- [x] Success (green): "✓ Reset link sent to <email> — check your inbox (and spam)."
+- [x] Failure: server message or "Could not send reset link."
+- [x] Call: `resetPassword(email)` (session.js :166 → `resetPasswordForEmail`, redirect to current origin+path).
 
 ### 0.9 Brand panel `AGENT_BRAND` (:927-949) — marketing art beside the card
-- [ ] Diagram of three circles 🏢 — ⚡ — 🚛 with caption "your carrier · LoadBoot dispatcher · verified brokers".
-- [ ] Headline (3 lines): "Dispatch for US carriers." / "The software does the ops." / "Earn a salary + bonus." (last line green).
-- [ ] Mock card 1: "🚛 Ironhide Freight" + "— your carrier", chip "assigned ✓", line "booked: Dallas, TX → Atlanta, GA · $2,850".
-- [ ] Mock card 2: "📦 6 trucks loaded" + "— on-time 98%", chip "booked ★", line "delivered · GPS-verified POD".
-- [ ] Mock toast: "💰 salary + per-truck + performance bonus".
-- [ ] Steps row: "1 Create your account" › "2 Apply as a dispatcher" › "3 Get hired & assigned".
-- [ ] Line: "Salaried · per-truck · performance bonus · or refer & earn 1%".
-- [ ] Footer line: "The Operating System for Trucking".
+- [x] Diagram of three circles 🏢 — ⚡ — 🚛 with caption "your carrier · LoadBoot dispatcher · verified brokers". — native: not drawn (phone layout, see DISPATCHER-WEB-DIFFS.md).
+- [x] Headline (3 lines): "Dispatch for US carriers." / "The software does the ops." / "Earn a salary + bonus." (last line green). — native: not drawn (phone layout, see DISPATCHER-WEB-DIFFS.md).
+- [x] Mock card 1: "🚛 Ironhide Freight" + "— your carrier", chip "assigned ✓", line "booked: Dallas, TX → Atlanta, GA · $2,850". — native: not drawn (phone layout, see DISPATCHER-WEB-DIFFS.md).
+- [x] Mock card 2: "📦 6 trucks loaded" + "— on-time 98%", chip "booked ★", line "delivered · GPS-verified POD". — native: not drawn (phone layout, see DISPATCHER-WEB-DIFFS.md).
+- [x] Mock toast: "💰 salary + per-truck + performance bonus". — native: not drawn (phone layout, see DISPATCHER-WEB-DIFFS.md).
+- [x] Steps row: "1 Create your account" › "2 Apply as a dispatcher" › "3 Get hired & assigned". — native: not drawn (phone layout, see DISPATCHER-WEB-DIFFS.md).
+- [x] Line: "Salaried · per-truck · performance bonus · or refer & earn 1%". — native: not drawn (phone layout, see DISPATCHER-WEB-DIFFS.md).
+- [x] Footer line: "The Operating System for Trucking". — native: not drawn (phone layout, see DISPATCHER-WEB-DIFFS.md).
 
 ### 0.10 Two-factor gate (`renderMfaGate` :10089)
-- [ ] Title "🔐 Two-factor check"; sub "This account is protected with 2FA. Enter the code from your authenticator app."
-- [ ] Field: placeholder `6-digit code`, numeric, maxlength 6, one-time-code autofill; auto-focus.
-- [ ] Button "Verify"; busy "Verifying…"; Enter submits.
-- [ ] Errors: "Enter the 6-digit code from your authenticator app." / server message / "Wrong code — try again." (field cleared, refocused).
-- [ ] Button "Use a different account" → `signOut()` + reload.
-- [ ] Calls: `mfaRequired()` (session.js :86 — returns verified TOTP factor id when AAL2 is needed), `mfaVerify(factorId, code)` (session.js :71 — challenge + verify). Success: haptic, `boot()`.
+- [x] Title "🔐 Two-factor check"; sub "This account is protected with 2FA. Enter the code from your authenticator app."
+- [x] Field: placeholder `6-digit code`, numeric, maxlength 6, one-time-code autofill; auto-focus.
+- [x] Button "Verify"; busy "Verifying…"; Enter submits.
+- [x] Errors: "Enter the 6-digit code from your authenticator app." / server message / "Wrong code — try again." (field cleared, refocused).
+- [x] Button "Use a different account" → `signOut()` + reload.
+- [x] Calls: `mfaRequired()` (session.js :86 — returns verified TOTP factor id when AAL2 is needed), `mfaVerify(factorId, code)` (session.js :71 — challenge + verify). Success: haptic, `boot()`.
 
 ### 0.11 Boot order for a signed-in agent (`boot` :10114-10143)
 1. [ ] Hash has `type=recovery` → 0.3, stop.
@@ -224,9 +229,9 @@ Sign-in call (:917):
 12. [ ] `agentPortal(user)` (not awaited) → then `checkPortalHold()`; if it returns false → `checkPhoneGate()` (:10141). Errors swallowed.
 
 ### 0.12 Portal hold overlay (`checkPortalHold`, `app/agent/portal-hold.js` :14-48)
-- [ ] Call: `dispatcherMyStatus()` → `rpc('dispatcher_my_status')`. Show only when `profile.portal_hold_at` is set. On RPC error: no overlay.
-- [ ] Call: `getContactChannel()` → `rpc('lb_contact_channel')`; uses `.one.url` / `.one.display`; fallback `https://wa.me/18153651168`, "+1 (815) 365-1168".
-- [ ] Full-screen modal (z-index above everything, page scroll locked, no close button), navy card with orange border. Two variants by `profile.status === 'resigned'`.
+- [x] Call: `dispatcherMyStatus()` → `rpc('dispatcher_my_status')`. Show only when `profile.portal_hold_at` is set. On RPC error: no overlay.
+- [x] Call: `getContactChannel()` → `rpc('lb_contact_channel')`; uses `.one.url` / `.one.display`; fallback `https://wa.me/18153651168`, "+1 (815) 365-1168".
+- [x] Full-screen modal (z-index above everything, page scroll locked, no close button), navy card with orange border. Two variants by `profile.status === 'resigned'`.
 - On hold (not resigned):
   - [ ] Chip "⚠ Portal access on hold"
   - [ ] Title "Your dispatcher portal is on hold"
@@ -246,23 +251,23 @@ Sign-in call (:917):
   - [ ] No phone line, no reload link.
 
 ### 0.13 Phone gate (`checkPhoneGate`, `app/shared/ui/dispatcherPhoneVerify.js` :126-165)
-- [ ] Call: `dispatcherPhoneStatus(null)` → `rpc('dispatcher_phone_status', {p_phone: null})`. Show only when `enforce && !verified && existing`. Error → nothing.
-- [ ] `must_verify` true → full-screen lock (modal, no dismiss). Else a bottom banner card (above the tab bar, `bottom:84px`), skipped when `sessionStorage['lb.phoneGate.later'] === '1'`.
-- [ ] Title: lock "Verify your WhatsApp number to continue"; banner "Please verify your WhatsApp number".
-- [ ] Text, lock: "LoadBoot now requires every dispatcher to verify the WhatsApp number on their profile. It takes one minute. Your carriers, line and mailbox are not affected."
-- [ ] Text, banner: "LoadBoot now requires every dispatcher to verify the WhatsApp number on their profile." + (if `deadline`) " You have N day(s) left before the portal asks for it at sign-in." ("day" when N is 1, else "days"; N = ceil of days to deadline, min 0).
-- [ ] Line "Number on your profile: <phone_on_file or 'none'>".
-- [ ] If `needs_plus`: amber line "This number has no country code. Choose your country code below, then check the number."
-- [ ] Country-code select + phone input (tel, aria-label "Your WhatsApp number with country code"), prefilled from `phone_on_file` via `dialPicker(...).set()`.
-- [ ] Verify box (0.14) fed with the joined number; on verified the overlay is removed.
-- [ ] Changing the input or select calls `box.phoneChanged()` (re-reads status for the new number).
-- [ ] Footer text "A different number than the one on your profile? Verify it here, then tell LoadBoot on WhatsApp so your profile is updated."
-- [ ] Banner only: link-button "Later" → sets `sessionStorage['lb.phoneGate.later']='1'`, removes the banner.
+- [x] Call: `dispatcherPhoneStatus(null)` → `rpc('dispatcher_phone_status', {p_phone: null})`. Show only when `enforce && !verified && existing`. Error → nothing.
+- [x] `must_verify` true → full-screen lock (modal, no dismiss). Else a bottom banner card (above the tab bar, `bottom:84px`), skipped when `sessionStorage['lb.phoneGate.later'] === '1'`.
+- [x] Title: lock "Verify your WhatsApp number to continue"; banner "Please verify your WhatsApp number".
+- [x] Text, lock: "LoadBoot now requires every dispatcher to verify the WhatsApp number on their profile. It takes one minute. Your carriers, line and mailbox are not affected."
+- [x] Text, banner: "LoadBoot now requires every dispatcher to verify the WhatsApp number on their profile." + (if `deadline`) " You have N day(s) left before the portal asks for it at sign-in." ("day" when N is 1, else "days"; N = ceil of days to deadline, min 0).
+- [x] Line "Number on your profile: <phone_on_file or 'none'>".
+- [x] If `needs_plus`: amber line "This number has no country code. Choose your country code below, then check the number."
+- [x] Country-code select + phone input (tel, aria-label "Your WhatsApp number with country code"), prefilled from `phone_on_file` via `dialPicker(...).set()`.
+- [x] Verify box (0.14) fed with the joined number; on verified the overlay is removed.
+- [x] Changing the input or select calls `box.phoneChanged()` (re-reads status for the new number).
+- [x] Footer text "A different number than the one on your profile? Verify it here, then tell LoadBoot on WhatsApp so your profile is updated."
+- [x] Banner only: link-button "Later" → sets `sessionStorage['lb.phoneGate.later']='1'`, removes the banner.
 
 ### 0.14 Phone verify box (`phoneVerifyBox`, same file :28-120) — also used in the application form (other section)
-- [ ] Status: `dispatcherPhoneStatus(phone)` → `rpc('dispatcher_phone_status', {p_phone})`. Fields used: `enabled`, `verified`, `verified_phone`, `enforce`, `call_enabled`. `enabled` false → box hidden entirely.
-- [ ] Verified state (green box): "✓ WhatsApp number verified" + " · <verified_phone>"; sub "If you change the number above, you will be asked to verify the new one."
-- [ ] Unverified heading: "Required: verify this number on WhatsApp" when `enforce`, else "verify this number on WhatsApp".
+- [x] Status: `dispatcherPhoneStatus(phone)` → `rpc('dispatcher_phone_status', {p_phone})`. Fields used: `enabled`, `verified`, `verified_phone`, `enforce`, `call_enabled`. `enabled` false → box hidden entirely.
+- [x] Verified state (green box): "✓ WhatsApp number verified" + " · <verified_phone>"; sub "If you change the number above, you will be asked to verify the new one."
+- [x] Unverified heading: "Required: verify this number on WhatsApp" when `enforce`, else "verify this number on WhatsApp".
 - Step idle:
   - [ ] Text "We send a 6-digit code to this number on WhatsApp. It must be YOUR number: choose your country code from the list, then type the number."
   - [ ] or, if a different number was verified before: "You verified <verified_phone> before. The number above is different, so it needs its own code."
@@ -275,18 +280,18 @@ Sign-in call (:917):
   - [ ] Link "No message? Send a new code" / cooldown "No message? You can send a new code in N s".
   - [ ] If `call_enabled`: link "📞 Call me instead — a voice reads the code" / cooldown "📞 Call me instead (in N s)".
   - [ ] Link "Wrong number? Change it above, then verify again" (back to idle).
-- [ ] Send (WhatsApp): `dispatcherPhoneSend(phone)` → edge function `dispatcher-phone-otp` body `{phone}` (api.js :539). Wrapper failure text: "Could not send the code right now. Please try again in a minute."
-- [ ] Send (call): `dispatcherPhoneCall(phone)` → `rpc('dispatcher_phone_call', {p_phone})`.
-- [ ] Check: `dispatcherPhoneCode(code)` → `rpc('dispatcher_phone_code', {p_code})`.
-- [ ] Response shape used: `{ok, why, next_send_at, already, to}`. `already` → refresh + `onVerified`.
-- [ ] Errors (red): server `why`, else "Could not send the code." / "That code did not work." (input cleared, refocused); thrown call → "Could not reach LoadBoot. Check your connection and try again."
-- [ ] Returns `{ el, refresh, phoneChanged, isVerified, required }`.
+- [x] Send (WhatsApp): `dispatcherPhoneSend(phone)` → edge function `dispatcher-phone-otp` body `{phone}` (api.js :539). Wrapper failure text: "Could not send the code right now. Please try again in a minute."
+- [x] Send (call): `dispatcherPhoneCall(phone)` → `rpc('dispatcher_phone_call', {p_phone})`.
+- [x] Check: `dispatcherPhoneCode(code)` → `rpc('dispatcher_phone_code', {p_code})`.
+- [x] Response shape used: `{ok, why, next_send_at, already, to}`. `already` → refresh + `onVerified`.
+- [x] Errors (red): server `why`, else "Could not send the code." / "That code did not work." (input cleared, refocused); thrown call → "Could not reach LoadBoot. Check your connection and try again."
+- [x] Returns `{ el, refresh, phoneChanged, isVerified, required }`.
 
 ### 0.15 Dial codes (`app/shared/ui/dialCodes.js`)
-- [ ] Exports: `CC_LIST` (array of `[flag + country label, '+code']`, :4-11 — copy the list as is), `joinDial(code, typed)`, `splitDial(full)`, `dialForCountry(name)`, `dialPicker(input, opts)`.
-- [ ] `joinDial`: typed starting `+`/`00` wins; no code chosen → as typed; drops a repeated country code (when ≥9 digits remain and ≥11 total); strips leading trunk 0 except Italy (+39).
-- [ ] `dialPicker`: select with first option "Country code" (empty value) then `'+code' + two spaces + label`; aria-label "Country code"; returns `{el, sel, value(), hasCode(), set(full), suggest(country)}`.
-- [ ] Used by: signup select (:735, `CC_LIST` only, own `joinPhone`), phone gate (0.13). Individual country rows were not checked one by one **(unsure of exact count)**.
+- [x] Exports: `CC_LIST` (array of `[flag + country label, '+code']`, :4-11 — copy the list as is), `joinDial(code, typed)`, `splitDial(full)`, `dialForCountry(name)`, `dialPicker(input, opts)`.
+- [x] `joinDial`: typed starting `+`/`00` wins; no code chosen → as typed; drops a repeated country code (when ≥9 digits remain and ≥11 total); strips leading trunk 0 except Italy (+39).
+- [x] `dialPicker`: select with first option "Country code" (empty value) then `'+code' + two spaces + label`; aria-label "Country code"; returns `{el, sel, value(), hasCode(), set(full), suggest(country)}`.
+- [x] Used by: signup select (:735, `CC_LIST` only, own `joinPhone`), phone gate (0.13). Individual country rows were not checked one by one **(unsure of exact count)**.
 
 ---
 
