@@ -744,3 +744,23 @@ All gates green after each edit: ESM 103, BUILD OK, AUDIT 0 FAIL.
 - Not touched, same UTC `current_date` on pickup_date: cc_partner_post_load family (cc_decide_partner_load,
   cc_partner_offer_send, cc_partner_update_pickup, cc_partner_load_review), cc_pocket_book_load, cc_request_book_load,
   cc_carrier_best_loads, cc_dispatch_plan, cc_load_advisor, dev_api_loads, get_public_load_opportunities, cron_expired_load_nag.
+
+## Pickup date "in the past" = ONE rule everywhere: today in the pickup state's time zone (bl_disp_0653, 12 Dec 2026)
+- Owner decision 12 Dec: every pickup-date check uses `app_private.disp_pickup_today(origin)` (helper from bl_disp_0651), no
+  more UTC `current_date`. A load now stays postable / visible / bookable until local midnight of its pickup day (it used to
+  drop out at 7 pm ET / 4 pm PT). Only ever more lenient than before.
+- `migrations/bl_disp_0653_pickup_today_everywhere.sql`, `fn_patch` anchors, one transaction so lists and booking move together:
+  visibility `cc_pocket_available_loads` (all sources now), `cc_carrier_best_loads`, `cc_dispatch_plan`, `dev_api_loads`,
+  `get_public_load_opportunities`, view `public.public_loads`; booking `cc_pocket_book_load`, `cc_request_book_load`;
+  broker `cc_partner_post_load`, `cc_decide_partner_load`, `cc_partner_offer_send`, `cc_partner_update_pickup` (its check moved
+  below the load read so it knows the origin); staff `cc_partner_load_review`, `cc_load_advisor`; cron `cron_expired_load_nag`.
+- `app/partner/app.js`: new `pickupToday(place)` (same state->zone table and Pacific fallback as `us_state_tz`) replaces the
+  browser's UTC date in the post-load wizard's "Pickup date is in the past." check and in the date inputs' `min`.
+- DB: STAGING applied + tested 12 Dec in rolled-back transactions on throwaway rows — real clock (today ok / yesterday
+  refused) and a simulated evening (helper forced to UTC date - 1): public list, dev API, view, pocket list, dispatch plan and
+  best loads show/hide together with request-book, pocket-book, offer, reschedule, CC post, review and advisor. Nothing left
+  behind; no function compares pickup_date with `current_date` any more; anon SECDEF 35, same names.
+  `cron_expired_load_nag` was checked by definition only (running it sends mail).
+  PROD: not applied yet — waiting for the owner's go-ahead (anchors verified present on prod, anon SECDEF 36 before).
+- Not changed: the wizard's separate "Pickup time frame has already PASSED" check still reads the pickup time in the
+  browser's own time zone (a broker in another zone than the pickup can hit it); `dispatcher_log_booking` (timestamp rule).
