@@ -28,6 +28,12 @@ Rules that hold on every screen (from the web code):
 
 ---
 
+## Progress
+
+- 12 Dec 2026: checklist written (commit 4c71fa7). Section 0.4-0.8 drawn in `src/screens/agent/auth.tsx` (route `agent-auth`),
+  Launch tile opens it, the signed-in route picks the Agent Portal by the remembered portal (`lib/agent-portal.ts`).
+  NOT yet checked: `mobile/node_modules` is not installed in this copy, so no tsc / eslint / preview has run. Nothing ticked yet.
+
 ## Contents and build order
 
 | # | Section | Build order |

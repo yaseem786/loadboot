@@ -16,7 +16,9 @@ import { LiveChatHost, LiveChatTeaser } from '@/components/live-chat';
 import { ToastHost } from '@/components/toast';
 import { Tour, TourTarget } from '@/components/tour';
 import { TrainingBanner, useDemoState } from '@/components/training-banner';
+import { usePortalKind } from '@/lib/agent-portal';
 import { useAuth } from '@/lib/auth';
+import AgentPortal from '@/screens/agent/portal';
 import { deepLinkOf, openDeepLink } from '@/lib/deep';
 import { onPushTap, registerPush } from '@/lib/push';
 import { startPushHealth } from '@/lib/pushHealth';
@@ -43,6 +45,10 @@ import Trips from '@/screens/trips';
 import { useCp, w } from '@/theme/cp';
 
 export default function Portal() {
+  // the Agent Portal shares this signed-in route (web: /app/agent/ loads the same app.js with __LB_AGENT)
+  const kind = usePortalKind();
+  if (kind === undefined) return null;
+  if (kind === 'agent') return <AgentPortal />;
   return (
     <CarrierProvider>
       <Gate />

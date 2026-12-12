@@ -12,12 +12,15 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 
 import { Opening } from '@/components/opening';
+import { primePortal } from '@/lib/agent-portal';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { useTheme } from '@/theme/tokens';
 
 export const unstable_settings = { anchor: 'index' };
 
 SplashScreen.preventAutoHideAsync();
+// which portal the signed-in route draws (carrier or agent), read before the opening screen ends
+primePortal();
 
 function Routes({ fontsReady }: { fontsReady: boolean }) {
   const { loading, session, needsMfa, recovering } = useAuth();
@@ -72,6 +75,7 @@ function Routes({ fontsReady }: { fontsReady: boolean }) {
       <Stack.Protected guard={!session}>
         <Stack.Screen name="launch" />
         <Stack.Screen name="auth" />
+        <Stack.Screen name="agent-auth" />
       </Stack.Protected>
       {/* the reset link (loadboot://reset#…) opens here whoever is signed in; it is never guarded */}
       <Stack.Screen name="reset" />

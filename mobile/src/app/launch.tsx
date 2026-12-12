@@ -9,7 +9,8 @@ import Svg, { Circle, Defs, LinearGradient, Path, RadialGradient, Rect, Stop } f
 
 import { BoxSvg } from '@/components/cp';
 import { BootMark } from '@/components/mark';
-import { lastPortal, rememberPortal, type Portal } from '@/lib/portal';
+import { choosePortal } from '@/lib/agent-portal';
+import { lastPortal, type Portal } from '@/lib/portal';
 import { font } from '@/theme/tokens';
 
 const BG = '#0B1220';
@@ -103,6 +104,7 @@ export default function Launch() {
       if (!alive) return;
       setReady(true);
       if (p === 'carrier') router.push('/auth');
+      else if (p === 'agent') router.push('/agent-auth');
     });
     return () => {
       alive = false;
@@ -110,9 +112,9 @@ export default function Launch() {
   }, []);
 
   function open(p: Portal) {
-    if (p !== 'carrier') return notYet(p === 'partner' ? 'Partner Portal' : 'Agent Portal');
-    rememberPortal(p);
-    router.push('/auth');
+    if (p === 'partner') return notYet('Partner Portal');
+    choosePortal(p);
+    router.push(p === 'agent' ? '/agent-auth' : '/auth');
   }
 
   return (
