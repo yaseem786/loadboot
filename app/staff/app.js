@@ -5,9 +5,9 @@
 import { el, mount, clear } from '../shared/ui/dom.js';
 import { getClient } from '../shared/supabaseClient.js';
 import { getSession, signInWithPassword, signOut } from '../shared/session.js';
-import { phone } from './phone.js?v=20261212-0669a';
-import { dock } from './dock.js?v=20261212-0669a';
-import { liveJoin } from './live.js?v=20261212-0669a';
+import { phone } from './phone.js?v=20261212-0669b';
+import { dock } from './dock.js?v=20261212-0669b';
+import { liveJoin } from './live.js?v=20261212-0669b';
 
 const root = document.getElementById('sp-app');
 const POLL_MS = 2500;        // the poll when the live wire is down
@@ -686,6 +686,7 @@ function openHandoff(c) {
       h.company ? el('div', { class: 'sp-tile' }, [el('small', null, 'Company they gave'), el('span', null, h.company)]) : null,
       h.mc ? el('div', { class: 'sp-tile' }, [el('small', null, 'MC'), el('span', null, h.mc)]) : null,
       h.dot ? el('div', { class: 'sp-tile' }, [el('small', null, 'DOT'), el('span', null, h.dot)]) : null,
+      h.equipment ? el('div', { class: 'sp-tile' }, [el('small', null, 'Equipment'), el('span', null, h.equipment)]) : null,
       el('div', { class: 'sp-tile' }, [el('small', null, 'On file'), el('span', null, regLine(k))]),
     ]),
     turns.length ? el('div', { class: 'sp-ho-tx' }, [
@@ -695,6 +696,29 @@ function openHandoff(c) {
     !h.summary && !turns.length ? el('div', { class: 'sp-empty' }, 'Riley has not passed on a summary for this caller.') : null,
   ];
   openCard('ho:' + c.id, hoName(c), 'What Riley heard before they asked for a person', body, { short: first(hoName(c)) || 'Caller', icon: 'AI' });
+}
+// The ringing screen for a caller Riley is handing over: who is with them, how long they have waited, why they called,
+// Riley's summary and what she collected, and one button to read the conversation so far.
+function hoLive(c) {
+  const h = c.handoff || {};
+  const facts = [['Name', h.caller_name], ['Company', h.company], ['MC', h.mc], ['DOT', h.dot], ['Equipment', h.equipment]]
+    .filter(f => f[1]).map(f => el('span', { class: 'sp-hl-fact' }, [el('small', null, f[0]), el('b', null, f[1])]));
+  const more = h.transcript || h.summary;
+  return el('div', { class: 'sp-hl' }, [
+    el('div', { class: 'sp-hl-h' }, [
+      el('span', { class: 'sp-hl-ava', 'aria-hidden': 'true' }, 'AI'),
+      el('div', { class: 'sp-hl-ht' }, [el('b', null, 'Riley is with the caller'), el('small', null, 'They asked for a person. Riley stays on until you answer.')]),
+      el('span', { class: 'sp-hl-timer', title: 'Time since they asked for a person' }, [el('i', { 'aria-hidden': 'true' }), 'Waiting ',
+        el('b', { dataset: { since: c.wants_human_at } }, fmtDur((Date.now() - Date.parse(c.wants_human_at)) / 1000))]),
+    ]),
+    h.reason || h.summary || facts.length ? el('div', { class: 'sp-hl-b' }, [
+      h.reason ? el('div', { class: 'sp-hl-why' }, [el('small', null, 'Why they called'), el('h3', null, h.reason)]) : null,
+      h.summary ? el('p', { class: 'sp-hl-sum' }, h.summary) : null,
+      facts.length ? el('div', { class: 'sp-hl-facts' }, facts) : null,
+    ]) : el('div', { class: 'sp-hl-b' }, el('p', { class: 'sp-hl-sum' }, 'Riley has not passed on a summary for this caller yet.')),
+    more ? el('div', { class: 'sp-hl-f' }, el('button', { class: 'sp-btn ghost sp-hl-btn', type: 'button', onClick: () => openHandoff(c) },
+      [svgIcon('bot'), 'See what Riley heard'])) : null,
+  ]);
 }
 function queueNext() {
   const n = ((S.seats && S.seats.agents) || []).find(a => a.next);
@@ -872,16 +896,12 @@ function drawIncoming(c) {
     el('div', { class: 'sp-ringer' }, '✆'),
     el('div', null, [
       el('div', { class: 'sp-in-tags' }, [el('span', { class: 'sp-chip dark' }, fromQ ? 'Handover from Riley' : 'Incoming call · Line ' + (c.line_no || '')), kindChip(who), statusChip(who.status), c.is_test ? el('span', { class: 'sp-chip amber' }, 'Test call') : null]),
-      el('div', { class: 'sp-in-name' }, callerName(who)),
+      el('div', { class: 'sp-in-name' }, fromQ ? hoName(c) : callerName(who)),
       el('div', { class: 'sp-in-sub' }, [who.company && who.company !== who.name ? who.company + ' · ' : '', regLine(who)]),
-      fromQ ? el('div', { class: 'sp-in-riley' }, [el('b', null, 'This caller is talking to Riley right now and asked for a person. '),
-            'Riley stays with them until you answer. Waiting ', el('span', { dataset: { since: c.wants_human_at } }, ''), '.',
-            c.handoff && c.handoff.reason ? el('div', { class: 'sp-in-ho' }, [el('b', null, 'Why they called: '), c.handoff.reason]) : null,
-            c.handoff && c.handoff.summary ? el('div', { class: 'sp-in-ho' }, [el('b', null, 'Riley\u2019s summary: '), c.handoff.summary]) : null])
+      fromQ ? hoLive(c)
       : last ? el('div', { class: 'sp-in-riley' }, [el('b', null, 'Riley spoke to this caller ' + (rl.length === 1 ? 'once' : rl.length + ' times') + '. '), 'Last time (' + fmtWhen(last.at) + '): ', last.summary || last.topic || 'no summary saved.'])
         : el('div', { class: 'sp-in-riley', style: 'background:#f8fafc;border-color:#e2e8f0;color:#475569' }, who.known ? 'Riley has not spoken to this caller before.' : 'First time this number has called. Nothing on file.'),
-      fromQ && c.handoff && (c.handoff.transcript || c.handoff.summary) ? el('button', { class: 'sp-link', type: 'button', style: 'margin-top:8px', onClick: () => openHandoff(c) }, 'See what Riley heard →')
-      : last ? el('button', { class: 'sp-link', type: 'button', style: 'margin-top:8px', onClick: () => rileyCard(last, null, null, 'riley:' + last.id) }, 'Open Riley’s last call card →') : null,
+      !fromQ && last ? el('button', { class: 'sp-link', type: 'button', style: 'margin-top:8px', onClick: () => rileyCard(last, null, null, 'riley:' + last.id) }, 'Open Riley’s last call card →') : null,
     ]),
     el('div', { class: 'sp-in-act' }, [
       el('button', { class: 'sp-btn green lg', disabled: busy, onClick: () => answer(c.id) }, busy ? 'Connecting…' : 'Answer'),

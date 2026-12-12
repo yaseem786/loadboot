@@ -1,6 +1,6 @@
 -- bl_sp_0669 — Call Support Portal: what Riley already heard, shown while the caller waits for a person.
 -- When Riley asks for a person (request_human), the request can carry a handoff: why they called, who they say they
--- are, MC/DOT, a short summary and the transcript so far (Retell sends the transcript with every custom-function call).
+-- are, MC/DOT, equipment, a short summary and the transcript so far (Retell sends the transcript with every custom-function call).
 -- It is stored on the call as `handoff` and shown on the Waiting with Riley card and the ringing screen.
 -- Phone numbers are never stored in it: anything that looks like one is replaced before it is saved.
 -- Database side only. Riley sending it (the request_human fields in Retell, and sp-riley passing them on) is a
@@ -24,6 +24,7 @@ language sql immutable set search_path to 'app_private', 'pg_catalog' as $$
     'company',     left(app_private.sp_mask_numbers(nullif(btrim(p->>'company'), '')), 120),
     'mc',          left(nullif(regexp_replace(coalesce(p->>'mc', ''), '\D', '', 'g'), ''), 8),
     'dot',         left(nullif(regexp_replace(coalesce(p->>'dot', ''), '\D', '', 'g'), ''), 8),
+    'equipment',   left(app_private.sp_mask_numbers(nullif(btrim(p->>'equipment'), '')), 60),
     'summary',     left(app_private.sp_mask_numbers(nullif(btrim(p->>'summary'), '')), 600),
     'transcript',  right(app_private.sp_mask_numbers(nullif(btrim(p->>'transcript'), '')), 6000),
     'at',          to_jsonb(now()))), '{}'::jsonb) end;
