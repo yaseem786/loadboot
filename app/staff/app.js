@@ -5,9 +5,9 @@
 import { el, mount, clear } from '../shared/ui/dom.js';
 import { getClient } from '../shared/supabaseClient.js';
 import { getSession, signInWithPassword, signOut } from '../shared/session.js';
-import { phone } from './phone.js?v=20261212-0667j';
-import { dock } from './dock.js?v=20261212-0667j';
-import { liveJoin } from './live.js?v=20261212-0667j';
+import { phone } from './phone.js?v=20261212-0668a';
+import { dock } from './dock.js?v=20261212-0668a';
+import { liveJoin } from './live.js?v=20261212-0668a';
 
 const root = document.getElementById('sp-app');
 const POLL_MS = 2500;        // the poll when the live wire is down
@@ -310,6 +310,12 @@ function tick() {
     const t = Date.parse(n.dataset.since); if (!isNaN(t)) n.textContent = fmtDur((now - t) / 1000);
   });
   document.querySelectorAll('[data-mins]').forEach(n => { if (!isNaN(Date.parse(n.dataset.mins))) n.textContent = fmtMins(n.dataset.mins); });
+  document.querySelectorAll('[data-left]').forEach(n => {
+    const t = Date.parse(n.dataset.left); if (isNaN(t)) return;
+    const left = Math.ceil((t - now) / 1000), box = n.parentElement;
+    if (left > 0) n.textContent = fmtDur(left);
+    else if (box) { box.classList.add('due'); box.textContent = n.dataset.due || ''; }
+  });
   document.querySelectorAll('[data-until]').forEach(n => {
     const t = Date.parse(n.dataset.until); if (!isNaN(t)) n.textContent = String(Math.max(0, Math.ceil((t - now) / 1000)));
   });
@@ -646,30 +652,61 @@ function drawDay() {
   drawCalls();
 
   // callbacks (Next best call, My plan) come back with the callbacks phase; inbound first
-  mount(refs.stage, el('div', { class: 'sp-day' }, [hero, waiting ? queueCard() : null, teamCard, lastCard]));
+  mount(refs.stage, el('div', { class: 'sp-day' }, [hero, queueCard({ hideEmpty: true }), teamCard, lastCard]));
 }
 
 // ───────────── idle ─────────────
 const offDuty = () => !!(S && S.duty && S.duty.enforce && !S.duty.open);
-// Callers who are talking to Riley and asked for a person. The next free agent's screen rings.
-function queueCard() {
+// Waiting with Riley: callers on Riley's line who asked for a person, longest wait first (sp_queue_json, bl_sp_0665).
+// Routing is automatic (the next free agent's screen rings), so the card only shows the line: place, wait, state, who
+// gets the next caller, and the time left before Riley offers a call back (queue_wait_secs, set in the Command Center).
+// No phone numbers, and no take-call button: that would move a live call through the phone side, which is not switched on.
+function queueNext() {
+  const n = ((S.seats && S.seats.agents) || []).find(a => a.next);
+  if (!S.config.enabled) return ['riley', 'AI', 'The line is switched off', 'Riley keeps every caller until it is switched on.'];
+  if (offDuty()) return ['riley', 'AI', 'Riley keeps them for now', 'It is outside duty hours.'];
+  if (n && n.id === S.me.id) return ['me', initials(n.name), 'The next caller rings you', 'Stay ready and your screen rings with caller #1.'];
+  if (n) return ['mate', initials(n.name), 'The next caller rings ' + n.name, 'They have been free the longest.'];
+  return ['riley', 'AI', 'Riley keeps them for now', 'No agent is free. The first one to become ready gets caller #1.'];
+}
+function queueCard(opts) {
   const q = S.queue || [];
+  if (!q.length && opts && opts.hideEmpty) return null;
+  const waitSecs = Number(S.config.queue_wait_secs) || 0;
+  let pos = 0;
   const row = (c) => {
-    const st = c.queue_state === 'waiting' ? el('span', { class: 'sp-chip amber' }, 'Waiting for a free agent')
-      : el('span', { class: 'sp-chip blue' }, (c.queue_state === 'taking' ? 'Connecting to ' : 'Ringing ') + (first(c.agent) || 'an agent'));
-    return el('div', { class: 'sp-row' }, [
-      el('div', { class: 'sp-row-main' }, [
-        el('div', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' }, [el('b', null, callerName(c.caller)), kindChip(c.caller), statusChip(c.caller && c.caller.status), c.is_test ? el('span', { class: 'sp-chip amber' }, 'Test') : null]),
-        el('div', { class: 'sp-row-meta' }, [regLine(c.caller), '· on the line with Riley · asked for a person ', el('span', { dataset: { since: c.wants_human_at } }, ''), ' ago']),
+    const waiting = c.queue_state === 'waiting', t0 = Date.parse(c.wants_human_at);
+    const p = waiting ? ++pos : 0;
+    const left = waitSecs && !isNaN(t0) ? Math.ceil((t0 + waitSecs * 1000 - Date.now()) / 1000) : null;
+    const due = 'Riley is offering a call back';
+    const offer = !waiting || left === null ? null
+      : el('span', { class: 'sp-wq-cd' + (left <= 0 ? ' due' : '') }, left > 0
+        ? ['Call back offer in ', el('b', { dataset: { left: new Date(t0 + waitSecs * 1000).toISOString(), due } }, fmtDur(left))]
+        : due);
+    const state = waiting ? el('span', { class: 'sp-ch-pill amber' }, 'Waiting')
+      : el('span', { class: 'sp-ch-pill blue' }, (c.queue_state === 'taking' ? 'Connecting to ' : 'Ringing ') + (c.agent ? (c.agent === S.me.name ? 'you' : first(c.agent)) : 'an agent'));
+    return el('li', { class: 'sp-wq' + (waiting ? '' : ' moving') }, [
+      el('span', { class: 'sp-wq-pos', 'aria-label': waiting ? 'Place in line ' + p : 'Being connected' }, waiting ? '#' + p : svgIcon('team')),
+      el('div', { class: 'sp-wq-who' }, [
+        el('div', { class: 'sp-wq-name' }, [el('b', null, callerName(c.caller)), kindChip(c.caller), c.is_test ? el('span', { class: 'sp-hc-tag amber' }, 'Test') : null]),
+        el('small', null, regLine(c.caller)),
       ]),
-      st,
+      el('div', { class: 'sp-wq-wait' }, [el('b', { dataset: { since: c.wants_human_at } }, isNaN(t0) ? '00:00' : fmtDur((Date.now() - t0) / 1000)), el('small', null, 'waiting')]),
+      el('div', { class: 'sp-wq-side' }, [state, offer]),
     ]);
   };
-  return el('section', { class: 'sp-card sp-queue' + (q.length ? ' hot' : ''), id: 'sp-sec-q' }, [
-    cardHead('wait', 'amber', 'Waiting with Riley', 'Callers who asked for a person. The next free agent gets them, longest wait first.',
+  const rows = q.map(row);
+  const nx = queueNext();
+  return el('section', { class: 'sp-card sp-queue sp-wqc' + (q.length ? ' hot' : ''), id: 'sp-sec-q', 'aria-label': 'Waiting with Riley' }, [
+    cardHead('wait', 'amber', 'Waiting with Riley', 'Callers on Riley\u2019s line who asked for a person. Longest wait first.',
       q.length ? el('span', { class: 'sp-ch-pill amber' }, q.length + ' waiting') : null),
-    el('div', { class: 'sp-card-b' }, q.length ? el('div', { class: 'sp-list' }, q.map(row))
-      : el('div', { class: 'sp-empty' }, 'Nobody is waiting. When a caller on Riley\u2019s line asks for a person, they show here and the next free agent\u2019s screen rings.')),
+    el('div', { class: 'sp-card-b' }, q.length ? [
+      el('div', { class: 'sp-teamc-next sp-wq-next ' + nx[0], role: 'status' }, [
+        el('span', { class: 'sp-teamc-next-i', 'aria-hidden': 'true' }, nx[1]),
+        el('div', null, [el('b', null, nx[2]), el('p', null, nx[3])]),
+      ]),
+      el('ol', { class: 'sp-wq-list' }, rows),
+    ] : el('div', { class: 'sp-empty' }, 'Nobody is waiting. When a caller on Riley\u2019s line asks for a person, they show here and the next free agent\u2019s screen rings.')),
   ]);
 }
 function drawIdle() {

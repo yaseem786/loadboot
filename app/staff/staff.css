@@ -714,3 +714,34 @@ body.sp-dock-min .sp-body{padding-top:76px}
   .sp-rcard .sp-rc-stat,.sp-rcard .sp-rc-stat:nth-child(n+3){border-top:1px solid #e8edf3;border-left:1px solid #e8edf3}
   .sp-rcard .sp-rc-stat.red{border-color:#fecaca}
 }
+
+/* ───────────── Waiting with Riley (My day): the live line, shown only while someone waits ───────────── */
+.sp-wqc .sp-card-b{display:flex;flex-direction:column;gap:12px;container-type:inline-size}
+.sp-wq-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.sp-wq{display:grid;grid-template-columns:44px minmax(0,1fr) 84px auto;align-items:center;gap:14px;padding:12px 14px;
+  background:#fff;border:1px solid var(--sp-line);border-radius:12px;position:relative}
+.sp-wq::before{content:"";position:absolute;left:-1px;top:10px;bottom:10px;width:3px;border-radius:3px;background:#f59e0b}
+.sp-wq.moving::before{background:#0883F7}
+.sp-wq-pos{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font-weight:800;font-size:1rem;
+  color:#92400e;background:#fef3c7;font-variant-numeric:tabular-nums}
+.sp-wq.moving .sp-wq-pos{color:#0b63c4;background:#e0efff}
+.sp-wq-pos svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.sp-wq-who{min-width:0}
+.sp-wq-name{display:flex;align-items:center;gap:6px;min-width:0;flex-wrap:wrap}
+.sp-wq-name b{font-size:.95rem;font-weight:800;color:var(--sp-ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.sp-wq-name .sp-chip,.sp-wq-name .sp-hc-tag{display:inline-flex;align-items:center;height:22px;box-sizing:border-box;padding:0 8px;
+  border-radius:6px;font-size:.7rem;font-weight:800;letter-spacing:0;text-transform:none;margin:0}
+.sp-hc-tag.amber{background:#fef3c7;color:#92400e}
+.sp-wq-who small{display:block;margin-top:3px;font-size:.78rem;color:var(--sp-mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sp-wq-wait{text-align:right}
+.sp-wq-wait b{display:block;font-size:1.25rem;font-weight:800;color:var(--sp-ink);font-variant-numeric:tabular-nums;line-height:1.1}
+.sp-wq-wait small{font-size:.68rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--sp-mute)}
+.sp-wq-side{display:flex;flex-direction:column;align-items:flex-end;gap:6px;min-width:0}
+.sp-wq-cd{font-size:.76rem;color:var(--sp-mute);white-space:nowrap}
+.sp-wq-cd b{color:var(--sp-ink);font-variant-numeric:tabular-nums}
+.sp-wq-cd.due{color:#6d28d9;font-weight:700}
+@container (max-width:620px){
+  .sp-wq{grid-template-columns:40px minmax(0,1fr) auto;grid-template-areas:"pos who wait" "pos side side";row-gap:8px}
+  .sp-wq-pos{grid-area:pos;width:40px;height:40px;align-self:start}.sp-wq-who{grid-area:who}.sp-wq-wait{grid-area:wait}
+  .sp-wq-side{grid-area:side;flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap}
+}
