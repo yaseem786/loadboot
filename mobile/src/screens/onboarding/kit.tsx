@@ -78,7 +78,8 @@ export function Lbl({ label, auto, sub, children }: { label: string; auto?: stri
   return (
     <View style={{ gap: 6 }}>
       <View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+        {/* the green tag drops under the label when the two do not fit on one line (the label used to break instead) */}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 8, rowGap: 4 }}>
           <Text style={{ flexShrink: 1, fontFamily: w[700], fontSize: 13.44, color: p.ink }}>{label}</Text>
           {auto ? <AutoTag from={auto} /> : null}
         </View>

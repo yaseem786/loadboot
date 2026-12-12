@@ -290,7 +290,8 @@ textarea.cp-in { resize: vertical; }
 .ob2-sub { font-size: .76rem; line-height: 1.4; color: var(--lbc-x-ink3, #64748b); }
 .ob2-fld { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .ob2-fld .cp-in { margin-top: 0; }
-.ob2-lbl { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: .84rem; font-weight: 700; color: var(--lbc-x-ink, #0f172a); }
+/* the green "filled for you" tag drops under the label when the two do not fit on one line (the label used to break instead) */
+.ob2-lbl { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; font-size: .84rem; font-weight: 700; color: var(--lbc-x-ink, #0f172a); }
 .ob2-lbl + .ob2-sub { margin-top: -5px; }
 .ob2-auto { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; font-size: .7rem; font-weight: 700; color: #059669; padding: 2px 8px; border-radius: 999px; background: rgba(16,185,129,.13); border: 1px solid rgba(16,185,129,.34); }
 .ob2-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
