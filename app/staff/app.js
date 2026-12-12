@@ -362,7 +362,7 @@ function rileyCard(r, sp, live, id, opts) {
     sp && sp.callback_status && sp.callback_status !== 'done' ? el('div', { class: 'sp-card-row sp-card-act' },
       sp.callback_status === 'claimed' && !cbMine ? [el('span', { class: 'sp-chip amber' }, 'Assigned to ' + first(sp.callback_agent))]
         : [sp.callback_status === 'claimed' ? el('span', { class: 'sp-chip green' }, 'Assigned to you') : el('span', { class: 'sp-chip red' }, 'Needs a callback'),
-           ...cbButtons(sp, { full: true, after: () => closeCard(tabId) })]) : null,
+           el('div', { class: 'sp-act' }, cbButtons(sp, { full: true, after: () => closeCard(tabId) }))]) : null,
   ];
   openCard(tabId, (name || 'Caller') + ' \u2014 Riley call', 'Recording, analysis and transcript', body, Object.assign({ icon: 'R', short: 'Riley \u00b7 ' + (first(name) || 'call'), live: !!live }, opts || {}));
 }
@@ -601,15 +601,15 @@ function drawDay() {
       el('div', { class: 'sp-rc-path', 'aria-label': 'Spoke with' }, J.length ? J.map((s, i) => [i ? el('span', { class: 'sp-rc-arrow', 'aria-hidden': 'true' }, '›') : null, el('span', { class: 'sp-hc-who ' + s[0] }, s[1])]).flat() : el('span', { class: 'sp-rc-dim' }, 'Nobody')),
       el('div', { class: 'sp-rc-res' }, [el('span', { title: result(c) }, result(c)),
         c.callback_at && c.callback_status !== 'done' ? el('em', null, 'Callback ' + fmtWhen(c.callback_at)) : null]),
-      el('div', { class: 'sp-rc-now' }, [el('span', { class: 'sp-ch-pill ' + S2.tone }, S2.label),
-        ...cbButtons(c)]),
+      el('div', { class: 'sp-rc-now' }, el('span', { class: 'sp-ch-pill ' + S2.tone }, S2.label)),
+      el('div', { class: 'sp-rc-act' }, cbButtons(c)),
       el('div', { class: 'sp-rc-t' }, [el('b', null, new Date(c.started_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })),
         el('small', null, tk != null ? fmtDur(tk) + ' talk' : 'with Riley')]),
     ]);
   };
   const TABS = [['all', 'All', () => true], ['act', 'Needs action', needsAct], ['mine', 'Mine', (c) => c.agent_id === me.id && !!c.answered_at],
     ['riley', 'Riley', (c) => c.handled_by === 'riley' || c.queue_state === 'taken'], ['cb', 'Callbacks', (c) => !!c.callback_status]];
-  const listOf = (rows) => { const out = [el('li', { class: 'sp-rc-head', 'aria-hidden': 'true' }, ['Caller', 'Spoke with', 'What came of it', 'Where it stands', 'Time'].map(x => el('span', null, x)))]; let last = null;
+  const listOf = (rows) => { const out = [el('li', { class: 'sp-rc-head', 'aria-hidden': 'true' }, ['Caller', 'Spoke with', 'What came of it', 'Where it stands', '', 'Time'].map(x => el('span', null, x)))]; let last = null;
     rows.forEach(c => { const dk = dayKey(c.started_at); if (dk !== last) { out.push(el('li', { class: 'sp-hc-day' }, dayName(c.started_at))); last = dk; } out.push(callRow(c)); });
     return el('ul', { class: 'sp-rc-list' }, out); };
   const nAct = lr.filter(needsAct).length;
@@ -718,7 +718,7 @@ function drawBelow() {
   const cbRow = (c) => {
     const mine = c.callback_status === 'claimed' && c.callback_agent_id === S.me.id;
     const act = (c.callback_status === 'open' || mine)
-      ? el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end' }, cbButtons(c, { full: true }))
+      ? el('div', { class: 'sp-act' }, cbButtons(c, { full: true }))
       : el('span', { class: 'sp-chip' }, 'Assigned to ' + first(c.callback_agent));
     return el('div', { class: 'sp-row' }, [
       el('div', { class: 'sp-row-main sp-click', onClick: () => openCallCard(c.id) }, [
@@ -764,11 +764,11 @@ async function dialNow(c) {
 function cbButtons(c, opts) {
   const full = opts && opts.full, after = (opts && opts.after) || (() => {});
   const stop = (fn) => async (e) => { if (e) e.stopPropagation(); await fn(); after(); };
-  const dial = el('button', { type: 'button', class: 'sp-btn sm sp-dial', title: 'Assigns it to you, then calls the caller back. The number stays hidden.', onClick: async (e) => { if (e) e.stopPropagation(); await dialNow(c); } }, 'Dial now');
-  if (c.callback_status === 'open') return [el('button', { type: 'button', class: 'sp-btn ghost sm', onClick: stop(() => cbSet(c.id, 'claim')) }, 'Assign to me'), dial];
-  if (c.callback_status === 'claimed' && c.callback_agent_id === S.me.id) return [dial,
-    el('button', { type: 'button', class: 'sp-btn ghost sm', onClick: stop(() => cbSet(c.id, 'release')) }, 'Unassign'),
-    full ? el('button', { type: 'button', class: 'sp-btn green sm', onClick: stop(() => cbSet(c.id, 'done')) }, 'Mark called back') : null];
+  const dial = el('button', { type: 'button', class: 'sp-ab primary', title: 'Assigns it to you, then calls the caller back. The number stays hidden.', onClick: async (e) => { if (e) e.stopPropagation(); await dialNow(c); } }, [svgIcon('calls'), 'Dial now']);
+  if (c.callback_status === 'open') return [el('button', { type: 'button', class: 'sp-ab', onClick: stop(() => cbSet(c.id, 'claim')) }, 'Assign to me'), dial];
+  if (c.callback_status === 'claimed' && c.callback_agent_id === S.me.id) return [
+    el('button', { type: 'button', class: 'sp-ab', onClick: stop(() => cbSet(c.id, 'release')) }, 'Unassign'),
+    full ? el('button', { type: 'button', class: 'sp-ab ok', onClick: stop(() => cbSet(c.id, 'done')) }, 'Mark called back') : null, dial];
   return [];
 }
 
