@@ -274,6 +274,92 @@ function tick() {
   });
 }
 
+// ───────────── call card (popup) ─────────────
+let cardEl = null;
+function closeCard() { if (cardEl) { cardEl.remove(); cardEl = null; document.body.classList.remove('sp-modal-open'); document.removeEventListener('keydown', cardKey); } }
+function cardKey(e) { if (e.key === 'Escape') closeCard(); }
+function openCard(title, sub, body) {
+  closeCard();
+  const x = el('button', { class: 'sp-card-x', type: 'button', 'aria-label': 'Close', onClick: closeCard }, '✕');
+  cardEl = el('div', { class: 'sp-modal', onClick: (e) => { if (e.target === cardEl) closeCard(); } },
+    el('div', { class: 'sp-modal-box', role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, [
+      el('div', { class: 'sp-modal-h' }, [el('div', null, [el('h2', null, title), el('p', null, sub)]), x]),
+      el('div', { class: 'sp-modal-b' }, body),
+    ]));
+  document.body.appendChild(cardEl); document.body.classList.add('sp-modal-open');
+  document.addEventListener('keydown', cardKey); x.focus();
+}
+const KIND_NAME = { carrier: 'Carrier', broker: 'Broker', shipper: 'Shipper', driver: 'Driver', dispatcher: 'Dispatcher', lead: 'New lead', new: 'New caller', private: 'Private number' };
+function trNodes(text, cut) {
+  const rows = String(text || '').split('\n').filter(Boolean).map(l => {
+    const m = /^(Agent|User|Riley|Caller)\s*:\s*(.*)$/i.exec(l);
+    const isU = m && /^(user|caller)$/i.test(m[1]);
+    return el('div', { class: isU ? 'u' : '' }, m ? [el('b', null, (isU ? 'Caller' : 'Riley') + ': '), m[2]] : l);
+  });
+  return rows.concat(cut ? [el('div', { class: 'sp-muted' }, 'The rest is in the Command Center.')] : []);
+}
+// The same card the Command Center shows for a Riley call. r = Riley's record (may be missing), sp = the support call (may be missing).
+function rileyCard(r, sp, number) {
+  r = r || {}; const an = r.analysis && typeof r.analysis === 'object' ? r.analysis : {};
+  const who = (sp && sp.caller) || {};
+  const name = an.caller_name || (r.name && r.name !== 'there' ? r.name : '') || who.name || '';
+  const tile = (k, v) => el('div', { class: 'sp-tile' }, [el('small', null, k), el('span', null, v == null || String(v).trim() === '' ? '—' : String(v))]);
+  const stTxt = !r.status ? 'Taken by Riley' : (/ended|answered|completed/i.test(r.status) ? 'Answered' : pretty(r.status));
+  const il = r.interest || an.interest_level;
+  const at = r.at || (sp && sp.started_at);
+  const cbMine = sp && sp.callback_status === 'claimed' && sp.callback_agent_id === S.me.id;
+  const act = async (a) => { await cbSet(sp.id, a); closeCard(); };
+  const body = [
+    el('div', { class: 'sp-card-row' }, [
+      el('span', { class: 'sp-chip green' }, stTxt),
+      il ? el('span', { class: 'sp-chip ' + (/hot/i.test(il) ? 'red' : (/warm/i.test(il) ? 'amber' : '')) }, (/hot/i.test(il) ? '🔥 ' : '') + pretty(il)) : null,
+      an.needs_human === true ? el('span', { class: 'sp-chip red' }, 'Needs a person') : null,
+      sp && sp.is_test ? el('span', { class: 'sp-chip amber' }, 'Test call') : null,
+      el('span', { class: 'sp-card-when' }, [r.direction === 'outbound' ? 'Riley called them' : 'Inbound', at ? ' · ' + fmtWhen(at) : '', r.duration_sec ? ' · ' + fmtDur(r.duration_sec) : ''].join('')),
+    ]),
+    el('div', { class: 'sp-card-row sp-card-rec' }, r.has_recording
+      ? ['Recording' + (r.duration_sec ? ' · ' + fmtDur(r.duration_sec) : '') + ' is saved. Your lead can play it in the Command Center.']
+      : [r.id ? 'No recording on file for this call.' : 'Riley\u2019s recording and full conversation show here once her record of this call is saved.']),
+    el('div', { class: 'sp-tiles' }, [
+      tile('Caller', name), tile('Number', fmtPhone(number || (sp && sp.from_number))), tile('Company', an.company_name || who.company),
+      tile('Type', KIND_NAME[an.caller_type] || an.caller_type || KIND_NAME[who.kind] || who.kind), tile('MC / DOT', an.mc_number || who.mc || who.dot),
+      tile('Email', an.contact_email || who.email), tile('Equipment', an.equipment_type), tile('Trucks', an.truck_count),
+      tile('Lanes', an.preferred_lanes), tile('Sentiment', r.sentiment ? pretty(r.sentiment) : ''), tile('Next step', an.next_step), tile('Topic', r.topic),
+    ]),
+    sp && sp.riley_reason ? el('div', { class: 'sp-card-sec' }, [el('h3', null, 'Why Riley took this call'), el('p', null, sp.riley_reason)]) : null,
+    el('div', { class: 'sp-card-sec' }, [el('h3', null, 'Summary'), el('p', null, r.summary || (sp && sp.riley_note) || 'No summary was saved for this call.')]),
+    el('div', { class: 'sp-card-sec' }, [el('h3', null, 'Transcript'), r.transcript ? el('div', { class: 'sp-tr sp-tr-lg' }, trNodes(r.transcript, r.transcript_cut)) : el('p', { class: 'sp-muted' }, 'No transcript.')]),
+    sp && sp.callback_status && sp.callback_status !== 'done' ? el('div', { class: 'sp-card-row sp-card-act' }, sp.callback_status === 'open'
+      ? [el('button', { class: 'sp-btn', onClick: () => act('claim') }, 'I will call back')]
+      : (cbMine ? [el('button', { class: 'sp-btn green', onClick: () => act('done') }, 'Called back'), el('button', { class: 'sp-btn ghost', onClick: () => act('release') }, 'Give back')]
+        : [el('span', { class: 'sp-chip' }, 'Taken by ' + first(sp.callback_agent))])) : null,
+  ];
+  openCard((name || fmtPhone(number || (sp && sp.from_number)) || 'Caller') + ' \u2014 Riley call', 'Recording, analysis and transcript', body);
+}
+// One of my own finished calls (used by a follow-up step).
+function teamCallCard(c) {
+  const who = c.caller || {}, a = c.answers || {};
+  const tile = (k, v) => el('div', { class: 'sp-tile' }, [el('small', null, k), el('span', null, v == null || String(v).trim() === '' ? '—' : String(v))]);
+  const skip = { caller_name: 1, company: 1 };
+  const extra = Object.keys(a).filter(k => !skip[k] && a[k] != null && typeof a[k] !== 'object' && String(a[k]).trim() !== '');
+  const name = a.caller_name || callerName(who);
+  openCard(name + ' \u2014 call with ' + (first(c.agent) || 'the team'), 'What was said and what was promised', [
+    el('div', { class: 'sp-card-row' }, [el('span', { class: 'sp-chip green' }, 'Sent to Command Center'), kindChip(who),
+      c.callback_at ? el('span', { class: 'sp-chip ' + (Date.parse(c.callback_at) < Date.now() ? 'red' : 'amber') }, 'Follow up ' + fmtWhen(c.callback_at)) : null,
+      el('span', { class: 'sp-card-when' }, 'Inbound · ' + fmtWhen(c.started_at))]),
+    el('div', { class: 'sp-tiles' }, [tile('Caller', name), tile('Number', fmtPhone(c.from_number)), tile('Company', a.company || who.company), tile('Type', KIND_NAME[who.kind] || who.kind),
+      tile('Result', c.outcome)].concat(extra.map(k => tile(pretty(k), a[k])))),
+    el('div', { class: 'sp-card-sec' }, [el('h3', null, 'Your note'), el('p', null, c.note || 'No note was written.')]),
+  ]);
+}
+async function openCallCard(id) {
+  try {
+    const r = await rpc('sp_call_detail', { p_id: id });
+    if (!r || r.error) return toast((r && r.error) || 'This call could not be opened.', true);
+    if (r.call.handled_by === 'riley') rileyCard(r.riley, r.call); else teamCallCard(r.call);
+  } catch (e) { toast(e.message, true); }
+}
+
 function setView(v) { if (S && (S.call || sentCard)) v = 'inbound'; if (v === view) return; view = v; paint(); }
 
 // ───────────── my day (dashboard) ─────────────
@@ -314,7 +400,8 @@ function drawDay() {
     el('div', { class: 'sp-card-b' }, !nb ? el('div', { class: 'sp-empty' }, 'Nobody is waiting for a call back. Stay ready for the next inbound call.') : [
       el('div', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' }, [el('b', { class: 'sp-next-name' }, callerName(nb.caller)), kindChip(nb.caller), statusChip(nb.caller && nb.caller.status)]),
       el('div', { class: 'sp-next-phone' }, [fmtPhone(nb.from_number), ' · waiting ', el('span', { dataset: { since: nb.started_at } }, '')]),
-      el('div', { class: 'sp-next-note' }, [el('small', null, 'What Riley wrote'), el('p', null, nb.riley_note || 'Riley took this call. Her notes will show here.')]),
+      el('button', { class: 'sp-next-note', type: 'button', onClick: () => openCallCard(nb.id) }, [el('small', null, 'Riley took this call'), el('p', null, nb.riley_note || 'Riley took this call. Her notes will show here.'),
+        el('span', { class: 'sp-open' }, 'Open the call card →')]),
       el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, mineCb[0]
         ? [el('button', { class: 'sp-btn green', onClick: () => cbSet(nb.id, 'done') }, 'Called back'), el('button', { class: 'sp-btn ghost', onClick: () => cbSet(nb.id, 'release') }, 'Give back')]
         : [el('button', { class: 'sp-btn', onClick: () => cbSet(nb.id, 'claim') }, 'I will call back')]),
@@ -323,18 +410,19 @@ function drawDay() {
 
   // my plan, in the order to do it
   const plan = [];
-  mineCb.forEach(c => plan.push({ t: 'Call back ' + callerName(c.caller), d: (c.riley_note || 'Riley took this call.'), m: fmtPhone(c.from_number), chip: el('span', { class: 'sp-chip blue' }, 'Yours') }));
+  mineCb.forEach(c => plan.push({ go: () => openCallCard(c.id), t: 'Call back ' + callerName(c.caller), d: (c.riley_note || 'Riley took this call.'), m: fmtPhone(c.from_number), chip: el('span', { class: 'sp-chip blue' }, 'Yours') }));
   follow.forEach(c => { const late = Date.parse(c.callback_at) < Date.now();
-    plan.push({ t: 'Follow up with ' + nm(c), d: c.outcome || c.note || 'You promised a follow-up on this call.', m: fmtPhone(c.from_number) + ' · ' + fmtWhen(c.callback_at),
+    plan.push({ go: () => openCallCard(c.id), t: 'Follow up with ' + nm(c), d: c.outcome || c.note || 'You promised a follow-up on this call.', m: fmtPhone(c.from_number) + ' · ' + fmtWhen(c.callback_at),
       chip: el('span', { class: 'sp-chip ' + (late ? 'red' : 'amber') }, late ? 'Due now' : 'Later today') }); });
-  openCb.forEach(c => plan.push({ t: 'Take the call back for ' + callerName(c.caller), d: (c.riley_note || 'Riley took this call.'), m: fmtPhone(c.from_number), chip: el('span', { class: 'sp-chip new' }, 'Open') }));
-  plan.push({ t: 'Stay ready for inbound calls', d: ready ? 'You are on the line now.' : 'You are away. Go ready when you are at your desk.', m: 'Main line', chip: el('span', { class: 'sp-chip ' + (ready ? 'green' : 'amber') }, ready ? 'Ready' : 'Away') });
+  openCb.forEach(c => plan.push({ go: () => openCallCard(c.id), t: 'Take the call back for ' + callerName(c.caller), d: (c.riley_note || 'Riley took this call.'), m: fmtPhone(c.from_number), chip: el('span', { class: 'sp-chip new' }, 'Open') }));
+  plan.push({ go: () => { setView('inbound'); window.scrollTo({ top: 0 }); }, t: 'Stay ready for inbound calls', d: ready ? 'You are on the line now.' : 'You are away. Go ready when you are at your desk.', m: 'Main line', chip: el('span', { class: 'sp-chip ' + (ready ? 'green' : 'amber') }, ready ? 'Ready' : 'Away') });
   const planCard = el('section', { class: 'sp-card' }, [
     el('div', { class: 'sp-card-h' }, [el('h2', null, 'My plan today'), el('span', { class: 'sp-sub' }, 'Do these in this order')]),
-    el('div', { class: 'sp-card-b' }, el('ol', { class: 'sp-plan' }, plan.slice(0, 8).map((x, i) => el('li', null, [
+    el('div', { class: 'sp-card-b' }, el('ol', { class: 'sp-plan' }, plan.slice(0, 8).map((x, i) => el('li', null, el('button', { type: 'button', class: 'sp-plan-go', onClick: x.go }, [
       el('span', { class: 'sp-plan-n' }, String(i + 1)),
       el('div', { class: 'sp-row-main' }, [el('div', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' }, [el('b', null, x.t), x.chip]), el('p', null, x.d), el('div', { class: 'sp-row-meta' }, x.m)]),
-    ])))),
+      el('span', { class: 'sp-plan-arrow', 'aria-hidden': 'true' }, '›'),
+    ]))))),
   ]);
 
   const stChip = (a) => a.on_call ? el('span', { class: 'sp-chip blue' }, 'On a call') : (a.state === 'ready' ? el('span', { class: 'sp-chip green' }, 'Ready')
@@ -347,7 +435,7 @@ function drawDay() {
   ]);
   const lastCard = el('section', { class: 'sp-card' }, [
     el('div', { class: 'sp-card-h' }, [el('h2', null, 'My last calls'), el('span', { class: 'sp-sub' }, 'Each one is already in the Command Center')]),
-    el('div', { class: 'sp-card-b' }, rec.length ? el('div', { class: 'sp-list' }, rec.slice(0, 5).map(c => el('div', { class: 'sp-row' }, [
+    el('div', { class: 'sp-card-b' }, rec.length ? el('div', { class: 'sp-list' }, rec.slice(0, 5).map(c => el('div', { class: 'sp-row sp-click', onClick: () => openCallCard(c.id) }, [
       el('div', { class: 'sp-row-main' }, [el('div', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' }, [el('b', null, nm(c)), kindChip(c.caller)]),
         el('p', null, c.outcome || ''), el('div', { class: 'sp-row-meta' }, [fmtPhone(c.from_number), '·', fmtWhen(c.started_at)])])]))) : el('div', { class: 'sp-empty' }, 'Calls you finish show here.')),
   ]);
@@ -406,15 +494,15 @@ function drawBelow() {
           el('button', { class: 'sp-btn ghost sm', onClick: () => cbSet(c.id, 'release') }, 'Give back'),
         ]) : el('span', { class: 'sp-chip' }, 'Taken by ' + first(c.callback_agent)));
     return el('div', { class: 'sp-row' }, [
-      el('div', { class: 'sp-row-main' }, [
-        el('div', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' }, [el('b', null, callerName(c.caller)), kindChip(c.caller), statusChip(c.caller && c.caller.status)]),
+      el('div', { class: 'sp-row-main sp-click', onClick: () => openCallCard(c.id) }, [
+        el('div', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' }, [el('b', null, callerName(c.caller)), kindChip(c.caller), statusChip(c.caller && c.caller.status), el('span', { class: 'sp-open' }, 'Open the call card →')]),
         el('p', null, c.riley_note || 'Riley took this call. Her notes will show here.'),
         el('div', { class: 'sp-row-meta' }, [fmtPhone(c.from_number), '·', fmtWhen(c.started_at), c.riley_reason ? '· ' + c.riley_reason : '', c.is_test ? el('span', { class: 'sp-chip amber' }, 'Test') : null]),
       ]),
       act,
     ]);
   };
-  const recRow = (c) => el('div', { class: 'sp-row' }, [
+  const recRow = (c) => el('div', { class: 'sp-row sp-click', onClick: () => openCallCard(c.id) }, [
     el('div', { class: 'sp-row-main' }, [
       el('div', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' }, [el('b', null, (c.answers && c.answers.caller_name) || callerName(c.caller)), kindChip(c.caller)]),
       el('p', null, c.outcome || ''),
@@ -535,7 +623,7 @@ function whoCard(c) {
 
 function historyCard(c) {
   const h = c.history || {}, rl = h.riley || [], tm = h.team || [];
-  const rileyCard = (r) => {
+  const rileyRow = (r) => {
     const an = r.analysis && typeof r.analysis === 'object' ? r.analysis : {};
     const pts = Object.keys(an).filter(k => k !== 'interest_level' && an[k] != null && typeof an[k] !== 'object' && String(an[k]).trim() !== '');
     const trBox = el('div');
@@ -555,7 +643,7 @@ function historyCard(c) {
         r.sentiment ? el('span', { class: 'sp-chip ' + (/neg/i.test(r.sentiment) ? 'red' : (/pos/i.test(r.sentiment) ? 'green' : '')) }, r.sentiment) : null]),
       el('p', null, r.summary || (r.topic ? 'Topic: ' + r.topic + '. No summary was saved (' + (r.status || 'no answer') + ').' : 'No summary was saved for this call.')),
       pts.length ? el('ul', null, pts.map(k => el('li', null, [el('b', null, pretty(k) + ':'), String(an[k])]))) : null,
-      tg, trBox,
+      el('div', { style: 'display:flex;gap:14px;flex-wrap:wrap' }, [tg, el('button', { class: 'sp-link', type: 'button', onClick: () => rileyCard(r, null, c.from_number) }, 'Open the call card →')]), trBox,
     ]);
   };
   const teamCard = (t) => el('div', { class: 'sp-rc team' }, [
@@ -565,7 +653,7 @@ function historyCard(c) {
   return el('section', { class: 'sp-card' }, [
     el('div', { class: 'sp-card-h' }, [el('h2', null, 'What was already said'), el('span', { class: 'sp-sub' }, 'So the caller never repeats themselves')]),
     el('div', { class: 'sp-card-b' }, el('div', { class: 'sp-hist' }, [
-      ...(rl.length ? rl.map(rileyCard) : [el('div', { class: 'sp-empty', style: 'padding:6px 0;text-align:left' }, 'Riley has not spoken to this number before.')]),
+      ...(rl.length ? rl.map(rileyRow) : [el('div', { class: 'sp-empty', style: 'padding:6px 0;text-align:left' }, 'Riley has not spoken to this number before.')]),
       ...tm.map(teamCard),
       h.dispatcher_calls ? el('div', { class: 'sp-muted', style: 'font-size:.82rem;font-weight:600' }, 'A dispatcher has also spoken with this number ' + h.dispatcher_calls + ' time' + (h.dispatcher_calls === 1 ? '' : 's') + '.') : null,
     ])),
