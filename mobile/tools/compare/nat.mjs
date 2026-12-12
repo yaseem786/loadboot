@@ -97,6 +97,10 @@ await page.route('**/*', async (route) => {
     if (mode === 'unconf' && u.pathname.startsWith('/auth/v1/resend')) { console.log('auth resend', route.request().postData()); return route.fulfill({ headers: cors, contentType: 'application/json', body: '{}' }); }
     if (mode === 'unconf' && u.pathname.startsWith('/auth/v1/signup')) return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify({ id: 'u-new', aud: 'authenticated', role: 'authenticated', email: 'sam@newroad.com', identities: [{ id: 'i1' }], confirmation_sent_at: new Date().toISOString() }) });
     if (mode === 'unconf' && u.pathname.startsWith('/auth/v1/token')) return route.fulfill({ status: 400, headers: cors, contentType: 'application/json', body: JSON.stringify({ code: 400, error_code: 'email_not_confirmed', msg: 'Email not confirmed' }) });
+    // agent sign-in (mode "agauth", steps-ag.mjs): a fresh sign-up waits for its email link; sign-in = not confirmed yet
+    if (mode === 'agauth' && u.pathname.startsWith('/auth/v1/signup')) { console.log('auth signup', route.request().postData()); return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify({ id: 'u-ag', aud: 'authenticated', role: 'authenticated', email: 'dana@ironhide.com', identities: [{ id: 'i1' }], confirmation_sent_at: new Date().toISOString() }) }); }
+    if (mode === 'agauth' && u.pathname.startsWith('/auth/v1/resend')) { console.log('auth resend', route.request().postData()); return route.fulfill({ headers: cors, contentType: 'application/json', body: '{}' }); }
+    if (mode === 'agauth' && u.pathname.startsWith('/auth/v1/token')) return route.fulfill({ status: 400, headers: cors, contentType: 'application/json', body: JSON.stringify({ code: 400, error_code: 'email_not_confirmed', msg: 'Email not confirmed' }) });
     if (u.pathname.startsWith('/auth/v1/token')) { console.log('auth token', u.search); return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify(session) }); }
     if (u.pathname.startsWith('/auth/v1/user')) return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify(user) });
     if (mode === 'mfa' && /\/auth\/v1\/factors\/f1\/challenge/.test(u.pathname)) return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify({ id: 'ch1', type: 'totp', expires_at: Math.floor(Date.now() / 1000) + 300 }) });
@@ -140,13 +144,17 @@ if (mode === 'invjoin') {
   Object.defineProperty(RPC, 'cc_accept_driver_invite', { get: () => { inn = true; return acc; }, enumerable: true });
   Object.defineProperty(RPC, 'cc_my_driver_context', { get: () => inn ? { role: 'driver', carrier: 'TRUCKING ENTERPRISE INC', org_id: 'cc000000-0000-0000-0000-000000000001', fleet_driver: 'f1', membership_status: 'active', perms: [] } : { role: 'unlinked', email: 'marcus@gmail.com', invite: { carrier: 'TRUCKING ENTERPRISE INC', token: INV_T } }, enumerable: true });
 }
-await page.goto('http://localhost:8081/' + (/^(reset|confirm)/.test(mode) ? mode.replace('bad', '') + RESET_HASH : /^inv(old|bad)?$/.test(mode) ? 'invite?t=' + INV_T + '&c=' + INV_C : ''), { waitUntil: 'load', timeout: 180000 });
+if (/^ag/.test(mode)) await page.addInitScript(({ key, mode }) => { try { localStorage.setItem('lb_last_portal', 'agent'); localStorage.removeItem('lb_join'); if (mode === 'agauth') localStorage.removeItem(key); } catch (_) {} }, { key: 'sb-' + REF + '-auth-token', mode });
+await page.goto('http://localhost:8081/' + (mode === 'agauth' ? 'agent-auth' : /^(reset|confirm)/.test(mode) ? mode.replace('bad', '') + RESET_HASH : /^inv(old|bad)?$/.test(mode) ? 'invite?t=' + INV_T + '&c=' + INV_C : ''), { waitUntil: 'load', timeout: 180000 });
 await page.waitForTimeout(mode === 'auth' ? 6000 : mode === 'smooth' ? 0 : 7000);
 const out = (n) => `nat/${n}-${theme}.png`;
 if (/^confirm/.test(mode)) {
   // a new account's confirmation link: signed in → the portal; old link → Supabase's sentence + Back to sign in
   await page.waitForTimeout(3000); await page.screenshot({ path: out(mode) }); console.log('landed:', page.url());
   if (mode === 'confirmbad') { await page.getByText('Back to sign in').click(); await page.waitForTimeout(1500); console.log('after back:', page.url()); }
+} else if (mode === 'agauth') {
+  // Agent Portal sign-in (web twin: STEPS=./steps-ag.mjs node web.mjs agauth <off|on>)
+  await (await import('./steps-ag.mjs')).agWalk(page, out);
 } else if (/^inv/.test(mode)) {
   // 0.9 driver invite (web twin: STEPS=./steps23.mjs node web.mjs <inv|invold|invbad> <off|on> 'driver-invite.html?t=ab12cd34ef56ab12cd34ef56ab12cd34&c=c0ffee00c0ffee00')
   if (mode === 'invjoin') {

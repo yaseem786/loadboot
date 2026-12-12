@@ -441,6 +441,10 @@ await page.route('**/*', async (route) => {
     if (mode === 'unconf' && u.pathname.startsWith('/auth/v1/resend')) { console.log('auth resend', route.request().postData()); return route.fulfill({ headers: cors, contentType: 'application/json', body: '{}' }); }
     if (mode === 'unconf' && u.pathname.startsWith('/auth/v1/signup')) return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify({ id: 'u-new', aud: 'authenticated', role: 'authenticated', email: 'sam@newroad.com', identities: [{ id: 'i1' }], confirmation_sent_at: new Date().toISOString() }) });
     if (mode === 'unconf' && u.pathname.startsWith('/auth/v1/token')) return route.fulfill({ status: 400, headers: cors, contentType: 'application/json', body: JSON.stringify({ code: 400, error_code: 'email_not_confirmed', msg: 'Email not confirmed' }) });
+    // agent sign-in (mode "agauth", steps-ag.mjs): a fresh sign-up waits for its email link; sign-in = not confirmed yet
+    if (mode === 'agauth' && u.pathname.startsWith('/auth/v1/signup')) { console.log('auth signup', route.request().postData()); return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify({ id: 'u-ag', aud: 'authenticated', role: 'authenticated', email: 'dana@ironhide.com', identities: [{ id: 'i1' }], confirmation_sent_at: new Date().toISOString() }) }); }
+    if (mode === 'agauth' && u.pathname.startsWith('/auth/v1/resend')) { console.log('auth resend', route.request().postData()); return route.fulfill({ headers: cors, contentType: 'application/json', body: '{}' }); }
+    if (mode === 'agauth' && u.pathname.startsWith('/auth/v1/token')) return route.fulfill({ status: 400, headers: cors, contentType: 'application/json', body: JSON.stringify({ code: 400, error_code: 'email_not_confirmed', msg: 'Email not confirmed' }) });
     if (u.pathname.startsWith('/auth/v1/token')) { console.log('auth token', u.search); return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify(session) }); }
     if (u.pathname.startsWith('/auth/v1/user')) return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify(user) });
     if (mode === 'mfa' && /\/auth\/v1\/factors\/f1\/challenge/.test(u.pathname)) return route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify({ id: 'ch1', type: 'totp', expires_at: Math.floor(Date.now() / 1000) + 300 }) });
@@ -464,7 +468,9 @@ page.on('pageerror', (e) => console.log('PAGEERR', e.message.slice(0, 200)));
 await page.addInitScript(({ key, session, mode, theme }) => {
   try { localStorage.setItem('lb_theme', theme); if (mode === 'sett') localStorage.setItem('lb_device_key', 'dev-this'); localStorage.setItem('lb_tour.carrier.v1', JSON.stringify({ status: 'done' })); if (mode !== 'auth' && mode !== 'unconf' && !/^inv/.test(mode)) localStorage.setItem(key, JSON.stringify(session)); } catch (_) {}
 }, { key: 'lb-auth-preview-' + REF, session, mode, theme });
-await page.goto('http://lb.test/app/carrier/' + (process.argv[4] || ''));
+// agent modes (ag*): the Agent Portal's own page, its theme key, and no session for the sign-in walk
+if (/^ag/.test(mode)) await page.addInitScript(({ key, mode, theme }) => { try { localStorage.setItem('lb_theme_agent', theme); localStorage.removeItem('lb_join'); if (mode === 'agauth') localStorage.removeItem(key); } catch (_) {} }, { key: 'lb-auth-preview-' + REF, mode, theme });
+await page.goto('http://lb.test/app/' + (/^ag/.test(mode) ? 'agent/' : 'carrier/') + (process.argv[4] || ''));
 await page.waitForTimeout(3500);
 globalThis.page = page;
 const steps = (await import(process.env.STEPS || './steps.mjs')).default;

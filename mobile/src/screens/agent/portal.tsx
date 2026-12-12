@@ -9,6 +9,8 @@ import { CpBtn } from '@/components/cp';
 import { useAuth } from '@/lib/auth';
 import { useCp, w } from '@/theme/cp';
 
+import { AgentGates } from './gates';
+
 export default function AgentPortal() {
   const { p } = useCp();
   const insets = useSafeAreaInsets();
@@ -28,6 +30,8 @@ export default function AgentPortal() {
         }}
         style={{ marginTop: 18 }}
       />
+      {/* web boot :10141 — the portal draws first, then the hold check, then the phone gate */}
+      <AgentGates />
     </View>
   );
 }
