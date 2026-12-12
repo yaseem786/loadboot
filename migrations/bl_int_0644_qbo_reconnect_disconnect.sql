@@ -16,7 +16,11 @@
 -- No new anon-executable function: every function below is revoked from public + anon explicitly (CLAUDE.md §4).
 -- STAGING: applied 12 Dec 2026 (anon SECURITY DEFINER surface still 35, no qbo_* name in it); qbo-exchange v22,
 --   qbo-sync v21, qbo-disconnect v1 deployed. The 9 July sandbox rows got realm 9341457547563165 by hand.
--- PROD: NOT applied yet — waits for the owner's end-to-end test on staging.
+-- STAGING TEST (owner, native dev app, 12 Dec 2026): connect from the app, sync "invoices +3 · marked paid 1" (the
+--   first paid pull-back ever seen), then Disconnect → connect again → sync "invoices +0" (nothing sent twice).
+-- PROD: applied 12 Dec 2026 after that test. All 11 qbo_* functions md5-equal to staging; anon SECURITY DEFINER surface
+--   still 36 with the same names; qbo-exchange v15, qbo-sync v15, qbo-disconnect v1 (same bundle hashes as staging).
+--   Prod has 0 QuickBooks connections, so nothing live was touched; no real company has connected on prod yet.
 
 -- 1 ─ one-time OAuth state ───────────────────────────────────────────────────────────────────────────────────────
 create table if not exists app_private.qbo_oauth_state (
