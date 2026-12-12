@@ -14,6 +14,9 @@
 --
 -- Edge functions that go with it: qbo-exchange (checks state), qbo-sync (marks expired), qbo-disconnect (new).
 -- No new anon-executable function: every function below is revoked from public + anon explicitly (CLAUDE.md §4).
+-- STAGING: applied 12 Dec 2026 (anon SECURITY DEFINER surface still 35, no qbo_* name in it); qbo-exchange v22,
+--   qbo-sync v21, qbo-disconnect v1 deployed. The 9 July sandbox rows got realm 9341457547563165 by hand.
+-- PROD: NOT applied yet — waits for the owner's end-to-end test on staging.
 
 -- 1 ─ one-time OAuth state ───────────────────────────────────────────────────────────────────────────────────────
 create table if not exists app_private.qbo_oauth_state (
