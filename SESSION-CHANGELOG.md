@@ -740,7 +740,8 @@ All gates green after each edit: ESM 103, BUILD OK, AUDIT 0 FAIL.
   `disp_post_normalise` (was UTC `current_date`: today's pickup was "in the past" from 7 pm ET), `disp_posts_expire`
   and, for dispatcher-sourced loads only, `cc_pocket_available_loads`. Server-side, so web and native behave the same.
 - DB: STAGING applied + tested 11 Dec (helper 8 cases incl. DST, normalise today/yesterday, carrier list runs; anon SECDEF 35).
-  PROD: not applied yet — waiting for the owner's go-ahead.
+  PROD applied 12 Dec 2026 on the owner's go-ahead: md5 = staging for all four functions (normalise ea011c66…, expire effe6d5a…,
+  pocket list 5db3b394…, helper a60ea6a2…), helper ACL `{postgres=X/postgres}`, anon SECDEF 36, names unchanged.
 - Not touched, same UTC `current_date` on pickup_date: cc_partner_post_load family (cc_decide_partner_load,
   cc_partner_offer_send, cc_partner_update_pickup, cc_partner_load_review), cc_pocket_book_load, cc_request_book_load,
   cc_carrier_best_loads, cc_dispatch_plan, cc_load_advisor, dev_api_loads, get_public_load_opportunities, cron_expired_load_nag.
