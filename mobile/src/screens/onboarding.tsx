@@ -6,8 +6,8 @@
 //     floor) so the dashboard's match card, Post your truck and Account do not ask for it again;
 //   · a later step starts from the earlier answers (carryForward: WhatsApp = phone, account title = company, dispatch
 //     equipment = your equipment; home base is asked once, on step 2);
-//   · Review shows the first driver the submit needs and opens that form already filled. The truck is asked for only
-//     once the certificate of insurance is approved (the server refuses a truck before that — bl_onb_0657).
+//   · Review no longer asks for a truck or a driver (bl_onb_0657): a truck cannot be added before the certificate of
+//     insurance is approved, and the Post button asks for both when the carrier gets there.
 // Web twin: loadOnboarding() draws the same wizard (.ob2-* rules). The draft is kept while the app is open.
 import { useEffect, useRef, useState } from 'react';
 import { ScrollView, Text, View, type ScrollViewInstance } from 'react-native';
@@ -20,8 +20,7 @@ import { US_CITIES } from '@/data/us-places';
 import { rpc, useCarrier } from '@/lib/carrier';
 import { fmcsaScreen, fmcsaVerify, pickDoc, saveDocument, uploadDocument, type FmcsaScreen } from '@/lib/documents';
 import { DeepScroll } from '@/lib/deep';
-import { onFleetSaved, openDriverForm, openTruckForm } from '@/lib/fleet-forms';
-import { carryForward, driverPrefill, EQUIP, FACTORS, fmcsaPatch, ONB_JUMP, onboardingPct, prefsOf, profOf, HAUL, haulRadius, missOf, saveBank, savePrefs, saveProfile, STEPS, syncMatching, truckPrefill, type Prefs, type Prof } from '@/lib/onboarding';
+import { carryForward, EQUIP, FACTORS, fmcsaPatch, ONB_JUMP, onboardingPct, prefsOf, profOf, HAUL, haulRadius, missOf, saveBank, savePrefs, saveProfile, STEPS, syncMatching, type Prefs, type Prof } from '@/lib/onboarding';
 import { DocsStep } from '@/screens/onboarding/docs-step';
 import { PrefsStep } from '@/screens/onboarding/prefs-step';
 import { BadCtx, ChipGrid, Choice, Counter, Lbl, ReviewCard, StepHero } from '@/screens/onboarding/kit';
@@ -508,48 +507,25 @@ function NoaUpload({ f, setF }: { f: Prof; setF: (p: Partial<Prof>) => void }) {
 
 function Review({ f, dpf, comp, edit }: { f: Prof; dpf: Prefs; comp: any; edit: (n: number) => void }) {
   const { p, x } = useCp();
-  const [fleet, setFleet] = useState<{ trucks: any[]; drivers: any[] } | null>(null);
-  const [round, setRound] = useState(0);
-  useEffect(() => onFleetSaved(() => setRound((n) => n + 1)), []);
-  useEffect(() => {
-    let on = true;
-    Promise.all([rpc<any[]>('cc_pocket_trucks').catch(() => []), rpc<any[]>('cc_pocket_drivers').catch(() => [])]).then(([t, dr]) => on && setFleet({ trucks: t || [], drivers: dr || [] }));
-    return () => {
-      on = false;
-    };
-  }, [round]);
-  const today = new Date().toISOString().slice(0, 10);
-  const live = (r: any) => String(r.status || 'active') !== 'inactive';
-  const truck = fleet ? fleet.trucks.find(live) : null;
-  const driver = fleet ? fleet.drivers.find((r) => live(r) && String(r.license_exp || '') > today && String(r.medical_exp || '') > today) : null;
   const fs = f.factoring_status;
   const mand = ((comp && comp.requirements) || []).filter((r: any) => r.mandatory);
   const sent = mand.filter((r: any) => !['missing', 'expired', 'rejected'].includes(String(r.status || 'missing').toLowerCase())).length;
-  // a truck can only be added once the certificate of insurance is verified (fleet_truck_coi_gate, LB004)
-  const coi = ((comp && comp.requirements) || []).find((r: any) => r.doc_type === 'insurance');
-  const coiSt = String((coi && coi.status) || 'missing').toLowerCase();
-  const coiOk = coiSt === 'valid' && (!coi.expiry_date || String(coi.expiry_date).slice(0, 10) >= today);
-  const coiSent = !['missing', 'expired', 'rejected'].includes(coiSt);
-  const need = (ok: boolean, title: string, sub: string, cta: string, go: () => void, wait?: boolean) => (
+  const need = (ok: boolean, title: string, sub: string, cta: string, go: () => void) => (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9, borderTopWidth: 1, borderTopColor: p.line }}>
-      <View style={{ width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: ok ? '#10b981' : wait ? 'rgba(148,163,184,0.18)' : 'rgba(252,83,5,0.14)' }}>
-        <Icon name={ok ? 'check' : wait ? 'clock' : 'alert'} size={13} color={ok ? '#FFFFFF' : wait ? x('ink3', '#94a3b8') : '#FC5305'} sw={2.6} />
+      <View style={{ width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: ok ? '#10b981' : 'rgba(252,83,5,0.14)' }}>
+        <Icon name={ok ? 'check' : 'alert'} size={13} color={ok ? '#FFFFFF' : '#FC5305'} sw={2.6} />
       </View>
       <View style={{ flex: 1 }}>
         <Text style={{ fontFamily: w[700], fontSize: 13.76, color: p.ink }}>{title}</Text>
         <Text style={{ fontFamily: w[400], fontSize: 12.16, lineHeight: 17, color: x('ink3', '#94a3b8') }}>{sub}</Text>
       </View>
-      {ok || wait ? null : <CpBtn size="sm" title={cta} onPress={go} />}
+      {ok ? null : <CpBtn size="sm" title={cta} onPress={go} />}
     </View>
   );
   return (
     <View style={{ gap: 12 }}>
-      <ReviewCard icon="truck" title="Ready to dispatch">
-        <RowS style={{ marginTop: 0, marginBottom: 6 }}>A legal driver must be on file to submit. Your truck is added once your insurance is approved, and can be posted when its VIN is on your certificate.</RowS>
-        {!truck && !coiOk
-          ? need(false, 'Truck — after your insurance is approved', coiSent ? 'Your certificate of insurance is in review, usually the same working day. You can submit now and add the truck once it is approved.' : 'Upload your certificate of insurance at the Documents step. The truck is added once we approve it.', '', () => {}, true)
-          : need(!!truck, truck ? 'Truck ' + (truck.unit_no || '') + ' on file' : 'Add your first truck', truck ? [truck.equipment, truck.vin].filter(Boolean).join(' · ') : 'Unit number, VIN and payload — equipment and home base are filled in.', 'Add truck', () => openTruckForm(truckPrefill(f, dpf)))}
-        {need(!!driver, driver ? 'Driver ' + (driver.name || '') + ' on file' : 'Add your first driver', driver ? 'Licence and medical card are current' : f.owner_drives === 'employed' ? 'Name, licence expiry and medical card expiry.' : 'Your name and phone are filled in — add licence and medical card expiry.', 'Add driver', () => openDriverForm(driverPrefill(f)))}
+      <ReviewCard icon="truck" title="Ready to submit">
+        <RowS style={{ marginTop: 0, marginBottom: 6 }}>Your truck and driver are added after this, from the Post button. A truck can be added once your insurance is approved, and posted when its VIN is on your certificate.</RowS>
         {mand.length ? need(sent === mand.length, 'Required documents', sent + ' of ' + mand.length + ' sent', 'Open', () => edit(4)) : null}
       </ReviewCard>
       <ReviewCard icon="building" title="Company & authority" onEdit={() => edit(0)} rows={[['Company', f.company], ['Contact', [f.contact_name, f.phone].filter(Boolean).join(' · ')], ['MC / DOT', (f.mc || '—') + ' / ' + (f.dot || '—')]]} />
