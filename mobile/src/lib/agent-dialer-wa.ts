@@ -9,12 +9,16 @@ import { rpc } from '@/lib/carrier';
 import { supabase } from '@/lib/supabase';
 
 import { bytesUri, emit, fnBytes, S, setWaLoader, toast } from './agent-dialer';
+import { stagingBlockNumber } from './agent-staging-guard';
 
 export const waInbox = () => rpc<any>('wa_inbox', {});
 export const waThread = (id: string, before?: string | null) => rpc<any>('wa_thread', { p_id: id, p_before: before ?? null });
 export const waClaimRpc = (id: string) => rpc<any>('wa_claim', { p_id: id });
 export const waStartRpc = (number: string, name: string | null) => rpc<any>('wa_start', { p_number: number, p_contact_name: name ?? null });
 export async function waSendFn(body: Record<string, unknown>) {
+  const th = S.waThread && S.waThread.thread;
+  const blocked = stagingBlockNumber(th && (!body || !body.thread_id || body.thread_id === th.id || body.thread_id === S.waId) ? th.number : '');
+  if (blocked) return { ok: false, error: blocked }; // staging: test numbers only
   const { data, error } = await supabase.functions.invoke('telnyx-whatsapp', { body: body || {} });
   if (error) {
     let msg = (error && error.message) || 'Could not send that WhatsApp message';

@@ -2,6 +2,7 @@
 // Same RPC names and argument shapes. The mailbox password lives in Supabase Vault; only the `dmail` edge function reads it.
 // dmailAct('attachment') answers raw bytes (functions.invoke would decode a PDF as text), so it is fetched like the web
 // does and handed to the phone's share sheet (Files, Drive, Mail…); in the browser preview it downloads.
+import { stagingBlockMail } from '@/lib/agent-staging-guard';
 import * as DocumentPicker from 'expo-document-picker';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
@@ -101,6 +102,10 @@ async function fnError(error: any, fallback: string) {
 
 /** action: sync | verify | send | mark | move | delete (the edge function `dmail`) */
 export async function dmailAct<T = any>(body: Record<string, unknown>): Promise<T> {
+  if (body && body.action === 'send') {
+    const blocked = stagingBlockMail(body.to, body.cc, body.bcc); // staging: test addresses only
+    if (blocked) throw new Error(blocked);
+  }
   const { data, error } = await supabase.functions.invoke('dmail', { body });
   if (error) throw await fnError(error, 'The mail service is unreachable');
   if (data && typeof data === 'object' && (data as any).error) throw new Error((data as any).error);

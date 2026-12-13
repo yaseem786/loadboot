@@ -3,6 +3,7 @@
 // voice engine is the web's Telnyx SDK in a hidden WebView (lib/agent-dialer-engine.ts). Nothing here decides access:
 // the server does (dialer_* RPCs + the telnyx-token edge function); the Telnyx API key never reaches the app.
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { stagingBlockNumber } from '@/lib/agent-staging-guard';
 import { createAudioPlayer, requestRecordingPermissionsAsync, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
 import * as Clipboard from 'expo-clipboard';
 import { File, Paths } from 'expo-file-system';
@@ -85,7 +86,9 @@ export const dialerRecordingBytes = (callId: string) => fnBytes('telnyx-recordin
 export const dialerSmsThreads = () => rpc<any>('dialer_sms_threads', {});
 export const dialerSmsThread = (number: string, before?: string | null) => rpc<any>('dialer_sms_thread', { p_number: number, p_before: before ?? null });
 export const dialerSmsSend = (to: string, body: string, o?: { thread_id?: string | null; reply_to?: string | null }) =>
-  fn<any>('telnyx-sms', { to, body, thread_id: (o && o.thread_id) || null, reply_to: (o && o.reply_to) || null }, 'Could not send that text');
+  stagingBlockNumber(to)
+    ? Promise.reject(new Error(stagingBlockNumber(to) as string))
+    : fn<any>('telnyx-sms', { to, body, thread_id: (o && o.thread_id) || null, reply_to: (o && o.reply_to) || null }, 'Could not send that text');
 export const dialerSmsClaim = (id: string) => rpc<any>('dialer_sms_claim', { p_id: id });
 export const dialerSmsConsentState = (number: string) => rpc<any>('dialer_sms_consent_state', { p: { number } });
 export const dialerSmsConsentRecord = (p: Record<string, unknown>) => rpc<any>('dialer_sms_consent_record', { p: p ?? {} });
@@ -669,6 +672,11 @@ function onEvent(e: EngineEvent) {
 
 // ---------------------------------------------------------------- actions (dialer.js dial :430-469 and the rest)
 export async function dial(number: string, ctx?: Ctx) {
+  const blocked = stagingBlockNumber(number); // staging: test numbers only
+  if (blocked) {
+    toast(blocked);
+    return;
+  }
   ctx = ctx || {};
   if (IS_WEB) {
     toast('Calls work in the LoadBoot app on your phone.');
@@ -747,6 +755,7 @@ export async function dial(number: string, ctx?: Ctx) {
       remoteElement: 'lbd-remote',
     };
     if (S.micId) o.micId = S.micId;
+    if (stagingBlockNumber(r.to)) throw new Error(stagingBlockNumber(r.to) as string);
     const id = await engineCall(o);
     if (S.call !== call) {
       engineSend({ c: 'hangup', id }); // hung up while the call was being placed
