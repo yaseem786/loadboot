@@ -1504,3 +1504,53 @@ div.lb-req-on{border-radius:12px;box-shadow:0 0 0 2px rgba(220,38,38,.55),0 0 0 
   [data-lb="doc-checklist"] .cp-row > button { order: 3; }
 }
 .ob2-sec .cp-err:empty { display: none; }
+
+/* ---- Onboarding step 5 (Documents), 13 Dec 2026: one card per document - icon tile, name, one status tag on the
+   same line, the action on its own line. Same blocks as mobile/src/screens/onboarding/docs-step.tsx. ---- */
+.ob2-docstep { display: flex; flex-direction: column; gap: 22px; }
+.ob2-docs { display: flex; flex-direction: column; gap: 10px; }
+.ob2-docs-h { display: flex; align-items: center; gap: 11px; margin-bottom: 2px; }
+.ob2-docs-h .ob2-sub { margin-top: 2px; }
+.ob2-docs-n { flex: none; font-size: .78rem; font-weight: 800; padding: 5px 11px; border-radius: 99px; background: #fff7ed; color: #c2410c; white-space: nowrap; }
+.ob2-docs-n.ok { background: #dcfce7; color: #15803d; }
+.ob2-docs-bar { height: 6px; border-radius: 99px; background: #e8edf5; overflow: hidden; margin-bottom: 4px; }
+.ob2-docs-bar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #0883F7, #34d399); transition: width .5s ease; }
+.ob2-doc { display: flex; flex-direction: column; gap: 12px; padding: 14px 13px; border-radius: 16px; background: #fff; border: 1px solid #e2e8f2; box-shadow: 0 1px 2px rgba(15,23,42,.04); transition: border-color .2s ease, box-shadow .2s ease; }
+.ob2-doc-h { display: flex; align-items: flex-start; gap: 11px; }
+.ob2-doc-ic { flex: none; width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; background: #eef2f7; color: #64748b; }
+.ob2-doc-ic .cp-ic { display: grid; place-items: center; }
+.ob2-doc.ok .ob2-doc-ic { background: #dcfce7; color: #15803d; }
+.ob2-doc.rev .ob2-doc-ic { background: #dbeafe; color: #1d4ed8; }
+.ob2-doc.need .ob2-doc-ic { background: #fee2e2; color: #b91c1c; }
+.ob2-doc-m { flex: 1; min-width: 0; padding-top: 1px; }
+.ob2-doc-t { font-size: .92rem; font-weight: 800; line-height: 1.3; color: var(--lbc-x-ink, #0f172a); }
+.ob2-doc-s { margin-top: 3px; font-size: .82rem; line-height: 1.45; color: var(--lbc-x-ink3, #64748b); }
+.ob2-doc-tag { flex: none; margin-top: 1px; }
+.ob2-doc-f { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
+.ob2-doc-f .ob2-coi-ask { margin: 0 auto 0 0; padding: 6px 0; }
+.ob2-doc-btn { margin: 0; min-height: 40px; border-radius: 12px; }
+.ob2-doc-btn.main { flex: 1 1 100%; min-height: 46px; font-size: .92rem; }
+.ob2-doc-btn.red { background: linear-gradient(135deg, #dc2626, #f87171); }
+.ob2-doc-btn:disabled { opacity: .75; cursor: progress; }
+.ob2-doc.ob2-bad { border-color: rgba(220,38,38,.7); box-shadow: 0 0 0 3px rgba(220,38,38,.14); }
+.ob2-docs-note { display: flex; gap: 10px; align-items: flex-start; margin-top: -8px; padding: 12px 14px; border-radius: 14px; background: #eff6ff; color: #1e40af; font-size: .82rem; line-height: 1.5; }
+.ob2-docs-note .cp-ic { flex: none; margin-top: 2px; }
+.ob2-docs-card { display: flex; flex-direction: column; gap: 12px; padding: 14px; border-radius: 16px; background: #fff; border: 1px solid #e2e8f2; }
+.ob2-docs-card > .cp-in { margin: 0; }
+.ob2-docs-up { display: flex; flex-direction: column; gap: 10px; }
+.ob2-docs-up .cp-in, .ob2-docs-up .cp-btn { margin: 0; width: 100%; }
+.ob2-docs-up .cp-btn { min-height: 46px; border-radius: 12px; font-size: .92rem; }
+.ob2-docs-up .cp-err:empty { display: none; }
+.ob2-ups { display: flex; flex-direction: column; border-radius: 16px; background: #fff; border: 1px solid #e2e8f2; overflow: hidden; }
+.ob2-up { display: flex; align-items: center; gap: 12px; padding: 12px 14px; }
+.ob2-up + .ob2-up { border-top: 1px solid #eef2f7; }
+.ob2-up-ic { flex: none; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: #eef2f7; color: #64748b; }
+.ob2-up-m { flex: 1; min-width: 0; }
+.ob2-up-t { font-size: .88rem; font-weight: 700; color: var(--lbc-x-ink, #0f172a); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ob2-up-s { margin-top: 5px; display: flex; align-items: center; gap: 8px; min-width: 0; font-size: .78rem; color: var(--lbc-x-ink3, #64748b); }
+.ob2-up-s .cp-pill { flex: none; font-size: .68rem; padding: 3px 9px; }
+.ob2-up-s > span:last-child { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ob2-up-a { flex: none; display: flex; align-items: center; gap: 8px; }
+.ob2-up-a .ob2-doc-btn { min-height: 34px; padding: 6px 12px; }
+/* phones: the step uses the full width of the wizard card, so a document name fits on one or two lines */
+@media (max-width: 560px) { .ob2-docstep { margin: 0 -8px; } .ob2-docs-h, .ob2-docs-bar, .ob2-docs-note { margin-left: 2px; margin-right: 2px; } }
