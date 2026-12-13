@@ -20,10 +20,10 @@ import { rpc, useCarrier } from '@/lib/carrier';
 import { fmcsaScreen, fmcsaVerify, pickDoc, saveDocument, uploadDocument, type FmcsaScreen } from '@/lib/documents';
 import { DeepScroll } from '@/lib/deep';
 import { onFleetSaved, openDriverForm, openTruckForm } from '@/lib/fleet-forms';
-import { carryForward, driverPrefill, EQUIP, FACTORS, fmcsaPatch, ONB_JUMP, onboardingPct, prefsOf, profOf, HAUL, haulRadius, saveBank, savePrefs, saveProfile, STEPS, syncMatching, truckPrefill, type Prefs, type Prof } from '@/lib/onboarding';
+import { carryForward, driverPrefill, EQUIP, FACTORS, fmcsaPatch, ONB_JUMP, onboardingPct, prefsOf, profOf, HAUL, haulRadius, missOf, saveBank, savePrefs, saveProfile, STEPS, syncMatching, truckPrefill, type Prefs, type Prof } from '@/lib/onboarding';
 import { DocsStep } from '@/screens/onboarding/docs-step';
 import { PrefsStep } from '@/screens/onboarding/prefs-step';
-import { ChipGrid, Choice, Counter, Lbl, ReviewCard, StepHero } from '@/screens/onboarding/kit';
+import { BadCtx, ChipGrid, Choice, Counter, Lbl, ReviewCard, StepHero } from '@/screens/onboarding/kit';
 import { SuggestField } from '@/screens/onboarding/parts';
 import { useCp, w } from '@/theme/cp';
 
@@ -45,6 +45,8 @@ export default function Onboarding() {
   const [comp, setComp] = useState<any>(null);
   const [busy, setBusy] = useState('');
   const [done, setDone] = useState(false);
+  // required answers a refused Continue found empty — painted red until the carrier touches them
+  const [bad, setBad] = useState<{ keys: string[]; n: number }>({ keys: [], n: 0 });
   const scroll = useRef<ScrollViewInstance>(null);
 
   useEffect(() => {
@@ -88,9 +90,11 @@ export default function Onboarding() {
   if (!d) return <View style={{ flex: 1, backgroundColor: p.bg }} />;
   const { f, dpf, st, fm, auto } = d;
   const untag = (o: Draft, patch: object) => Object.fromEntries(Object.entries(o.auto).filter(([k]) => !(k in patch)));
-  const setF = (patch: Partial<Prof>) => setD((o) => (o ? { ...o, f: { ...o.f, ...patch }, auto: untag(o, patch) } : o));
-  const setP = (patch: Partial<Prefs>) => setD((o) => (o ? { ...o, dpf: { ...o.dpf, ...patch }, auto: untag(o, patch) } : o));
+  const unBad = (patch: object) => setBad((b) => (b.keys.length ? { ...b, keys: b.keys.filter((k) => !(k in patch) && !((k === 'mc' || k === 'dot') && ('mc' in patch || 'dot' in patch))) } : b));
+  const setF = (patch: Partial<Prof>) => (unBad(patch), setD((o) => (o ? { ...o, f: { ...o.f, ...patch }, auto: untag(o, patch) } : o)));
+  const setP = (patch: Partial<Prefs>) => (unBad(patch), setD((o) => (o ? { ...o, dpf: { ...o.dpf, ...patch }, auto: untag(o, patch) } : o)));
   const setSt = (n: number) => {
+    setBad((b) => (b.keys.length ? { keys: [], n: b.n } : b));
     setD((o) => (o ? { ...o, st: n } : o));
     scroll.current?.scrollTo({ y: 0, animated: false });
   };
@@ -107,9 +111,9 @@ export default function Onboarding() {
 
   const next = async () => {
     setBusy('Saving…');
+    let fNow = f, pNow = dpf, cNow = comp;
     try {
       let fmNow = fm;
-      let fNow = f, pNow = dpf;
       if (st === 0) {
         if (!f.mc.trim() && !f.dot.trim()) throw new Error('Enter your MC or DOT number to continue.');
         if (!fmNow) {
@@ -140,7 +144,10 @@ export default function Onboarding() {
           c = await rpc('cc_pocket_compliance');
         } catch {}
         const bad = ((c && c.requirements) || []).filter((r: any) => r.mandatory && ['missing', 'expired', 'rejected'].includes(String(r.status || 'missing').toLowerCase())).map((r: any) => r.name);
-        if (c) setComp(c);
+        if (c) {
+          setComp(c);
+          cNow = c;
+        }
         if (bad.length) throw new Error('Required documents still missing: ' + bad.join(' · ') + '. Upload each one (“In review” is enough) before continuing.');
       }
       // what this step's answers give the next one (never over something already typed)
@@ -154,6 +161,8 @@ export default function Onboarding() {
       setSt(st + 1);
     } catch (e) {
       setBusy('');
+      const keys = missOf(st, fNow, pNow, cNow);
+      setBad((b) => ({ keys, n: b.n + 1 }));
       toast(errOf(e, 'Could not save.'), 'urgent', 'Cannot continue yet');
     }
   };
@@ -183,7 +192,7 @@ export default function Onboarding() {
   return (
     <DeepScroll ref={scroll} contentContainerStyle={{ padding: 14, paddingBottom: 28 }} keyboardShouldPersistTaps="handled">
       <StepHero st={st} pct={pct} onJump={setSt} />
-      {st === 4 ? <CpCard>{body}</CpCard> : <View>{body}</View>}
+      <BadCtx value={bad}>{st === 4 ? <CpCard>{body}</CpCard> : <View>{body}</View>}</BadCtx>
       <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
         {st > 0 ? <CpBtn ghost icon="chevL" title="Back" onPress={() => setSt(st - 1)} disabled={!!busy} /> : null}
         {st < STEPS.length - 1 ? (
@@ -254,12 +263,12 @@ function Step0({ f, setF, fm, auto, takeFmcsa }: StepP & { fm: Fm; takeFmcsa: (r
       <FormSec icon="shield" title="Your authority" sub="One number is enough — we check it live with FMCSA. Nothing to upload here.">
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <View style={{ flex: 1 }}>
-            <Lbl label="MC number">
+            <Lbl label="MC number" k="mc">
               <Field accessibilityLabel="MC number" value={f.mc} onChangeText={(v) => setF({ mc: v })} placeholder="6–8 digits" keyboardType="number-pad" />
             </Lbl>
           </View>
           <View style={{ flex: 1 }}>
-            <Lbl label="USDOT number">
+            <Lbl label="USDOT number" k="dot">
               <Field accessibilityLabel="USDOT number" value={f.dot} onChangeText={(v) => setF({ dot: v })} placeholder="e.g. 1234567" keyboardType="number-pad" />
             </Lbl>
           </View>
@@ -289,10 +298,10 @@ function Step0({ f, setF, fm, auto, takeFmcsa }: StepP & { fm: Fm; takeFmcsa: (r
         ) : null}
       </FormSec>
       <FormSec icon="building" title="Company & contact" sub="Who we are dispatching for, and who we call.">
-        <Lbl label="Company / carrier name" auto={auto.company}>
+        <Lbl label="Company / carrier name" k="company" auto={auto.company}>
           <Field accessibilityLabel="Company / carrier name" value={f.company} onChangeText={(v) => setF({ company: v })} placeholder="Filled from FMCSA when you verify" />
         </Lbl>
-        <Lbl label="Your name">
+        <Lbl label="Your name" k="contact_name">
           <Field accessibilityLabel="Your name" value={f.contact_name} onChangeText={(v) => setF({ contact_name: v })} placeholder="First and last name" autoComplete="name" />
         </Lbl>
         <Lbl label="Phone" auto={auto.phone} sub="Your dispatcher calls this number about loads.">
@@ -318,7 +327,7 @@ function Step1({ f, setF, auto, dpf, setP }: StepP & { dpf: Prefs; setP: (p: Par
   return (
     <View>
       <FormSec icon="pin" title="Home base & reach" sub="Where your truck starts, and how far you run from there.">
-        <Lbl label="Home base (city, ST)" auto={auto.home_base}>
+        <Lbl label="Home base (city, ST)" k="home_base" auto={auto.home_base}>
           <SuggestField list={US_CITIES} accessibilityLabel="Home base (city, ST)" value={f.home_base} onChangeText={(v) => setF({ home_base: v })} placeholder="Dallas, TX" />
         </Lbl>
         <Lbl label="How far do you run?" sub="Pick every one that fits — we search loads inside this range first.">
@@ -332,10 +341,10 @@ function Step1({ f, setF, auto, dpf, setP }: StepP & { dpf: Prefs; setP: (p: Par
         </Lbl>
       </FormSec>
       <FormSec icon="truck" title="Your trucks" sub="Brokers match and offer loads by equipment.">
-        <Lbl label="Number of trucks" auto={auto.truck_count}>
+        <Lbl label="Number of trucks" k="truck_count" auto={auto.truck_count}>
           <Counter value={f.truck_count} onChange={(v) => setF({ truck_count: v })} />
         </Lbl>
-        <Lbl label="Equipment types" sub="Pick every type you run.">
+        <Lbl label="Equipment types" k="equipment_types" sub="Pick every type you run.">
           <ChipGrid items={EQUIP.map((e) => ({ key: e, label: e, on: f.equipment_types.includes(e), onPress: () => toggleEq(e) }))} />
         </Lbl>
       </FormSec>
@@ -374,7 +383,7 @@ function Step1({ f, setF, auto, dpf, setP }: StepP & { dpf: Prefs; setP: (p: Par
 function Step2({ f, setF, auto }: StepP) {
   const { p, x, dark } = useCp();
   const fld = (label: string, key: keyof Prof, ph?: string, kb?: 'number-pad' | 'decimal-pad' | 'email-address' | 'phone-pad', sub?: string) => (
-    <Lbl key={key} label={label} auto={auto[key]} sub={sub}>
+    <Lbl key={key} label={label} k={key} auto={auto[key]} sub={sub}>
       <Field accessibilityLabel={label} value={String(f[key] ?? '')} onChangeText={(v) => setF({ [key]: v } as Partial<Prof>)} placeholder={ph} keyboardType={kb} autoCapitalize={kb === 'email-address' ? 'none' : undefined} />
     </Lbl>
   );
@@ -394,7 +403,7 @@ function Step2({ f, setF, auto }: StepP) {
           </View>
         ) : null}
         {fs === 'yes' || fs === 'interested' ? (
-          <Lbl label={fs === 'interested' ? 'Pick a recommended factoring partner' : 'Factoring company'}>
+          <Lbl label={fs === 'interested' ? 'Pick a recommended factoring partner' : 'Factoring company'} k="factoring_company">
             <SuggestField list={fs === 'interested' ? FACTORS : null} accessibilityLabel="Factoring company" value={f.factoring_company} onChangeText={(v) => setF({ factoring_company: v })} placeholder={fs === 'interested' ? 'Tap to see our recommended list' : 'Your factoring company’s name'} />
           </Lbl>
         ) : null}

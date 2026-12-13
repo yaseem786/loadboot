@@ -555,6 +555,10 @@ if (mode === 'profn') Object.assign(RPC, PROFN);
 if (mode === 'onb' && process.env.NEW) { Object.keys(ONB_PROFILE).forEach((k) => delete ONB_PROFILE[k]); ONB_PROFILE.contact_name = 'Sam Carter'; Object.keys(ONB_PREFS).forEach((k) => delete ONB_PREFS[k]); RPC.cc_pocket_trucks = []; RPC.cc_pocket_drivers = []; }
 if (mode === 'onb') { RPC.cc_pocket_compliance = process.env.COIMISS ? { ...DOCS_REQS, requirements: (DOCS_REQS.requirements || []).map((r) => (r.doc_type === 'insurance' ? { ...r, status: 'missing' } : r)) } : DOCS_REQS; RPC.cc_pocket_get_profile = ONB_PROFILE; RPC.cc_get_dispatch_prefs = ONB_PREFS; }
 if (mode === 'onb' && process.env.DOCSOK) RPC.cc_pocket_compliance = { ...DOCS_REQS, requirements: DOCS_REQS.requirements.map((r) => ({ ...r, status: r.mandatory ? 'pending' : r.status })) }; // every required document sent: the walk can pass the Documents step
+// ELD card states (13 Dec 2026): `ELD=wait|tok|fail` — a webhook that never received anything, a saved token before its first poll, a failing token
+if (process.env.ELD) RPC.carrier_eld_status = process.env.ELD === 'fail' ? [{ provider: 'samsara', status: 'active', has_api_token: true, org_name: 'Trucking Enterprise', last_error: 'Samsara rejected the token (401 Unauthorized)', last_error_at: new Date(Date.now() - 22 * 60e3).toISOString() }]
+  : process.env.ELD === 'tok' ? [{ provider: 'motive', status: 'active', has_api_token: true, org_name: 'Trucking Enterprise', updated_at: new Date(Date.now() - 2 * 60e3).toISOString() }]
+  : [{ provider: 'generic', status: 'active', has_api_token: false }];
 // Premium pass (7 Dec 2026): prem = a brand-new carrier (0 trucks, 0 drivers, nothing verified), premb = an established one.
 const STRONG = [['lanes', 15], ['home_base', 15], ['equipment', 15], ['rate_floor', 10], ['home_time', 10], ['load_size', 10], ['facility', 10], ['weekends', 5], ['boards', 10]];
 // Dashboard match card: `M=10|75|100|disp STEPS=./steps-dmatch.mjs node web.mjs dmatch <off|on> '#dashboard'`

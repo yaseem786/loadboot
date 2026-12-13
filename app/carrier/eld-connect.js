@@ -89,24 +89,28 @@ export async function mountEldCard(host, opts = {}) {
   ]);
   let rows = []; let prov = 'samsara';
 
+  // premium pass (13 Dec 2026, same as the native card): every status is one box — icon, a title line, a quiet
+  // sentence, and (only when the carrier is stuck) one full-width button.
+  const stBox = (tone, ic, title, body, action) => h('div', { class: 'cp-eld-st ' + tone }, [
+    h('div', { class: 'cp-eld-st-h' }, [h('span', { class: 'cp-eld-st-ic' }, [icon(ic, 16)]), h('div', null, [h('b', null, title), h('span', null, body)])]),
+    ...(action || []),
+  ]);
   const statusLine = (r) => {
     if (!r || r.status !== 'active') return h('div', { class: 'cp-row-s' }, 'Not connected.');
-    if (r.last_error) return h('div', { style: 'background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.4);border-radius:11px;padding:9px 12px;color:var(--lbc-x-danger,#fca5a5);line-height:1.5' }, [h('b', null, 'Connection failing'), ' — ', r.last_error, r.last_error_at ? ' (' + ago(r.last_error_at) + ')' : '', '. Reconnect with a fresh token below.']);
-    if (r.last_ok_at) return h('div', { style: 'background:rgba(34,197,94,.12);border:1px solid rgba(34,197,94,.35);border-radius:11px;padding:9px 12px;color:var(--lbc-x-ok,#86efac);line-height:1.5' }, [h('b', null, 'Connected'), r.org_name ? ' · ' + r.org_name : '', ' · last successful sync ' + ago(r.last_ok_at), '. LoadBoot polls every 5 minutes.']);
-    if (r.has_api_token) return h('div', { style: 'background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.35);border-radius:11px;padding:9px 12px;color:var(--lbc-x-gold,#fcd9a2);line-height:1.5' }, [h('b', null, 'Token saved'), r.org_name ? ' · ' + r.org_name : '', ' · waiting for the first 5-minute poll' + (r.updated_at ? ' (saved ' + ago(r.updated_at) + ')' : '') + '.']);
+    const org = r.org_name ? r.org_name + ' · ' : '';
+    if (r.last_error) return stBox('red', 'alert', 'Connection failing', r.last_error + (r.last_error_at ? ' (' + ago(r.last_error_at) + ')' : '') + '. Reconnect with a fresh token below.');
+    if (r.last_ok_at) return stBox('green', 'check', 'Connected', org + 'Last successful sync ' + ago(r.last_ok_at) + '. LoadBoot polls every 5 minutes.');
+    if (r.has_api_token) return stBox('amber', 'clock', 'Token saved', org + 'Waiting for the first 5-minute poll' + (r.updated_at ? ' (saved ' + ago(r.updated_at) + ')' : '') + '.');
     // A generic webhook row is created the moment someone taps "Show webhook" — before a single
     // position has arrived. Saying "Webhook active" in quiet grey let two carriers sit in a dead
     // state for over a week (prod, 6 Sep 2026: 2 active webhooks, 0 pings ever, 0 tokens anywhere).
     // A webhook that has never been called is not a connection; say so, and offer the way out.
-    if (r.last_ping_at) return h('div', { style: 'background:rgba(34,197,94,.12);border:1px solid rgba(34,197,94,.35);border-radius:11px;padding:9px 12px;color:var(--lbc-x-ok,#86efac);line-height:1.5' },
-      [h('b', null, 'Webhook receiving'), ' · last position ' + ago(r.last_ping_at) + '.']);
-    return h('div', { style: 'background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.35);border-radius:11px;padding:9px 12px;color:var(--lbc-x-gold,#fcd9a2);line-height:1.55' }, [
-      h('b', null, 'Nothing received yet'), ' — the webhook address exists, but your telematics platform has never sent us a position, so nothing is tracking.',
-      h('div', { style: 'margin-top:7px' }, [
-        h('a', { class: 'cp-btn cp-btn-sm', style: 'background:#25D366;color:#0b1526;font-weight:800;text-decoration:none;display:inline-block',
-          href: 'https://wa.me/18153651168?text=' + encodeURIComponent('Hi LoadBoot — I set up the ELD webhook in LoadBoot but no positions are arriving. Can you help me finish it?'),
-          target: '_blank', rel: 'noopener noreferrer' }, 'WhatsApp us — 10 minutes to finish it'),
-      ]),
+    if (r.last_ping_at) return stBox('green', 'check', 'Webhook receiving', 'Last position ' + ago(r.last_ping_at) + '.');
+    return stBox('amber', 'alert', 'Nothing received yet', 'The webhook address exists, but your telematics platform has never sent us a position, so nothing is tracking.', [
+      h('a', { class: 'cp-fl-wa-btn cp-eld-st-btn',
+        href: 'https://wa.me/18153651168?text=' + encodeURIComponent('Hi LoadBoot — I set up the ELD webhook in LoadBoot but no positions are arriving. Can you help me finish it?'),
+        target: '_blank', rel: 'noopener noreferrer' }, [icon('phone', 16), h('span', null, 'Finish setup on WhatsApp')]),
+      h('div', { class: 'cp-eld-st-fine' }, 'About 10 minutes — we do it with you.'),
     ]);
   };
 
@@ -175,7 +179,7 @@ export async function mountEldCard(host, opts = {}) {
       return h('div', { class: 'cp-eld-conn' + (st === 'fail' ? ' fail' : '') }, [
         h('div', { class: 'cp-eld-conn-h' }, [h('span', { class: 'cp-eld-logo' }, name.slice(0, 1)),
           h('div', null, [h('b', null, name), h('span', null, r.org_name || (gen ? 'Your own webhook' : 'Read-only connection'))]), pill(st)]),
-        h('div', { class: 'cp-eld-facts' }, [['Last data', last ? ago(last) : '—'], ['Checks every', gen ? 'On push' : '5 min'], ['Feeds', gen ? 'GPS' : 'GPS + hrs']].map(([l, v]) => h('div', null, [h('b', null, v), h('span', null, l)]))),
+        h('div', { class: 'cp-eld-facts' }, [['Last data', last ? ago(last) : 'None yet'], ['Updates', gen ? 'On push' : '5 min'], ['Feeds', gen ? 'GPS' : 'GPS + hrs']].map(([l, v]) => h('div', null, [h('span', null, l), h('b', null, v)]))),
         st === 'live' ? null : statusLine(r),
         gen ? null : h('button', { class: 'cp-btn ghost cp-btn-sm', type: 'button', style: 'align-self:flex-start', onClick: async () => { if (!confirm('Disconnect ' + STEPS[r.provider].label + '? LoadBoot stops polling and forgets the token.')) return; await carrierEldDisconnect(r.provider); toast('Disconnected.', 'action', STEPS[r.provider].label); paint(); } }, 'Disconnect'),
       ]);

@@ -2,7 +2,7 @@
 // Upload the corrected one / Change / Update / Start W-9 / Sign; the rejection reason; the COI holder box on an open
 // COI row), the hazmat warning, the manual upload (type, guide, who can open it, file) and the list of uploads.
 // Every upload runs the same gates as the Documents page (components/doc-gates.tsx).
-import { useEffect, useState } from 'react';
+import { use, useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 
 import { CpBtn, Pill, RowS, RowT, StatusPill } from '@/components/cp';
@@ -14,6 +14,7 @@ import { rpc } from '@/lib/carrier';
 import { DeepTarget, docDeep } from '@/lib/deep';
 import { confirmAsk, docFmt, extOf, listDocuments, optionalHelp, pickDoc, saveDocument, uploadDocument, type Doc, type Picked, type Req } from '@/lib/documents';
 import { onbDocTypes } from '@/lib/onboarding';
+import { BadCtx, BadMark } from '@/screens/onboarding/kit';
 import { FileBox, GuideCard, Msg, TrustBadge } from '@/screens/documents';
 import { AgreementSheet } from '@/screens/documents/agreement';
 import { W9Wizard } from '@/screens/documents/w9';
@@ -122,6 +123,7 @@ export function DocsStep({ hazmat, carrier, onComp }: { hazmat: boolean; carrier
   };
 
   const okc = x('ok', '#34d399'), link = x('link', '#3b9dff'), danger = x('danger', '#f87171'), ink3 = x('ink3', '#94a3b8');
+  const badKeys = use(BadCtx).keys;
   const hazLeft = (reqs || []).filter((r) => /hazmat|phmsa/i.test(r.name || '') && ['missing', 'expired', 'rejected'].includes(String(r.status || 'missing').toLowerCase()));
 
   return (
@@ -147,17 +149,26 @@ export function DocsStep({ hazmat, carrier, onComp }: { hazmat: boolean; carrier
                   : r.mandatory
                     ? 'Required — not on file'
                     : optionalHelp(r);
+            const bk = 'doc:' + (r.doc_type || dt);
+            const need = !okd && !rev && badKeys.includes(bk); // still missing after a refused Continue
             const replace = async () => {
               if (!(await confirmAsk('Replace “' + r.name + '”?\n\n' + (r.mandatory ? 'This is a required document. The new file goes back to In review and new bookings pause until it is approved — loads you have already booked are not affected.' : 'The new file goes back to In review. Your booking stays open.') + '\n\nContinue?'))) return;
               goUp(r, false);
             };
             return (
               <DeepTarget key={r.name + i} tab="onboarding" {...docDeep(r.doc_type || dt)} onOpen={() => goUp(r, bad)} radius={8}>
-                <View style={{ borderLeftWidth: 3, borderLeftColor: col, paddingLeft: 10, paddingVertical: 11, borderBottomWidth: 1, borderBottomColor: dark ? 'rgba(255,255,255,0.07)' : '#f1f5f9' }}>
+                <View style={{ borderLeftWidth: 3, borderLeftColor: col, paddingLeft: 10, paddingVertical: 11, borderBottomWidth: 1, borderBottomColor: dark ? 'rgba(255,255,255,0.07)' : '#f1f5f9', ...(need ? { paddingRight: 10, borderRadius: 10, backgroundColor: 'rgba(220,38,38,0.07)' } : null) }}>
                   <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
                     <View style={{ flex: 1 }}>
                       <RowT style={{ fontSize: 14.08 }}>{r.name}</RowT>
                       <RowS>{sub}</RowS>
+                      {need ? <BadMark k={bk} text="Complete this to continue" /> : null}
+                      {/* the early warning stays on the row as one line: it opens the same popup before he phones his agent */}
+                      {isCoiReq(r) && !okd && !rev ? (
+                        <Text accessibilityRole="button" onPress={() => setCoi({ r, bad })} style={{ alignSelf: 'flex-start', marginTop: 5, paddingVertical: 4, fontFamily: w[800], fontSize: 12.8, color: link }}>
+                          What to ask your agent →
+                        </Text>
+                      ) : null}
                     </View>
                     {okd ? <Pill label="Approved" tone="green" /> : rev ? <Pill label="Uploaded ✓ In review" tone="blue" /> : null}
                   </View>

@@ -22,6 +22,10 @@ if (mode === 'fleet') { RPC.cc_pocket_trucks = []; RPC.cc_pocket_drivers = []; }
 if (mode === 'docs' || mode === 'scan') { RPC.cc_pocket_compliance = DOCS_REQS; RPC.cc_pocket_get_profile = { company: 'TRUCKING ENTERPRISE INC', legal_owner_name: 'Sam Carter' }; RPC.cc_carrier_agreement_signature = null; } // no fleet yet: the Post button shows the "add your truck and driver first" gate
 if (mode === 'onb' && process.env.NEW) { Object.keys(ONB_PROFILE).forEach((k) => delete ONB_PROFILE[k]); ONB_PROFILE.contact_name = 'Sam Carter'; Object.keys(ONB_PREFS).forEach((k) => delete ONB_PREFS[k]); RPC.cc_pocket_trucks = []; RPC.cc_pocket_drivers = []; }
 if (mode === 'onb') { RPC.cc_pocket_overview = { ...RPC.cc_pocket_overview, onboarding_stage: 'pending' }; RPC.cc_carrier_dashboard = { ...RPC.cc_carrier_dashboard, account: { onboarding_complete: false, onboarding_stage: 'pending' } }; RPC.cc_pocket_compliance = DOCS_REQS; RPC.cc_pocket_get_profile = ONB_PROFILE; RPC.cc_get_dispatch_prefs = ONB_PREFS; }
+// ELD card states (13 Dec 2026): `ELD=wait|tok|fail` — a webhook that never received anything, a saved token before its first poll, a failing token
+if (process.env.ELD) RPC.carrier_eld_status = process.env.ELD === 'fail' ? [{ provider: 'samsara', status: 'active', has_api_token: true, org_name: 'Trucking Enterprise', last_error: 'Samsara rejected the token (401 Unauthorized)', last_error_at: new Date(Date.now() - 22 * 60e3).toISOString() }]
+  : process.env.ELD === 'tok' ? [{ provider: 'motive', status: 'active', has_api_token: true, org_name: 'Trucking Enterprise', updated_at: new Date(Date.now() - 2 * 60e3).toISOString() }]
+  : [{ provider: 'generic', status: 'active', has_api_token: false }];
 // Premium pass (7 Dec 2026): prem = a brand-new carrier (0 trucks, 0 drivers, nothing verified), premb = an established one.
 const STRONG = [['lanes', 15], ['home_base', 15], ['equipment', 15], ['rate_floor', 10], ['home_time', 10], ['load_size', 10], ['facility', 10], ['weekends', 5], ['boards', 10]];
 // Dashboard match card: `M=10|75|100|disp node nat.mjs dmatch <off|on>`
@@ -260,6 +264,14 @@ if (/^confirm/.test(mode)) {
   await page.getByText('Available loads').click(); await page.waitForTimeout(500);
   await page.getByText('+ Post availability', { exact: true }).first().click(); await page.waitForTimeout(1500);
   await page.screenshot({ path: out('post-quick') });
+  if (process.env.REQ) { // the full posting form with the dates emptied; web twin: steps-req2.mjs
+    await page.getByText('More details', { exact: true }).click(); await page.waitForTimeout(1500);
+    await page.getByLabel('From', { exact: true }).fill(''); await page.getByLabel('Until', { exact: true }).fill('');
+    await page.getByText(/^(Post availability|Save changes)$/).last().click(); await page.waitForTimeout(900);
+    console.log('post red:', (await page.getByRole('alert').allInnerTexts()).filter((t) => !/\n/.test(t)));
+    await page.screenshot({ path: out('req-post') }); await tall('req-post-tall');
+    await browser.close(); process.exit(0);
+  }
   await page.getByText('More details', { exact: true }).click(); await page.waitForTimeout(1500);
   await tall('post-full');
   await shut();
@@ -287,6 +299,19 @@ if (/^confirm/.test(mode)) {
   const tall = async (n, h = 3600) => { await page.setViewportSize({ width: 360, height: h }); await page.waitForTimeout(700); await page.screenshot({ path: out(n) }); await page.setViewportSize({ width: 360, height: 780 }); await page.waitForTimeout(300); };
   const post = async () => { await page.mouse.click(180, 745); await page.waitForTimeout(2500); };
   await page.mouse.click(309, 745); await page.waitForTimeout(400); // the dev-only error strip of the browser preview covers the bottom bar
+  if (process.env.REQ) { // required blanks turn red after a refused Save (13 Dec 2026); web twin: steps-req2.mjs
+    const red = async (n, h) => { await page.waitForTimeout(900); console.log(n, 'red:', (await page.getByRole('alert').allInnerTexts()).filter((t) => !/\n/.test(t))); await page.screenshot({ path: out('req-' + n) }); if (h) await tall('req-' + n + '-tall', h); };
+    await post();
+    await page.getByText('+ Add driver', { exact: true }).last().click(); await page.waitForTimeout(1000);
+    await page.getByText('Save driver', { exact: true }).click(); await red('driver');
+    await page.getByPlaceholder('Driver name *').fill('Marcus Reed'); await page.getByPlaceholder('License #').fill('TX1234567'); await page.waitForTimeout(300);
+    await page.getByText('Save driver', { exact: true }).click(); await red('driver-state');
+    await page.getByLabel('Close').last().click(); await page.waitForTimeout(500);
+    await post();
+    await page.getByText('+ Add truck', { exact: true }).last().click(); await page.waitForTimeout(1000);
+    await page.getByText('Save truck', { exact: true }).click(); await red('truck', 3600);
+    await browser.close(); process.exit(0);
+  }
   await post();
   await page.getByText('+ Add driver', { exact: true }).last().click(); await page.waitForTimeout(1000);
   await tall('fleet-driver', 1500);
@@ -797,6 +822,20 @@ if (/^confirm/.test(mode)) {
     }
     for (let i = 1; i < at; i++) { await page.getByText('Back', { exact: true }).click(); await page.waitForTimeout(700); }
   }
+  if (process.env.REQ) { // required blanks turn red after a refused Continue (13 Dec 2026); web twin: steps-req.mjs. Run with NEW=1.
+    const red = async (n) => { await page.waitForTimeout(900); console.log('step', n, 'red:', await page.getByRole('alert').allInnerTexts()); await page.screenshot({ path: out('req-' + n) }); await tall('req-' + n + '-tall', 4200); };
+    await go(); await red(1);
+    await page.getByLabel('MC number').fill('1234567'); await page.waitForTimeout(300); console.log('after typing MC:', await page.getByRole('alert').count());
+    await go(); await go(); await red(2);
+    await page.getByLabel('Home base (city, ST)').fill('Dallas, TX'); await page.waitForTimeout(300); console.log('after typing home base:', await page.getByRole('alert').count());
+    await page.getByText('Dry Van', { exact: true }).click(); if (await page.getByLabel('Number of trucks: not set').count()) await page.getByLabel('One more').click();
+    await go(); await go(); await red(3);
+    for (const [l, v] of [['Bank name', 'Chase'], ['Account holder / title', 'NEW ROAD LLC'], ['Account number', '000123456789'], ['Routing number (ABA)', '110000000'], ['Legal owner name', 'Sam Carter']]) await page.getByLabel(l, { exact: true }).fill(v);
+    await go(); await go(); await red(4);
+    await page.getByLabel('Minimum rate, dollars per mile').fill('2.40'); await page.getByText('Southeast', { exact: true }).click();
+    await go(); await go(); await red(5);
+    await browser.close(); process.exit(0);
+  }
   if (process.env.NEW) { await page.getByLabel('MC number').fill('1234567'); }
   await tall('onb-0', 1500);
   await page.getByText('Verify with FMCSA', { exact: true }).click(); await page.waitForTimeout(2000);
@@ -850,6 +889,7 @@ if (/^confirm/.test(mode)) {
   await page.mouse.click(309, 745); await page.waitForTimeout(400); // the dev-only error strip of the browser preview covers the bottom bar
   await page.getByText('Fleet', { exact: true }).last().click(); await page.waitForTimeout(5000);
   await tall('fleetpage');
+  if (process.env.ELD) { const b = await page.getByText('ELD & TELEMATICS').last().boundingBox(); await page.setViewportSize({ width: 360, height: 9000 }); await page.waitForTimeout(600); const q = await page.getByText('ELD & TELEMATICS').last().boundingBox(); await page.screenshot({ path: out('eld-' + process.env.ELD), clip: { x: 0, y: Math.max(0, q.y - 30), width: 360, height: 620 } }); await browser.close(); process.exit(0); }
   await page.getByText('Invite & set permissions', { exact: true }).first().click(); await page.waitForTimeout(1500);
   await tall('fleetpage-invite', 2600);
   await page.getByText('Send invite', { exact: true }).click(); await page.waitForTimeout(1500);

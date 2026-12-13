@@ -298,6 +298,24 @@ function lbTeamOf(txt) {
   const t = m[1].toLowerCase();
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
+// Required blanks in the popup forms (13 Dec 2026; native twin: <Req> in mobile/src/components/cpx.tsx): a refused Save /
+// Post paints every required answer that is still empty red, with a "Required" line under it where the layout has room
+// (not inside a side-by-side row), and scrolls the first one into sight. Typing in it or changing it clears the red.
+function lbReq(els, text) {
+  const list = (els || []).filter(Boolean); let first = null;
+  list.forEach((el) => { try {
+    first = first || el; if (el.classList.contains('lb-req-on')) return;
+    el.classList.add('lb-req-on');
+    const pd = el.parentElement ? getComputedStyle(el.parentElement) : null;
+    const side = pd && (pd.display.indexOf('grid') >= 0 || (pd.display.indexOf('flex') >= 0 && pd.flexDirection.indexOf('row') === 0));
+    const note = side ? null : el.insertAdjacentElement('afterend', h('div', { class: 'lb-req' }, [icon('alert', 13), h('span', null, text || 'Required — fill this in to continue')]));
+    const clr = () => { el.classList.remove('lb-req-on'); if (note) note.remove(); ['input', 'change', 'click'].forEach((ev) => el.removeEventListener(ev, clr, true)); };
+    ['input', 'change'].forEach((ev) => el.addEventListener(ev, clr, true));
+    if (!/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName)) el.addEventListener('click', clr, true);
+  } catch (_) {} });
+  if (first) { try { first.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (_) {} }
+  return list.length;
+}
 function lbFutureDate(inputEl, label) {
   const v = inputEl && inputEl.value;
   if (!v) return true; // optional fields stay optional
@@ -4425,6 +4443,7 @@ async function appView(user) {
     const post = h('button', { class: 'cp-btn', style: 'width:100%;margin-top:14px', onClick: async (ev) => {
       msg.textContent = '';
       const pl = place.get();
+      lbReq([!truck && truckHost, (!pl.state || !pl.city) && place.el, !from.value && from, !to.value && to]);
       if (!truck) { msg.textContent = 'Pick which truck you are posting.'; return; }
       if (!pl.state) { msg.textContent = 'Pick the state first, then the city.'; place.focusState(); return; }
       if (!pl.city) { msg.textContent = 'Pick the city (or choose "Other city" and type it).'; return; }
@@ -4584,12 +4603,13 @@ async function appView(user) {
 
         const save = h('button', { class: 'cp-btn', onClick: async (ev) => {
           const pl = place.get(); const bh = kind.value === 'backhaul';
-          if (!pick.value) { lbToast('Pick which truck you are posting.', 'urgent', 'Truck required'); pick.focus(); return; }
-          if (!pl.state) { lbToast('Pick the state first, then the city.', 'urgent', 'Where is the truck?'); place.focusState(); return; }
+          lbReq([!pick.value && pick, (!pl.state || !pl.city) && place.el, (!destPick.isValid() || (bh && !destPick.get())) && destPick.el, !from.value && from, !to.value && to]);
+          if (!pick.value) { lbToast('Pick which truck you are posting.', 'urgent', 'Truck required'); return; }
+          if (!pl.state) { lbToast('Pick the state first, then the city.', 'urgent', 'Where is the truck?'); return; }
           if (!pl.city) { lbToast('Pick the city (or choose "Other city" and type it).', 'urgent', 'City required'); return; }
           if (pl.zip && !/^\d{5}$/.test(pl.zip)) { lbToast('ZIP must be 5 digits — or leave it blank.', 'urgent', 'ZIP'); return; }
           if (!destPick.isValid() || (bh && !destPick.get())) { lbToast(bh ? 'Where do you want the backhaul to go? Pick a state or a city.' : 'Finish the destination, or choose Anywhere.', 'urgent', 'Destination'); return; }
-          if (!from.value || !to.value) { lbToast(bh ? 'Enter the delivery date and how long you can wait for the reload.' : 'Enter the dates this truck is available — we never reuse an old window.', 'urgent', 'Dates needed'); (from.value ? to : from).focus(); return; }
+          if (!from.value || !to.value) { lbToast(bh ? 'Enter the delivery date and how long you can wait for the reload.' : 'Enter the dates this truck is available — we never reuse an old window.', 'urgent', 'Dates needed'); return; }
           if (to.value < from.value) { lbToast('The end date cannot be before the start date.', 'urgent', 'Dates'); return; }
           if (to.value < new Date().toISOString().slice(0, 10)) { lbToast('That window has already passed — pick today or later.', 'urgent', 'Dates'); return; }
           const hosV = String(hos.value).trim();
@@ -6848,12 +6868,12 @@ function tripStepper(status) {
       const lexp = h('input', { class: 'cp-in', type: 'date', value: (d && d.license_exp) || '' });
       const mexp = h('input', { class: 'cp-in', type: 'date', value: (d && d.medical_exp) || '' });
       const save = h('button', { class: 'cp-btn cp-btn-sm', onClick: async (ev) => {
-        if (!name.value.trim()) { lbToast('A driver needs a name — it is what the broker packet and the HOS clock are matched on.', 'urgent', 'Driver name required'); name.focus(); return; }
+        if (!name.value.trim()) { lbToast('A driver needs a name — it is what the broker packet and the HOS clock are matched on.', 'urgent', 'Driver name required'); lbReq([name]); return; }
         if (!lbFutureDate(lexp, 'License expiry') || !lbFutureDate(mexp, 'Medical expiry')) return;
         // FMCSA sanity — catches typos and fake entries at the door:
         const licV9 = lic.value.trim();
-        if (licV9 && !/^[A-Za-z0-9-]{4,20}$/.test(licV9)) { lbToast('License # looks wrong \u2014 CDL numbers are 4\u201320 letters/digits. Copy it exactly from the card.', 'urgent', 'Check the license #'); lic.focus(); return; }
-        if (licV9 && !/^[A-Za-z]{2}$/.test(st.value.trim())) { lbToast('License STATE is required with the license # (2 letters, e.g. TX) \u2014 CDLs are state-issued and verified against the issuing state.', 'urgent', 'State required'); st.focus(); return; }
+        if (licV9 && !/^[A-Za-z0-9-]{4,20}$/.test(licV9)) { lbToast('License # looks wrong \u2014 CDL numbers are 4\u201320 letters/digits. Copy it exactly from the card.', 'urgent', 'Check the license #'); lbReq([lic], 'Check this — 4 to 20 letters or digits'); return; }
+        if (licV9 && !/^[A-Za-z]{2}$/.test(st.value.trim())) { lbToast('License STATE is required with the license # (2 letters, e.g. TX) \u2014 CDLs are state-issued and verified against the issuing state.', 'urgent', 'State required'); lbReq([st], 'Required with the license #'); return; }
         if (mexp.value) { const mx9 = new Date(mexp.value); const max9 = new Date(); max9.setMonth(max9.getMonth() + 24);
           if (mx9 > max9) { alert('DOT medical certificates are valid for a MAXIMUM of 24 months (FMCSA rule) \u2014 an expiry more than 2 years out cannot be real. Check the med card date.'); return; } }
         if (lexp.value) { const lx9 = new Date(lexp.value); const lmax9 = new Date(); lmax9.setFullYear(lmax9.getFullYear() + 10);
@@ -7182,8 +7202,9 @@ function tripStepper(status) {
         // single carrier.truck.upsert entry, so the click was never reaching the database.
         // Nothing in this form is allowed to fail in silence again.
         try {
-        if (!unit.value.trim()) { lbToast('Every truck needs a unit number — it is how you, your dispatcher and the broker all refer to this truck.', 'urgent', 'Unit number required'); unit.focus(); return; }
-        { const miss9 = reqMissing9(); if (miss9.length) { miss9.forEach(([el]) => flag9(el)); try { miss9[0][0].focus(); } catch (_) {}   // bl_fleet_0610
+        // the unit number is flagged together with everything else that is missing, so one Save shows the whole list (13 Dec 2026)
+        if (!unit.value.trim()) { [unit].concat(reqMissing9().map((x) => x[0])).forEach(flag9); try { unit.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (_) {} lbToast('Every truck needs a unit number — it is how you, your dispatcher and the broker all refer to this truck.', 'urgent', 'Unit number required'); return; }
+        { const miss9 = reqMissing9(); if (miss9.length) { miss9.forEach(([el]) => flag9(el)); try { miss9[0][0].scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (_) {}   // bl_fleet_0610
             lbToast('Please fill in: ' + miss9.map((x) => x[1]).join(', ') + '. These are what load boards and LoadBoot need before this truck can get loads.', 'urgent', miss9.length === 1 ? 'One field needed' : miss9.length + ' fields needed'); return; } }
         if (!lbFutureDate(insp, 'Inspection expiry')) return;
         const ww = numOf(wWell), cw = numOf(cWid);
@@ -9426,8 +9447,8 @@ function tripStepper(status) {
 
       rateSync();
       return h('div', null, [
-        sec('tag', 'Your rate floor *', 'We never offer you a load that pays less per mile than this.', [rateRow, payHost]),
-        sec('nav', 'Where you like to run *', 'One tap is enough. Add as many as you like.', [run.where]),
+        sec('tag', 'Your rate floor *', 'We never offer you a load that pays less per mile than this.', [rateRow, payHost], 'min_rpm'),
+        sec('nav', 'Where you like to run *', 'One tap is enough. Add as many as you like.', [run.where], 'preferred_lanes'),
         sec('send', 'A lane you run often', 'Optional. From → To, or just one city.', run.lane),
         sec('gps', 'Max deadhead', 'Empty miles you accept to reach a pickup.', [dead]),
         ruleHost,
@@ -9479,15 +9500,15 @@ function tripStepper(status) {
     const haulRadius = (ht) => (ht || []).indexOf('otr') >= 0 ? '' : (ht || []).indexOf('regional') >= 0 ? '800' : (ht || []).indexOf('local') >= 0 ? '250' : '';
     const DEADHEAD = ['50', '100', '150', '250'];
     const AUTO = {};   // field -> where we filled it from; dropped the moment the carrier edits it
-    const lbl = (label, key, ctl, sub) => {
+    const lbl = (label, key, ctl, sub, id) => {
       const tagHost = h('span');
       if (key && AUTO[key]) tagHost.appendChild(h('span', { class: 'ob2-auto' }, [icon('zap', 11), AUTO[key]]));
       if (key && ctl && ctl.addEventListener) { const off = () => { delete AUTO[key]; tagHost.innerHTML = ''; }; ctl.addEventListener('input', off); ctl.addEventListener('click', (e) => { if (e.target && e.target.closest && e.target.closest('button')) off(); }); }
-      return h('div', { class: 'ob2-fld' }, [h('div', { class: 'ob2-lbl' }, [h('span', null, label), tagHost]), sub ? h('div', { class: 'ob2-sub' }, sub) : null, ctl].filter(Boolean));
+      return h('div', { class: 'ob2-fld', 'data-ob': id || key || null }, [h('div', { class: 'ob2-lbl' }, [h('span', null, label), tagHost]), sub ? h('div', { class: 'ob2-sub' }, sub) : null, ctl].filter(Boolean));
     };
     const inp = (label, key, ph, type, extra) => { const i = h('input', Object.assign({ class: 'cp-in', type: type || 'text', placeholder: ph || '', 'aria-label': label, value: f[key] == null ? '' : f[key] }, extra || {})); if (key === 'home_base') i.setAttribute('list', 'lb-uscities'); if (key === 'factoring_company' && String(f.factoring_status || '') === 'interested') i.setAttribute('list', 'lb-factors'); i.oninput = () => { f[key] = i.value; }; return i; };
     const fl = (label, key, ph, type, sub, extra) => lbl(label, key, inp(label, key, ph, type, extra), sub);
-    const sec = (ic9, title, sub, kids) => h('section', { class: 'ob2-sec' }, [h('div', { class: 'ob2-sec-h' }, [h('span', { class: 'ob2-sec-ic' }, icon(ic9, 18)), h('div', null, [h('div', { class: 'ob2-sec-t' }, title), sub ? h('div', { class: 'ob2-sub' }, sub) : null].filter(Boolean))])].concat((kids || []).filter(Boolean)));
+    const sec = (ic9, title, sub, kids, id) => h('section', { class: 'ob2-sec', 'data-ob': id || null }, [h('div', { class: 'ob2-sec-h' }, [h('span', { class: 'ob2-sec-ic' }, icon(ic9, 18)), h('div', null, [h('div', { class: 'ob2-sec-t' }, title), sub ? h('div', { class: 'ob2-sub' }, sub) : null].filter(Boolean))])].concat((kids || []).filter(Boolean)));
     // chips: [value, label, small line]; they repaint themselves, so a tap never redraws (or scrolls) the page
     const chips = (opts, isOn, onTap) => { const btns = []; const sync = () => btns.forEach((b, i) => { const on = !!isOn(opts[i][0]); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
       const row = h('div', { class: 'ob2-chips' }, opts.map((o) => { const b = h('button', { type: 'button', class: 'cp-chip2' + (o[2] ? ' two' : ''), onClick: () => { onTap(o[0]); sync(); } }, o[2] ? [h('span', null, o[1]), h('small', null, o[2])] : o[1]); btns.push(b); return b; }));
@@ -9561,7 +9582,9 @@ function tripStepper(status) {
           // deep-link anchor: #documents/w9, /agreement, /insurance, /authority, /bank land on THIS row.
           try { const _b9 = (act && act.tagName === 'BUTTON') ? act : (act && act.querySelector ? act.querySelector('button') : null); const _k9 = r.doc_type || dt0; if (_b9 && _k9) _b9.setAttribute('data-lb', 'docbtn-' + _k9); } catch (_) {}
           const why = bad && r.note ? h('div', { style: 'margin-top:6px;border-radius:10px;padding:9px 12px;background:rgba(239,68,68,.09);border:1px solid rgba(239,68,68,.28)' }, [h('div', { style: 'font-size:.68rem;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--lbc-x-danger,#f87171);margin-bottom:3px' }, 'Why it was ' + (st === 'expired' ? 'expired' : 'rejected') + (r.reviewed_at ? ' \u00b7 ' + new Date(r.reviewed_at).toLocaleDateString() : '')), h('div', { class: 'cp-row-s', style: 'color:var(--lbc-x-danger,#fca5a5);white-space:pre-wrap' }, r.note)]) : null;
-          const row9 = h('div', { class: 'cp-row', 'data-lb': (r.doc_type || dt0) ? 'doc-' + (r.doc_type || dt0) : null, style: 'border-left:3px solid ' + col + ';padding-left:10px' }, [h('div', { style: 'min-width:0;flex:1' }, [h('div', { class: 'cp-row-t', style: 'font-size:.88rem' }, r.name), h('div', { class: 'cp-row-s' }, okd ? 'Approved \u2713' + (r.mandatory ? '' : ' \u00b7 Optional') : rev ? 'Submitted \u00b7 in review' : bad ? (st === 'expired' ? '\u2715 Expired \u2014 send a current one' : '\u2715 Rejected \u2014 fix it and re-upload') + (r.mandatory ? '' : ' (optional)') : (r.mandatory ? 'Required \u2014 not on file' : optHelp(r))), why].filter(Boolean)), act]);
+          const row9 = h('div', { class: 'cp-row', 'data-lb': (r.doc_type || dt0) ? 'doc-' + (r.doc_type || dt0) : null, style: 'border-left:3px solid ' + col + ';padding-left:10px' }, [h('div', { style: 'min-width:0;flex:1' }, [h('div', { class: 'cp-row-t', style: 'font-size:.88rem' }, r.name), h('div', { class: 'cp-row-s' }, okd ? 'Approved \u2713' + (r.mandatory ? '' : ' \u00b7 Optional') : rev ? 'Submitted \u00b7 in review' : bad ? (st === 'expired' ? '\u2715 Expired \u2014 send a current one' : '\u2715 Rejected \u2014 fix it and re-upload') + (r.mandatory ? '' : ' (optional)') : (r.mandatory ? 'Required \u2014 not on file' : optHelp(r))), why,
+            // the early warning stays on the row as one line: it opens the same popup before he phones his agent
+            (isCoi9 && !okd && !rev) ? h('button', { type: 'button', class: 'cp-link ob2-coi-ask', 'data-lb': 'coi-ask', onClick: () => lbCoiHolderPopup(ov && ov.carrier, bad, goUp0) }, 'What to ask your agent \u2192') : null].filter(Boolean)), act]);
           return row9; })]));
         const hazLeft = rs.filter((r) => /hazmat|phmsa/i.test(r.name || '') && ['missing', 'expired', 'rejected'].indexOf(String(r.status || 'missing').toLowerCase()) >= 0);
         mount(hazHost, (f.hazmat && hazLeft.length) ? h('div', { class: 'cp-ann warning', style: 'margin:8px 0' }, [h('div', { class: 'cp-ann-t' }, 'Hazmat \u2014 ' + hazLeft.length + ' document(s) still needed'), h('div', { class: 'cp-ann-b' }, hazLeft.map((r) => r.name).join(' \u00b7 ') + ' \u2014 mandatory before hazmat loads can be booked.')]) : h('span'));
@@ -9604,7 +9627,31 @@ function tripStepper(status) {
       ]);
     }
     function doneCard() { return [h('div', { class: 'cp-card cp-wiz-done' }, [h('div', { class: 'ob2-donemark' }, icon('check', 34)), h('h3', null, 'Submitted for review'), h('p', { class: 'cp-row-s' }, 'Thanks! Our team is reviewing your onboarding. You’ll get a notification when it’s approved.'), h('button', { class: 'cp-btn cp-btn-sm', onClick: () => go('dashboard') }, 'Back to dashboard')])]; }
+    // Required blanks (13 Dec 2026, native twin: missOf() in mobile/src/lib/onboarding.ts): a refused Continue paints every
+    // required answer that is still empty red and scrolls to the first one; typing in it or tapping it clears the red.
+    let BAD = [];
+    const missOf = () => { const s9 = (v) => String(v == null ? '' : v).trim(); const m = [];
+      if (st === 0) { if (!s9(f.mc) && !s9(f.dot)) m.push('mc', 'dot'); else if (!s9(f.company)) m.push('company'); if (!s9(f.contact_name)) m.push('contact_name'); }
+      if (st === 1) { if (!s9(f.home_base)) m.push('home_base'); if (!s9(f.truck_count) || Number(f.truck_count) < 1) m.push('truck_count'); if (!(f.equipment_types && f.equipment_types.length)) m.push('equipment_types'); }
+      if (st === 2) { const fac = f.factoring_status === 'yes'; const bank = ['bank_name', 'account_title', 'account_number', 'routing_number'];
+        if (fac) ['factoring_company', 'fr_title', 'fr_bank'].forEach((k) => { if (!s9(f[k])) m.push(k); });
+        else { bank.forEach((k) => { if (!s9(f[k])) m.push(k); }); if (s9(f.routing_number) && !/^\d{9}$/.test(s9(f.routing_number).replace(/[\s-]/g, ''))) m.push('routing_number'); if (!s9(f.legal_owner_name)) m.push('legal_owner_name'); } }
+      if (st === 3) { if (!dpf.min_rpm || isNaN(Number(dpf.min_rpm)) || Number(dpf.min_rpm) <= 0) m.push('min_rpm'); if (!s9(dpf.preferred_lanes).replace(/[,\s]/g, '')) m.push('preferred_lanes'); }
+      if (st === 4) ((_obComp && _obComp.requirements) || []).forEach((r) => { if (r.mandatory && ['missing', 'expired', 'rejected'].indexOf(String(r.status || 'missing').toLowerCase()) >= 0 && r.doc_type) m.push('doc:' + r.doc_type); });
+      return m; };
+    const badEl = (k) => host.querySelector(k.indexOf('doc:') === 0 ? '[data-lb="doc-' + k.slice(4) + '"]' : '[data-ob="' + k + '"]');
+    const markBad = (scroll) => { let first = null;
+      BAD.forEach((k) => { const el = badEl(k); if (!el) return; el.classList.add('ob2-bad');
+        if (k.indexOf('doc:') !== 0 && !el.querySelector('.ob2-req')) el.appendChild(h('div', { class: 'ob2-req' }, [icon('alert', 13), h('span', null, 'Required — fill this in to continue')]));
+        first = first || el; });
+      if (scroll && first) { try { first.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (_) {} } };
+    const unBad = (e) => { const el = e.target && e.target.closest && e.target.closest('.ob2-bad'); if (!el || (e.type === 'click' && !e.target.closest('button'))) return;
+      const k = el.getAttribute('data-ob') || ('doc:' + String(el.getAttribute('data-lb') || '').slice(4)); const ks = (k === 'mc' || k === 'dot') ? ['mc', 'dot'] : [k];
+      BAD = BAD.filter((x) => ks.indexOf(x) < 0);
+      ks.forEach((x) => { const b = badEl(x); if (b) { b.classList.remove('ob2-bad'); const q = b.querySelector('.ob2-req'); if (q) q.remove(); } }); };
+    host.addEventListener('input', unBad, true); host.addEventListener('click', unBad, true);
     function draw(top) {
+      if (top) BAD = [];
       const pct = lbOnboardingPct(f, _obComp).pct;
       // a redraw inside a step (FMCSA answer, factoring choice) keeps the page where it was; a step change starts at the top
       const _sc = content.scrollTop, _wy = window.scrollY;
@@ -9667,7 +9714,7 @@ function tripStepper(status) {
             lbl('How far do you run?', null, h('div', { class: 'ob2-stack' }, [radChips, radIn]), 'Pick every one that fits — we search loads inside this range first.')]),
           sec('truck', 'Your trucks', 'Brokers match and offer loads by equipment.', [
             lbl('Number of trucks', 'truck_count', counter),
-            lbl('Equipment types', null, chips(EQUIP.map((e) => [e, e]), (v) => (f.equipment_types || []).indexOf(v) >= 0, (v) => { const s9 = new Set(f.equipment_types || []); if (s9.has(v)) s9.delete(v); else s9.add(v); f.equipment_types = [...s9]; }), 'Pick every type you run.')]),
+            lbl('Equipment types', null, chips(EQUIP.map((e) => [e, e]), (v) => (f.equipment_types || []).indexOf(v) >= 0, (v) => { const s9 = new Set(f.equipment_types || []); if (s9.has(v)) s9.delete(v); else s9.add(v); f.equipment_types = [...s9]; }), 'Pick every type you run.', 'equipment_types')]),
           sec('user', 'Who drives?', 'It decides which loads suit you, and whose licence we need.', [
             choices([['owner', 'user', 'I drive', 'Owner-operator — you drive your own truck'], ['employed', 'users', 'My drivers do', 'Fleet owner — hired drivers run the trucks'], ['both', 'handshake', 'Both', 'You drive, and you have drivers too']], () => f.owner_drives, (v) => { f.owner_drives = v; })]),
           sec('clock', 'Schedule & special freight', null, [
@@ -9756,7 +9803,7 @@ function tripStepper(status) {
             if (_bad.length) throw new Error('Required documents still missing: ' + _bad.join(' · ') + '. Upload each one (“In review” is enough) before continuing.');
           }
           carryForward();
-          await save(); if (st === 1) await syncMatching(); st++; draw(true); } catch (e) { _btn.disabled = false; _btn.textContent = nextLabel; lbToast((e && e.message) || 'Could not save.', 'urgent', 'Cannot continue yet'); } } }, nextLabel)
+          await save(); if (st === 1) await syncMatching(); st++; draw(true); } catch (e) { _btn.disabled = false; _btn.textContent = nextLabel; BAD = missOf(); markBad(true); lbToast((e && e.message) || 'Could not save.', 'urgent', 'Cannot continue yet'); } } }, nextLabel)
         : h('button', { type: 'button', class: 'cp-btn', style: 'margin:0;flex:1', onClick: async (ev) => { const _sb = ev.currentTarget; _sb.disabled = true; _sb.textContent = 'Submitting…'; try { await save(); await pocketSubmitOnboarding(); mount(host, doneCard()); lbToast('Onboarding submitted — our team is reviewing it now. You’ll get a notification on approval.', 'success', 'Submitted ✓'); } catch (e) { _sb.disabled = false; _sb.textContent = 'Submit for review'; lbToast((e && e.message) || 'Could not submit.', 'urgent', 'Submit failed'); } } }, [icon('send', 16), ' Submit for review']);
       const hero = h('div', { class: 'ob2-hero' }, [
         h('div', { class: 'ob2-hero-top' }, [h('span', { class: 'ob2-step' }, 'STEP ' + (st + 1) + ' OF ' + STEPS.length), h('span', { class: 'ob2-pct' }, pct + '% complete')]),
@@ -9765,6 +9812,7 @@ function tripStepper(status) {
       ]);
       mount(host, [hero, h('div', { class: 'ob2-body' }, body), h('div', { class: 'ob2-actions' }, [back, next].filter(Boolean)), h('div', { class: 'ob2-foot' }, [icon('lock', 12), ' Saved as you go — you can leave and come back any time.'])]);
       if (top) { try { content.scrollTop = 0; window.scrollTo(0, 0); } catch (_) {} } else { try { content.scrollTop = _sc; window.scrollTo(0, _wy); } catch (_) {} }
+      markBad(false);
     }
     mount(content, host); draw();
   }

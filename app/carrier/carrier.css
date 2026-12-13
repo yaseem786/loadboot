@@ -290,7 +290,8 @@ textarea.cp-in { resize: vertical; }
 .ob2-sub { font-size: .76rem; line-height: 1.4; color: var(--lbc-x-ink3, #64748b); }
 .ob2-fld { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .ob2-fld .cp-in { margin-top: 0; }
-.ob2-lbl { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: .84rem; font-weight: 700; color: var(--lbc-x-ink, #0f172a); }
+/* the green "filled for you" tag drops under the label when the two do not fit on one line (the label used to break instead) */
+.ob2-lbl { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; font-size: .84rem; font-weight: 700; color: var(--lbc-x-ink, #0f172a); }
 .ob2-lbl + .ob2-sub { margin-top: -5px; }
 .ob2-auto { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; font-size: .7rem; font-weight: 700; color: #059669; padding: 2px 8px; border-radius: 999px; background: rgba(16,185,129,.13); border: 1px solid rgba(16,185,129,.34); }
 .ob2-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -421,6 +422,7 @@ textarea.cp-in { resize: vertical; }
 .ob2-coi .cp-btn { margin: 0; width: 100%; height: 50px; min-height: 50px; padding: 0 14px; display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 14px; font-size: .9rem; font-weight: 800; line-height: 1.2; white-space: nowrap; }
 .ob2-coi-msg span:last-child { overflow: hidden; text-overflow: ellipsis; }
 .ob2-coi-go { display: grid; grid-template-columns: 1fr 1.7fr; gap: 10px; margin-top: 2px; padding-top: 12px; border-top: 1px solid #e2e8f2; }
+.ob2-coi-ask { display: inline-block; margin-top: 5px; padding: 4px 0; font-size: .8rem; font-weight: 800; text-align: left; }
 .ob2-coi-cp:focus-visible { outline: 3px solid rgba(8,131,247,.45); outline-offset: 2px; }
 .ob2-remit { margin-top: 12px; border: 1.5px solid rgba(139,92,246,.4); background: rgba(139,92,246,.07); border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 11px; }
 .ob2-fm { border: 1px solid #e2e8f2; border-radius: 14px; padding: 12px; background: #fff; }
@@ -1349,6 +1351,15 @@ div.cpx-req-actions.cpx-req-actions .cpx-req-bw > .cp-btn:first-child { padding:
 .cp-fl-wa-btn{display:flex;align-items:center;justify-content:center;min-height:46px;box-sizing:border-box;border-radius:12px;padding:8px 13px;background:#25D366;color:#0b1526;font-weight:800;font-size:.84rem;text-decoration:none}
 .cp-fl-wa-btn:hover{filter:brightness(.96)}
 /* ELD & telematics card — premium pass 8 Dec 2026, the web twin of mobile/src/screens/fleet/eld.tsx */
+.ob2-bad .ob2-lbl>span:first-child,.ob2-sec.ob2-bad>.ob2-sec-h .ob2-sec-t{color:var(--lbc-x-danger,#dc2626)}
+.ob2-bad .cp-in,.ob2-bad .ob2-ratebox,.ob2-bad .ob2-count{border-color:#dc2626!important;box-shadow:0 0 0 3px rgba(220,38,38,.14)}
+.ob2-bad .ob2-ratebox .cp-in{border-color:transparent!important;box-shadow:none}
+.ob2-bad .cp-chip2:not(.on){border-color:rgba(220,38,38,.6)}
+.ob2-sec.ob2-bad{border-color:rgba(220,38,38,.6)}
+.cp-row.ob2-bad{border-radius:10px;box-shadow:0 0 0 2px rgba(220,38,38,.55);background:rgba(220,38,38,.05)}
+.lb-req-on{border-color:#dc2626!important;box-shadow:0 0 0 3px rgba(220,38,38,.14)!important}
+div.lb-req-on{border-radius:12px;box-shadow:0 0 0 2px rgba(220,38,38,.55),0 0 0 6px rgba(220,38,38,.07)!important}
+.lb-req,.ob2-req{display:flex;align-items:center;gap:5px;margin-top:6px;font-weight:700;font-size:.76rem;line-height:1.4;color:var(--lbc-x-danger,#dc2626)}
 .cp-eld-head{margin-bottom:12px}
 .cp-eld-head .cp-fl-eyebrow{color:#0883F7;letter-spacing:.1em}
 .cp-eld-pill{display:inline-flex;align-items:center;gap:6px;flex:none;border-radius:999px;padding:5px 10px;font-weight:800;font-size:.72rem;line-height:1.3;white-space:nowrap;color:var(--lbc-x-ink3,#64748b);background:rgba(148,163,184,.16)}
@@ -1371,9 +1382,20 @@ div.cpx-req-actions.cpx-req-actions .cpx-req-bw > .cp-btn:first-child { padding:
 .cp-eld-conn-h div>span{display:block;font-size:.76rem;line-height:1.4;color:var(--lbc-x-ink3,#64748b);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cp-eld-logo{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;flex:none;background:#0B1F3A;color:#fff;font-weight:800;font-size:1.06rem}
 .cp-eld-facts{display:flex;gap:8px}
-.cp-eld-facts>div{flex:1;min-width:0;border:1px solid var(--lbc-x-line,#e2e8f2);border-radius:12px;padding:8px;background:#fff}
-.cp-eld-facts b{display:block;font-weight:800;font-size:.8rem;line-height:1.48;color:var(--lbc-x-ink,#0b1220);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.cp-eld-facts span{display:block;font-size:.7rem;line-height:1.34;color:var(--lbc-x-ink3,#64748b)}
+.cp-eld-facts>div{flex:1;min-width:0;border:1px solid var(--lbc-x-line,#e2e8f2);border-radius:12px;padding:9px 6px;background:#fff;text-align:center}
+.cp-eld-facts span{display:block;font-weight:700;font-size:.62rem;line-height:1.4;letter-spacing:.06em;text-transform:uppercase;color:var(--lbc-x-ink3,#64748b);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cp-eld-facts b{display:block;margin-top:2px;font-weight:800;font-size:.84rem;line-height:1.45;color:var(--lbc-x-ink,#0b1220);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cp-eld-st{display:flex;flex-direction:column;gap:11px;border:1px solid;border-radius:14px;padding:12px}
+.cp-eld-st.amber{background:rgba(245,158,11,.09);border-color:rgba(245,158,11,.32);--eld-st:var(--lbc-x-gold,#b45309);--eld-st-bg:rgba(245,158,11,.18)}
+.cp-eld-st.red{background:rgba(239,68,68,.08);border-color:rgba(239,68,68,.36);--eld-st:var(--lbc-x-danger,#dc2626);--eld-st-bg:rgba(239,68,68,.16)}
+.cp-eld-st.green{background:rgba(34,197,94,.09);border-color:rgba(34,197,94,.32);--eld-st:var(--lbc-x-ok,#15803d);--eld-st-bg:rgba(34,197,94,.18)}
+.cp-eld-st-h{display:flex;align-items:flex-start;gap:10px}
+.cp-eld-st-h>div{flex:1;min-width:0}
+.cp-eld-st-ic{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;flex:none;background:var(--eld-st-bg);color:var(--eld-st)}
+.cp-eld-st-h b{display:block;font-weight:800;font-size:.86rem;line-height:1.4;color:var(--lbc-x-ink,#0b1220)}
+.cp-eld-st-h div>span{display:block;margin-top:2px;font-size:.8rem;line-height:1.52;color:var(--lbc-x-ink2,#5b6b82);overflow-wrap:anywhere}
+.cp-eld-st-btn{gap:8px}
+.cp-eld-st-fine{margin-top:-4px;text-align:center;font-size:.72rem;line-height:1.4;color:var(--lbc-x-ink3,#64748b)}
 .cp-eld-add{border-top:1px solid var(--lbc-x-line,#e2e8f2);padding-top:10px}
 .cp-eld-q{font-weight:800;font-size:.85rem;line-height:1.54;color:var(--lbc-x-ink,#0b1220);margin-bottom:8px}
 .cp-eld-provs{display:flex;gap:8px;margin-bottom:10px}

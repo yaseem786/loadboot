@@ -76,6 +76,41 @@ export async function savePrefs(dpf: Prefs, f: Prof) {
   await rpc('cc_set_dispatch_prefs', { p: { min_rpm: dpf.min_rpm, preferred_equipment: eq, preferred_lanes: ln, max_deadhead_miles: dpf.max_deadhead_miles || null, home_base: (f.home_base || dpf.home_base || '').trim() || null, haul_types: dpf.haul_types || [] } });
 }
 
+/**
+ * The required answers of a step that are still empty (web twin: missOf() in loadOnboarding(), app/carrier/app.js).
+ * A refused Continue paints these red. Keys are field names; a missing required document is "doc:<type>".
+ */
+export function missOf(st: number, f: Prof, dpf: Prefs, comp: any): string[] {
+  const s = (v: unknown) => String(v == null ? '' : v).trim();
+  const m: string[] = [];
+  if (st === 0) {
+    if (!s(f.mc) && !s(f.dot)) m.push('mc', 'dot');
+    else if (!s(f.company)) m.push('company');
+    if (!s(f.contact_name)) m.push('contact_name');
+  }
+  if (st === 1) {
+    if (!s(f.home_base)) m.push('home_base');
+    if (!s(f.truck_count) || Number(f.truck_count) < 1) m.push('truck_count');
+    if (!f.equipment_types.length) m.push('equipment_types');
+  }
+  if (st === 2) {
+    const need = (ks: (keyof Prof)[]) => ks.forEach((k) => { if (!s(f[k])) m.push(k); });
+    if (f.factoring_status === 'yes') need(['factoring_company', 'fr_title', 'fr_bank']);
+    else {
+      need(['bank_name', 'account_title', 'account_number', 'routing_number']);
+      if (s(f.routing_number) && !/^\d{9}$/.test(s(f.routing_number).replace(/[\s-]/g, ''))) m.push('routing_number');
+      if (!s(f.legal_owner_name)) m.push('legal_owner_name');
+    }
+  }
+  if (st === 3) {
+    if (!dpf.min_rpm || isNaN(Number(dpf.min_rpm)) || Number(dpf.min_rpm) <= 0) m.push('min_rpm');
+    if (!s(dpf.preferred_lanes).replace(/[,\s]/g, '')) m.push('preferred_lanes');
+  }
+  if (st === 4)
+    for (const r of (comp && comp.requirements) || []) if (r.mandatory && r.doc_type && ['missing', 'expired', 'rejected'].includes(String(r.status || 'missing').toLowerCase())) m.push('doc:' + r.doc_type);
+  return m;
+}
+
 type Say = (msg: string, tone: string, title: string) => void;
 /** saveBankStep — factoring remit-to (carrier_factoring_set) and/or the payout bank (cc_set_my_payment_profile) */
 export async function saveBank(f: Prof, say: Say) {

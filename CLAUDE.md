@@ -17,6 +17,13 @@ difficulty: **save tokens everywhere it does not cost quality, and nowhere it do
 - If you truly need a branch (risky experiment), create it, merge it back to `main` the
   same session, and return to `main` before finishing.
 
+- **Netlify credits (set 13 Dec 2026).** A push to `main` that touches the website (`app/**`, `build_site.py`, pages)
+  is a 15-credit production build. For small portal work that only needs to reach the native dev app / Beta, put
+  `[no-deploy]` in the NEWEST commit's message: Netlify skips that push (`netlify-ignore.sh`). Nothing is lost - the
+  next push WITHOUT the marker builds everything collected since the last build. Leave the marker out only when the
+  owner says the web should go live. Never write the marker in a commit message that is meant to deploy, not even
+  when describing it (that skipped a deploy on 13 Dec).
+
 ---
 
 ## 1. Model routing — decide this yourself, do not ask
