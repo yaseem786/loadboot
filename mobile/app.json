@@ -14,7 +14,8 @@
         "usesNonExemptEncryption": false
       },
       "infoPlist": {
-        "NSPhotoLibraryAddUsageDescription": "LoadBoot saves the documents and photos you choose to keep to your photo library."
+        "NSPhotoLibraryAddUsageDescription": "LoadBoot saves the documents and photos you choose to keep to your photo library.",
+        "UIBackgroundModes": ["audio"]
       }
     },
     "android": {
@@ -64,7 +65,7 @@
         "expo-camera",
         {
           "cameraPermission": "LoadBoot uses the camera to scan and photograph your documents — proof of delivery, bills of lading, receipts and compliance papers.",
-          "microphonePermission": "LoadBoot uses the microphone only when you tap the mic button to record a voice note for your dispatcher.",
+          "microphonePermission": "LoadBoot uses the microphone for calls you make or answer in the dispatcher dialer, and when you tap the mic button to record a voice note.",
           "recordAudioAndroid": false
         }
       ],
@@ -73,14 +74,14 @@
         {
           "photosPermission": "LoadBoot lets you choose a photo or document from your phone to upload.",
           "cameraPermission": "LoadBoot uses the camera to scan and photograph your documents — proof of delivery, bills of lading, receipts and compliance papers.",
-          "microphonePermission": "LoadBoot uses the microphone only when you tap the mic button to record a voice note for your dispatcher."
+          "microphonePermission": "LoadBoot uses the microphone for calls you make or answer in the dispatcher dialer, and when you tap the mic button to record a voice note."
         }
       ],
       "expo-document-picker",
       [
         "expo-audio",
         {
-          "microphonePermission": "LoadBoot uses the microphone only when you tap the mic button to record a voice note for your dispatcher.",
+          "microphonePermission": "LoadBoot uses the microphone for calls you make or answer in the dispatcher dialer, and when you tap the mic button to record a voice note.",
           "enableBackgroundPlayback": false,
           "enableBackgroundRecording": false
         }
