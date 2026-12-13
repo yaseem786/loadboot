@@ -517,7 +517,7 @@ function Page({ d, ov, go, email, meta, signOut, reload, pulling, setPulling, da
                 <ABtn big block icon="folder" title="Open documents" onPress={() => go('documents')} style={{ minHeight: 48 }} />
               ) : (
                 <>
-                  <ABtn big block icon="clipboard" title="Finish onboarding" onPress={() => go('onboarding')} style={{ minHeight: 48 }} />
+                  <ABtn big block icon="clipboard" title={inRev ? 'Track your application' : 'Finish onboarding'} onPress={() => go('onboarding')} style={{ minHeight: 48 }} />
                   <ABtn big block kind="ghost" icon="folder" title="Open documents" onPress={() => go('documents')} style={{ minHeight: 48 }} />
                 </>
               )}

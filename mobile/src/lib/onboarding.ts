@@ -45,6 +45,24 @@ export function onboardingPct(pr: any, comp: any) {
   return { pct: steps ? Math.round(((filled(signup) + wizardDone + docsDone) / steps) * 100) : 0, started: wizardDone + docsDone > 0 };
 }
 
+/** onboarding stages that mean "the application is with us" (dashboard.tsx obSubmitted) */
+export const ONB_SUBMITTED = ['submitted', 'in_review', 'review', 'compliance_check', 'changes_requested'];
+
+/** The first step that still has a required answer open (5 = Review) — where the wizard opens when no step was asked for.
+ * The bank details are not read back into the wizard, so step 3 counts as answered when a payment profile is on file.
+ * Step 1 only counts once an equipment type is chosen: sign-up already fills the company and the MC/DOT, and the FMCSA
+ * check on that step must not be skipped. Web twin: resumeStep() in loadOnboarding() (app/carrier/app.js). */
+export function resumeStep(f: Prof, dpf: Prefs, comp: any, pay: any): number {
+  const paid = !!(pay && pay.exists !== false && (pay.bank_name || pay.account_last4 || pay.factoring_company || (pay.factor_remit && pay.factor_remit.bank_name)));
+  let at = 5;
+  for (let i = 0; i < 5; i++)
+    if (missOf(i, f, dpf, comp).length && !(i === 2 && paid)) {
+      at = i;
+      break;
+    }
+  return at === 1 && !f.equipment_types.length ? 0 : at;
+}
+
 /** sessionStorage 'lb:onb:jump' — another screen asks the wizard to open on a given step (4 = Documents) */
 export const ONB_JUMP: { v: number | null } = { v: null };
 export const onbJump = (n: number | null) => {

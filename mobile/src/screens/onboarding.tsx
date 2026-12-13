@@ -20,11 +20,13 @@ import { US_CITIES } from '@/data/us-places';
 import { rpc, useCarrier } from '@/lib/carrier';
 import { fmcsaScreen, fmcsaVerify, pickDoc, saveDocument, uploadDocument, type FmcsaScreen } from '@/lib/documents';
 import { DeepScroll } from '@/lib/deep';
-import { carryForward, EQUIP, FACTORS, fmcsaPatch, ONB_JUMP, onboardingPct, prefsOf, profOf, HAUL, haulRadius, missOf, saveBank, savePrefs, saveProfile, STEPS, syncMatching, type Prefs, type Prof } from '@/lib/onboarding';
+import { carryForward, EQUIP, FACTORS, fmcsaPatch, ONB_JUMP, ONB_SUBMITTED, onboardingPct, prefsOf, profOf, HAUL, haulRadius, missOf, resumeStep, saveBank, savePrefs, saveProfile, STEPS, syncMatching, type Prefs, type Prof } from '@/lib/onboarding';
+import { rpcCached } from '@/lib/rcache';
 import { DocsStep } from '@/screens/onboarding/docs-step';
 import { PrefsStep } from '@/screens/onboarding/prefs-step';
 import { BadCtx, ChipGrid, Choice, Counter, Lbl, ReviewCard, StepHero } from '@/screens/onboarding/kit';
 import { SuggestField } from '@/screens/onboarding/parts';
+import { StatusPage } from '@/screens/onboarding/status-page';
 import { useCp, w } from '@/theme/cp';
 
 type Fm = { res: any; scr: FmcsaScreen } | null;
@@ -44,7 +46,8 @@ export default function Onboarding() {
   const [d, setD] = useState<Draft | null>(null);
   const [comp, setComp] = useState<any>(null);
   const [busy, setBusy] = useState('');
-  const [done, setDone] = useState(false);
+  // the application is with us: the status page shows instead of the wizard (until a step is opened from it)
+  const [status, setStatus] = useState(false);
   // required answers a refused Continue found empty — painted red until the carrier touches them
   const [bad, setBad] = useState<{ keys: string[]; n: number }>({ keys: [], n: 0 });
   const scroll = useRef<ScrollViewInstance>(null);
@@ -54,14 +57,27 @@ export default function Onboarding() {
     (async () => {
       const jump = ONB_JUMP.v;
       let base = DRAFT.v;
+      const fresh = !base;
       if (!base) {
         const [prof, dp] = await Promise.all([rpc<any>('cc_pocket_get_profile').catch(() => ({})), rpc<any>('cc_get_dispatch_prefs').catch(() => null)]);
         base = { f: profOf(prof), dpf: prefsOf(dp), st: 0, fm: null, auto: {} };
       }
+      const c = await rpc<any>('cc_pocket_compliance').catch(() => null);
       if (jump != null) base = { ...base, st: Math.max(0, Math.min(5, jump)) };
-      if (on) setD(base);
+      else {
+        // no step asked for: the status page once the application is submitted, else where the carrier stopped
+        // (web twin: the end of loadOnboarding() in app/carrier/app.js)
+        const [dk, pay] = await Promise.all([rpcCached<any>('cc_carrier_dashboard').catch(() => null), fresh ? rpcCached<any>('cc_my_payment_profile').catch(() => null) : null]);
+        const acc = (dk && dk.account) || {};
+        if (!acc.onboarding_complete && ONB_SUBMITTED.includes(String(acc.onboarding_stage || '').toLowerCase())) {
+          if (on) setStatus(true);
+        } else if (fresh) base = { ...base, st: resumeStep(base.f, base.dpf, c, pay) };
+      }
+      if (on) {
+        if (c) setComp(c);
+        setD(base);
+      }
     })();
-    rpc<any>('cc_pocket_compliance').then((c) => on && setComp(c), () => {});
     return () => {
       on = false;
     };
@@ -71,24 +87,14 @@ export default function Onboarding() {
     if (d) DRAFT.v = d;
   }, [d]);
 
-  if (done)
-    return (
-      <ScrollView contentContainerStyle={{ padding: 14 }}>
-        <CpCard>
-          <View style={{ alignItems: 'center', paddingVertical: 26, paddingHorizontal: 10 }}>
-            <View style={{ width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(22,163,74,0.12)' }}>
-              <Icon name="check" size={36} color="#16a34a" sw={2.4} />
-            </View>
-            <Text style={{ fontFamily: w[800], fontSize: 20.8, color: p.ink, marginTop: 14, marginBottom: 4 }}>Submitted for review</Text>
-            <RowS style={{ textAlign: 'center' }}>Thanks! Our team is reviewing your onboarding. You’ll get a notification when it’s approved.</RowS>
-            <CpBtn title="Back to dashboard" onPress={() => go('dashboard')} style={{ alignSelf: 'stretch', marginTop: 18 }} />
-          </View>
-        </CpCard>
-      </ScrollView>
-    );
-
   if (!d) return <View style={{ flex: 1, backgroundColor: p.bg }} />;
   const { f, dpf, st, fm, auto } = d;
+  if (status)
+    return (
+      <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 28 }}>
+        <StatusPage f={f} dpf={dpf} comp={comp} home={() => go('dashboard')} toStep={(n) => (setStatus(false), setD((o) => (o ? { ...o, st: n } : o)))} />
+      </ScrollView>
+    );
   const untag = (o: Draft, patch: object) => Object.fromEntries(Object.entries(o.auto).filter(([k]) => !(k in patch)));
   const unBad = (patch: object) => setBad((b) => (b.keys.length ? { ...b, keys: b.keys.filter((k) => !(k in patch) && !((k === 'mc' || k === 'dot') && ('mc' in patch || 'dot' in patch))) } : b));
   const setF = (patch: Partial<Prof>) => (unBad(patch), setD((o) => (o ? { ...o, f: { ...o.f, ...patch }, auto: untag(o, patch) } : o)));
@@ -171,9 +177,10 @@ export default function Onboarding() {
     try {
       await saveProfile(f, dpf);
       await rpc('cc_pocket_submit_onboarding');
+      await rpc<any>('cc_pocket_compliance').then(setComp, () => {});
       setBusy('');
-      setDone(true);
-      setTimeout(() => (DRAFT.v = null), 0);
+      setStatus(true);
+      scroll.current?.scrollTo({ y: 0, animated: false });
       toast('Onboarding submitted — our team is reviewing it now. You’ll get a notification on approval.', 'success', 'Submitted ✓');
     } catch (e) {
       setBusy('');

@@ -9439,12 +9439,15 @@ function tripStepper(status) {
     // refreshes after the Documents step so approving a file moves the bar.
     let _obComp = null;
     const refreshComp = async () => { try { _obComp = await pocketCompliance(); } catch (_) {} };
-    refreshComp().then(() => { try { draw(); } catch (_) {} });
-    try { const _j = sessionStorage.getItem('lb:onb:jump'); if (_j != null) { st = Math.max(0, Math.min(5, Number(_j) || 0)); sessionStorage.removeItem('lb:onb:jump'); } } catch (_) {}
+    // 13 Dec 2026 (native twin: mobile/src/screens/onboarding.tsx + onboarding/status-page.tsx): with no step asked for,
+    // the wizard opens where the carrier stopped; once the application is submitted it opens the status page instead.
+    let _shown = false, _mode = 'wiz', _jumped = false;
+    const compReady = refreshComp(); compReady.then(() => { try { if (_shown && _mode === 'wiz') draw(); } catch (_) {} });
+    try { const _j = sessionStorage.getItem('lb:onb:jump'); if (_j != null) { _jumped = true; st = Math.max(0, Math.min(5, Number(_j) || 0)); sessionStorage.removeItem('lb:onb:jump'); } } catch (_) {}
     // Dispatch preferences are REQUIRED at onboarding (drive best-match loads + CC AI matching);
     // the carrier can change them any time later in Account.
     const dpf = { min_rpm: '', preferred_equipment: '', preferred_lanes: '', max_deadhead_miles: '', home_base: '', haul_types: [] };
-    (async () => { try { const dp = await getDispatchPrefs(); if (dp) { dpf.min_rpm = dp.min_rpm || ''; dpf.haul_types = (dp.haul_types || []).slice(); dpf.preferred_equipment = (dp.preferred_equipment || []).join(', '); dpf.preferred_lanes = (dp.preferred_lanes || []).join(', '); dpf.max_deadhead_miles = dp.max_deadhead_miles || ''; dpf.home_base = dp.home_base || ''; if (st === 1) draw(); } } catch (_) {} })();
+    const dpReady = (async () => { try { const dp = await getDispatchPrefs(); if (dp) { dpf.min_rpm = dp.min_rpm || ''; dpf.haul_types = (dp.haul_types || []).slice(); dpf.preferred_equipment = (dp.preferred_equipment || []).join(', '); dpf.preferred_lanes = (dp.preferred_lanes || []).join(', '); dpf.max_deadhead_miles = dp.max_deadhead_miles || ''; dpf.home_base = dp.home_base || ''; if (_shown && _mode === 'wiz' && st === 1) draw(); } } catch (_) {} })();
     function prefsStep() {
       const listOf = (v) => String(v || '').split(',').map((x) => x.trim()).filter(Boolean);
       const flip = (key, v) => { const cur = listOf(dpf[key]); const i = cur.indexOf(v); if (i >= 0) cur.splice(i, 1); else cur.push(v); dpf[key] = cur.join(', '); delete AUTO[key]; };
@@ -9837,7 +9840,7 @@ function tripStepper(status) {
           }
           carryForward();
           await save(); if (st === 1) await syncMatching(); st++; draw(true); } catch (e) { _btn.disabled = false; _btn.textContent = nextLabel; BAD = missOf(); markBad(true); lbToast((e && e.message) || 'Could not save.', 'urgent', 'Cannot continue yet'); } } }, nextLabel)
-        : h('button', { type: 'button', class: 'cp-btn', style: 'margin:0;flex:1', onClick: async (ev) => { const _sb = ev.currentTarget; _sb.disabled = true; _sb.textContent = 'Submitting…'; try { await save(); await pocketSubmitOnboarding(); mount(host, doneCard()); lbToast('Onboarding submitted — our team is reviewing it now. You’ll get a notification on approval.', 'success', 'Submitted ✓'); } catch (e) { _sb.disabled = false; _sb.textContent = 'Submit for review'; lbToast((e && e.message) || 'Could not submit.', 'urgent', 'Submit failed'); } } }, [icon('send', 16), ' Submit for review']);
+        : h('button', { type: 'button', class: 'cp-btn', style: 'margin:0;flex:1', onClick: async (ev) => { const _sb = ev.currentTarget; _sb.disabled = true; _sb.textContent = 'Submitting…'; try { await save(); await pocketSubmitOnboarding(); await refreshComp(); _mode = 'status'; mount(host, statusPage()); try { content.scrollTop = 0; window.scrollTo(0, 0); } catch (_) {} lbToast('Onboarding submitted — our team is reviewing it now. You’ll get a notification on approval.', 'success', 'Submitted ✓'); } catch (e) { _sb.disabled = false; _sb.textContent = 'Submit for review'; lbToast((e && e.message) || 'Could not submit.', 'urgent', 'Submit failed'); } } }, [icon('send', 16), ' Submit for review']);
       const hero = h('div', { class: 'ob2-hero' }, [
         h('div', { class: 'ob2-hero-top' }, [h('span', { class: 'ob2-step' }, 'STEP ' + (st + 1) + ' OF ' + STEPS.length), h('span', { class: 'ob2-pct' }, pct + '% complete')]),
         h('h3', null, STEPS[st]), h('p', null, STEP_SUB[st]),
@@ -9847,7 +9850,64 @@ function tripStepper(status) {
       if (top) { try { content.scrollTop = 0; window.scrollTo(0, 0); } catch (_) {} } else { try { content.scrollTop = _sc; window.scrollTo(0, _wy); } catch (_) {} }
       markBad(false);
     }
-    mount(content, host); draw();
+    // The first step that still has a required answer open (5 = Review). The bank details are not read back into the
+    // wizard, so step 3 counts as answered when a payment profile is on file. Step 1 only counts once an equipment type
+    // is chosen: sign-up already fills the company and the MC/DOT, and the FMCSA check on that step must not be skipped.
+    const resumeStep = (pay) => { const keep = st; let at = 5;
+      const paid = !!(pay && pay.exists !== false && (pay.bank_name || pay.account_last4 || pay.factoring_company || (pay.factor_remit && pay.factor_remit.bank_name)));
+      for (let i = 0; i < 5; i++) { st = i; if (missOf().length && !(i === 2 && paid)) { at = i; break; } }
+      st = keep; if (at === 1 && !(f.equipment_types && f.equipment_types.length)) at = 0; return at; };
+    // Application status: every part of what was submitted, with where it stands. A document that needs the carrier
+    // has its own button; nothing else asks for anything.
+    function statusPage() {
+      const rs = (_obComp && _obComp.requirements) || [];
+      const sOf = (r) => String(r.status || 'missing').toLowerCase();
+      const isBad = (r) => ['rejected', 'expired'].indexOf(sOf(r)) >= 0;
+      const mand = rs.filter((r) => r.mandatory);
+      const docs = rs.filter((r) => r.mandatory || sOf(r) !== 'missing');
+      const ok = mand.filter((r) => sOf(r) === 'valid').length, badN = mand.filter(isBad).length, missN = mand.filter((r) => sOf(r) === 'missing').length;
+      const head = badN ? [badN === 1 ? 'One document needs a correction' : badN + ' documents need a correction', 'Upload the corrected file below and it goes straight back into review.']
+        : missN ? [missN === 1 ? 'One document is still to upload' : missN + ' documents are still to upload', 'Add what is marked below so we can finish your review.']
+        : (mand.length && ok === mand.length) ? ['Every document is approved', 'The final account check is with us now. You will get a notification the moment your account is approved.']
+        : ['Your application is in review', 'Nothing is needed from you right now. We usually review documents the same working day and notify you on each decision.'];
+      const toStep = (n) => { _mode = 'wiz'; st = n; draw(true); };
+      const tagOf = (r) => { const s = sOf(r); return s === 'valid' ? ['green', 'Approved'] : s === 'rejected' ? ['red', 'Needs correction'] : s === 'expired' ? ['red', 'Expired'] : s === 'missing' ? ['amber', 'Not uploaded'] : ['blue', 'In review']; };
+      const day = (v) => { try { return new Date(String(v).slice(0, 10) + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); } catch (_) { return String(v); } };
+      const docRow = (r) => { const s = sOf(r), t = tagOf(r), need = isBad(r) || s === 'missing';
+        const sub = s === 'rejected' ? (r.note ? String(r.note) : 'Please upload a corrected version.') : s === 'expired' ? 'This one has expired. Upload the current one.' : s === 'missing' ? 'Not uploaded yet.' : s === 'valid' ? (r.expiry_date ? 'Valid to ' + day(r.expiry_date) : 'Verified') : 'With our reviewers. Nothing needed from you.';
+        return h('div', { class: 'ob2-st-row' + (need ? ' need' : '') }, [
+          h('div', { class: 'ob2-st-top' }, [h('div', { class: 'ob2-st-n' }, [h('b', null, r.name), r.mandatory ? null : h('small', null, 'Optional')].filter(Boolean)), h('span', { class: 'cp-pill ' + t[0] }, t[1])]),
+          h('div', { class: 'ob2-sub' }, sub),
+          need ? h('button', { type: 'button', class: 'cp-btn cp-btn-sm', style: 'margin:8px 0 0;align-self:flex-start' + (isBad(r) ? ';background:linear-gradient(135deg,#dc2626,#f87171)' : ''), onClick: () => toStep(4) }, s === 'missing' ? 'Upload' : 'Upload the corrected one') : null].filter(Boolean)); };
+      const fs = String(f.factoring_status || '');
+      const parts = [['building', 'Company & authority', [f.company, f.mc ? 'MC ' + f.mc : '', f.dot ? 'DOT ' + f.dot : ''].filter(Boolean).join(' · ')],
+        ['pin', 'Operation & equipment', [f.home_base, (f.equipment_types || []).join(', ')].filter(Boolean).join(' · ')],
+        ['wallet', 'Factoring & payment', fs === 'yes' ? ('Factoring' + (f.factoring_company ? ' · ' + f.factoring_company : '')) : fs === 'interested' ? 'Direct pay · factoring recommendation asked' : 'Direct pay'],
+        ['nav', 'Dispatch preferences', [dpf.min_rpm ? '$' + dpf.min_rpm + ' / mile' : '', dpf.preferred_lanes].filter(Boolean).join(' · ')]];
+      return [
+        h('div', { class: 'ob2-hero' }, [
+          h('div', { class: 'ob2-hero-top' }, [h('span', { class: 'ob2-step' }, 'APPLICATION STATUS'), mand.length ? h('span', { class: 'ob2-pct' }, ok + ' of ' + mand.length + ' approved') : null].filter(Boolean)),
+          h('h3', null, head[0]), h('p', null, head[1])]),
+        h('div', { class: 'ob2-body' }, [h('div', null, [
+          h('section', { class: 'ob2-sec', 'data-lb': 'onb-status-docs' }, [h('div', { class: 'ob2-sec-h' }, [h('span', { class: 'ob2-sec-ic' }, icon('clipboard', 16)), h('div', { style: 'flex:1;min-width:0' }, [h('div', { class: 'ob2-sec-t' }, 'Documents'), h('div', { class: 'ob2-sub' }, 'Each one is reviewed on its own.')])])].concat(docs.length ? docs.map(docRow) : [h('div', { class: 'ob2-sub' }, 'No documents on file yet.')])),
+          h('section', { class: 'ob2-sec' }, [h('div', { class: 'ob2-sec-h' }, [h('span', { class: 'ob2-sec-ic' }, icon('check', 16)), h('div', { style: 'flex:1;min-width:0' }, [h('div', { class: 'ob2-sec-t' }, 'Your answers'), h('div', { class: 'ob2-sub' }, 'Submitted with your application.')])])].concat(parts.map((p9, i) => h('div', { class: 'ob2-st-row' }, [
+            h('div', { class: 'ob2-st-top' }, [h('div', { class: 'ob2-st-n' }, [h('b', null, p9[1])]), h('span', { class: 'cp-pill blue' }, 'Submitted')]),
+            h('div', { class: 'ob2-st-sub2' }, [h('div', { class: 'ob2-sub', style: 'flex:1;min-width:0' }, p9[2] || 'On file'), h('button', { type: 'button', class: 'cp-link', 'aria-label': 'View or edit ' + p9[1], onClick: () => toStep(i) }, 'View')])])))),
+        ])]),
+        h('div', { class: 'ob2-actions' }, [h('button', { type: 'button', class: 'cp-btn', style: 'margin:0;flex:1', onClick: () => go('dashboard') }, 'Back to dashboard')]),
+        h('div', { class: 'ob2-foot' }, [icon('lock', 12), ' We notify you on every decision. You do not need to keep this page open.']),
+      ];
+    }
+    if (!_jumped) {
+      let dk = null, pay = null;
+      try { const got = await Promise.all([carrierDashboard().catch(() => null), myPaymentProfile().catch(() => null), compReady, dpReady]); dk = got[0]; pay = got[1]; } catch (_) {}
+      const acc9 = (dk && dk.account) || {};
+      if (!acc9.onboarding_complete && ['submitted', 'in_review', 'review', 'compliance_check', 'changes_requested'].indexOf(String(acc9.onboarding_stage || '').toLowerCase()) >= 0) {
+        _mode = 'status'; _shown = true; mount(content, host); mount(host, statusPage()); return;
+      }
+      st = resumeStep(pay);
+    }
+    _shown = true; mount(content, host); draw();
   }
 
   function statTile(label, value, iconName, accent, onClick) {
