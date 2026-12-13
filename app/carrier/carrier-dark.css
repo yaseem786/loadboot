@@ -411,3 +411,18 @@ html[data-lbtheme="dark"] input[type="file"]:not([hidden])::file-selector-button
 .ob2-coi-cp { color: #cfe6ff; background: rgba(8,131,247,.22); border-color: rgba(95,176,255,.40); }
 .ob2-coi-go { border-top-color: rgba(255,255,255,.10); }
 .ob2-bad .ob2-lbl>span:first-child, .ob2-sec.ob2-bad>.ob2-sec-h .ob2-sec-t, .ob2-req, .lb-req { color: #f87171; }
+
+/* Onboarding step 5 (Documents) cards, 13 Dec 2026 */
+.ob2-doc, .ob2-docs-card, .ob2-ups { background: rgba(255,255,255,.04); border-color: rgba(255,255,255,.10); box-shadow: none; }
+.ob2-doc-ic, .ob2-up-ic { background: rgba(255,255,255,.08); color: #a9b8cf; }
+.ob2-doc.ok .ob2-doc-ic { background: rgba(52,211,153,.16); color: #34d399; }
+.ob2-doc.rev .ob2-doc-ic { background: rgba(59,157,255,.18); color: #7cc0ff; }
+.ob2-doc.need .ob2-doc-ic { background: rgba(248,113,113,.16); color: #f87171; }
+.ob2-doc-s, .ob2-up-s { color: #a9b8cf; }
+.ob2-docs-bar { background: rgba(255,255,255,.10); }
+.ob2-docs-n { background: rgba(251,146,60,.16); color: #fdba74; }
+.ob2-docs-n.ok { background: rgba(52,211,153,.16); color: #34d399; }
+.ob2-docs-note { background: rgba(59,157,255,.12); color: #bcdcff; }
+.ob2-up + .ob2-up { border-top-color: rgba(255,255,255,.08); }
+.ob2-doc.ob2-bad { border-color: rgba(248,113,113,.75); box-shadow: 0 0 0 3px rgba(248,113,113,.16); }
+.ob2-doc-t, .ob2-up-t { color: #f1f5f9; }

@@ -807,6 +807,7 @@ if (/^confirm/.test(mode)) {
       await page.screenshot({ path: out('onb-jump') });
     } else { await page.getByText('Resume onboarding →', { exact: true }).first().click(); await page.waitForTimeout(3500); } // the account-status card (11 Dec 2026)
     const at = Number(((await page.locator('body').innerText()).match(/STEP (\d) OF 6/) || [0, 1])[1]);
+    if (process.env.DOCSTEP) { for (let i = 0; i < 6 && !(await page.getByText('Documents checklist', { exact: true }).count()); i++) { const fct = page.getByPlaceholder('exactly as the factor wrote it'); if (await fct.count()) { await fct.fill('OTR Capital LLC'); await page.getByLabel('Factor’s bank *').fill('JPMorgan Chase'); } await go(); } console.log('at', ((await page.locator('body').innerText()).match(/STEP \d OF 6/) || [''])[0]); await tall('docstep', 4400); await browser.close(); process.exit(0); } // step 5 as a whole (13 Dec 2026); web twin: steps-docstep.mjs
     if (process.env.COI) { // the certificate-holder popup from Upload on the COI row (13 Dec 2026); web twin: steps-coi.mjs
       for (let i = 0; i < 6 && !(await page.getByText('Documents checklist', { exact: true }).count()); i++) { const fct = page.getByPlaceholder('exactly as the factor wrote it'); if (await fct.count()) { await fct.fill('OTR Capital LLC'); await page.getByLabel('Factor’s bank *').fill('JPMorgan Chase'); } await go(); }
       await page.screenshot({ path: out('coi-where') }); console.log('WHERE', (await page.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 400));

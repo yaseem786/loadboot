@@ -96,3 +96,4 @@ to the table in `web.mjs` and its selectors/steps to `steps.mjs` / `nat.mjs`.
   `REQ=1 NEW=1 node nat.mjs onb <off|on>` (each step: Continue with the answers empty, which ones turn red, typing clears one).
 - Popup forms' required blanks (Add driver, Add truck, the posting form): `STEPS=./steps-req2.mjs node web.mjs fleet <off|on> '#fleet'` and
   `STEPS=./steps-req2.mjs node web.mjs post <off|on> '#tab/loads'`, then `REQ=1 node nat.mjs <fleet|post> <off|on>`.
+- Onboarding step 5 (Documents) as a whole: web `NEW=1 COIMISS=1 STEPS=./steps-docstep.mjs node web.mjs onb <off|on> '#onboarding'`, native `DOCSTEP=1 node nat.mjs onb <off|on>`; upload wording + Change replacing a file: `NEW=1 STEPS=./steps-docup.mjs node web.mjs onb off '#onboarding'`.
