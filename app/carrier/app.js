@@ -6910,7 +6910,31 @@ function tripStepper(status) {
     // form threw, the modal simply never opened: no dialog, no toast, no console entry, and
     // nothing sent to the server — indistinguishable from a dead button. This wrapper makes
     // that failure speak. _truckFormInner is the original function, untouched.
+    // A NEW truck is refused by the server until the certificate of insurance is verified (fleet_truck_coi_gate, LB004),
+    // so "Add truck" reads the insurance status first and says what stands in the way. null = nothing in the way.
+    // Twin of coiTruckBlock in mobile/src/lib/fleet-forms.ts.
+    function coiTruckBlock(comp) {
+      const coi = ((comp && comp.requirements) || []).find((r) => r.doc_type === 'insurance');
+      if (!coi) return null;
+      const st = String(coi.status || 'missing').toLowerCase();
+      const today = new Date().toISOString().slice(0, 10);
+      const lapsed = st === 'expired' || (st === 'valid' && !!coi.expiry_date && String(coi.expiry_date).slice(0, 10) < today);
+      if (st === 'valid' && !lapsed) return null;
+      if (lapsed) return { title: 'Your insurance has expired', msg: 'Your certificate of insurance has expired. Upload the current one under Documents. You can add a truck as soon as we approve it.' };
+      if (st === 'missing') return { title: 'Upload your insurance first', msg: 'We do not have your certificate of insurance yet. Upload it under Documents. We review it usually the same working day, and then you can add your truck.' };
+      if (st === 'rejected') return { title: 'Your insurance was not accepted', msg: 'Your certificate of insurance was not accepted' + (coi.note ? ': ' + String(coi.note).replace(/[.\s]+$/, '') : '') + '. Upload a corrected one under Documents. You can add a truck as soon as we approve it.' };
+      return { title: 'Your insurance is in review', msg: 'Your certificate of insurance is in review, usually the same working day. You can add your truck as soon as it is approved.' };
+    }
+    let _coiAsking9 = false;
     function truckForm(t) {
+      if (t && t.id) return _truckFormOpen(t); // editing a truck that is already on file
+      if (_coiAsking9) return null;
+      _coiAsking9 = true;
+      pocketCompliance().then((c) => c, () => null) // could not read it: open the form, the server still decides at Save
+        .then((c) => { _coiAsking9 = false; const b9 = coiTruckBlock(c); if (b9) lbToast(b9.msg, 'action', b9.title); else _truckFormOpen(t); });
+      return null;
+    }
+    function _truckFormOpen(t) {
       try { return _truckFormInner(t); }
       catch (eForm9) {
         try { console.error('[fleet] could not build the truck form', eForm9); } catch (_) {}
