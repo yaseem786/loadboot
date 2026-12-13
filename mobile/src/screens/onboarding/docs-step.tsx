@@ -12,7 +12,7 @@ import { useDocGates } from '@/components/doc-gates';
 import { toast } from '@/components/toast';
 import { rpc } from '@/lib/carrier';
 import { DeepTarget, docDeep } from '@/lib/deep';
-import { confirmAsk, docFmt, extOf, listDocuments, optionalHelp, pickDoc, saveDocument, uploadDocument, type Doc, type Picked, type Req } from '@/lib/documents';
+import { confirmAsk, docFmt, extOf, listDocuments, optionalHelp, pickDoc, saveDocument, replaceDocument, uploadDocument, type Doc, type Picked, type Req } from '@/lib/documents';
 import { onbDocTypes } from '@/lib/onboarding';
 import { BadCtx, BadMark } from '@/screens/onboarding/kit';
 import { FileBox, GuideCard, Msg, TrustBadge } from '@/screens/documents';
@@ -39,6 +39,9 @@ export function DocsStep({ hazmat, carrier, onComp }: { hazmat: boolean; carrier
   const [t, setT] = useState('insurance');
   const [file, setFile] = useState<Picked | null>(null);
   const [busy, setBusy] = useState(false);
+  // which button started the upload, and how far it is: that button says so, so nobody uploads the same file twice
+  const [at, setAt] = useState<{ k: string; up: boolean }>({ k: '', up: false });
+  const busyWord = at.up ? 'Uploading — please wait' : 'Checking your file…';
   const [msg, setMsg] = useState<{ t: string; ok?: boolean }>({ t: '' });
   const [reqs, setReqs] = useState<Req[] | null>(null);
   const [docs, setDocs] = useState<Doc[] | null>(null);
@@ -52,7 +55,7 @@ export function DocsStep({ hazmat, carrier, onComp }: { hazmat: boolean; carrier
       (c) => on && setReqs(((c && c.requirements) || []).slice().sort((a: Req, b: Req) => (b.mandatory ? 1 : 0) - (a.mandatory ? 1 : 0))),
       () => {},
     );
-    listDocuments().then((d) => on && setDocs(d || []), () => {});
+    listDocuments().then((d) => on && setDocs((d || []).filter((x) => String(x.status || '') !== 'superseded')), () => {});
     return () => {
       on = false;
     };
@@ -63,7 +66,7 @@ export function DocsStep({ hazmat, carrier, onComp }: { hazmat: boolean; carrier
   };
 
   /** the web's Upload button: format rule, the gates, then storage + the documents row */
-  const upload = async (f: Picked | null, slot: string) => {
+  const upload = async (f: Picked | null, slot: string, k = 'manual', oldId?: string) => {
     setMsg({ t: '' });
     if (!f) return setMsg({ t: 'Choose a file.' });
     const rule = docFmt(slot);
@@ -73,6 +76,7 @@ export function DocsStep({ hazmat, carrier, onComp }: { hazmat: boolean; carrier
       setFile(null);
       return toast(m, 'urgent', 'Wrong file format');
     }
+    setAt({ k, up: false });
     setBusy(true);
     const g = await gates.check(f, slot, true);
     if (g === false) {
@@ -81,9 +85,11 @@ export function DocsStep({ hazmat, carrier, onComp }: { hazmat: boolean; carrier
       return setMsg({ t: 'Nothing submitted — fix it first, then upload the corrected file.', ok: true });
     }
     setT(g.slot);
+    setAt({ k, up: true });
     try {
       const m = await uploadDocument(f, g.slot);
       await saveDocument(g.slot, m.fileName, m.path, g.verdict);
+      if (oldId) await replaceDocument(oldId); // Change = this file instead of that one, not next to it
       setFile(null);
       setMsg({ t: '✓ Uploaded.', ok: true });
       toast('Document uploaded — sent for review. The checklist above now shows “In review”.', 'success', 'Uploaded ✓');
@@ -96,11 +102,11 @@ export function DocsStep({ hazmat, carrier, onComp }: { hazmat: boolean; carrier
     setBusy(false);
   };
   /** a checklist row's button: the type is set and the file picker opens; the file goes straight up (autoUp) */
-  const pickAndUp = async (slot: string) => {
+  const pickAndUp = async (slot: string, k?: string, oldId?: string) => {
     setT(slot);
     try {
       const f = await pickDoc(ALL_EXTS);
-      if (f) await upload(f, slot);
+      if (f) await upload(f, slot, k, oldId);
     } catch (e) {
       toast(errOf(e, 'Could not open the file.'), 'urgent');
     }
@@ -119,7 +125,7 @@ export function DocsStep({ hazmat, carrier, onComp }: { hazmat: boolean; carrier
       setT(slot);
       return toast('Read the checklist below first — it lists exactly what this document has to show. Pick your file when you have the corrected one.', 'action', 'Before you re-upload');
     }
-    pickAndUp(slot);
+    pickAndUp(slot, 'row:' + r.name);
   };
 
   const okc = x('ok', '#34d399'), link = x('link', '#3b9dff'), danger = x('danger', '#f87171'), ink3 = x('ink3', '#94a3b8');
@@ -151,6 +157,7 @@ export function DocsStep({ hazmat, carrier, onComp }: { hazmat: boolean; carrier
                     : optionalHelp(r);
             const bk = 'doc:' + (r.doc_type || dt);
             const need = !okd && !rev && badKeys.includes(bk); // still missing after a refused Continue
+            const mine = busy && at.k === 'row:' + r.name; // this row's file is on its way
             const replace = async () => {
               if (!(await confirmAsk('Replace “' + r.name + '”?\n\n' + (r.mandatory ? 'This is a required document. The new file goes back to In review and new bookings pause until it is approved — loads you have already booked are not affected.' : 'The new file goes back to In review. Your booking stays open.') + '\n\nContinue?'))) return;
               goUp(r, false);
@@ -180,20 +187,22 @@ export function DocsStep({ hazmat, carrier, onComp }: { hazmat: boolean; carrier
                   ) : null}
                   <View style={{ flexDirection: 'row', marginTop: 8 }}>
                     {okd ? (
-                      <CpBtn size="sm" ghost icon="refresh" title={word || 'Update'} onPress={replace} disabled={busy} />
+                      <CpBtn size="sm" ghost icon={mine ? undefined : 'refresh'} title={mine ? busyWord : word || 'Update'} busy={mine} onPress={replace} disabled={busy} />
                     ) : rev ? (
-                      <CpBtn size="sm" ghost icon="pen" title={word || 'Change'} onPress={() => goUp(r, false)} disabled={busy} />
+                      <CpBtn size="sm" ghost icon={mine ? undefined : 'pen'} title={mine ? busyWord : word || 'Change'} busy={mine} onPress={() => goUp(r, false)} disabled={busy} />
                     ) : (
                       <CpBtn
                         size="sm"
-                        icon={dt === 'w9' ? 'file' : dt === 'agreement' ? 'pen' : bad ? 'refresh' : 'upload'}
+                        icon={mine ? undefined : dt === 'w9' ? 'file' : dt === 'agreement' ? 'pen' : bad ? 'refresh' : 'upload'}
                         fill={bad ? ['#dc2626', '#f87171'] : undefined}
-                        title={bad ? word || 'Upload the corrected one' : dt === 'w9' ? 'Start W-9' : dt === 'agreement' ? 'Sign' : 'Upload'}
+                        title={mine ? busyWord : bad ? word || 'Upload the corrected one' : dt === 'w9' ? 'Start W-9' : dt === 'agreement' ? 'Sign' : 'Upload'}
+                        busy={mine}
                         onPress={() => goUp(r, bad)}
                         disabled={busy}
                       />
                     )}
                   </View>
+                  {mine ? <RowS style={{ marginTop: 6 }}>Your file is on its way — no need to pick it again. This takes a few seconds.</RowS> : null}
                 </View>
               </DeepTarget>
             );
@@ -213,7 +222,7 @@ export function DocsStep({ hazmat, carrier, onComp }: { hazmat: boolean; carrier
       <TrustBadge t={t} />
       <DeepTarget tab="onboarding" ids={['upload']} radius={12} style={{ gap: 10 }}>
         <FileBox file={file} onPick={setFile} exts={ALL_EXTS} busy={busy} />
-        <CpBtn title={busy ? 'Checking…' : 'Upload'} icon={busy ? undefined : 'upload'} busy={busy} disabled={busy} onPress={() => upload(file, t)} style={{ alignSelf: 'stretch' }} />
+        <CpBtn title={busy ? busyWord : 'Upload'} icon={busy ? undefined : 'upload'} busy={busy} disabled={busy} onPress={() => upload(file, t)} style={{ alignSelf: 'stretch' }} />
       </DeepTarget>
       <Msg text={msg.t} ok={msg.ok} />
       <View style={{ marginTop: 4 }}>
@@ -226,7 +235,7 @@ export function DocsStep({ hazmat, carrier, onComp }: { hazmat: boolean; carrier
               </View>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <StatusPill status={d.status || 'pending'} />
-                {String(d.status || 'pending').toLowerCase() === 'pending' ? <CpBtn size="sm" ghost title="Change" onPress={() => pickAndUp(d.type || 'other')} disabled={busy} /> : null}
+                {String(d.status || 'pending').toLowerCase() === 'pending' ? <CpBtn size="sm" ghost title={busy && at.k === 'doc:' + d.id ? busyWord : 'Change'} busy={busy && at.k === 'doc:' + d.id} onPress={() => pickAndUp(d.type || 'other', 'doc:' + d.id, d.id)} disabled={busy} /> : null}
               </View>
             </CpRow>
           ))

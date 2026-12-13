@@ -1236,6 +1236,11 @@ export const carrierUploadDocument = async ({ type, fileName, filePath, aiVerdic
   }
   return true;
 };
+// "Change" on an uploaded file: once the NEW file is saved, the old pending one is retired (bl_doc_0656).
+// A refusal or a server without the function changes nothing - the new file is in either way.
+export const carrierReplaceDocument = async (oldId) => {
+  try { const { getClient } = await import('./supabaseClient.js'); const sb = await getClient(); await sb.rpc('carrier_replace_document', { p_old: oldId }); } catch (_) {}
+};
 export const carrierListDocuments = async () => {
   const { getClient } = await import('./supabaseClient.js');
   const sb = await getClient();
