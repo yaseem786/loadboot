@@ -1528,6 +1528,11 @@ div.lb-req-on{border-radius:12px;box-shadow:0 0 0 2px rgba(220,38,38,.55),0 0 0 
 .ob2-doc-tag { flex: none; margin-top: 1px; }
 .ob2-doc-f { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
 .ob2-doc-f .ob2-coi-ask { margin: 0 auto 0 0; padding: 6px 0; }
+.ob2-doc-tr { display: flex; align-items: flex-start; gap: 10px; }
+.ob2-doc-tr .ob2-doc-t { flex: 1; min-width: 0; }
+.ob2-doc-row { display: flex; align-items: stretch; gap: 8px; }
+.ob2-doc-row .ob2-doc-file { flex: 1; }
+.ob2-doc-row .ob2-doc-btn { flex: none; }
 .ob2-doc-file { display: flex; align-items: center; gap: 9px; min-width: 0; padding: 9px 12px; border-radius: 12px; background: #f6f8fc; border: 1px solid #e8edf5; font-size: .82rem; color: var(--lbc-x-ink3, #64748b); }
 .ob2-doc-file .cp-ic { flex: none; display: grid; place-items: center; }
 .ob2-doc-file b { flex: 1; min-width: 0; font-weight: 700; color: var(--lbc-x-ink, #0f172a); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

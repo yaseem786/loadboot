@@ -186,6 +186,14 @@ export function DocsStep({ hazmat, carrier, onComp }: { hazmat: boolean; carrier
             try {
               if (sentDoc) sentOn = new Date(sentDoc.created_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
             } catch {}
+            const strip = (ic: string, name: string, when: string) => (
+              <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: 9, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderColor: dark ? 'rgba(255,255,255,0.10)' : '#e8edf5', backgroundColor: dark ? 'rgba(255,255,255,0.05)' : '#f6f8fc' }}>
+                <Icon name={ic} size={15} color={dark ? '#a9b8cf' : '#64748b'} />
+                <Text numberOfLines={1} style={{ flex: 1, minWidth: 0, fontFamily: w[700], fontSize: 13.1, color: dark ? '#e8eefb' : '#0f172a' }}>{name}</Text>
+                {when ? <Text style={{ fontFamily: w[400], fontSize: 12.5, color: dark ? '#a9b8cf' : '#64748b' }}>{when}</Text> : null}
+              </View>
+            );
+            const fileStrip = sentDoc ? strip('docs', sentDoc.file_name, sentOn) : null;
             return (
               <DeepTarget key={r.name + i} tab="onboarding" {...docDeep(r.doc_type || dt)} onOpen={() => goUp(r, bad)} radius={16}>
                 <View style={[card, { gap: 12 }, need ? { borderColor: dark ? 'rgba(248,113,113,0.75)' : 'rgba(220,38,38,0.7)', borderWidth: 2 } : null]}>
@@ -193,12 +201,15 @@ export function DocsStep({ hazmat, carrier, onComp }: { hazmat: boolean; carrier
                     <View style={{ width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: tileBg }}>
                       <Icon name={okd ? 'check' : rev ? 'clock' : bad ? 'alert' : 'docs'} size={17} color={tileFg} sw={2} />
                     </View>
+                    {/* the tag sits beside the title, so the line under it has the card's full width */}
                     <View style={{ flex: 1, minWidth: 0, paddingTop: 1 }}>
-                      <RowT style={{ fontSize: 14.7, lineHeight: 19 }}>{r.name}</RowT>
+                      <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
+                        <RowT style={{ flex: 1, minWidth: 0, fontSize: 14.7, lineHeight: 19 }}>{r.name}</RowT>
+                        <Pill label={tag[1]} tone={tag[0]} style={{ marginTop: 1 }} />
+                      </View>
                       <RowS style={{ marginTop: 3, ...(dark ? { color: '#a9b8cf' } : null) }}>{sub}</RowS>
                       {need ? <BadMark k={bk} text="Complete this to continue" /> : null}
                     </View>
-                    <Pill label={tag[1]} tone={tag[0]} style={{ marginTop: 1 }} />
                   </View>
                   {bad && r.note ? (
                     <View style={{ borderRadius: 10, paddingVertical: 9, paddingHorizontal: 12, backgroundColor: 'rgba(239,68,68,0.09)', borderWidth: 1, borderColor: 'rgba(239,68,68,0.28)' }}>
@@ -206,12 +217,14 @@ export function DocsStep({ hazmat, carrier, onComp }: { hazmat: boolean; carrier
                       <RowS style={{ marginTop: 0, color: dark ? '#fca5a5' : '#b91c1c' }}>{r.note}</RowS>
                     </View>
                   ) : null}
-                  {sentDoc ? (
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: 9, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderColor: dark ? 'rgba(255,255,255,0.10)' : '#e8edf5', backgroundColor: dark ? 'rgba(255,255,255,0.05)' : '#f6f8fc' }}>
-                      <Icon name="docs" size={15} color={dark ? '#a9b8cf' : '#64748b'} />
-                      <Text numberOfLines={1} style={{ flex: 1, minWidth: 0, fontFamily: w[700], fontSize: 13.1, color: dark ? '#e8eefb' : '#0f172a' }}>{sentDoc.file_name}</Text>
-                      {sentOn ? <Text style={{ fontFamily: w[400], fontSize: 12.5, color: dark ? '#a9b8cf' : '#64748b' }}>{'Sent ' + sentOn}</Text> : null}
+                  {/* sent / approved: the file and its button share one line, so the card has no empty band (owner, 13 Dec 2026) */}
+                  {okd || rev ? (
+                    <View style={{ flexDirection: 'row', alignItems: 'stretch', gap: 8 }}>
+                      {fileStrip || strip('check', dt === 'w9' ? 'Filled in here' : dt === 'agreement' ? 'Signed here' : 'File received', '')}
+                      <CpBtn size="sm" ghost icon={mine ? undefined : okd ? 'refresh' : 'pen'} title={mine ? busyWord : word || (okd ? 'Update' : 'Change')} busy={mine} onPress={okd ? replace : () => goUp(r, false)} disabled={busy} />
                     </View>
+                  ) : fileStrip ? (
+                    <View style={{ flexDirection: 'row' }}>{fileStrip}</View>
                   ) : null}
                   {bad && dt && dt !== 'w9' && dt !== 'agreement' ? (
                     <>
@@ -227,11 +240,7 @@ export function DocsStep({ hazmat, carrier, onComp }: { hazmat: boolean; carrier
                       What to ask your agent →
                     </Text>
                   ) : null}
-                  {okd || rev ? (
-                    <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}>
-                      <CpBtn size="sm" ghost icon={mine ? undefined : okd ? 'refresh' : 'pen'} title={mine ? busyWord : word || (okd ? 'Update' : 'Change')} busy={mine} onPress={okd ? replace : () => goUp(r, false)} disabled={busy} />
-                    </View>
-                  ) : (
+                  {okd || rev ? null : (
                     <CpBtn
                       icon={mine ? undefined : dt === 'w9' ? 'file' : dt === 'agreement' ? 'pen' : bad ? 'refresh' : 'upload'}
                       fill={bad ? ['#dc2626', '#f87171'] : undefined}
