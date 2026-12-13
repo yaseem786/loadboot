@@ -86,3 +86,7 @@ to the table in `web.mjs` and its selectors/steps to `steps.mjs` / `nat.mjs`.
   then `LANES=1 node nat.mjs match <off|on>` (saved picks, exact states, a lane, and the saved body — the canned "Texas" must leave as TX).
 - COI certificate-holder popup: `COIMISS=1 STEPS=./steps-coi.mjs node web.mjs onb <off|on> '#onboarding'` then `COI=1 node nat.mjs onb <off|on>`
   (no card on the row; Upload opens the popup; its main button goes on to the file picker).
+- Dispatcher workspace (13 Dec 2026): `STEPS=./steps-agws.mjs node web.mjs agws <off|on>` then `node nat.mjs agws <off|on>` — an active,
+  verified dispatcher (Dana Reyes, canned `AGWS` answers: two carriers, three trucks, bookings in four states, board, posts, KPIs, packet)
+  lands on the workspace; screenshots `agws-landing` then `agws-<tab>` for Today, Trucks, Bookings, Board, Brokers, Money, Messages,
+  My KPIs and Packet (bar tabs directly, the rest through More). A tab it cannot find is logged and skipped. All data is made up.

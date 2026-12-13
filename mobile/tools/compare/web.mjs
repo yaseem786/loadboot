@@ -350,6 +350,186 @@ const DRV = (() => {
       { name: 'W-9', doc_type: 'w9', status: 'pending' }, { name: 'Signed Agreement', doc_type: 'agreement', status: 'missing' }, { name: 'Bank verification', doc_type: 'bank_check', status: 'expired' } ] },
   };
 })();
+// Dispatcher WORKSPACE (mode "agws", steps-agws.mjs): a signed-in, active dispatcher (Dana Reyes) with two assigned
+// carriers. Every answer the Agent Portal boot, its two locks and each workspace tab read. All names, MC/DOT numbers,
+// phones and e-mails are made up (555 numbers, .example / .test domains).
+const AGWS = (() => {
+  const H = (h) => new Date(Date.now() + h * 3600e3).toISOString();
+  const D = (d) => H(d * 24).slice(0, 10);
+  const ORG1 = 'c1000000-0000-0000-0000-000000000001', ORG2 = 'c2000000-0000-0000-0000-000000000002';
+  const avail = (o) => ({ status: 'empty', empty_location: null, empty_zip: null, empty_at: null, must_be_home_by: null, home_location: null, hos_drive_left_h: null, hos_note: null,
+    driver_name: null, driver_phone: null, overnight_weekdays: true, overnight_weekends: false, note: null, updated_at: H(-2), updated_by_role: 'carrier', ...o });
+  const truck = (o) => ({ trailer_len_ft: 53, make: 'Freightliner', model: 'Cascadia', year: 2021, payload_lbs: 44000, gvwr: 80000, pallet_positions: 26, cargo_len_in: 630, cargo_width_in: 100,
+    cargo_height_in: 108, deck_height_in: 48, dock_high: true, liftgate: false, liftgate_cap_lbs: null, has_straps: true, has_load_bars: true, has_etrack: true, has_blankets: false, has_chains: false,
+    has_tarps: false, has_ramp: false, has_pallet_jack: false, hazmat_placarded: false, team_driven: false, temp_control: false, min_rpm: 2.4, effective_min_rpm: 2.4, max_radius_miles: 600,
+    home_time: 'weekends', inspection_exp: '2027-04-30', capacity_note: null, spec_note: 'Air-ride suspension', ...o });
+  const C1 = { name: 'IRONHIDE FREIGHT LLC', mc: '000123', dot: '0000456', contact_name: 'Morgan Hale', phone: '+1 (312) 555-0118', whatsapp: '+1 (312) 555-0118', email: 'ops@ironhide-freight.example',
+    home_base: 'Joliet, IL', min_rpm: 2.4, max_deadhead: 120, avoid_states: ['NY', 'NJ'], weekend_ok: true, factoring_company: 'Lakeside Factoring (demo)', factoring_status: 'NOA on file', broker_visible: true };
+  const C2 = { name: 'BLUEGATE HAULING LLC', mc: '000124', dot: '0000457', contact_name: 'Riley Brooks', phone: '+1 (404) 555-0127', whatsapp: '+1 (404) 555-0127', email: 'dispatch@bluegate-hauling.example',
+    home_base: 'Atlanta, GA', min_rpm: 2.6, max_deadhead: 150, avoid_states: [], weekend_ok: false, factoring_company: null, factoring_status: null, broker_visible: true };
+  const T1 = truck({ id: 'trk-1', unit_no: '214', equipment: 'Dry Van', trailer_type: '53 ft dry van', domicile_city: 'Joliet', domicile_state: 'IL', domicile_zip: '60431', last_gps: { lat: 39.96, lng: -82.99, at: H(-0.3) },
+    availability: avail({ status: 'empty', empty_location: 'Columbus, OH', empty_zip: '43215', empty_at: H(14), must_be_home_by: H(40), home_location: 'Joliet, IL', hos_drive_left_h: 9.5, driver_name: 'Alex Turner', driver_phone: '+1 (312) 555-0131', note: 'Prefers a morning pickup' }) });
+  const T2 = truck({ id: 'trk-2', unit_no: '215', equipment: 'Reefer', trailer_type: '53 ft reefer', temp_control: true, year: 2022, make: 'Volvo', model: 'VNL 760', domicile_city: 'Joliet', domicile_state: 'IL', domicile_zip: '60431', last_gps: { lat: 36.16, lng: -86.78, at: H(-1) },
+    availability: avail({ status: 'loaded', empty_location: 'Atlanta, GA', empty_zip: '30303', empty_at: H(10), hos_drive_left_h: 6, driver_name: 'Jordan Lee', driver_phone: '+1 (312) 555-0132', updated_by_role: 'eld' }) });
+  const T3 = truck({ id: 'trk-3', unit_no: 'BG-7', equipment: 'Flatbed', trailer_type: '48 ft flatbed', trailer_len_ft: 48, dock_high: false, has_chains: true, has_tarps: true, has_straps: true, has_load_bars: false, has_etrack: false,
+    make: 'Peterbilt', model: '579', year: 2020, payload_lbs: 46000, pallet_positions: null, min_rpm: 2.6, effective_min_rpm: 2.6, home_time: 'weekly', domicile_city: 'Atlanta', domicile_state: 'GA', domicile_zip: '30303', last_gps: null,
+    availability: avail({ status: 'empty', empty_location: 'Atlanta, GA', empty_zip: '30303', empty_at: H(-3), home_location: 'Atlanta, GA', hos_drive_left_h: 11, driver_name: 'Casey Morgan', driver_phone: '+1 (404) 555-0141', updated_at: H(-30) }) });
+  const drv = (id, name, phone, st, o) => ({ id, name, phone, email: name.split(' ')[0].toLowerCase() + '@example.test', status: 'active', app_installed: true, location_on: true, driving: false, last_seen_at: H(-0.5), license_state: st, license_exp: '2028-03-31', medical_exp: '2027-06-30', ...o });
+  const doc = (id, type, file, d) => ({ id, type, file_name: file, file_path: 'demo/agws/' + file, created_at: H(-24 * d) });
+  const A1 = { id: 'asg-1', status: 'active', carrier_org_id: ORG1, carrier: C1, ack_state: 'confirmed', carrier_ack_at: H(-200), intro_call_at: H(-190), intro_last: { result: 'connected', at: H(-190), tries: 1 },
+    unread: 2, last_message: { role: 'carrier', body: 'Unit 214 is empty in Columbus tomorrow 8 AM.', at: H(-1) }, flagged_at: null, flag_stats: null,
+    availability: { assigned: true, fresh: true, last_label: 'today 7:10 AM', trucks: 2, blocked: false },
+    sop: { scope_value: 'Midwest + Southeast', lanes: 'IL ↔ OH, IL ↔ GA', min_rate: 2.4, min_rate_note: 'all-in, loaded miles', equipment: '53 ft dry van, 53 ft reefer', home_time: 'Home every weekend', rules: 'No NYC, no touch freight' },
+    prefs: { min_rpm: 2.4, min_rpm_basis: 'loaded', target_rpm: 2.9, cost_per_mile: 1.75, preferred_equipment: ['Dry Van', 'Reefer'], haul_types: ['regional'], home_base: 'Joliet, IL', operating_radius_miles: 600, max_deadhead_miles: 120,
+      preferred_lanes: ['IL → OH', 'IL → GA'], avoid_states: ['NY', 'NJ'], home_time: 'weekends', round_trip_pref: 'prefer', weekend_ok: true, min_notice_hours: 12, min_trip_miles: 250, max_trip_miles: 900,
+      max_weight_lbs: 44000, load_size: 'full', hazmat: false, team_drivers: false, services: ['Drop & hook'], facility_likes: ['Drop yards'], facility_dislikes: ['Grocery DCs'] },
+    drivers: [drv('drv-1', 'Alex Turner', '+1 (312) 555-0131', 'IL'), drv('drv-2', 'Jordan Lee', '+1 (312) 555-0132', 'IL', { driving: true })],
+    trucks: [T1, T2],
+    documents: [doc('doc-1', 'authority', 'ironhide-mc-authority.pdf', 40), doc('doc-2', 'insurance', 'ironhide-coi-2026.pdf', 20), doc('doc-3', 'w9', 'ironhide-w9.pdf', 40)] };
+  const A2 = { id: 'asg-2', status: 'active', carrier_org_id: ORG2, carrier: C2, ack_state: 'pending', carrier_ack_at: null, intro_call_at: null, intro_last: { result: 'voicemail', at: H(-20), tries: 2 },
+    unread: 0, last_message: { role: 'dispatcher', body: 'Hi Riley, Dana here — I will be dispatching BG-7.', at: H(-20) }, flagged_at: null, flag_stats: null,
+    availability: { assigned: true, fresh: false, last_label: 'yesterday', trucks: 1, blocked: false },
+    sop: { scope_value: 'Southeast', lanes: 'GA → NC, GA → FL', min_rate: 2.6, min_rate_note: null, equipment: '48 ft flatbed', home_time: 'Home weekly', rules: 'Tarped loads only with 24 h notice' },
+    prefs: { min_rpm: 2.6, target_rpm: 3.1, preferred_equipment: ['Flatbed'], haul_types: ['regional', 'local'], home_base: 'Atlanta, GA', operating_radius_miles: 450, max_deadhead_miles: 150, preferred_lanes: ['GA → NC'],
+      avoid_states: [], home_time: 'weekly', round_trip_pref: 'any', weekend_ok: false, min_notice_hours: 24, max_weight_lbs: 46000, load_size: 'both', hazmat: false, team_drivers: false },
+    drivers: [drv('drv-3', 'Casey Morgan', '+1 (404) 555-0141', 'GA', { app_installed: false, location_on: false, last_seen_at: null })],
+    trucks: [T3],
+    documents: [doc('doc-4', 'authority', 'bluegate-mc-authority.pdf', 15), doc('doc-5', 'insurance', 'bluegate-coi-2026.pdf', 15)] };
+  const bk = (o) => ({ broker_rep: 'Jamie Cole', broker_phone: '+1 (312) 555-0170', broker_email: 'loads@northline.example', broker: 'NORTHLINE LOGISTICS', broker_mc: '000555', rc_number: null, rc_doc_name: null, rc_doc_path: null,
+    deadhead: 15, commodity: 'Packaged goods', weight_lbs: 38000, notes: null, stops: null, source: 'board', below_min: false, carrier_ack: null, decision_note: null, approved_at: null, rc_received_at: null,
+    trip_id: null, trip_status: null, pod_count: 0, created_at: H(-30), updated_at: H(-6), last_event_at: H(-6), ...o });
+  const BOOKINGS = [
+    bk({ id: 'bk-1', carrier_org_id: ORG2, truck_id: 'trk-3', status: 'pending_rc', origin: 'Atlanta, GA', destination: 'Charlotte, NC', pickup_at: H(20), delivery_at: H(30), gross: 1250, miles: 245, equipment: 'Flatbed',
+      commodity: 'Steel coils', weight_lbs: 42000, broker: 'SUMMIT RIDGE BROKERAGE', broker_mc: '000777', broker_rep: 'Taylor Price', broker_phone: '+1 (404) 555-0190', broker_email: 'covered@summitridge.example', source: 'call', created_at: H(-3), updated_at: H(-3), last_event_at: H(-3) }),
+    bk({ id: 'bk-2', carrier_org_id: ORG1, truck_id: 'trk-1', status: 'approved', origin: 'Columbus, OH', destination: 'Joliet, IL', pickup_at: H(16), delivery_at: H(28), gross: 1480, miles: 355, equipment: 'Dry Van',
+      rc_number: 'RC-10442', rc_doc_name: 'rc-10442.pdf', rc_doc_path: 'demo/agws/rc-10442.pdf', rc_received_at: H(-5), approved_at: H(-4), carrier_ack: 'Carrier confirmed the load', decision_note: 'Approved — on lane, above floor' }),
+    bk({ id: 'bk-3', carrier_org_id: ORG1, truck_id: 'trk-2', status: 'picked_up', origin: 'Joliet, IL', destination: 'Atlanta, GA', pickup_at: H(-14), delivery_at: H(10), gross: 2350, miles: 715, equipment: 'Reefer',
+      commodity: 'Frozen food (-10°F)', weight_lbs: 40000, rc_number: 'RC-10431', rc_doc_name: 'rc-10431.pdf', rc_doc_path: 'demo/agws/rc-10431.pdf', rc_received_at: H(-30), approved_at: H(-29),
+      trip_id: 'trip-3', trip_status: 'in_transit', last_event_at: H(-5), updated_at: H(-5),
+      stops: [{ kind: 'pickup', location: 'Joliet, IL', at: H(-14) }, { kind: 'delivery', location: 'Nashville, TN', at: H(-2), note: 'Partial drop' }, { kind: 'delivery', location: 'Atlanta, GA', at: H(10) }] }),
+    bk({ id: 'bk-4', carrier_org_id: ORG1, truck_id: 'trk-1', status: 'delivered', origin: 'Joliet, IL', destination: 'Columbus, OH', pickup_at: H(-40), delivery_at: H(-26), gross: 1850, miles: 360, equipment: 'Dry Van',
+      rc_number: 'RC-10398', rc_doc_name: 'rc-10398.pdf', rc_doc_path: 'demo/agws/rc-10398.pdf', rc_received_at: H(-60), approved_at: H(-59), trip_id: 'trip-4', trip_status: 'delivered', pod_count: 1, created_at: H(-62), updated_at: H(-25), last_event_at: H(-25) }),
+  ];
+  const BROKERS = [
+    { id: 'br-1', broker: 'NORTHLINE LOGISTICS', mc: '000555', rep: 'Jamie Cole', phone: '+1 (312) 555-0170', email: 'loads@northline.example', lanes: 'IL → OH, IL → GA', equipment: 'Dry Van, Reefer', rating: 4,
+      new_authority_ok: true, last_outcome: 'booked', last_contact_at: H(-26), note: 'Quick pay in 7 days with factoring', bookings: 3, gross: 5680 },
+    { id: 'br-2', broker: 'SUMMIT RIDGE BROKERAGE', mc: '000777', rep: 'Taylor Price', phone: '+1 (404) 555-0190', email: 'covered@summitridge.example', lanes: 'GA → NC', equipment: 'Flatbed', rating: 3,
+      new_authority_ok: false, last_outcome: 'rate too low', last_contact_at: H(-3), note: null, bookings: 1, gross: 1250 },
+  ];
+  const FEED = {
+    now: new Date().toISOString(),
+    profile: { id: 'dp-1', full_name: 'Dana Reyes', status: 'active', phone: '+1 (312) 555-0142', commission_pct: 5, currency: 'USD', trial_start: null, trial_end: null, base_salary: null },
+    kpi: { active: 2, awaiting_rc: 1, awaiting_approval: 0, approved: 1, gross_7d: 5680, avg_rpm: 2.84 },
+    commission: { pending: 92.5, approved: 74, paid: 62.5, rows: [
+      { id: 'cm-1', booking_id: 'bk-4', lane: 'Joliet, IL → Columbus, OH', broker: 'NORTHLINE LOGISTICS', gross: 1850, pct: 5, amount: 92.5, status: 'draft', note: 'Counts once the carrier is paid', created_at: H(-25) },
+      { id: 'cm-2', booking_id: 'bk-0', lane: 'Joliet, IL → Indianapolis, IN', broker: 'NORTHLINE LOGISTICS', gross: 1480, pct: 5, amount: 74, status: 'approved', note: null, created_at: H(-120) },
+      { id: 'cm-3', booking_id: 'bk-00', lane: 'Atlanta, GA → Savannah, GA', broker: 'SUMMIT RIDGE BROKERAGE', gross: 1250, pct: 5, amount: 62.5, status: 'paid', note: null, created_at: H(-300), paid_at: H(-200),
+        paid_amount: 17400, paid_currency: 'PKR', fx_rate: 278.4, payout_ref: 'PO-000317' } ] },
+    rules: { text: '1. Every rate confirmation goes to LoadBoot first.\n2. Log a check call every 4 hours while a load moves.\n3. After the intro call, call the carrier only when it is urgent.',
+      intro_script: 'Hi, this is Dana with LoadBoot — I will be booking your trucks; please post availability in the portal every morning.', call_rule_mode: 'warn', availability_gate_mode: 'warn' },
+    assignments: [A1, A2],
+    bookings: BOOKINGS,
+    brokers: BROKERS,
+  };
+  const STATUS = { profile: { id: 'dp-1', status: 'active', full_name: 'Dana Reyes', phone: '+1 (312) 555-0142', country: 'Pakistan', city: 'Lahore', english_level: 'fluent', years_exp: 3,
+    load_boards: ['DAT'], refs: [], reapply_count: 0, reject_reasons: null, review_note: null, portal_hold_at: null, portal_hold_reason: null, currency: 'USD', base_salary: null, per_truck: null,
+    skills: { id_doc: 'demo/agws/id.jpg', id_name: 'id.jpg', id_uploaded_at: H(-24 * 30), cv_doc: 'demo/agws/cv.pdf', cv_name: 'cv.pdf', sourcing_channels: ['DAT (own login)'], availability_hours: '40+', us_hours_overlap: true } },
+    assignments: [{ id: 'asg-1', status: 'active', carrier_org_id: ORG1, carrier: { name: C1.name, mc: C1.mc, dot: C1.dot } }, { id: 'asg-2', status: 'active', carrier_org_id: ORG2, carrier: { name: C2.name, mc: C2.mc, dot: C2.dot } }],
+    salary: null };
+  const factor = (factor, points, max, detail) => ({ factor, points, max, detail });
+  const BOARD = {
+    best: { assumptions: { target_rpm: 2.9, max_deadhead: 120 }, last_location_basis: 'availability post — Columbus, OH', skipped_ineligible: 1, loads: [
+      { load: 'ld-1', lane: 'Columbus, OH → Indianapolis, IN', origin: 'Columbus, OH', destination: 'Indianapolis, IN', rate: 1150, miles: 175, loaded_rpm: 3.29, deadhead_miles: 8, all_in_rpm: 3.14, pickup_date: D(1),
+        broker: 'NORTHLINE LOGISTICS', commodity: 'Paper rolls', weight: '36,000 lb', equipment: 'Dry Van', score: 86, requirements: 'Load bars',
+        factors: [factor('Rate', 30, 35, '$3.29/mi vs $2.90 target'), factor('Deadhead', 24, 25, '8 mi'), factor('Lane', 18, 20, 'IL ↔ OH preferred'), factor('Timing', 14, 20, 'PU tomorrow')] },
+      { load: 'ld-2', lane: 'Columbus, OH → Chicago, IL', origin: 'Columbus, OH', destination: 'Chicago, IL', rate: 1020, miles: 355, loaded_rpm: 2.87, deadhead_miles: 22, all_in_rpm: 2.7, pickup_date: D(1),
+        broker: 'SUMMIT RIDGE BROKERAGE', commodity: 'Auto parts', weight: '28,000 lb', equipment: 'Dry Van', score: 58, requirements: null,
+        factors: [factor('Rate', 18, 35, '$2.87/mi'), factor('Deadhead', 20, 25, '22 mi'), factor('Lane', 12, 20, 'heads home'), factor('Timing', 8, 20, 'PU window tight')] } ] },
+    available: [
+      { id: 'ld-3', origin: 'Dayton, OH', destination: 'Atlanta, GA', rate: 1900, miles: 575, rpm: 3.3, equipment: 'Dry Van', pickup_date: D(2), broker: 'NORTHLINE LOGISTICS', commodity: 'Beverages', weight: '42,000 lb', direct_to_you: true },
+      { id: 'ld-4', origin: 'Cincinnati, OH', destination: 'Nashville, TN', rate: null, miles: 275, rpm: null, equipment: 'Dry Van', pickup_date: D(2), broker: 'SUMMIT RIDGE BROKERAGE', commodity: 'Furniture', weight: '18,000 lb' },
+    ],
+    requests: [
+      { id: 'rq-1', origin: 'Columbus, OH', destination: 'Pittsburgh, PA', rate: 980, status: 'pending', created_at: H(-0.4), decided_at: null, note: 'Can pick up 8 AM' },
+      { id: 'rq-2', origin: 'Columbus, OH', destination: 'Detroit, MI', rate: 870, status: 'declined', created_at: H(-20), decided_at: H(-19.5), note: null },
+    ],
+    postings: [
+      { id: 'tp-1', unit_no: '214', origin: 'Columbus, OH', origin_zip: '43215', dest_pref: 'Joliet, IL', equipment: ['Dry Van'], from: D(1), to: D(2), radius: 100, min_rpm: 2.4, notes: 'Home by Saturday',
+        status: 'active', is_fresh: true, hours_since_confirm: 3, hours_left: 21, matches: 2, post_kind: 'backhaul' },
+    ],
+  };
+  const post = (o) => ({ rate: 1650, miles: 520, rpm: 3.17, equipment: 'Dry Van', pickup_date: D(1), broker: 'NORTHLINE LOGISTICS', board: 'dat', board_label: 'DAT', expires_at: H(20), expired: false,
+    created_at: H(-3), below_min: false, below_min_reason: null, decision: null, withdrawn: null, booking: null, staff_alerts: [], stage: null, notes: null, origin_zip: null,
+    details: { truck_id: 'trk-1', broker_mc: '000555', broker_rep: 'Jamie Cole', broker_phone: '+1 (312) 555-0170', broker_email: 'loads@northline.example', weight_lbs: 30000, board_ref: 'DAT-55501' },
+    source_reference: 'DAT-55501', seen: {}, ...o });
+  const MYPOSTS = [
+    post({ id: 'mp-1', status: 'available', origin: 'Columbus, OH', destination: 'St. Louis, MO', seen: { board_at: H(-2.5) }, stage: { ball: 'carrier', label: 'On their board', dispatcher_next: null } }),
+    post({ id: 'mp-2', status: 'carrier_accepted', origin: 'Joliet, IL', destination: 'Louisville, KY', rate: 1300, miles: 300, rpm: 4.33, created_at: H(-26), expires_at: H(-2),
+      seen: { opened_at: H(-25), opened_by: 'Morgan Hale', opens: 2, last_opened_at: H(-24) }, booking: { id: 'bk-2', status: 'pending_rc' },
+      stage: { ball: 'dispatcher', label: 'Carrier said “I’ll take it”', dispatcher_next: 'Get the RC from the broker' } }),
+    post({ id: 'mp-3', status: 'declined', origin: 'Joliet, IL', destination: 'Newark, NJ', rate: 2100, miles: 790, rpm: 2.66, created_at: H(-50), expires_at: H(-30),
+      seen: { opened_at: H(-48), opened_by: 'Morgan Hale', opens: 1 }, decision: { reason: 'We avoid New Jersey.' }, stage: { ball: 'closed', label: 'Declined' },
+      details: { truck_id: 'trk-1', broker_mc: '', broker_rep: null, broker_phone: '', broker_email: '' }, source_reference: '' }),
+  ];
+  const ev = (id, kind, h, o) => ({ id, kind, created_at: H(h), at: H(h), by: 'Dana Reyes', note: null, location: null, eta_at: null, ...o });
+  return {
+    // boot: agent_feed (track), onboarding status (verified), bell, SMS sheet off, the two locks open
+    agent_feed: { has_code: true, code: 'DANA42', name: 'Dana Reyes', opted_in: false, has_dispatcher: true, intent: 'dispatcher', kpis: { referred: 0, carriers: 2 }, totals: { accrued: 0 } },
+    agent_onboarding_status: { profile: { status: 'approved', full_name: 'Dana Reyes', phone: '+1 (312) 555-0142', city: 'Lahore', state: null, country: 'Pakistan', created_at: H(-24 * 60) } },
+    agent_set_intent: { ok: true },
+    cc_my_referral: null,
+    cc_pocket_notifications: [
+      { id: 'an-1', template_key: 'dispatcher.rc_approved', read_at: null, created_at: H(-4), payload: { title: 'RC approved — Columbus, OH → Joliet, IL', body: 'Dispatch the driver on Unit 214.' } },
+      { id: 'an-2', template_key: 'dispatcher.carrier_message', read_at: H(-20), created_at: H(-22), payload: { title: 'New message from IRONHIDE FREIGHT LLC', body: 'Unit 214 is empty in Columbus tomorrow.' } },
+    ],
+    sms_consent_self_state: { has_number: true, number: '+13125550142', answered: true, consented: true },
+    sms_consent_self_sync: { ok: true },
+    dispatcher_my_status: STATUS,
+    lb_contact_channel: { one: { url: 'https://wa.me/15555550100', display: '+1 (555) 555-0100' } },
+    dispatcher_phone_status: { enabled: true, verified: true, verified_phone: '+13125550142', enforce: true, call_enabled: false, existing: true, must_verify: false, deadline: null, phone_on_file: '+1 (312) 555-0142', needs_plus: false },
+    // the carrier chooser stays shut (carriers are assigned); dispatcher_capacity is never read on this path, so it is left unanswered
+    dispatcher_carrier_options: { eligible: false, pending: null },
+    // the workspace
+    dispatcher_workspace_feed: FEED,
+    cc_session_demo_state: { demo_orgs: [] },
+    dmail_bootstrap: { enabled: false },
+    dispatcher_thread_list: { role: 'dispatcher', status: 'active', participants: { dispatcher: 'Dana Reyes', carrier: 'Morgan Hale' }, messages: [
+      { id: 'tm-1', role: 'staff', by: 'LoadBoot Dispatch', body: 'Welcome Dana — IRONHIDE FREIGHT LLC is yours from today. Intro call first, then work their trucks from the portal.', at: H(-200) },
+      { id: 'tm-2', role: 'dispatcher', mine: true, by: 'Dana Reyes', body: 'Hi Morgan, Dana here. Where is Unit 214 empty next, and when?', at: H(-3) },
+      { id: 'tm-3', role: 'carrier', by: 'Morgan Hale', body: 'Unit 214 is empty in Columbus tomorrow 8 AM. Home by Saturday please.', at: H(-1) },
+    ] },
+    dispatcher_thread_mark_read: { ok: true },
+    dispatcher_carrier_gaps: { contact_name: 'Morgan Hale', phone: '+1 (312) 555-0118', whatsapp: '+1 (312) 555-0118', dispatcher_name: 'Dana Reyes', track: 'dispatcher', drivers: [], postings: [],
+      fields: [
+        { tbl: 'profile', field: 'mc', label: 'MC', kind: 'text', value: '000123', empty: false, core: true, locked: true },
+        { tbl: 'prefs', field: 'target_rpm', label: 'Target rate', kind: 'number', value: 2.9, empty: false, core: false },
+        { tbl: 'truck', field: 'liftgate_cap_lbs', label: 'Liftgate capacity', kind: 'number', value: null, empty: true, core: false, truck_id: 'trk-1', unit_no: '214', why: 'Brokers ask before booking a liftgate load' },
+      ] },
+    dispatcher_field_suggestions: { rows: [] },
+    dispatcher_booking_timeline: [
+      ev('te-1', 'created', -30, { note: 'Logged from a broker call' }),
+      ev('te-2', 'rc', -29, { note: 'RC-10431 attached' }),
+      ev('te-3', 'status', -14, { note: 'Picked up', location: 'Joliet, IL' }),
+      ev('te-4', 'check_call', -5, { note: 'Rolling, temp holding at -10°F', location: 'Nashville, TN', eta_at: H(10) }),
+    ],
+    dispatcher_trip: { trip: { status: 'in_transit', truck_no: '215', driver_name: 'Jordan Lee', driver_phone: '+1 (312) 555-0132', tracking_method: 'app', pickup_risk: 'low', last_lat: 36.16, last_lng: -86.78, last_loc_at: H(-1) },
+      stops: [{ kind: 'pickup', location: 'Joliet, IL', scheduled_at: H(-14) }, { kind: 'delivery', location: 'Nashville, TN', scheduled_at: H(-2) }, { kind: 'delivery', location: 'Atlanta, GA', scheduled_at: H(10) }],
+      dwell: [{ stop: 'pickup', arrived_at: H(-15), departed_at: H(-13.5) }],
+      pods: [{ id: 'pod-1', status: 'pending', created_at: H(-2) }],
+      accessorials: [{ id: 'ac-1', kind: 'detention', amount: 75, status: 'submitted', broker_status: 'pending', evidence: { calc: '1.5 h over 2 h free × $50/h' } }],
+      exceptions: [{ id: 'ex-1', kind: 'delay', status: 'open', description: 'Traffic at the Nashville drop', created_at: H(-3) }] },
+    dispatcher_board: BOARD,
+    dispatcher_my_posts: MYPOSTS,
+    dispatcher_load_detail: { origin: 'Columbus, OH', destination: 'Indianapolis, IN', rate: 1150, miles: 175, rpm: 3.29, equipment: 'Dry Van', pickup_date: D(1), delivery_date: D(1), commodity: 'Paper rolls', weight: '36,000 lb',
+      posted_by: 'NORTHLINE LOGISTICS', terms: 'Quick pay 7 days' },
+    dispatcher_posting_matches: [
+      { load_id: 'ld-1', origin: 'Columbus, OH', destination: 'Indianapolis, IN', rate: 1150, miles: 175, equipment: 'Dry Van', pickup_date: D(1), basis: 'origin within 25 mi', still_available: true },
+      { load_id: 'ld-9', origin: 'Columbus, OH', destination: 'Toledo, OH', rate: 640, miles: 145, equipment: 'Dry Van', pickup_date: D(1), basis: 'origin within 25 mi', still_available: false },
+    ],
+    dispatcher_my_kpis: { bookings: 9, delivered: 7, cancelled: 0, loads_per_week_per_truck: 2.6, gross: 17850, gross_per_truck_week: 2080, avg_rpm: 2.84, deadhead_pct: 9.5, on_time_pct: 96,
+      check_calls_per_load: 2.4, rc_attach_rate: 100, rc_turnaround_h: 1.8, below_min_share: 0, brokers_used: 4, trucks: 3 },
+  };
+})();
 const mode = process.argv[2] || 'auth';
 const theme = process.argv[3] || 'off';
 if (mode === 'docs') { RPC.cc_pocket_compliance = process.env.COIMISS ? { ...DOCS_REQS, requirements: (DOCS_REQS.requirements || []).map((r) => (r.doc_type === 'insurance' ? { ...r, status: 'missing' } : r)) } : DOCS_REQS; RPC.cc_pocket_get_profile = { company: 'TRUCKING ENTERPRISE INC', legal_owner_name: 'Sam Carter' }; RPC.cc_carrier_agreement_signature = null; }
@@ -368,6 +548,7 @@ if (mode === 'sms' || mode === 'smserr') { RPC.sms_consent_self_state = { has_nu
 if (mode === 'mfa') user.factors = [{ id: 'f1', friendly_name: 'Phone', factor_type: 'totp', status: 'verified', created_at: '2026-11-01T00:00:00Z', updated_at: '2026-11-01T00:00:00Z' }];
 if (mode === 'disp') Object.assign(RPC, DISP);
 if (mode === 'dispw') Object.assign(RPC, DISPW);
+if (mode === 'agws') { Object.assign(RPC, AGWS); user.email = 'dana.reyes@example.test'; user.user_metadata = { name: 'Dana Reyes' }; } // dispatcher workspace (steps-agws.mjs)
 if (mode === 'dispw' && process.env.HOLD) RPC.carrier_dispatcher_desk = { ...RPC.carrier_dispatcher_desk, dispatch_hold: { since: '2026-12-01T15:00:00Z', reason: process.env.HOLD === 'noreason' ? null : 'We could not reach you by phone or WhatsApp since Nov 28. Confirm your truck is ready to run.' } }; // bl_disp_0654: HOLD=1 | HOLD=noreason
 if (mode === 'prof') Object.assign(RPC, PROF);
 if (mode === 'profn') Object.assign(RPC, PROFN);
@@ -470,6 +651,8 @@ await page.addInitScript(({ key, session, mode, theme }) => {
 }, { key: 'lb-auth-preview-' + REF, session, mode, theme });
 // agent modes (ag*): the Agent Portal's own page, its theme key, and no session for the sign-in walk
 if (/^ag/.test(mode)) await page.addInitScript(({ key, mode, theme }) => { try { localStorage.setItem('lb_theme_agent', theme); localStorage.removeItem('lb_join'); if (mode === 'agauth') localStorage.removeItem(key); } catch (_) {} }, { key: 'lb-auth-preview-' + REF, mode, theme });
+// agws: the agent guided tour counts as seen, so it does not cover the workspace
+if (mode === 'agws') await page.addInitScript(() => { try { localStorage.setItem('lb_tour.agent.v1', JSON.stringify({ status: 'done' })); } catch (_) {} });
 await page.goto('http://lb.test/app/' + (/^ag/.test(mode) ? 'agent/' : 'carrier/') + (process.argv[4] || ''));
 await page.waitForTimeout(3500);
 globalThis.page = page;

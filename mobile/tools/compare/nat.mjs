@@ -5,7 +5,7 @@ const src = fs.readFileSync('./web.mjs', 'utf8');
 const REF = 'snslhvmkjusozgjelghi';
 // reuse the canned data block from web.mjs
 const block = src.slice(src.indexOf('const b64'), src.indexOf('const mode'));
-const { RPC, user, session, DOCS_REQS, DOCS_ROWS, ONB_PROFILE, ONB_PREFS, ONB_FMCSA, ACCT, SETT, RATE, REIN, DISP, DISPW, PROF, PROFN, FMCSA_ROWS, MKT, SUP, SAFE, ALERTS, DRV } = await (new Function(block.replace(/const (RPC|user|session|b64|now|jwt|soon|day|DOCS_REQS|DOCS_ROWS|ONB_PROFILE|ONB_PREFS|ONB_FMCSA|ACCT|SETT|RATE|REIN|DISP_READY|DISP_PROGRAM|DISPW|DISP|PROFN|PROF|FMCSA_ROWS|MKT|SUP|SAFE|ALERTS|DRV)\b/g, 'var $1') + '; return { RPC, user, session, DOCS_REQS, DOCS_ROWS, ONB_PROFILE, ONB_PREFS, ONB_FMCSA, ACCT, SETT, RATE, REIN, DISP, DISPW, PROF, PROFN, FMCSA_ROWS, MKT, SUP, SAFE, ALERTS, DRV };'))();
+const { RPC, user, session, DOCS_REQS, DOCS_ROWS, ONB_PROFILE, ONB_PREFS, ONB_FMCSA, ACCT, SETT, RATE, REIN, DISP, DISPW, PROF, PROFN, FMCSA_ROWS, MKT, SUP, SAFE, ALERTS, DRV, AGWS } = await (new Function(block.replace(/const (RPC|user|session|b64|now|jwt|soon|day|DOCS_REQS|DOCS_ROWS|ONB_PROFILE|ONB_PREFS|ONB_FMCSA|ACCT|SETT|RATE|REIN|DISP_READY|DISP_PROGRAM|DISPW|DISP|PROFN|PROF|FMCSA_ROWS|MKT|SUP|SAFE|ALERTS|DRV|AGWS)\b/g, 'var $1') + '; return { RPC, user, session, DOCS_REQS, DOCS_ROWS, ONB_PROFILE, ONB_PREFS, ONB_FMCSA, ACCT, SETT, RATE, REIN, DISP, DISPW, PROF, PROFN, FMCSA_ROWS, MKT, SUP, SAFE, ALERTS, DRV, AGWS };'))();
 const SENT = []; // every RPC the walk made: [name, body]
 const mode = process.argv[2] || 'auth'; const theme = process.argv[3] || 'off';
 if (mode === 'acct' || mode === 'mlang') Object.assign(RPC, ACCT);
@@ -14,6 +14,7 @@ if (mode === 'sms' || mode === 'smserr') { RPC.sms_consent_self_state = { has_nu
 if (mode === 'mfa') user.factors = [{ id: 'f1', friendly_name: 'Phone', factor_type: 'totp', status: 'verified', created_at: '2026-11-01T00:00:00Z', updated_at: '2026-11-01T00:00:00Z' }];
 if (mode === 'disp' || mode === 'tr') Object.assign(RPC, DISP);
 if (mode === 'dispw') Object.assign(RPC, DISPW);
+if (mode === 'agws') { Object.assign(RPC, AGWS); user.email = 'dana.reyes@example.test'; user.user_metadata = { name: 'Dana Reyes' }; } // dispatcher workspace (steps-agws.mjs)
 if (mode === 'dispw' && process.env.HOLD) RPC.carrier_dispatcher_desk = { ...RPC.carrier_dispatcher_desk, dispatch_hold: { since: '2026-12-01T15:00:00Z', reason: process.env.HOLD === 'noreason' ? null : 'We could not reach you by phone or WhatsApp since Nov 28. Confirm your truck is ready to run.' } }; // bl_disp_0654: HOLD=1 | HOLD=noreason
 if (mode === 'prof') Object.assign(RPC, PROF);
 if (mode === 'profn') Object.assign(RPC, PROFN);
@@ -152,6 +153,9 @@ if (/^confirm/.test(mode)) {
   // a new account's confirmation link: signed in → the portal; old link → Supabase's sentence + Back to sign in
   await page.waitForTimeout(3000); await page.screenshot({ path: out(mode) }); console.log('landed:', page.url());
   if (mode === 'confirmbad') { await page.getByText('Back to sign in').click(); await page.waitForTimeout(1500); console.log('after back:', page.url()); }
+} else if (mode === 'agws') {
+  // Dispatcher workspace, an active dispatcher with two carriers (web twin: STEPS=./steps-agws.mjs node web.mjs agws <off|on>)
+  await (await import('./steps-agws.mjs')).agwsWalk(page, out);
 } else if (mode === 'agauth') {
   // Agent Portal sign-in (web twin: STEPS=./steps-ag.mjs node web.mjs agauth <off|on>)
   await (await import('./steps-ag.mjs')).agWalk(page, out);
