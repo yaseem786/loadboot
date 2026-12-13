@@ -53,6 +53,10 @@ Rules that hold on every screen (from the web code):
   Open in section 3: the softphone (dialer, owner decision), realtime hints (`dispatchLiveJoin`), the Email tab (needs a
   native package, owner decision); `cityST`, `readRateCon` and `stars` land with sections 4-5. Tabs of sections 4-5 show a
   "open it on the website for now" card until built.
+- 13 Dec (later): section 4 built: `screens/agent/ws-bookings.tsx` (Bookings tab, booking sheet, edit, stops editor, trip panel,
+  Log a booking with the RC reader), `ws-brokers.tsx` (Brokers, broker sheet, Money), `ws-messages.tsx` (Messages, full screen);
+  `lib/agent-ws.ts` gained the booking, broker and trip RPCs, `readRateCon`, `cityST`, `estimateMiles`, `docUrl`. Open in section 4:
+  4.9 (the shared chat, re-checked in the walk-through), 4.10 live hints (not built), 4.11 (lands with the Board).
 
 ## Contents and build order
 
@@ -1095,257 +1099,260 @@ Source: `app/agent/dispatcher-workspace.js` (`:N` = line in that file), `app/sha
 
 ### 4.0 Shared pieces used by every screen here
 
-- [ ] **Sheet** `modal(title, content, o)` :551 — title row = title text + close button (ic('x'), aria "Close"). Tap on backdrop closes
+- [x] **Sheet** `modal(title, content, o)` :551 — title row = title text + close button (ic('x'), aria "Close"). Tap on backdrop closes
   unless `o.sticky`; Escape closes; `o.narrow` = narrow box; `o.onClose` callback; page scroll locked behind; first input gets focus.
-- [ ] **Toast** `toast(msg, bad)` :562 — normal 3500 ms, bad (red) 6000 ms.
-- [ ] **Ask sheet** `ask(o)` :577 (replaces alert/confirm/prompt) — narrow sheet: title, optional text, fields (text / textarea rows 3 /
+- [x] **Toast** `toast(msg, bad)` :562 — normal 3500 ms, bad (red) 6000 ms.
+- [x] **Ask sheet** `ask(o)` :577 (replaces alert/confirm/prompt) — narrow sheet: title, optional text, fields (text / textarea rows 3 /
   select), label gets " *" when required. Buttons: `o.cancel` or "Cancel" (ghost), `o.ok` or "OK" (warn style when `danger`).
   Required-empty message: "<label> is required." Closing any way resolves null. `confirmBox(title,text,ok,danger)` :593 = ask without fields.
-- [ ] **Field cell** `f(k, v)` :900 — label + value; empty/null value shows "—".
-- [ ] **Phone link** `tel(n, d)` :899 — `tel:` link, ic('phone') + number, title "Call with your LoadBoot phone"; carries name / broker id / booking id for the dialer.
-- [ ] **Status pill** `pill` :135, labels `STATUS` :125: pending_rc "Awaiting RC" · rc_received "RC in — awaiting LoadBoot approval" ·
+- [x] **Field cell** `f(k, v)` :900 — label + value; empty/null value shows "—".
+- [x] **Phone link** `tel(n, d)` :899 — `tel:` link, ic('phone') + number, title "Call with your LoadBoot phone"; carries name / broker id / booking id for the dialer.
+- [x] **Status pill** `pill` :135, labels `STATUS` :125: pending_rc "Awaiting RC" · rc_received "RC in — awaiting LoadBoot approval" ·
   approved "Approved — dispatch the driver" · dispatched "Dispatched" · picked_up "Picked up · in transit" · delivered "Delivered" ·
   invoiced "Invoiced" · paid "Paid" · cancelled "Cancelled" · rejected "Not approved". Unknown status shows the raw key.
-- [ ] Status groups :131-133: `OPEN` = pending_rc, rc_received, approved, dispatched, picked_up · `MOVING` = approved, dispatched,
+- [x] Status groups :131-133: `OPEN` = pending_rc, rc_received, approved, dispatched, picked_up · `MOVING` = approved, dispatched,
   picked_up · `DONE` = delivered, invoiced, paid, cancelled, rejected.
-- [ ] **Time helpers** (all US Eastern, `America/New_York`): `when(v)` :118 = "Mon D, h:mm AM" + " ET" ("—" if empty);
+- [x] **Time helpers** (all US Eastern, `America/New_York`): `when(v)` :118 = "Mon D, h:mm AM" + " ET" ("—" if empty);
   `whenDay(v)` :119 = same with short weekday; `dtET(v)` :107 = ISO → `YYYY-MM-DDTHH:MM` in ET (to prefill a date-time input);
   `fromET(s)` :109 = `YYYY-MM-DDTHH:MM` typed as ET → UTC ISO (two-pass offset, DST-safe; empty → null);
   `ago(v)` :121 "just now" / minutes… (tail not read **(unsure)**); `dwDay` :134 = "Mon D" in device locale, "?" if empty.
-- [ ] `money(v)` :91 = "$" + en-US number, 2 decimals only when not whole. `num(v)` :92 = en-US number, "—" if empty. `yn(v)` :93 = "Yes"/"No"/"—".
-- [ ] Data comes from the workspace feed: `feed.bookings`, `feed.brokers`, `feed.commission`, `feed.profile`, assignments `A()` (each with
+- [x] `money(v)` :91 = "$" + en-US number, 2 decimals only when not whole. `num(v)` :92 = en-US number, "—" if empty. `yn(v)` :93 = "Yes"/"No"/"—".
+- [x] Data comes from the workspace feed: `feed.bookings`, `feed.brokers`, `feed.commission`, `feed.profile`, assignments `A()` (each with
   `trucks`, `carrier`, `unread`, `carrier_org_id`). `trucksAll()` :546 = all trucks of all assignments with `_a` = its assignment.
   `load()` = refetch feed + repaint (feed RPC is outside this section **(unsure)**).
-- [ ] Floor rate `minFor(t)` :548 = `t.effective_min_rpm` ?? `t.min_rpm` ?? `t._a.carrier.min_rpm` ?? null.
-- [ ] Deep links :446-451: `#bookings/<id>` opens that booking's detail sheet; `#bookings/new|log|add` opens Log a booking;
+- [x] Floor rate `minFor(t)` :548 = `t.effective_min_rpm` ?? `t.min_rpm` ?? `t._a.carrier.min_rpm` ?? null.
+- [x] Deep links :446-451: `#bookings/<id>` opens that booking's detail sheet; `#bookings/new|log|add` opens Log a booking;
   `#brokers/new|add` opens Add broker; `#messages/<assignmentId>` opens that thread.
-- [ ] RPC shape: `rpc('name', args)` from `api.js`; a returned `{ error }` object is shown as the error text.
+- [x] RPC shape: `rpc('name', args)` from `api.js`; a returned `{ error }` object is shown as the error text.
 
 ### 4.1 Bookings tab (`vBookings` :976)
 
-- [ ] Card title "Bookings"; right side: filter select + button ic('plus') "Log a booking" (opens D.5 with no truck).
-- [ ] Filter select (aria "Filter bookings"), options in order (value → label): `open` "Open" (default) · `` "All" · `pending_rc`
+- [x] Card title "Bookings"; right side: filter select + button ic('plus') "Log a booking" (opens D.5 with no truck).
+- [x] Filter select (aria "Filter bookings"), options in order (value → label): `open` "Open" (default) · `` "All" · `pending_rc`
   "Awaiting RC" · `rc_received` "Awaiting approval" · `approved` "Approved" · `dispatched` "Dispatched" · `picked_up` "In transit" ·
   `delivered` "Delivered" · `cancelled` "Cancelled / rejected".
-- [ ] Filter rule: "" = all; `open` = status not in DONE; `cancelled` = cancelled or rejected; else exact status. Client-side only, no server call.
-- [ ] Empty states: filter Open → "No open bookings. Log one the moment a broker confirms."; any other → "No bookings here yet."
-- [ ] On mount: pending deep-link booking id → open its detail; `openAction === 'new-booking'` → open Log a booking.
+- [x] Filter rule: "" = all; `open` = status not in DONE; `cancelled` = cancelled or rejected; else exact status. Client-side only, no server call.
+- [x] Empty states: filter Open → "No open bookings. Log one the moment a broker confirms."; any other → "No bookings here yet."
+- [x] On mount: pending deep-link booking id → open its detail; `openAction === 'new-booking'` → open Log a booking.
 
 #### Booking row (`bookingRow` :993)
-- [ ] Whole row is a button (opens D.2). Line 1: "<origin> → <destination>" + status pill.
-- [ ] Line 2 (muted, joined with " · "): broker · money(gross) · "$<rpm>/mi" (only if miles > 0) · "<miles> mi" · "PU <when(pickup_at)>" ·
+- [x] Whole row is a button (opens D.2). Line 1: "<origin> → <destination>" + status pill.
+- [x] Line 2 (muted, joined with " · "): broker · money(gross) · "$<rpm>/mi" (only if miles > 0) · "<miles> mi" · "PU <when(pickup_at)>" ·
   "Unit <unit_no or ?>" (if truck found) · "LoadBoot board" (if `source === 'loadboot'`) · "below floor" (bold warn colour, if `below_min`) ·
   "<n> stops" (if `stops.length > 2`).
-- [ ] Rate per mile = `gross / miles`, 2 decimals, only when `miles > 0`.
+- [x] Rate per mile = `gross / miles`, 2 decimals, only when `miles > 0`.
 
 ### 4.2 Booking detail sheet (`showBooking` :1009)
 
-- [ ] Sheet title "<origin> → <destination>".
-- [ ] Top row: status pill; "Below the carrier’s floor rate" (if `below_min`); chip "LoadBoot board" (if `source === 'loadboot'`).
-- [ ] `decision_note` banner: "LoadBoot: <decision_note>" (warn style when status rejected, else info).
-- [ ] `carrier_ack` banner: the text as is (warn style if it contains "PROBLEM", else ok).
-- [ ] Field grid, labels in order: "Truck" ("Unit <unit_no or ?> · <equipment>") · "Broker" ("<broker> · MC <broker_mc>") · "Rep"
+- [x] Sheet title "<origin> → <destination>".
+- [x] Top row: status pill; "Below the carrier’s floor rate" (if `below_min`); chip "LoadBoot board" (if `source === 'loadboot'`).
+- [x] `decision_note` banner: "LoadBoot: <decision_note>" (warn style when status rejected, else info).
+- [x] `carrier_ack` banner: the text as is (warn style if it contains "PROBLEM", else ok).
+- [x] Field grid, labels in order: "Truck" ("Unit <unit_no or ?> · <equipment>") · "Broker" ("<broker> · MC <broker_mc>") · "Rep"
   (rep name · phone link · email) · "Gross" · "$/mile" ("$x.xx") · "Miles" · "Deadhead" · "Pickup" (whenDay) · "Delivery" (whenDay) ·
   "Commodity" · "Weight" ("<n> lb") · "Equipment" · "RC #" · "Logged" (when created_at) · "Approved" (only if `approved_at`) ·
   "Trip" (only if `trip_status`: status with first "_" → space, + " · POD ×<pod_count>" if any).
-- [ ] "Stops" block (if `stops` non-empty): one line each "<n>. <KIND> · <location> · <whenDay(at)> — <note>".
-- [ ] Button ic('doc') "Open RC · <rc_doc_name or 'file'>" (if `rc_doc_path`) → `signedDocumentUrl(path, 600)` (storage bucket
+- [x] "Stops" block (if `stops` non-empty): one line each "<n>. <KIND> · <location> · <whenDay(at)> — <note>".
+- [x] Button ic('doc') "Open RC · <rc_doc_name or 'file'>" (if `rc_doc_path`) → `signedDocumentUrl(path, 600)` (storage bucket
   `documents`, signed URL 600 s) → open in a new window.
-- [ ] Notes text (pre-wrapped), if any.
-- [ ] Inputs (only when status not in DONE): "Note" (placeholder `note (optional)`), "Location" (placeholder `location (City, ST)`),
+- [x] Notes text (pre-wrapped), if any.
+- [x] Inputs (only when status not in DONE): "Note" (placeholder `note (optional)`), "Location" (placeholder `location (City, ST)`),
   "ETA (ET)" (date-time).
-- [ ] Error line under the inputs (server error or the validation texts below). Every successful action: close sheet, toast, `load()`.
-- [ ] **RC box** (status pending_rc or rc_received): heading ic('doc') " Attach the rate confirmation" or, if an RC exists,
+- [x] Error line under the inputs (server error or the validation texts below). Every successful action: close sheet, toast, `load()`.
+- [x] **RC box** (status pending_rc or rc_received): heading ic('doc') " Attach the rate confirmation" or, if an RC exists,
   " Replace rate confirmation"; fields "File (PDF / photo)" (accept `.pdf,image/*`), "RC number" (placeholder `RC / load number`,
   prefilled `rc_number`).
-  - [ ] Button "Upload RC": no file → "Choose the RC file first."; `uploadDocument(file, 'rate_confirmation')` → bucket `documents`,
+  - [x] Button "Upload RC": no file → "Choose the RC file first."; `uploadDocument(file, 'rate_confirmation')` → bucket `documents`,
     path `<uid>/rate_confirmation/<Date.now()>-<rand>-<safe file name>`, max 25 MB ("File is larger than 25 MB."); then
     `dispatcherBookingUpdate(id, { rc_doc_path, rc_doc_name, rc_number })` = `rpc('dispatcher_booking_update', { p_id, p })`; on success
     live hint `rc_uploaded { booking, lane: "<origin> → <destination>" }`; toast "RC sent to LoadBoot for approval". Button disabled while running.
-  - [ ] Button ic('edit') "Edit booking" → closes the sheet, opens D.3.
-- [ ] status approved: button ic('truck') "Driver dispatched" → `dispatcher_booking_update` p `{ status:'dispatched', note }` → toast
+  - [x] Button ic('edit') "Edit booking" → closes the sheet, opens D.3.
+- [x] status approved: button ic('truck') "Driver dispatched" → `dispatcher_booking_update` p `{ status:'dispatched', note }` → toast
   "Marked dispatched — truck shows LOADED".
-- [ ] status dispatched: button ic('package') "Picked up / loaded" → p `{ status:'picked_up', note, location }` → toast "Picked up".
-- [ ] status picked_up: button ic('fileCheck') "Delivered" → p `{ status:'delivered', note, location }` → toast
+- [x] status dispatched: button ic('package') "Picked up / loaded" → p `{ status:'picked_up', note, location }` → toast "Picked up".
+- [x] status picked_up: button ic('fileCheck') "Delivered" → p `{ status:'delivered', note, location }` → toast
   "Delivered — truck is EMPTY at <destination>".
-- [ ] status in MOVING:
-  - [ ] ic('phone') "Log check call" → `dispatcherBookingEvent(id, 'check_call', note || 'Check call', location || null, fromET(eta))` =
+- [x] status in MOVING:
+  - [x] ic('phone') "Log check call" → `dispatcherBookingEvent(id, 'check_call', note || 'Check call', location || null, fromET(eta))` =
     `rpc('dispatcher_booking_event', { p_booking, p_kind, p_note, p_location, p_eta })`; live hint `check_call { booking }`; toast "Check call logged".
-  - [ ] ic('alert') "Exception" (warn) → note empty: "Describe the exception in the note."; else event kind `exception` (note, location, eta null);
+  - [x] ic('alert') "Exception" (warn) → note empty: "Describe the exception in the note."; else event kind `exception` (note, location, eta null);
     toast "Exception logged — LoadBoot alerted".
-  - [ ] ic('copy') "Copy dispatch message" → copies D.2.1 text; toast "Dispatch message copied — paste it in the WhatsApp group";
+  - [x] ic('copy') "Copy dispatch message" → copies D.2.1 text; toast "Dispatch message copied — paste it in the WhatsApp group";
     if the clipboard fails, a narrow sheet "Dispatch message" shows the text.
-- [ ] status not in DONE: "Cancel booking" (red text).
-  - [ ] If status picked_up: no sheet, error line "The freight is on the truck — only LoadBoot can cancel now. Log an Exception and message LoadBoot."
-  - [ ] Else ask sheet: title "Cancel this booking?"; text "The broker, the carrier and LoadBoot are told. Cancelling an approved load counts
+- [x] status not in DONE: "Cancel booking" (red text).
+  - [x] If status picked_up: no sheet, error line "The freight is on the truck — only LoadBoot can cancel now. Log an Exception and message LoadBoot."
+  - [x] Else ask sheet: title "Cancel this booking?"; text "The broker, the carrier and LoadBoot are told. Cancelling an approved load counts
     against you in KPIs."; field "Reason *" (textarea, placeholder `e.g. broker cancelled — no freight ready; truck broke down; rate cut after booking`);
     buttons "Keep it" / "Cancel the booking" (danger). → p `{ status:'cancelled', note: reason }` → toast "Booking cancelled".
-- [ ] Always: ic('edit') "Add note" → note empty: "Write the note first."; event kind `note` (note, location, null) → toast "Note added".
-- [ ] Trip panel (D.4) when `trip_id` is set.
-- [ ] "Timeline" heading; loading text "Loading timeline…"; `dispatcherBookingTimeline(id)` = `rpc('dispatcher_booking_timeline', { p_booking })`.
+- [x] Always: ic('edit') "Add note" → note empty: "Write the note first."; event kind `note` (note, location, null) → toast "Note added".
+- [x] Trip panel (D.4) when `trip_id` is set.
+- [x] "Timeline" heading; loading text "Loading timeline…"; `dispatcherBookingTimeline(id)` = `rpc('dispatcher_booking_timeline', { p_booking })`.
   Each row: bold kind label (created "Logged" · rc "RC" · status "Status" · check_call "Check call" · note "Note" · exception "Exception" ·
   decision "LoadBoot" · eta "ETA"; other kinds raw) + " · <when(created_at)> · <by>"; second line "<note> — <location> — ETA <when(eta_at)>".
   Empty: "No events yet." Load failure: the error text.
 
 #### D.2.1 Dispatch message text (`dispatchMessage` :999) — lines joined with newline
-- [ ] "LOAD — <origin> → <destination> · Unit <unit_no or ?>"
-- [ ] "Broker: <broker> (MC <broker_mc>) · <broker_phone>"
-- [ ] "Rate: <money(gross)> · <miles> mi · RC # <rc_number>"
-- [ ] One line per stop: "<n>. <KIND>: <location> · <whenDay(at)> · <note>". With no `stops`, two lines are built from origin/pickup_at
+- [x] "LOAD — <origin> → <destination> · Unit <unit_no or ?>"
+- [x] "Broker: <broker> (MC <broker_mc>) · <broker_phone>"
+- [x] "Rate: <money(gross)> · <miles> mi · RC # <rc_number>"
+- [x] One line per stop: "<n>. <KIND>: <location> · <whenDay(at)> · <note>". With no `stops`, two lines are built from origin/pickup_at
   (PICKUP) and destination/delivery_at (DELIVERY).
-- [ ] "Freight: <commodity> · <weight> lb" (if either) · "Notes: <notes>" (if any)
-- [ ] "Check calls: at pickup (BOL photo), in transit every 4 h, at delivery (POD photo) — in the group."
+- [x] "Freight: <commodity> · <weight> lb" (if either) · "Notes: <notes>" (if any)
+- [x] "Check calls: at pickup (BOL photo), in transit every 4 h, at delivery (POD photo) — in the group."
 
 ### 4.3 Edit booking sheet (`editBooking` :1056) and stops editor (`stopsEditor` :1072)
 
-- [ ] Title "Edit booking — <origin> → <destination>". Reached only from the RC box (status pending_rc / rc_received).
-- [ ] Intro: "Broker, origin and destination are fixed (cancel and re-log if those changed). Every edit is on the timeline and LoadBoot sees it."
-- [ ] Fields (prefilled, no placeholders): "Gross rate $" (number, step 0.01, min 0) · "Loaded miles" (number, min 0) · "Pickup (ET)" ·
+- [x] Title "Edit booking — <origin> → <destination>". Reached only from the RC box (status pending_rc / rc_received).
+- [x] Intro: "Broker, origin and destination are fixed (cancel and re-log if those changed). Every edit is on the timeline and LoadBoot sees it."
+- [x] Fields (prefilled, no placeholders): "Gross rate $" (number, step 0.01, min 0) · "Loaded miles" (number, min 0) · "Pickup (ET)" ·
   "Delivery (ET)" (date-time, prefilled via `dtET`) · "Commodity" · "Weight (lb)" (number) · "Rep" · "Rep phone" · "Rep email" · "RC number" ·
   "Stops (multi-stop loads)" (stops editor) · "Notes" (textarea, 3 rows).
-- [ ] Buttons "Save changes" (disabled while saving; no busy label) / "Cancel".
-- [ ] Save: `dispatcher_booking_update` p `{ gross, miles|null, pickup_at: fromET, delivery_at: fromET, commodity, weight_lbs|null, broker_rep,
+- [x] Buttons "Save changes" (disabled while saving; no busy label) / "Cancel".
+- [x] Save: `dispatcher_booking_update` p `{ gross, miles|null, pickup_at: fromET, delivery_at: fromET, commodity, weight_lbs|null, broker_rep,
   broker_phone, broker_email, rc_number, notes }` + `stops` only when the editor returns rows. Toast "Booking updated". Server recomputes the floor flag.
-- [ ] **Stops editor**: help text "Only for loads with more than one pickup or delivery. Leave empty for a simple A → B load."
-  - [ ] Row: kind select ("Pickup" / "Delivery", default Pickup) · location (placeholder `City, ST (or facility)`) · time (date-time, ET) ·
+- [x] **Stops editor**: help text "Only for loads with more than one pickup or delivery. Leave empty for a simple A → B load."
+  - [x] Row: kind select ("Pickup" / "Delivery", default Pickup) · location (placeholder `City, ST (or facility)`) · time (date-time, ET) ·
     remove button ic('x') (aria "Remove stop") · note (placeholder `appt / ref / note`, full width).
-  - [ ] Button ic('plus') "Add stop": when the list is empty it first adds a Pickup row (origin + pickup time) and a Delivery row
+  - [x] Button ic('plus') "Add stop": when the list is empty it first adds a Pickup row (origin + pickup time) and a Delivery row
     (destination + delivery time) from the form, then one more Delivery row; otherwise adds one Delivery row.
-  - [ ] Value: rows with a location → `[{ kind, location, at: fromET, note? }]`; no rows → null (key `stops` not sent).
+  - [x] Value: rows with a location → `[{ kind, location, at: fromET, note? }]`; no rows → null (key `stops` not sent).
 
 ### 4.4 Trip panel (`tripPanel` :1086) — inside the booking sheet when `b.trip_id`
 
-- [ ] Loading "Loading trip…". Load: `dispatcherTrip(carrier_org_id, trip_id)` = `rpc('dispatcher_trip', { p_org, p_trip })` → `{ trip, stops,
+- [x] Loading "Loading trip…". Load: `dispatcherTrip(carrier_org_id, trip_id)` = `rpc('dispatcher_trip', { p_org, p_trip })` → `{ trip, stops,
   dwell, pods, accessorials, exceptions }`. Error: heading ic('navigation') " Trip" + error text.
-- [ ] Heading ic('navigation') " Trip · <STATUS upper, first _ → space>" + refresh button ic('refresh') (aria "Refresh trip").
-- [ ] Fields: "Driver" (name · phone link) · "Truck" (`truck_no`) · "Tracking" (`tracking_method`) · "Last location" (link to
+- [x] Heading ic('navigation') " Trip · <STATUS upper, first _ → space>" + refresh button ic('refresh') (aria "Refresh trip").
+- [x] Fields: "Driver" (name · phone link) · "Truck" (`truck_no`) · "Tracking" (`tracking_method`) · "Last location" (link to
   `https://www.google.com/maps?q=<lat>,<lng>`, text "<lat 3dp>, <lng 3dp> · <ago(last_loc_at)>") · "Pickup risk" · "POD"
   ("<n> file(s) · <pods[0].status>" or "not uploaded — ask the driver for the signed BOL photo").
-- [ ] Stops line: "<kind>: <location> · <when(scheduled_at)>" joined with "  →  ".
-- [ ] Per stop (pickup, delivery): chip "PICKUP" / "DELIVERY" + " · done" (departed) or " · on site since <when(arrived_at)>" (arrived, not departed).
-  - [ ] Not arrived: "Arrived at pickup" / "Arrived at delivery" → action `arrive` p `{ stop, free_minutes: 120 }` → toast
+- [x] Stops line: "<kind>: <location> · <when(scheduled_at)>" joined with "  →  ".
+- [x] Per stop (pickup, delivery): chip "PICKUP" / "DELIVERY" + " · done" (departed) or " · on site since <when(arrived_at)>" (arrived, not departed).
+  - [x] Not arrived: "Arrived at pickup" / "Arrived at delivery" → action `arrive` p `{ stop, free_minutes: 120 }` → toast
     "Arrival logged — detention clock starts after 2 h".
-  - [ ] On site: "Departed pickup" / "Departed delivery" → action `depart` p `{ stop, note }` → toast "Departure logged".
-- [ ] Field "Note" (placeholder `note / where is the truck`).
-- [ ] Buttons: ic('pin') "GPS-less check-in" → `checkin` `{ note: note || 'check-in' }` → "Check-in logged" · "Claim detention" → `accessorial`
+  - [x] On site: "Departed pickup" / "Departed delivery" → action `depart` p `{ stop, note }` → toast "Departure logged".
+- [x] Field "Note" (placeholder `note / where is the truck`).
+- [x] Buttons: ic('pin') "GPS-less check-in" → `checkin` `{ note: note || 'check-in' }` → "Check-in logged" · "Claim detention" → `accessorial`
   `{ kind:'detention', note }` → "Detention claim filed" · "Claim TONU" → kind `tonu` → "TONU claim filed" · "Claim layover" → kind `layover` →
   "Layover claim filed".
-- [ ] ic('alert') "Report issue" (warn) → ask sheet title "Report an issue"; "Type" select (default Breakdown): `breakdown` "Breakdown" ·
+- [x] ic('alert') "Report issue" (warn) → ask sheet title "Report an issue"; "Type" select (default Breakdown): `breakdown` "Breakdown" ·
   `accident` "Accident" · `weather` "Weather" · `missed_appointment` "Missed appointment" · `other` "Other"; "What happened *" (textarea,
   prefilled from Note); buttons "Cancel" / "Report" (danger) → action `issue` `{ kind, note }` → toast "Issue reported — LoadBoot alerted".
-- [ ] All actions: `dispatcherTripAction(org, trip, action, p)` = `rpc('dispatcher_trip_action', { p_org, p_trip, p_action, p })`; error under
+- [x] All actions: `dispatcherTripAction(org, trip, action, p)` = `rpc('dispatcher_trip_action', { p_org, p_trip, p_action, p })`; error under
   the panel; on success toast + repaint the panel only (sheet stays open).
-- [ ] "Claims" list: "<kind> · <money(amount)> · <status> · broker <broker_status> — <evidence.calc>".
-- [ ] "Issues" list: "<kind> · <status> — <description> · <when(created_at)>".
+- [x] "Claims" list: "<kind> · <money(amount)> · <status> · broker <broker_status> — <evidence.calc>".
+- [x] "Issues" list: "<kind> · <status> — <description> · <when(created_at)>".
 
 ### 4.5 Log a booking sheet (`openLogForm` :1128)
 
-- [ ] No truck in any assignment → no sheet; bad toast "No active truck on file yet — ask LoadBoot."
-- [ ] Title "Log a booking". Intro: "Log it the moment the broker confirms. Attach the RC first — the fields below fill themselves from it
+- [x] No truck in any assignment → no sheet; bad toast "No active truck on file yet — ask LoadBoot."
+- [x] Title "Log a booking". Intro: "Log it the moment the broker confirms. Attach the RC first — the fields below fill themselves from it
   (verify every one). LoadBoot approves from the RC; the driver only moves after approval. All times are Eastern."
-- [ ] Fields in order (label → control, placeholder):
-  - [ ] "Truck" — select, option "<carrier name> · Unit <unit_no or ?> · <equipment>"; preselected when opened from a truck.
-  - [ ] "Rate confirmation (PDF / photo) — attach first, the form fills itself" — file, accept `.pdf,image/*`.
-  - [ ] "Broker *" (`e.g. TQL`; suggestions = names in `feed.brokers`) · "Broker MC" (`MC #`) · "Rep" (`rep name`) · "Rep phone" (`phone`) ·
+- [x] Fields in order (label → control, placeholder):
+  - [x] "Truck" — select, option "<carrier name> · Unit <unit_no or ?> · <equipment>"; preselected when opened from a truck.
+  - [x] "Rate confirmation (PDF / photo) — attach first, the form fills itself" — file, accept `.pdf,image/*`.
+  - [x] "Broker *" (`e.g. TQL`; suggestions = names in `feed.brokers`) · "Broker MC" (`MC #`) · "Rep" (`rep name`) · "Rep phone" (`phone`) ·
     "Rep email" (`email`).
-  - [ ] "Origin *" (`City, ST`) · "Destination *" (`City, ST`) · "Pickup (ET) *" (date-time) · "Delivery (ET)" (date-time).
-  - [ ] "Loaded miles" (`loaded miles`, number min 0) + button "Estimate" · "Deadhead miles" (`deadhead miles`, number min 0) ·
+  - [x] "Origin *" (`City, ST`) · "Destination *" (`City, ST`) · "Pickup (ET) *" (date-time) · "Delivery (ET)" (date-time).
+  - [x] "Loaded miles" (`loaded miles`, number min 0) + button "Estimate" · "Deadhead miles" (`deadhead miles`, number min 0) ·
     "Gross rate $ *" (`total $`, number min 0 step 0.01).
-  - [ ] "Commodity" (`commodity`) · "Weight (lb)" (`lbs`, number) · "Equipment as booked" (`equipment as booked (e.g. 26ft box, liftgate)`) ·
+  - [x] "Commodity" (`commodity`) · "Weight (lb)" (`lbs`, number) · "Equipment as booked" (`equipment as booked (e.g. 26ft box, liftgate)`) ·
     "RC number" (`RC / load #`).
-  - [ ] "Stops (multi-stop loads only)" — stops editor (D.3), defaults from Origin/Destination/Pickup/Delivery.
-  - [ ] "Notes" — textarea 2 rows (`special instructions, appointment info, pallet count…`).
-- [ ] Broker quick-fill: picking a name that matches a broker-book entry (case-insensitive) fills MC, rep, phone, email only where empty.
-- [ ] "Estimate": `roadMiles(origin, destination)`; result → Loaded miles + recalc; no result → bad toast
+  - [x] "Stops (multi-stop loads only)" — stops editor (D.3), defaults from Origin/Destination/Pickup/Delivery.
+  - [x] "Notes" — textarea 2 rows (`special instructions, appointment info, pallet count…`).
+- [x] Broker quick-fill: picking a name that matches a broker-book entry (case-insensitive) fills MC, rep, phone, email only where empty.
+- [x] "Estimate": `roadMiles(origin, destination)`; result → Loaded miles + recalc; no result → bad toast
   "Could not estimate — use "City, ST" for both." (see Not verified: on web this call always fails.)
-- [ ] **$/mile box** (`calc`, on input of miles / gross / deadhead and on truck change):
-  - [ ] Empty: "Enter miles + gross to see $/mile."
-  - [ ] `r = gross / miles` → "$<r 2dp> per loaded mile"; with a floor: r < floor → " — BELOW the floor of $<floor 2dp>. You can log it;
+- [x] **$/mile box** (`calc`, on input of miles / gross / deadhead and on truck change):
+  - [x] Empty: "Enter miles + gross to see $/mile."
+  - [x] `r = gross / miles` → "$<r 2dp> per loaded mile"; with a floor: r < floor → " — BELOW the floor of $<floor 2dp>. You can log it;
     LoadBoot needs a written reason to approve." (warn) else " — above the $<floor 2dp> floor" (ok); with deadhead > 0 add
     " · all-in $<gross / (miles + deadhead) 2dp>/mi". Floor = `minFor(selected truck)`.
-- [ ] **RC reader** (`readRateCon` :68), runs when a file is picked; advisory, never blocks:
-  - [ ] Skipped (returns null) if file > 8 MB, type not pdf/jpeg/png/webp, no session, any error, or 60 s timeout.
-  - [ ] Call: POST `<supabaseUrl>/functions/v1/rc-parse`, headers `apikey` (anon key) + `Authorization: Bearer <access token>`, JSON body
+- [x] **RC reader** (`readRateCon` :68), runs when a file is picked; advisory, never blocks:
+  - [x] Skipped (returns null) if file > 8 MB, type not pdf/jpeg/png/webp, no session, any error, or 60 s timeout.
+  - [x] Call: POST `<supabaseUrl>/functions/v1/rc-parse`, headers `apikey` (anon key) + `Authorization: Bearer <access token>`, JSON body
     `{ mime, data_b64 }` (base64 of the file). Used only when the reply has `ok`; reads `fields`, `confidence`, `warnings`.
-  - [ ] While reading: ic('search') " Reading the rate confirmation…". Failure: "Could not read this file automatically — fill in the fields by hand."
-  - [ ] Fills only empty inputs, from `fields`: broker, broker_mc, broker_rep, broker_phone, broker_email, origin, destination, miles, gross,
+  - [x] While reading: ic('search') " Reading the rate confirmation…". Failure: "Could not read this file automatically — fill in the fields by hand."
+  - [x] Fills only empty inputs, from `fields`: broker, broker_mc, broker_rep, broker_phone, broker_email, origin, destination, miles, gross,
     commodity, weight_lbs, equipment, rc_number, pickup_at, delivery_at, notes. A time without a zone is taken as typed (ET); a time with a
     zone is converted to ET. Then recalc.
-  - [ ] Result box: ic('fileCheck') " Read from the RC (<confidence> confidence): <filled list or 'nothing new'>. Check every field against the
+  - [x] Result box: ic('fileCheck') " Read from the RC (<confidence> confidence): <filled list or 'nothing new'>. Check every field against the
     document before saving. Times are taken as Eastern." Filled-list words: broker, MC, rep, phone, email, origin, destination, miles, gross,
     commodity, weight, equipment, RC #, pickup, delivery, notes. Style: ok when confidence is `high` and no mismatch, else warn.
-  - [ ] "Carrier named on the RC: <carrier_named> · MC <carrier_mc>" (if named).
-  - [ ] Mismatch (RC carrier name does not contain the first word of the truck's carrier name, or MC digits differ): "⚠ This RC does not look
+  - [x] "Carrier named on the RC: <carrier_named> · MC <carrier_mc>" (if named).
+  - [x] Mismatch (RC carrier name does not contain the first word of the truck's carrier name, or MC digits differ): "⚠ This RC does not look
     like it is made out to <carrier> (MC <mc>). A load booked under another MC cannot be approved — get the broker to re-issue it."
-  - [ ] "Multi-stop load: <n> stops — add them under Stops below." (if `fields.stops > 2`) · "Check: <warnings joined with ' · '>".
-- [ ] One-shot prefill from a posted load (`logPrefill`, set by "Log booking" on a post, :1337): broker, broker_mc, broker_rep, broker_phone,
+  - [x] "Multi-stop load: <n> stops — add them under Stops below." (if `fields.stops > 2`) · "Check: <warnings joined with ' · '>".
+- [x] One-shot prefill from a posted load (`logPrefill`, set by "Log booking" on a post, :1337): broker, broker_mc, broker_rep, broker_phone,
   broker_email, origin, destination, miles, deadhead, rate → gross, commodity, weight_lbs, equipment, source_reference → RC number, notes,
   truck_id; pickup = `pickup_date` + time from `pickup_window` (else 08:00); delivery = `delivery_date` + time from `delivery_window` (else 17:00).
-- [ ] Buttons "Save booking" (disabled while saving; no busy label) / "Cancel".
-- [ ] Client validation (error line): "Pickup time is required — LoadBoot cannot approve a load without it." ·
+- [x] Buttons "Save booking" (disabled while saving; no busy label) / "Cancel".
+- [x] Client validation (error line): "Pickup time is required — LoadBoot cannot approve a load without it." ·
   "Weight <n> lb is over the truck payload of <n> lb." (when truck `payload_lbs` is set and weight is above it). Broker / Origin /
   Destination / Gross are starred but not checked on the client — the server answers `{ error }`.
-- [ ] Save: optional `uploadDocument(file, 'rate_confirmation')` (path as in D.2), then `dispatcherLogBooking(p)` =
+- [x] Save: optional `uploadDocument(file, 'rate_confirmation')` (path as in D.2), then `dispatcherLogBooking(p)` =
   `rpc('dispatcher_log_booking', { p })` with `p = { carrier_org_id, truck_id, broker, broker_mc, broker_rep, broker_phone, broker_email,
   origin, destination, pickup_at (fromET), delivery_at (fromET), miles|null, deadhead|null, gross, commodity, weight_lbs|null,
   equipment (typed or the truck's), rc_number, rc_doc_path, rc_doc_name, notes, source:'external', stops? }`.
-- [ ] After save: `r.availability_warning` → bad toast with that text; `r.error` → error line; else live hint `booking_created { booking: r.id }`,
+- [x] After save: `r.availability_warning` → bad toast with that text; `r.error` → error line; else live hint `booking_created { booking: r.id }`,
   close, toast "Logged — RC sent to LoadBoot for approval" (when `r.status === 'rc_received'`) or "Logged — attach the RC as soon as you have it";
   `r.warnings` → bad toast "⚠ <joined with ' · '>"; `load()`; switch to the Bookings tab.
 
 ### 4.6 Brokers tab (`vBrokers` :1221) and broker sheet (`brokerForm` :1231)
 
-- [ ] Card title "Broker book (<count>)" + button ic('plus') "Add broker".
-- [ ] Sub text: "Your relationships are the asset. Log every rep you speak to — especially the ones who work with new authorities. This book is
+- [x] Card title "Broker book (<count>)" + button ic('plus') "Add broker".
+- [x] Sub text: "Your relationships are the asset. Log every rep you speak to — especially the ones who work with new authorities. This book is
   yours; LoadBoot only sees the brokers on bookings."
-- [ ] Sort: bookings count high → low, then broker name A → Z.
-- [ ] Columns: "Broker" (name + 5-star rating if set) · "MC" · "Rep" · "Contact" (phone link, email `mailto:` link) · "Lanes / equipment" ·
+- [x] Sort: bookings count high → low, then broker name A → Z.
+- [x] Columns: "Broker" (name + 5-star rating if set) · "MC" · "Rep" · "Contact" (phone link, email `mailto:` link) · "Lanes / equipment" ·
   "New MC ok?" (Yes / No / —) · "Loads · gross" ("<bookings> · <money(gross)>" or "—") · "Last" (`ago(last_contact_at)` + `last_outcome`) · actions.
-- [ ] Row actions: "Edit" → sheet; ic('x') (aria "Remove <broker>") → confirm sheet title "Remove <broker>?", text "Only the contact card is
+- [x] Row actions: "Edit" → sheet; ic('x') (aria "Remove <broker>") → confirm sheet title "Remove <broker>?", text "Only the contact card is
   removed — bookings stay.", buttons "Cancel" / "Remove" (danger) → `dispatcherBrokerDelete(id)` = `rpc('dispatcher_broker_delete', { p_id })`
   → toast "Removed" → `load()`.
-- [ ] Empty: "No brokers yet. Every booking you log adds its broker here automatically — or add the ones you already know."
-- [ ] **Sheet** title "Add broker" / "Edit broker". Fields: "Broker *" (placeholder `company *`) · "MC" (`MC #`) · "Rep" · "Phone" · "Email" ·
+- [x] Empty: "No brokers yet. Every booking you log adds its broker here automatically — or add the ones you already know."
+- [x] **Sheet** title "Add broker" / "Edit broker". Fields: "Broker *" (placeholder `company *`) · "MC" (`MC #`) · "Rep" · "Phone" · "Email" ·
   "Lanes" (`e.g. FL→GA, Southeast`) · "Equipment" (`e.g. box truck, hotshot`) · "Rating" select: "—", "1 / 5" … "5 / 5" ·
   "New authority?" select: `` "Unknown", `true` "Yes — works with new MCs", `false` "No — 90/180-day rule" ·
   "Last outcome" select: `` "—", `quoted` "Quoted", `booked` "Booked", `no capacity` "No capacity", `rate too low` "Rate too low",
   `setup pending` "Carrier setup pending", `no new MC` "Will not use new MC", `other` "Other" · "Notes" (textarea 2 rows).
-- [ ] Buttons "Save" / "Cancel". Validation: "Broker name is required."
-- [ ] Save: `dispatcherBrokerUpsert(p)` = `rpc('dispatcher_broker_upsert', { p })`, `p = { id, broker, mc, rep, phone, email, lanes, equipment,
+- [x] Buttons "Save" / "Cancel". Validation: "Broker name is required."
+- [x] Save: `dispatcherBrokerUpsert(p)` = `rpc('dispatcher_broker_upsert', { p })`, `p = { id, broker, mc, rep, phone, email, lanes, equipment,
   rating|null, new_authority_ok (null | 'true' | 'false'), last_outcome|null, note }` → toast "Saved" → `load()`.
 
 ### 4.7 Money tab (`vMoney` :1239) — read-only, no server call of its own
 
-- [ ] Four tiles (value, label): `money(commission.pending)` "Pending (delivered)" · `money(commission.approved)` "Approved · unpaid" ·
+- [x] Four tiles (value, label): `money(commission.pending)` "Pending (delivered)" · `money(commission.approved)` "Approved · unpaid" ·
   `money(commission.paid)` "Paid" · "<commission_pct or 0>% of gross" "Your rate".
-- [ ] Card "How you get paid":
-  - [ ] "A commission line is created the moment you mark a load Delivered — <pct>% of the gross line-haul on that load, at the rate in force
+- [x] Card "How you get paid":
+  - [x] "A commission line is created the moment you mark a load Delivered — <pct>% of the gross line-haul on that load, at the rate in force
     when LoadBoot approved it."
-  - [ ] "Pending → LoadBoot approves it once the broker is invoiced → Paid, with the real payout in <currency>, the exchange rate used and the
+  - [x] "Pending → LoadBoot approves it once the broker is invoiced → Paid, with the real payout in <currency>, the exchange rate used and the
     transfer reference. Cancelled or rejected loads never earn." (" in <currency>" only when `profile.currency` is set)
-  - [ ] "Trial window: <dwDay(trial_start)> → <dwDay(trial_end)> (commission only during the trial)." (only when `profile.trial_end`)
-- [ ] Card "Commission ledger", columns "Load" (`lane` or `booking_id`) · "Gross" · "%" ("<pct>%") · "Commission" (bold) · "Status" · "Paid" · "When".
-  - [ ] Status pill: draft "PENDING" (gold) · approved "APPROVED" (blue) · paid "PAID" (green) · void "VOID" (grey); other = upper-case raw;
+  - [x] "Trial window: <dwDay(trial_start)> → <dwDay(trial_end)> (commission only during the trial)." (only when `profile.trial_end`)
+- [x] Card "Commission ledger", columns "Load" (`lane` or `booking_id`) · "Gross" · "%" ("<pct>%") · "Commission" (bold) · "Status" · "Paid" · "When".
+  - [x] Status pill: draft "PENDING" (gold) · approved "APPROVED" (blue) · paid "PAID" (green) · void "VOID" (grey); other = upper-case raw;
     `note` under it.
-  - [ ] "Paid" cell (only status paid, else "—"): "<paid_amount en-US> <paid_currency>" · "@ <fx_rate>" · "ref <payout_ref>".
-  - [ ] "When": `when(paid_at)` if paid, else `when(created_at)`.
-  - [ ] Empty: "Nothing yet — your first delivered load appears here."
+  - [x] "Paid" cell (only status paid, else "—"): "<paid_amount en-US> <paid_currency>" · "@ <fx_rate>" · "ref <payout_ref>".
+  - [x] "When": `when(paid_at)` if paid, else `when(created_at)`.
+  - [x] Empty: "Nothing yet — your first delivered load appears here."
 
 ### 4.8 Messages tab (`vMessages` :1261, `stopThreadPoll` :1260)
 
-- [ ] No assignment: card "Messages" + "No carrier assigned yet."
-- [ ] Thread shown first: deep-link assignment → else first assignment with `unread > 0` → else first assignment.
-- [ ] Card title ic('chat') " Thread with <carrier name or 'carrier'> + LoadBoot"; carrier select (aria "Carrier thread", only with more than
+- [x] No assignment: card "Messages" + "No carrier assigned yet."
+- [x] Thread shown first: deep-link assignment → else first assignment with `unread > 0` → else first assignment.
+- [x] Card title ic('chat') " Thread with <carrier name or 'carrier'> + LoadBoot"; carrier select (aria "Carrier thread", only with more than
   one assignment; option "<carrier name or 'Carrier'> (<unread>)"); blue pill button "Full screen" (expand icon).
-- [ ] Chat options passed: `assignmentId`, theme light/dark from the portal, list height 52vh, placeholder "Message the carrier…",
+- [x] Chat options passed: `assignmentId`, theme light/dark from the portal, list height 52vh, placeholder "Message the carrier…",
   quick replies: "Where is the truck empty, and when?" · "I have a load for you — details coming" · "Please send the signed POD" ·
   "Rate con is with LoadBoot for approval" · "Call me when you can"; empty text "No messages yet. Introduce yourself — the carrier and
   LoadBoot both see this."; on sent → live hint `message { assignment }`; on loaded → that assignment's unread = 0.
-- [ ] Full screen: header name = carrier name (or "Carrier"), initials = first letters of the first two words (upper case), sub
+- [x] Full screen: header name = carrier name (or "Carrier"), initials = first letters of the first two words (upper case), sub
   "You · the carrier · LoadBoot".
-- [ ] Leaving the tab (`render` :665) or the workspace: chat destroyed (poll stops, voice stops). Switching carrier destroys and reopens the chat.
+- [x] Leaving the tab (`render` :665) or the workspace: chat destroyed (poll stops, voice stops). Switching carrier destroys and reopens the chat.
 
 ### 4.9 Shared chat (`threadChat` tc:259, `chatFullScreen` tc:621, `chatFullScreenButton` tc:644)
+
+> Native: the existing `components/thread-chat.tsx` (carrier port of thread-chat.js) is reused as is — shared component, not changed. Left unticked until the A-to-Z walk-through checks it line by line (voice note, translate, blocked states).
+
 
 - [ ] **Load**: `dispatcherThreadList(assignment, 200)` = `rpc('dispatcher_thread_list', { p_assignment, p_limit: 200 })` → `{ role, status,
   messages, participants }`. First paint "Loading messages…"; first-load failure shows the error or "Could not load messages."
@@ -1411,6 +1418,9 @@ Source: `app/agent/dispatcher-workspace.js` (`:N` = line in that file), `app/sha
 
 ### 4.10 Live hints (`dispatchLiveJoin`, dispatch-live.js)
 
+> Native: NOT built. No Realtime `dispatch:live` channel; the app reloads the feed after each save and on pull-to-refresh. Logged in DISPATCHER-WEB-DIFFS.md. Needs no new package (supabase-js already has Realtime) — can be added later if the owner wants it.
+
+
 - [ ] Supabase Realtime channel `dispatch:live`, broadcast event `dispatch`, presence key = user id. Joined once at workspace mount (:426)
   with `{ role:'dispatcher', name:'', tab }`.
 - [ ] Presence payload on subscribe and on every tab switch (`setTab`): `{ role, name, tab, at }`.
@@ -1422,6 +1432,9 @@ Source: `app/agent/dispatcher-workspace.js` (`:N` = line in that file), `app/sha
 - [ ] `leave()` on workspace unmount.
 
 ### 4.11 Post quality helpers (dispatcher-post-quality.js) — pure functions, used on the Board tab's "your posts"
+
+> Native: built with the Board tab (section 5), which is the only place that uses them.
+
 
 - [ ] `postMissing(p)` → list of `{ label, level, why }`. "City, ST" test = `^[^,]{2,},\s*[A-Za-z]{2}\b`. Items, in order:
   - [ ] high "Origin as "City, ST"" — why: "Origin reads "<origin or —>" — the carrier cannot place it on a map."
@@ -1441,14 +1454,14 @@ Source: `app/agent/dispatcher-workspace.js` (`:N` = line in that file), `app/sha
 
 ### 4.12 Road miles (usGeo.js)
 
-- [ ] `milesBetween(a, b)` — a, b = `[lat, lng]`; haversine, R = 3959 mi, rounded.
-- [ ] `roadMiles(a, b)` = `round(milesBetween(a, b) × 1.15)` (`ROAD_FACTOR` 1.15); null when a point is missing.
-- [ ] `geo("City, ST")` → `[lat, lng]` from a built-in city table, falling back to the state centre; null when the text does not end in a
+- [x] `milesBetween(a, b)` — a, b = `[lat, lng]`; haversine, R = 3959 mi, rounded.
+- [x] `roadMiles(a, b)` = `round(milesBetween(a, b) × 1.15)` (`ROAD_FACTOR` 1.15); null when a point is missing.
+- [x] `geo("City, ST")` → `[lat, lng]` from a built-in city table, falling back to the state centre; null when the text does not end in a
   2-letter state.
 
 ### 4 — Not verified
 
-- **"Estimate" on web never works**: `roadMiles(org.value, dst.value)` (:1188) passes the typed strings, but `roadMiles` needs `[lat, lng]`
+- **"Estimate" on web never works** (native: fixed — `estimateMiles` geocodes both "City, ST" with `geo()` first; logged in DIFFS, owner may want it reverted to match): `roadMiles(org.value, dst.value)` (:1188) passes the typed strings, but `roadMiles` needs `[lat, lng]`
   points — run in node it returns NaN for "Dallas, TX" → "Atlanta, GA" (828 with `geo()` applied), so the button always shows the
   "Could not estimate" toast. Decide: copy the bug 1:1, or geocode first with `geo()` in native.
 - Code comment at :1258 says Messages "polls every 30 s"; the chat actually polls every 20 s (thread-chat default) — 20 s is what runs.

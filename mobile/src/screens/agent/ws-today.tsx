@@ -11,19 +11,26 @@ import { Ic, Note, OPill, T, WCard } from './ws-kit';
 
 /** kpis() — the six tiles, three to a row (two below 350 px) */
 export function Kpis({ feed }: { feed: Feed }) {
-  const { x } = useWx();
-  const { width } = useWindowDimensions();
   const k = feed.kpi || {};
   const c = feed.commission || {};
-  const cols = width <= 350 ? 2 : 3;
-  const tiles: [string, unknown][] = [
-    ['Loads moving', k.active],
-    ['Awaiting RC', k.awaiting_rc],
-    ['Awaiting approval', k.awaiting_approval],
-    ['Gross · 7 days', money(k.gross_7d)],
-    ['Avg $/mile', k.avg_rpm != null ? '$' + Number(k.avg_rpm).toFixed(2) : '—'],
-    ['Commission pending', money(Number(c.pending || 0) + Number(c.approved || 0))],
-  ];
+  return (
+    <Tiles
+      tiles={[
+        ['Loads moving', k.active],
+        ['Awaiting RC', k.awaiting_rc],
+        ['Awaiting approval', k.awaiting_approval],
+        ['Gross · 7 days', money(k.gross_7d)],
+        ['Avg $/mile', k.avg_rpm != null ? '$' + Number(k.avg_rpm).toFixed(2) : '—'],
+        ['Commission pending', money(Number(c.pending || 0) + Number(c.approved || 0))],
+      ]}
+    />
+  );
+}
+/** .dw-kpis — value over a small upper-case label; 3 across (2 on a narrow phone, or when `two`) */
+export function Tiles({ tiles, two }: { tiles: [string, unknown][]; two?: boolean }) {
+  const { x } = useWx();
+  const { width } = useWindowDimensions();
+  const cols = two || width <= 350 ? 2 : 3;
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
       {tiles.map(([l, v]) => (

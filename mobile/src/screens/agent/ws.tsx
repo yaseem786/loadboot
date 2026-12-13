@@ -18,6 +18,9 @@ import { w } from '@/theme/cp';
 import { useWx } from './kit';
 import { WsChromeCtx } from './shell';
 import { Ic, T, useAsk, WCard } from './ws-kit';
+import { WsBookings } from './ws-bookings';
+import { WsBrokers, WsMoney } from './ws-brokers';
+import { WsMessages } from './ws-messages';
 import { WsToday } from './ws-today';
 import { WsTrucks } from './ws-trucks';
 
@@ -353,6 +356,10 @@ export function Workspace({ top, onPull }: { top: ReactNode; /** reload what sit
       </WCard>
     );
   else if (tab === 'trucks') body = <WsTrucks feed={feed!} load={load} go={go} tgt={tgt} scrollToY={scrollToY} demo={demo} />;
+  else if (tab === 'bookings') body = <WsBookings feed={feed!} load={load} go={go} tgt={tgt} />;
+  else if (tab === 'brokers') body = <WsBrokers feed={feed!} load={load} tgt={tgt} />;
+  else if (tab === 'money') body = <WsMoney feed={feed!} />;
+  else if (tab === 'messages') body = <WsMessages feed={feed!} tgt={tgt} setFocusOrg={setFocusOrg} />;
   else if (tab === 'today' || !NAMES[tab]) body = <WsToday feed={feed!} load={load} go={go} />;
   else body = <Later label={NAMES[tab]} />;
 

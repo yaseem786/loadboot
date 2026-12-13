@@ -51,5 +51,16 @@ The owner's rule: web and native end up the same. Each line here is a native dif
 | 3.19 Availability | Save does not send the live hint `availability_posted` (no realtime channel yet); the feed reload after the save still shows it. | not built yet (realtime) |
 | 3.2 Realtime | No `dispatchLiveJoin`: the workspace reloads on pull-down, Refresh, after saves, and every time it opens. | not built yet |
 | 3.4 Email | The Email tab shows a "use the website for now" card (the mailbox needs `react-native-webview`, a new native package: owner decision). | not built yet |
-| 3.4 Tabs 4-5 | Board, Bookings, Brokers, Money, Messages, Packet and My KPIs show a "use the website for now" card until sections 4-5 land. | not built yet |
+| 3.4 Tabs 5 | Board, Packet and My KPIs show a "use the website for now" card until section 5 lands (Bookings, Brokers, Money, Messages are built). | not built yet |
 | 3.9 / 3.14 | The ✓ and ⏳ in the availability boxes are line icons; the words are unchanged. | finish |
+| 4.1 / 4.6 / 4.7 | Bookings, broker book and commission ledger are cards (web: table rows); every column is still shown, label over value. | phone only |
+| 4.2 Booking sheet | The action buttons sit in pairs or full width (web: one wrapping button row). Same buttons, same order, same rules. | finish |
+| 4.2 Booking sheet | The trip panel repaints in place after an action; the sheet stays open (same as web). Its Refresh is a 44 px icon button labelled "Refresh trip". | finish |
+| 4.2 / 4.5 RC file | The file input is a field with "Choose file" and "Take photo" (camera; hidden on web preview). | phone only |
+| 4.2 Copy message | If the clipboard fails, the "Dispatch message" sheet shows the text (same as web). Copy also gives a light haptic. | finish |
+| 4.5 Log a booking | Broker name suggestions are tap chips under the field (web: a `<datalist>`); a tap also fills the rep, phone and email like the web blur does. | finish |
+| 4.5 Estimate | "Estimate" geocodes both "City, ST" first, so it fills the miles. On the web this button never works (it passes the raw text to `roadMiles`). Owner to confirm the fix stays. | owner decision |
+| 4.5 RC reader | The ⚠ / ✓ marks in the RC result box are line icons; the warnings toast keeps the web text as written. | finish |
+| 4.2 / 4.5 / 4.8 | Live hints (`rc_uploaded`, `check_call`, `booking_created`, `message`) are not sent: no realtime channel yet. The feed reload after each save shows the change. | not built yet (realtime) |
+| 4.8 Messages | The tab badge clears on the next feed load; the thread picker drops the (n) as soon as the thread has loaded. | same |
+| 4.8 Messages | Full screen is the carrier app's full-screen chat (close, initials, "You · the carrier · LoadBoot"). | phone only |

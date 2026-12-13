@@ -1,15 +1,17 @@
 // Building blocks of the dispatcher workspace (app/agent/dispatcher-workspace.js CSS :137-384 and the small builders
 // :551-596, :899-900): the card, the field grid that folds its empty fields, the notice boxes, the outlined pill, the
 // phone number, the line icons and the ask() sheet. Phone-first: everything is the web's ≤900 px layout.
+import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import * as Clipboard from 'expo-clipboard';
 import { useRef, useState, type ReactNode } from 'react';
-import { Pressable, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Platform, Pressable, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { CpBtn, CpCard, Icon } from '@/components/cp';
 import { Field, Select, Sheet } from '@/components/cpx';
 import { Glyph, GlyphTile } from '@/components/glyph';
 import { toast } from '@/components/toast';
 import { STATUS } from '@/lib/agent-ws';
+import { pickDoc, snapDoc, type Picked } from '@/lib/documents';
 import { w } from '@/theme/cp';
 
 import { useAx } from './kit';
@@ -336,5 +338,129 @@ function AskSheet({ o, onDone }: { o: AskOpts; onDone: (v: Record<string, string
         <CpBtn title={o.ok || 'OK'} onPress={submit} fill={o.danger ? ['#FC5305', '#E04A04'] : undefined} style={{ flex: 1 }} />
       </View>
     </Sheet>
+  );
+}
+
+// ---------------------------------------------------------------- a labelled field + the ET date-time field (moved from ws-trucks)
+export function Lbl({ k, children }: { k: string; children: ReactNode }) {
+  const { p } = useAx();
+  return (
+    <View style={{ gap: 5 }}>
+      <Text style={{ fontFamily: w[700], fontSize: 12.8, color: p.label }}>{k}</Text>
+      {children}
+    </View>
+  );
+}
+
+/**
+ * <input type="datetime-local"> holding US Eastern wall-clock time ("YYYY-MM-DDTHH:MM", see dtET/fromET): the phone's
+ * own day + time pickers. The picker works in the phone's zone, so its wall clock is read as the ET wall clock.
+ */
+export function EtField({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) {
+  const { p } = useAx();
+  const [ios, setIos] = useState(false);
+  const z = (n: number) => String(n).padStart(2, '0');
+  const toDate = (s: string) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(s);
+    return m ? new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) : new Date();
+  };
+  const toStr = (d: Date) => d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + 'T' + z(d.getHours()) + ':' + z(d.getMinutes());
+  if (Platform.OS === 'web') return <Field value={value} onChangeText={onChange} placeholder="YYYY-MM-DDTHH:MM" />;
+  const open = () => {
+    if (Platform.OS !== 'android') return setIos(!ios);
+    DateTimePickerAndroid.open({
+      value: toDate(value),
+      mode: 'date',
+      onValueChange: (_e, day) => {
+        DateTimePickerAndroid.open({ value: day, mode: 'time', onValueChange: (_e2, at) => onChange(toStr(at)) });
+      },
+    });
+  };
+  const shown = value
+    ? toDate(value).toLocaleString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' ET'
+    : 'mm/dd/yyyy, --:-- --';
+  return (
+    <View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label + ', US Eastern time'}
+        onPress={open}
+        style={{
+          height: 46,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 8,
+          borderWidth: 1,
+          borderColor: p.fieldLine,
+          borderRadius: 11,
+          paddingHorizontal: 12,
+          backgroundColor: p.field,
+        }}
+      >
+        <Text style={{ flex: 1, fontFamily: w[400], fontSize: 14.72, color: value ? p.fieldInk : p.placeholder }}>{shown}</Text>
+        {value ? (
+          <Pressable onPress={() => onChange('')} accessibilityRole="button" accessibilityLabel={'Clear ' + label} hitSlop={10} style={{ padding: 4 }}>
+            <Ic name="x" size={15} color={p.fieldInk} />
+          </Pressable>
+        ) : (
+          <Ic name="clock" size={15} color={p.placeholder} />
+        )}
+      </Pressable>
+      {ios ? <DateTimePicker value={toDate(value)} mode="datetime" display="inline" onValueChange={(_e, d) => onChange(toStr(d))} /> : null}
+    </View>
+  );
+}
+
+/** the error line (.dw-err) — red text, nothing when empty */
+export function ErrLine({ msg }: { msg?: string | null }) {
+  const { p } = useAx();
+  if (!msg) return null;
+  return <Text style={{ fontFamily: w[700], fontSize: 13, lineHeight: 19, color: p.x.danger }}>{msg}</Text>;
+}
+
+/**
+ * <input type="file" accept=".pdf,image/*"> — the file picked so far, with "Choose file" and (on a phone) "Take photo"
+ * side by side, as the phone's own file box offers both.
+ */
+export function FilePick({ file, onPick, label }: { file: Picked | null; onPick: (f: Picked | null) => void; label: string }) {
+  const { p } = useAx();
+  const run = async (how: 'file' | 'photo') => {
+    try {
+      const f = how === 'file' ? await pickDoc(['pdf', 'jpg', 'jpeg', 'png', 'webp', 'heic']) : await snapDoc();
+      if (f) onPick(f);
+    } catch (e: any) {
+      toast((e && e.message) || 'Could not open the file.', 'urgent');
+    }
+  };
+  return (
+    <View style={{ gap: 8 }}>
+      <View
+        style={{
+          minHeight: 46,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 8,
+          borderWidth: 1,
+          borderColor: p.fieldLine,
+          borderRadius: 11,
+          paddingHorizontal: 12,
+          backgroundColor: p.field,
+        }}
+      >
+        <Ic name="doc" size={16} color={file ? p.x.link : p.placeholder} />
+        <Text numberOfLines={1} style={{ flex: 1, fontFamily: w[400], fontSize: 14.4, color: file ? p.fieldInk : p.placeholder }}>
+          {file ? file.name : 'No file chosen'}
+        </Text>
+        {file ? (
+          <Pressable accessibilityRole="button" accessibilityLabel={'Remove ' + label} hitSlop={10} onPress={() => onPick(null)} style={{ padding: 4 }}>
+            <Ic name="x" size={15} color={p.fieldInk} />
+          </Pressable>
+        ) : null}
+      </View>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <CpBtn title="Choose file" size="sm" ghost icon="file" onPress={() => run('file')} style={{ flex: 1 }} />
+        {Platform.OS === 'web' ? null : <CpBtn title="Take photo" size="sm" ghost icon="camera" onPress={() => run('photo')} style={{ flex: 1 }} />}
+      </View>
+    </View>
   );
 }

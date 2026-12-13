@@ -1,7 +1,14 @@
 // The dispatcher workspace's data and pure rules (app/agent/dispatcher-workspace.js :15-135, :526-548, :599-656,
 // app/shared/dispatcher-rules.js). Every list comes from dispatcher_workspace_feed (scoped on the server); this
 // file only formats and orders what the feed sends. Every time shown is US Eastern with " ET".
+import { File } from 'expo-file-system';
+import { Platform } from 'react-native';
+
 import { rpc } from './carrier';
+import type { Picked } from './documents';
+import { ENV } from './env';
+import { supabase } from './supabase';
+import { geo, roadMiles } from './us-geo';
 import { peekRpc, rpcCached } from './rcache';
 
 export type Feed = Record<string, any> & {
@@ -394,3 +401,127 @@ export const PREF_FIELDS: [string, string, (p: Record<string, any>) => string | 
   ['facility_likes', 'Likes', (p) => pa(p.facility_likes)],
   ['facility_dislikes', 'Avoids', (p) => pa(p.facility_dislikes)],
 ];
+
+// ---------------------------------------------------------------- bookings, brokers, trip (app/shared/api.js :599-709)
+export const logBooking = (p: Record<string, unknown>) => rpc<any>('dispatcher_log_booking', { p: p ?? {} });
+export const bookingUpdate = (id: string, p: Record<string, unknown>) => rpc<any>('dispatcher_booking_update', { p_id: id, p: p ?? {} });
+export const bookingEvent = (booking: string, kind: string, note?: string | null, location?: string | null, eta?: string | null) =>
+  rpc<any>('dispatcher_booking_event', { p_booking: booking, p_kind: kind, p_note: note ?? null, p_location: location ?? null, p_eta: eta ?? null });
+export const bookingTimeline = (booking: string) => rpc<any>('dispatcher_booking_timeline', { p_booking: booking });
+export const brokerUpsert = (p: Record<string, unknown>) => rpc<any>('dispatcher_broker_upsert', { p: p ?? {} });
+export const brokerDelete = (id: string) => rpc<any>('dispatcher_broker_delete', { p_id: id });
+export const tripRead = (org: string, trip: string) => rpc<any>('dispatcher_trip', { p_org: org, p_trip: trip });
+export const tripAction = (org: string, trip: string, action: string, p: Record<string, unknown>) =>
+  rpc<any>('dispatcher_trip_action', { p_org: org, p_trip: trip, p_action: action, p: p ?? {} });
+
+/** signedDocumentUrl(path, 600) (shared/storage.js :137) — a 10-minute link to a stored file */
+export async function docUrl(path: string) {
+  const { data, error } = await supabase.storage.from('documents').createSignedUrl(path, 600);
+  if (error || !data?.signedUrl) throw new Error(error?.message || 'Could not open the file.');
+  return data.signedUrl;
+}
+
+/** "Estimate" (:1188): road miles between two "City, ST" places (the web passes the typed text straight in and never gets a number) */
+export const estimateMiles = (a: string, b: string) => roadMiles(geo(a), geo(b));
+
+/** the text that goes to the carrier's WhatsApp group (dispatchMessage :1001) */
+export function dispatchMessage(b: Bk, t?: Truck | null) {
+  const stops: any[] =
+    Array.isArray(b.stops) && b.stops.length
+      ? b.stops
+      : [
+          { kind: 'pickup', location: b.origin, at: b.pickup_at },
+          { kind: 'delivery', location: b.destination, at: b.delivery_at },
+        ];
+  const L = [
+    'LOAD — ' + b.origin + ' → ' + b.destination + (t ? ' · Unit ' + (t.unit_no || '?') : ''),
+    'Broker: ' + b.broker + (b.broker_mc ? ' (MC ' + b.broker_mc + ')' : '') + (b.broker_phone ? ' · ' + b.broker_phone : ''),
+    'Rate: ' + money(b.gross) + (b.miles ? ' · ' + num(b.miles) + ' mi' : '') + (b.rc_number ? ' · RC # ' + b.rc_number : ''),
+  ];
+  stops.forEach((s, i) =>
+    L.push(
+      i +
+        1 +
+        '. ' +
+        String(s.kind || (i === 0 ? 'pickup' : 'delivery')).toUpperCase() +
+        ': ' +
+        (s.location || '') +
+        (s.at ? ' · ' + whenDay(s.at) : '') +
+        (s.note ? ' · ' + s.note : ''),
+    ),
+  );
+  if (b.commodity || b.weight_lbs) L.push('Freight: ' + [b.commodity, b.weight_lbs ? num(b.weight_lbs) + ' lb' : null].filter(Boolean).join(' · '));
+  if (b.notes) L.push('Notes: ' + b.notes);
+  L.push('Check calls: at pickup (BOL photo), in transit every 4 h, at delivery (POD photo) — in the group.');
+  return L.join('\n');
+}
+
+/** A posted load the carrier is taking off-platform opens "Log a booking" pre-filled, once (logPrefill, :1137) */
+let logPrefill: Record<string, any> | null = null;
+export const setLogPrefill = (p: Record<string, any> | null) => {
+  logPrefill = p;
+};
+export const takeLogPrefill = () => {
+  const p = logPrefill;
+  logPrefill = null;
+  return p;
+};
+
+/** readRateCon (:68) — the rc-parse edge function reads a rate confirmation. Advisory: null on ANY failure, never blocks. */
+export async function readRateCon(f: Picked): Promise<{ fields?: Record<string, any>; confidence?: string; warnings?: string[] } | null> {
+  try {
+    if (!f || f.size > 8 * 1024 * 1024) return null;
+    const mime = f.type || 'application/pdf';
+    if (!['application/pdf', 'image/jpeg', 'image/png', 'image/webp'].includes(mime)) return null;
+    let b64 = '';
+    if (Platform.OS === 'web' && f.file) {
+      const u8 = new Uint8Array(await f.file.arrayBuffer());
+      let s = '';
+      for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode(...u8.subarray(i, i + 0x8000));
+      b64 = btoa(s);
+    } else b64 = await new File(f.uri).base64();
+    if (!b64) return null;
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+    if (!session) return null;
+    const ctrl = new AbortController();
+    const tm = setTimeout(() => ctrl.abort(), 60000);
+    try {
+      const r = await fetch(ENV.supabaseUrl + '/functions/v1/rc-parse', {
+        method: 'POST',
+        signal: ctrl.signal,
+        headers: { 'Content-Type': 'application/json', apikey: ENV.supabaseKey, Authorization: 'Bearer ' + session.access_token },
+        body: JSON.stringify({ mime, data_b64: b64 }),
+      });
+      const j: any = await r.json().catch(() => null);
+      return j && j.ok ? j : null;
+    } finally {
+      clearTimeout(tm);
+    }
+  } catch {
+    return null;
+  }
+}
+
+// bl_disp_0554 — "City, ST" with a US state / DC / PR / Canadian province (cityST :32; app_private.disp_city_st)
+const DISP_STATES = new Set(
+  'AL AK AZ AR CA CO CT DE FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY DC PR AB BC MB NB NL NS NT NU ON PE QC SK YT'.split(
+    ' ',
+  ),
+);
+export function cityST(v: unknown) {
+  const s = String(v || '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/[ ,]+(USA|US|United States|Canada|CAN)\.?$/i, '')
+    .replace(/[ ,]+\d{5}(-\d{4})?$/, '')
+    .replace(/[ ,]+[A-Za-z]\d[A-Za-z] ?\d[A-Za-z]\d$/, '');
+  const m = s.match(/^(.+?)[ ,]+([A-Za-z]{2})\.?$/);
+  if (!m) return null;
+  let city = m[1].replace(/^[ ,]+|[ ,]+$/g, '');
+  const st = m[2].toUpperCase();
+  if (!DISP_STATES.has(st) || !/^\p{L}[\p{L} .'-]{1,39}$/u.test(city)) return null;
+  if (city === city.toLowerCase() || city === city.toUpperCase()) city = city.toLowerCase().replace(/(^|[^\p{L}])(\p{L})/gu, (_, a, b) => a + b.toUpperCase());
+  return city + ', ' + st;
+}

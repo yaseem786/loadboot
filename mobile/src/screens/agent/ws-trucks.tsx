@@ -2,9 +2,8 @@
 // (profile, the contact rule, availability chip, LoadBoot's SOP, the owner's preferences, drivers) and one card per
 // truck (specs, equipment, today's availability line with its editor), with the carrier work sheet (ws-fill.tsx)
 // woven in. A deep link to a truck scrolls to it and outlines it; "/availability" opens its editor.
-import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Linking, Platform, Pressable, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Linking, Pressable, Text, View } from 'react-native';
 
 import { CpBtn } from '@/components/cp';
 import { Field, Select } from '@/components/cpx';
@@ -36,9 +35,9 @@ import {
 } from '@/lib/agent-ws';
 import { w } from '@/theme/cp';
 
-import { Check, useAx, useWx } from './kit';
+import { Check, useWx } from './kit';
 import { FillGrid, FillStrip, GuideAvail, GuidePrefs, GuideProfile, GuideTruck, useSheets, type Cell, type Sheet } from './ws-fill';
-import { Chips, Ic, Note, NoteHead, OPill, T, Tel, WCard } from './ws-kit';
+import { Chips, EtField, Ic, Lbl, Note, NoteHead, OPill, T, Tel, WCard } from './ws-kit';
 import type { Target } from './ws';
 
 type Go = (tab: string, id?: string) => boolean;
@@ -573,73 +572,5 @@ function AvailEdit({ t, load, onClose }: { t: Truck; load: () => Promise<void>; 
         </View>
       </View>
     </Note>
-  );
-}
-function Lbl({ k, children }: { k: string; children: ReactNode }) {
-  const { p } = useAx();
-  return (
-    <View style={{ gap: 5 }}>
-      <Text style={{ fontFamily: w[700], fontSize: 12.8, color: p.label }}>{k}</Text>
-      {children}
-    </View>
-  );
-}
-
-/**
- * <input type="datetime-local"> holding US Eastern wall-clock time ("YYYY-MM-DDTHH:MM", see dtET/fromET): the phone's
- * own day + time pickers. The picker works in the phone's zone, so its wall clock is read as the ET wall clock.
- */
-function EtField({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) {
-  const { p } = useAx();
-  const [ios, setIos] = useState(false);
-  const z = (n: number) => String(n).padStart(2, '0');
-  const toDate = (s: string) => {
-    const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(s);
-    return m ? new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) : new Date();
-  };
-  const toStr = (d: Date) => d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + 'T' + z(d.getHours()) + ':' + z(d.getMinutes());
-  if (Platform.OS === 'web') return <Field value={value} onChangeText={onChange} placeholder="YYYY-MM-DDTHH:MM" />;
-  const open = () => {
-    if (Platform.OS !== 'android') return setIos(!ios);
-    DateTimePickerAndroid.open({
-      value: toDate(value),
-      mode: 'date',
-      onValueChange: (_e, day) => {
-        DateTimePickerAndroid.open({ value: day, mode: 'time', onValueChange: (_e2, at) => onChange(toStr(at)) });
-      },
-    });
-  };
-  const shown = value
-    ? toDate(value).toLocaleString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' ET'
-    : 'mm/dd/yyyy, --:-- --';
-  return (
-    <View>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={label + ', US Eastern time'}
-        onPress={open}
-        style={{
-          height: 46,
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 8,
-          borderWidth: 1,
-          borderColor: p.fieldLine,
-          borderRadius: 11,
-          paddingHorizontal: 12,
-          backgroundColor: p.field,
-        }}
-      >
-        <Text style={{ flex: 1, fontFamily: w[400], fontSize: 14.72, color: value ? p.fieldInk : p.placeholder }}>{shown}</Text>
-        {value ? (
-          <Pressable onPress={() => onChange('')} accessibilityRole="button" accessibilityLabel={'Clear ' + label} hitSlop={10} style={{ padding: 4 }}>
-            <Ic name="x" size={15} color={p.fieldInk} />
-          </Pressable>
-        ) : (
-          <Ic name="clock" size={15} color={p.placeholder} />
-        )}
-      </Pressable>
-      {ios ? <DateTimePicker value={toDate(value)} mode="datetime" display="inline" onValueChange={(_e, d) => onChange(toStr(d))} /> : null}
-    </View>
   );
 }
