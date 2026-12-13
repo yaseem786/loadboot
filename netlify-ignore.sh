@@ -14,8 +14,14 @@
 # 15 credits a production deploy. The build does read live data from prod (site facts, market rates, load
 # opportunities, announcements): after a database-only change that the public site shows, rebuild with the
 # CC "Publish -> rebuild site" hook or a manual "Trigger deploy" - both always build.
+# 13 Dec 2026 (owner: small portal changes were eating credits): a push whose newest commit message carries
+# [no-deploy] is skipped whatever it touches. The native dev app and Beta need the code on main, and every
+# native change is also made in app/** (owner rule), so those pushes used to build each time. The skipped work
+# is not lost: CACHED_COMMIT_REF stays at the last built commit, so the next push WITHOUT the marker (or a
+# manual "Trigger deploy") builds everything collected since. Hooks and manual deploys still always build.
 [ -n "$INCOMING_HOOK_URL" ] && exit 1
 [ -z "$CACHED_COMMIT_REF" ] && exit 1
 [ "$CACHED_COMMIT_REF" = "$COMMIT_REF" ] && exit 1
+git log -1 --format=%B "$COMMIT_REF" 2>/dev/null | grep -qF "[no-deploy]" && exit 0
 git diff --quiet "$CACHED_COMMIT_REF" "$COMMIT_REF" -- . ':(exclude)docs' ':(exclude)mobile' ':(exclude)claude' ':(exclude)migrations' ':(exclude)supabase' && exit 0
 exit 1
