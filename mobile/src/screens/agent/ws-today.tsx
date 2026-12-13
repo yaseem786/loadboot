@@ -4,6 +4,7 @@ import { Pressable, Text, useWindowDimensions, View } from 'react-native';
 
 import { CpBtn, Grad } from '@/components/cp';
 import { A, B, ET, money, MOVING, partsIn, queue, trucksAll, type Feed } from '@/lib/agent-ws';
+import { TourTarget } from '@/lib/tour-targets';
 import { w } from '@/theme/cp';
 
 import { useWx } from './kit';
@@ -14,16 +15,18 @@ export function Kpis({ feed }: { feed: Feed }) {
   const k = feed.kpi || {};
   const c = feed.commission || {};
   return (
-    <Tiles
-      tiles={[
-        ['Loads moving', k.active],
-        ['Awaiting RC', k.awaiting_rc],
-        ['Awaiting approval', k.awaiting_approval],
-        ['Gross · 7 days', money(k.gross_7d)],
-        ['Avg $/mile', k.avg_rpm != null ? '$' + Number(k.avg_rpm).toFixed(2) : '—'],
-        ['Commission pending', money(Number(c.pending || 0) + Number(c.approved || 0))],
-      ]}
-    />
+    <TourTarget id="dw-kpis">
+      <Tiles
+        tiles={[
+          ['Loads moving', k.active],
+          ['Awaiting RC', k.awaiting_rc],
+          ['Awaiting approval', k.awaiting_approval],
+          ['Gross · 7 days', money(k.gross_7d)],
+          ['Avg $/mile', k.avg_rpm != null ? '$' + Number(k.avg_rpm).toFixed(2) : '—'],
+          ['Commission pending', money(Number(c.pending || 0) + Number(c.approved || 0))],
+        ]}
+      />
+    </TourTarget>
   );
 }
 /** .dw-kpis — value over a small upper-case label; 3 across (2 on a narrow phone, or when `two`) */

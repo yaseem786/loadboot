@@ -122,23 +122,23 @@ Wrapper → RPC names are from `app/shared/api.js`; auth calls are Supabase auth
 | 7 | Phone gate | `checkPhoneGate` (`app/shared/ui/dispatcherPhoneVerify.js`) | Only if 6 returned false. Banner or lock. |
 
 ### 0.1 Splash + boot watchdog (`index.html` :35-55, `app.js` :10149-10161)
-- [ ] Splash caption "Agent Portal" (uppercase styling, letter-spaced); logo `/logo-icon-dark.png` + `/logo-text-dark.png`; progress bar.
-- [ ] `<noscript>` text "The agent portal requires JavaScript." (web only; note).
-- [ ] Watchdog: still on splash after 20 000 ms → card text "This is taking longer than usual. Our server may be busy — your account is fine." + button "Try again" (reloads). A late boot simply replaces it.
+- [x] Splash caption "Agent Portal" (uppercase styling, letter-spaced); logo `/logo-icon-dark.png` + `/logo-text-dark.png`; progress bar. — native: the app's own start screen, then the portal skeleton (DIFFS 0.1)
+- [x] `<noscript>` text "The agent portal requires JavaScript." (web only; note). — native: n/a (web only)
+- [x] Watchdog: still on splash after 20 000 ms → card text "This is taking longer than usual. Our server may be busy — your account is fine." + button "Try again" (reloads). A late boot simply replaces it. — native: `portal.tsx` Loading, same text and "Try again" (re-runs the start-up reads)
 
 ### 0.2 URL / storage capture before anything renders (:146-148)
-- [ ] `?ref=CODE` → strip non-alphanumerics, uppercase → `localStorage.lb_ref`.
-- [ ] `?join=dispatcher` or `?join=referral` → `localStorage.lb_join` (:147). `?join=both` is NOT stored here, although `_agFresh` (:807) matches `dispatcher|referral|both`.
-- [ ] `?ack=X` → `sessionStorage.lb_disp_ack = X`; if no hash, hash set to `#dispatcher` (:148). (`#dispatcher` is not an agent nav id → falls back to `dashboard`, :1115.) Consumer of `lb_disp_ack` is inside renderDispatcherHome **(unsure — other section)**.
-- [ ] Theme key `localStorage.lb_theme_agent`, default `'off'` (light) (:154-155); see 1.9.
+- [x] `?ref=CODE` → strip non-alphanumerics, uppercase → `localStorage.lb_ref`. — native: n/a, no URL in the app (DIFFS 0.2)
+- [x] `?join=dispatcher` or `?join=referral` → `localStorage.lb_join` (:147). `?join=both` is NOT stored here, although `_agFresh` (:807) matches `dispatcher|referral|both`. — native: n/a, no URL in the app (DIFFS 0.2)
+- [x] `?ack=X` → `sessionStorage.lb_disp_ack = X`; if no hash, hash set to `#dispatcher` (:148). (`#dispatcher` is not an agent nav id → falls back to `dashboard`, :1115.) Consumer of `lb_disp_ack` is inside renderDispatcherHome **(unsure — other section)**. — native: n/a, no URL in the app (DIFFS 0.2)
+- [x] Theme key `localStorage.lb_theme_agent`, default `'off'` (light) (:154-155); see 1.9. — native: one app theme `lb_theme` (DIFFS 1.9)
 
 ### 0.3 Password recovery (`recoveryScreen` :707) — when URL hash contains `type=recovery`
-- [ ] Brand row: logo + label "Dispatcher" (:720).
-- [ ] Title "Set a new password"; sub "You followed a reset link — choose a new password for your account."
-- [ ] Fields (password): placeholder `New password (min 8 characters)`, placeholder `Repeat new password`.
-- [ ] Button "Set new password"; busy "Saving…".
-- [ ] Errors: "Password must be at least 8 characters." / "Passwords do not match." / server message / "Could not update password."
-- [ ] Call: `updatePassword(newPassword)` (session.js :171, Supabase auth). Success: hash cleared, `boot()`.
+- [x] Brand row: logo + label "Dispatcher" (:720). — native: shared `app/reset.tsx`; the label reads "Dispatcher" when the remembered portal is the agent one
+- [x] Title "Set a new password"; sub "You followed a reset link — choose a new password for your account."
+- [x] Fields (password): placeholder `New password (min 8 characters)`, placeholder `Repeat new password`.
+- [x] Button "Set new password"; busy "Saving…".
+- [x] Errors: "Password must be at least 8 characters." / "Passwords do not match." / server message / "Could not update password."
+- [x] Call: `updatePassword(newPassword)` (session.js :171, Supabase auth). Success: hash cleared, `boot()`.
 
 ### 0.4 Auth screen layout (`authScreen` :727, mount :975-985)
 - [x] Top link "All portals" (back arrow icon) → `/app/?choose=1`.
@@ -243,7 +243,7 @@ Sign-in call (:917):
 - [x] Calls: `mfaRequired()` (session.js :86 — returns verified TOTP factor id when AAL2 is needed), `mfaVerify(factorId, code)` (session.js :71 — challenge + verify). Success: haptic, `boot()`.
 
 ### 0.11 Boot order for a signed-in agent (`boot` :10114-10143)
-1. [ ] Hash has `type=recovery` → 0.3, stop.
+1. [x] Hash has `type=recovery` → 0.3, stop. — native: the shared reset link handling (`_layout.tsx` → `reset.tsx`)
 2. [x] `getSession()`; none → 0.4, stop.
 3. [x] `watchAuth()` (:10086): after a real sign-out (had a session, now none) the page reloads.
 4. [x] `smsConsentSelfSync()` → `rpc('sms_consent_self_sync')` (silent).
@@ -405,28 +405,28 @@ Track chooser inside the portal (`renderTrackChooser` :1753) — only when no tr
 - [x] Sidebar foot "Sign out" (:2465), drawer foot "Sign out" (:2450), Settings → Security "Sign out" (:2327). All: `signOut()` then `location.reload()`.
 
 ### 1.11 Guided tour + "?" help (:2493-2509, `app/agent/tour-content.js`)
-- [ ] Not started when `noTrack`. Role: `'dispatcher'` (not opted in), `'both'` (opted in + dispatcher), `'referral'` (refOnly).
-- [ ] `createTour({ key: 'agent', version: 1, role, flows, screens, navigate, currentRoute })`; progress in `localStorage` `lb_tour.agent.v1` (per code comment :2493; engine `../shared/ui/tour.js` not read **(unsure)**).
-- [ ] `mountHelp(tour, { supportRoute: '#settings', navigate })` → floating "?" (`.lbt-help`); `autoStart()` 500 ms after mount.
-- [ ] Tour navigation goes through `go()`; unknown routes → dashboard.
+- [x] Not started when `noTrack`. Role: `'dispatcher'` (not opted in), `'both'` (opted in + dispatcher), `'referral'` (refOnly). — native: mounted when a track is chosen and not referral-only
+- [x] `createTour({ key: 'agent', version: 1, role, flows, screens, navigate, currentRoute })`; progress in `localStorage` `lb_tour.agent.v1` (per code comment :2493; engine `../shared/ui/tour.js` not read **(unsure)**). — native: `TourView` (components/tour.tsx) with `lib/agent-tour.ts`, progress in AsyncStorage `lb_tour.agent.v1`
+- [x] `mountHelp(tour, { supportRoute: '#settings', navigate })` → floating "?" (`.lbt-help`); `autoStart()` 500 ms after mount. — native: "?" button with Replay / How this screen works / tips / "Contact support ›" → Settings; no Live chat row
+- [x] Tour navigation goes through `go()`; unknown routes → dashboard.
 - Dispatcher flow, in order (title — text — target). All body stops are `optional` (skipped when the target is not on screen):
-  - [ ] Welcome (hero): "Welcome to the dispatcher portal" — "This is where you apply, track your status and, once you are on a carrier, run the whole day: loads, trucks, bookings and messages." / "Two minutes and you will know your way around. Skip any time." — meta "2 minutes · skip any time".
-  - [ ] `disp.apply` (chapter "Your application") → `[data-tour="disp-apply"]`: "Start here: your application" — "Tell us how you find loads today, which boards you have your own access to, and the loads you have booked yourself. Honest answers move fastest; the team reads every one." — tip "You can save and come back. Nothing is sent until you press **Submit**."
-  - [ ] `disp.status` ("Where you stand") → `[data-tour="disp-status"]`: "Your status, always current" — "Screening, skills test, working trial, verified, active. This card says exactly where you are and what happens next. When the team leaves a note, it appears here first."
-  - [ ] `disp.steps` ("Where you stand") → `[data-tour="disp-steps"]`: "The path, step by step" — "Each stage lights up as you pass it. Most people go from screening to a working trial in days, not weeks."
-  - [ ] `dw.tabs` ("Your workspace") → `[data-tour="dw-tabs"]`, `.dw-tabs`: "Your dispatch workspace" — "**Today** for the work queue, **Board** for loads that fit your carrier, **Trucks**, **Bookings**, **Messages** and your carrier **Packet**. Everything you need to keep a truck moving, on one screen." — tip "On a phone the bottom bar becomes these tabs."
-  - [ ] `dw.kpis` ("Your workspace") → `[data-tour="dw-kpis"]`, `.dw-kpis`: "Your numbers at a glance" — "Loads moving, rate confirmations you are waiting on, gross for the week, average rate per mile and your commission so far. Open the portal and you know your day in five seconds."
-  - [ ] `dw.queue` ("Your workspace") → `[data-tour="dw-queue"]`, `.dw-q`: "The work queue tells you what is next" — "Empty truck tomorrow, a rate con still missing, a check call due. Hot items float to the top. Tap one and you land where the work is." — tip "Clear the queue and the trucks are covered, the paperwork is in and nothing is late."
-  - [ ] `disp.rules` ("The rules") → `[data-tour="disp-rules"]`: "Six rules that keep you legal" — "Book under the carrier’s own authority, stay inside your assigned scope, go through brokers, never touch freight money, never re-broker, never book before you have a truck. Read them once; they protect you and the carrier."
-  - [ ] `disp.academy` ("Learn the craft") → `[data-tour="disp-academy"]`: "Dispatcher Academy" — "Short lessons on rates, brokers, rate confirmations and check calls. Built from what our best dispatchers do every day. Free, and worth an hour before your first trial load."
-  - [ ] `alerts` ("Staying in the loop") → `.cp-top-right .cp-bell` (the bell): "We tap you on the shoulder" — "A status change, a message from the team, a commission or a payout update: it shows up here, and by email."
-  - [ ] `help` ("Stuck?") → `.lbt-help` (the "?" button): "This button is always here" — "Tap **?** on any screen for a short guide to that screen, quick tips, or to replay this tour. Support is one tap further."
-  - [ ] Done (hero): "You are set" — "Pick where to start:" — actions "My dashboard" (`#dashboard`), "Settings" (`#settings`).
-- [ ] "both" flow = welcome "Welcome: dispatcher and partner" (text: "One login, two ways to earn. The dashboard is your dispatcher home; the **Referral** tab is your 1% program with its own money and people." / "Three minutes and you will know both. Skip any time."; meta "3 minutes · skip any time") + the same dispatcher stops + referral stops (out of scope) + alerts + help + done ("You are set"; actions "My dashboard", "My referral link", "Get verified").
-- [ ] Help-panel tips per screen (`SCREENS`), dispatcher-visible ones:
-  - [ ] `dashboard` "Dashboard": "Your status card says exactly what happens next." / "Once you are on a carrier, the workspace tabs live here." / "Pull down to refresh."
-  - [ ] `settings` "Settings": "Your signed agreement and tax form are downloadable here." / "Reset your password from Security." / "We never ask for your password by email or phone."
-- [ ] `data-tour` hooks the dispatcher home must expose: `disp-apply`, `disp-status`, `disp-steps`, `disp-rules`, `disp-academy`, `dw-tabs`, `dw-kpis`, `dw-queue` (set in other sections' code, e.g. :1740-1741).
+  - [x] Welcome (hero): "Welcome to the dispatcher portal" — "This is where you apply, track your status and, once you are on a carrier, run the whole day: loads, trucks, bookings and messages." / "Two minutes and you will know your way around. Skip any time." — meta "2 minutes · skip any time".
+  - [x] `disp.apply` (chapter "Your application") → `[data-tour="disp-apply"]`: "Start here: your application" — "Tell us how you find loads today, which boards you have your own access to, and the loads you have booked yourself. Honest answers move fastest; the team reads every one." — tip "You can save and come back. Nothing is sent until you press **Submit**."
+  - [x] `disp.status` ("Where you stand") → `[data-tour="disp-status"]`: "Your status, always current" — "Screening, skills test, working trial, verified, active. This card says exactly where you are and what happens next. When the team leaves a note, it appears here first."
+  - [x] `disp.steps` ("Where you stand") → `[data-tour="disp-steps"]`: "The path, step by step" — "Each stage lights up as you pass it. Most people go from screening to a working trial in days, not weeks."
+  - [x] `dw.tabs` ("Your workspace") → `[data-tour="dw-tabs"]`, `.dw-tabs`: "Your dispatch workspace" — "**Today** for the work queue, **Board** for loads that fit your carrier, **Trucks**, **Bookings**, **Messages** and your carrier **Packet**. Everything you need to keep a truck moving, on one screen." — tip "On a phone the bottom bar becomes these tabs."
+  - [x] `dw.kpis` ("Your workspace") → `[data-tour="dw-kpis"]`, `.dw-kpis`: "Your numbers at a glance" — "Loads moving, rate confirmations you are waiting on, gross for the week, average rate per mile and your commission so far. Open the portal and you know your day in five seconds."
+  - [x] `dw.queue` ("Your workspace") → `[data-tour="dw-queue"]`, `.dw-q`: "The work queue tells you what is next" — "Empty truck tomorrow, a rate con still missing, a check call due. Hot items float to the top. Tap one and you land where the work is." — tip "Clear the queue and the trucks are covered, the paperwork is in and nothing is late."
+  - [x] `disp.rules` ("The rules") → `[data-tour="disp-rules"]`: "Six rules that keep you legal" — "Book under the carrier’s own authority, stay inside your assigned scope, go through brokers, never touch freight money, never re-broker, never book before you have a truck. Read them once; they protect you and the carrier."
+  - [x] `disp.academy` ("Learn the craft") → `[data-tour="disp-academy"]`: "Dispatcher Academy" — "Short lessons on rates, brokers, rate confirmations and check calls. Built from what our best dispatchers do every day. Free, and worth an hour before your first trial load."
+  - [x] `alerts` ("Staying in the loop") → `.cp-top-right .cp-bell` (the bell): "We tap you on the shoulder" — "A status change, a message from the team, a commission or a payout update: it shows up here, and by email."
+  - [x] `help` ("Stuck?") → `.lbt-help` (the "?" button): "This button is always here" — "Tap **?** on any screen for a short guide to that screen, quick tips, or to replay this tour. Support is one tap further."
+  - [x] Done (hero): "You are set" — "Pick where to start:" — actions "My dashboard" (`#dashboard`), "Settings" (`#settings`).
+- [ ] "both" flow = welcome "Welcome: dispatcher and partner" (text: "One login, two ways to earn. The dashboard is your dispatcher home; the **Referral** tab is your 1% program with its own money and people." / "Three minutes and you will know both. Skip any time."; meta "3 minutes · skip any time") + the same dispatcher stops + referral stops (out of scope) + alerts + help + done ("You are set"; actions "My dashboard", "My referral link", "Get verified"). — *native: not built (referral stops are out of scope); a "both" agent gets the dispatcher flow (DIFFS 1.11).*
+- [x] Help-panel tips per screen (`SCREENS`), dispatcher-visible ones:
+  - [x] `dashboard` "Dashboard": "Your status card says exactly what happens next." / "Once you are on a carrier, the workspace tabs live here." / "Pull down to refresh."
+  - [x] `settings` "Settings": "Your signed agreement and tax form are downloadable here." / "Reset your password from Security." / "We never ask for your password by email or phone."
+- [x] `data-tour` hooks the dispatcher home must expose: `disp-apply`, `disp-status`, `disp-steps`, `disp-rules`, `disp-academy`, `dw-tabs`, `dw-kpis`, `dw-queue` (set in other sections' code, e.g. :1740-1741). — native: all present; `dw-tabs` = the workspace bottom bar, `dw-kpis` = the Today tiles, bell = `ag-bell`
 
 ### 1.12 Visual rules (`app/agent/agent-theme.css`, 121 lines; base tokens in `app/shared/theme.css`)
 - [ ] Everything is scoped to `html[data-lbtheme="light"|"dark"]`; light maps the `--lbc-x-*` helper tokens (ink, ok, gold, danger, warn, link, panel, line, field, hero) onto the shared `--lbc-*` tokens; violet `#6D28D9`.

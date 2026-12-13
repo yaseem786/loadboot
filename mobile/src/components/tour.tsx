@@ -124,7 +124,7 @@ function confetti(): Conf[] {
   return out;
 }
 
-function createEngine(o: { key: string; version: number; role: TourRole; flows: Record<TourRole, TourStep[]>; screens: Record<string, TourScreen>; waitMs: number }) {
+function createEngine(o: { key: string; version: number; role: string; flows: Partial<Record<string, TourStep[]>>; screens: Record<string, TourScreen>; waitMs: number }) {
   const st = store(o.key + '.v' + o.version);
   const seen = store(o.key + '.seen');
   let snap: Snap = { alive: false, shown: false, view: null, shake: 0, rev: 0 };
@@ -389,6 +389,11 @@ type Engine = ReturnType<typeof createEngine>;
 // P in app/shared/ui/icons.js (24-box, stroke 2, round) — only the names the carrier tour uses
 const IC: Record<string, { p?: string[]; c?: [number, number, number][]; l?: [number, number, number, number][] }> = {
   grid: { p: ['M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z'] },
+  // the Agent Portal tour's icons (app/agent/tour-content.js): feather clipboard, trending-up, book-open, settings
+  clipboard: { p: ['M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2', 'M9 2h6v4H9z'] },
+  trend: { p: ['M23 6l-9.5 9.5-5-5L1 18', 'M17 6h6v6'] },
+  book: { p: ['M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z', 'M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z'] },
+  cog: { c: [[12, 12, 3]], p: ['M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z'] },
   truck: { p: ['M1 3h15v13H1zM16 8h4l3 3v5h-7zM5.5 18.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM18.5 18.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z'] },
   users: { p: ['M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2', 'M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75'], c: [[9, 7, 4]] },
   doc: { p: ['M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z', 'M14 2v6h6M9 13h6M9 17h6'] },
@@ -893,9 +898,35 @@ const roleOf = (drv: { perms?: string[] } | null): TourRole => (drv ? 'driver' :
  */
 export function Tour({ topInset }: { topInset?: number }) {
   const { tab, go, drv } = useCarrier();
+  return <TourView tab={tab} go={go} topInset={topInset} cfg={{ key: 'carrier', role: roleOf(drv), flows: CARRIER_TOUR.flows, screens: CARRIER_TOUR.screens }} />;
+}
+
+/** what a portal's tour is made of — the web's createTour({ key, version: 1, role, flows, screens }) */
+export type TourCfg = { key: string; role: string; flows: Partial<Record<string, TourStep[]>>; screens: Record<string, TourScreen> };
+
+/**
+ * The tour and the "?" help button for any portal (the carrier's <Tour> and the Agent Portal both use it).
+ * `supportRoute` = the help panel's "Contact support" route (web mountHelp's supportRoute; default '#support').
+ * `chat` = show the Live chat row in the help panel (the carrier portal's owner decision of 3 Dec 2026; default on).
+ */
+export function TourView({
+  tab,
+  go,
+  cfg,
+  topInset,
+  supportRoute = '#support',
+  chat = true,
+}: {
+  tab: string;
+  go: (id: string) => void;
+  cfg: TourCfg;
+  topInset?: number;
+  supportRoute?: string;
+  chat?: boolean;
+}) {
   const { dark } = useCp();
   const insets = useSafeAreaInsets();
-  const [eng] = useState(() => createEngine({ key: 'carrier', version: 1, role: roleOf(drv), flows: CARRIER_TOUR.flows, screens: CARRIER_TOUR.screens, waitMs: 3000 }));
+  const [eng] = useState(() => createEngine({ key: cfg.key, version: 1, role: cfg.role, flows: cfg.flows, screens: cfg.screens, waitMs: 3000 }));
   const snap = useSyncExternalStore(eng.subscribe, eng.get, eng.get);
   const root = useRef<ViewNode>(null);
   const [box, setBox] = useState({ w: 0, h: 0, ox: 0, oy: 0 });
@@ -1094,7 +1125,8 @@ export function Tour({ topInset }: { topInset?: number }) {
                   })
                 : null}
               {/* owner decision 3 Dec 2026: the live chat opens from here, not from its own top-bar button */}
-              {item(
+              {chat
+                ? item(
                 <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={BLUE} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
                   <Path d="M21 11.5a8.4 8.4 0 01-.9 3.8 8.5 8.5 0 01-7.6 4.7 8.4 8.4 0 01-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 01-.9-3.8 8.5 8.5 0 014.7-7.6 8.4 8.4 0 013.8-.9h.5a8.5 8.5 0 018 8v.5z" />
                 </Svg>,
@@ -1104,7 +1136,8 @@ export function Tour({ topInset }: { topInset?: number }) {
                   close();
                   toggleLiveChat(true);
                 },
-              )}
+                  )
+                : null}
             </View>
             {scr && scr.tips && scr.tips.length ? (
               <View style={{ paddingTop: 4, paddingHorizontal: 18, paddingBottom: 16 }}>
@@ -1126,7 +1159,7 @@ export function Tour({ topInset }: { topInset?: number }) {
                 accessibilityRole="button"
                 onPress={() => {
                   close();
-                  eng.navigate('#support');
+                  eng.navigate(supportRoute);
                 }}>
                 <Text style={{ fontFamily: fw[700], fontSize: 12.16, color: BLUE }}>{STR.support} ›</Text>
               </Pressable>

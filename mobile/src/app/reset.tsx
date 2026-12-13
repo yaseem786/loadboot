@@ -11,6 +11,7 @@ import { KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, useWindowD
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CpBtn } from '@/components/cp';
+import { portalNow } from '@/lib/agent-portal';
 import { useAuth } from '@/lib/auth';
 import { ENV } from '@/lib/env';
 import { useCp, w } from '@/theme/cp';
@@ -97,7 +98,7 @@ export default function Reset() {
             contentFit="contain"
             accessibilityLabel="LoadBoot"
           />
-          <Text style={{ fontFamily: w[600], fontSize: 12, lineHeight: 12, color: x('warn', '#FB923C'), marginTop: 7 }}>Carrier</Text>
+          <Text style={{ fontFamily: w[600], fontSize: 12, lineHeight: 12, color: x('warn', '#FB923C'), marginTop: 7 }}>{portalNow() === 'agent' ? 'Dispatcher' : 'Carrier'}</Text>
         </View>
         <Text style={{ fontFamily: w[700], fontSize: 24, lineHeight: 28.32, letterSpacing: -0.48, marginBottom: 2, color: p.ink }}>Set a new password</Text>
         <Text style={{ fontFamily: w[400], fontSize: 14.72, lineHeight: 22.82, color: '#64748B', marginBottom: 16 }}>

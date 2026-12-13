@@ -14,6 +14,7 @@ import { Glyph } from '@/components/glyph';
 import { fmtWhen, money2, useAgent } from '@/lib/agent';
 import { useAuth } from '@/lib/auth';
 import { rpc } from '@/lib/carrier';
+import { TourTarget } from '@/lib/tour-targets';
 import { w } from '@/theme/cp';
 
 import { useAx } from './kit';
@@ -102,20 +103,22 @@ export function AgTopBar({
             />
           </Svg>
         </TopBtn>
-        <TopBtn
-          label={unread > 0 ? `Notifications, ${unread} unread` : 'Notifications'}
-          onPress={() => {
-            setBell(true);
-            loadBell();
-          }}
-        >
-          <Icon name="bell" size={20} color={p.iconBtnInk} sw={2} />
-          {unread > 0 ? (
-            <View style={[s.bellBadge, { borderColor: p.bellRing }]}>
-              <Text style={s.bellBadgeT}>{badgeText(unread)}</Text>
-            </View>
-          ) : null}
-        </TopBtn>
+        <TourTarget id="ag-bell">
+          <TopBtn
+            label={unread > 0 ? `Notifications, ${unread} unread` : 'Notifications'}
+            onPress={() => {
+              setBell(true);
+              loadBell();
+            }}
+          >
+            <Icon name="bell" size={20} color={p.iconBtnInk} sw={2} />
+            {unread > 0 ? (
+              <View style={[s.bellBadge, { borderColor: p.bellRing }]}>
+                <Text style={s.bellBadgeT}>{badgeText(unread)}</Text>
+              </View>
+            ) : null}
+          </TopBtn>
+        </TourTarget>
         {ws ? (
           <Pressable
             onPress={() => ws.act('menu')}
@@ -275,7 +278,11 @@ export function WsBar({ c }: { c: WsChrome }) {
     </Pressable>,
   );
   main.push(item('_more', 'More', 'more', moreN, !WS_MAIN.includes(c.tab), () => c.act('more')));
-  return <View style={[s.tabbar, { backgroundColor: p.tabBg, borderTopColor: p.tabEdge, paddingBottom: 7 + insets.bottom }]}>{main}</View>;
+  return (
+    <TourTarget id="dw-tabs">
+      <View style={[s.tabbar, { backgroundColor: p.tabBg, borderTopColor: p.tabEdge, paddingBottom: 7 + insets.bottom }]}>{main}</View>
+    </TourTarget>
+  );
 }
 /** the workspace's icon names drawn from the app's two line sets */
 function WsIcon({ name, size, color, sw }: { name: string; size: number; color: string; sw: number }) {

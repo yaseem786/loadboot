@@ -2,14 +2,17 @@
 // Boot extras the carrier Gate runs for carriers run here for agents too (checklist 0.11), then the shell
 // (section 1) with its tabs, then the hold / phone-gate locks over everything.
 // Not released: nothing here goes out before the owner's batch release.
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { BackHandler, ScrollView, View } from 'react-native';
 
 import { SmsOptIn, WhatsNew } from '@/components/boot-sheets';
+import { CpBtn } from '@/components/cp';
 import { SkelCard } from '@/components/skeleton';
 import { TrainingBanner } from '@/components/training-banner';
+import { TourView } from '@/components/tour';
 import { ToastHost } from '@/components/toast';
 import { AgentProvider, useAgent } from '@/lib/agent';
+import { AGENT_TOUR } from '@/lib/agent-tour';
 import { useAuth } from '@/lib/auth';
 import { rpc } from '@/lib/carrier';
 import { registerPush } from '@/lib/push';
@@ -58,8 +61,29 @@ export default function AgentPortal() {
 
 function Loading() {
   const { p } = useCp();
+  const { restart } = useAgent();
+  // boot watchdog (index.html :35-55): still loading after 20 s → the same card and "Try again"; a late answer replaces it
+  const [slow, setSlow] = useState(false);
+  const [tries, setTries] = useState(0);
+  useEffect(() => {
+    const t = setTimeout(() => setSlow(true), 20000);
+    return () => clearTimeout(t);
+  }, [tries]);
   return (
     <ScrollView style={{ flex: 1, backgroundColor: p.bg }} contentContainerStyle={{ padding: 14, paddingTop: 80, gap: 14 }}>
+      {slow ? (
+        <AgCard icon="clock" title="Agent Portal">
+          <Sub>This is taking longer than usual. Our server may be busy — your account is fine.</Sub>
+          <CpBtn
+            title="Try again"
+            onPress={() => {
+              setSlow(false);
+              setTries((n) => n + 1);
+              restart();
+            }}
+          />
+        </AgCard>
+      ) : null}
       <SkelCard lines={2} tall={90} />
       <SkelCard lines={3} />
       <SkelCard lines={2} />
@@ -69,8 +93,10 @@ function Loading() {
 
 function Frame() {
   const { p } = useCp();
-  const { phase, tab, go } = useAgent();
+  const { phase, tab, go, nav, noTrack, refOnly } = useAgent();
   const [menu, setMenu] = useState(false);
+  // tourNav (:2498): a route the portal has no tab for opens the dashboard
+  const tourGo = useCallback((id: string) => go(nav.some((n) => n[0] === id) ? id : 'dashboard'), [go, nav]);
   // the dispatcher workspace's header and bottom bar while it is open (paintChrome / restoreChrome)
   const [ws, setWs] = useState<WsChrome | null>(null);
   // Android back: Dashboard first, then leave (initBackNav :2348)
@@ -96,6 +122,8 @@ function Frame() {
         </View>
         {ws ? <WsBar c={ws} /> : <AgBottomBar />}
         <AgDrawer open={menu} onClose={() => setMenu(false)} />
+        {/* guided tour + "?" help (:2493): not before a track is chosen; dispatcher track only (the referral flows are out of scope) */}
+        {!noTrack && !refOnly ? <TourView tab={tab} go={tourGo} cfg={{ key: 'agent', role: 'dispatcher', ...AGENT_TOUR }} supportRoute="#settings" chat={false} /> : null}
       </View>
     </WsChromeCtx.Provider>
   );

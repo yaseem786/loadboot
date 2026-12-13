@@ -74,3 +74,7 @@ The owner's rule: web and native end up the same. Each line here is a native dif
 | 5.1 Board | The confirm for Request to book / Withdraw / Delete opens over whichever sheet is open (details or matches), as the web's stacked modal. | same |
 | 5.2 KPIs | The tile tooltip text shows as a small line under the label. | phone has no hover |
 | 5.3 Packet | The card icon is the clipboard line icon (the web uses a paperclip, not in the icon set). | icon set |
+| 0.1 Splash | No "Agent Portal" splash page: the app's own start screen, then the portal skeleton. The 20 s watchdog card shows over the skeleton (title "Agent Portal"), and "Try again" re-runs the start-up reads (web: reloads the page). | phone only |
+| 1.11 Tour | Progress is kept in the app (AsyncStorage, same key `lb_tour.agent.v1`). The "?" panel has no Live chat row (the agent web has none either); "Contact support ›" opens Settings as on the web. | same |
+| 1.11 Tour | Every agent with the dispatcher track gets the dispatcher flow; the web's "both" flow (referral stops) and the referral-only flow are not built. | not built (out of scope) |
+| 1.11 Tour | "Your dispatch workspace" points at the workspace bottom bar (the web's tip already says so on a phone); "Your numbers" at the Today tiles. | phone only |
