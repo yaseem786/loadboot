@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 
 import { Sheet } from '@/components/cpx';
+import { Glyph } from '@/components/glyph';
 import { CC_LIST } from '@/lib/dial-codes';
 import { phoneCall, phoneCode, phoneSend, phoneStatus, type PhoneSend, type PhoneStatus } from '@/lib/agent-gates';
 import { useCp, w } from '@/theme/cp';
@@ -59,9 +60,16 @@ export function DialSelect({ value, onChange, style, textColor }: { value: strin
   );
 }
 
-function Lnk({ label, onPress, off, ink }: { label: string; onPress: () => void; off?: boolean; ink: string }) {
+function Lnk({ label, onPress, off, ink, icon }: { label: string; onPress: () => void; off?: boolean; ink: string; icon?: 'phone' }) {
   return (
-    <Pressable accessibilityRole="button" disabled={off} onPress={onPress} hitSlop={8} style={{ alignSelf: 'flex-start', minHeight: 32, justifyContent: 'center' }}>
+    <Pressable
+      accessibilityRole="button"
+      disabled={off}
+      onPress={onPress}
+      hitSlop={8}
+      style={{ alignSelf: 'flex-start', minHeight: 32, flexDirection: 'row', alignItems: 'center', gap: 6 }}
+    >
+      {icon ? <Glyph name={icon} size={14} color={ink} /> : null}
       <Text style={{ fontFamily: w[400], fontSize: 13.76, lineHeight: 20, color: ink, opacity: 0.8, textDecorationLine: 'underline' }}>{label}</Text>
     </Pressable>
   );
@@ -224,13 +232,17 @@ export function PhoneVerifyBox({
             style={{
               alignSelf: 'flex-start',
               minHeight: 44,
+              flexDirection: 'row',
+              alignItems: 'center',
               justifyContent: 'center',
+              gap: 8,
               backgroundColor: '#25D366',
               borderRadius: 10,
               paddingHorizontal: 14,
               opacity: busy || wait ? 0.6 : 1,
             }}
           >
+            {busy || wait ? null : <Glyph name="chat" size={16} color="#06301a" />}
             <Text numberOfLines={1} style={{ fontFamily: w[800], fontSize: 14.72, color: '#06301a', textAlign: 'center' }}>
               {busy ? 'Sending…' : wait ? 'Send again in ' + wait + ' s' : 'Verify on WhatsApp'}
             </Text>
@@ -287,6 +299,7 @@ export function PhoneVerifyBox({
           {st.call_enabled ? (
             <Lnk
               ink={ink}
+              icon="phone"
               label={wait ? 'Call me instead (in ' + wait + ' s)' : 'Call me instead — a voice reads the code'}
               off={wait > 0 || busy}
               onPress={() => {

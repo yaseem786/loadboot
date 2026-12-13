@@ -3,7 +3,7 @@
 // "Ask: …, type it, Save" right where it sits; a value on file shows who set it, and a locked one can only be
 // suggested (the carrier or LoadBoot confirms). Server: dispatcher_carrier_gaps / _fill / _field_suggest(ions).
 import * as Clipboard from 'expo-clipboard';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { CpBtn, Grad } from '@/components/cp';
@@ -136,10 +136,10 @@ export function useSheets(as: Asg[], stamp: unknown) {
 
 // ---------------------------------------------------------------- small parts
 /** .cf-pill */
-export function CfPill({ role, label, lock }: { role: string; label: string; lock?: boolean }) {
+export function CfPill({ role, label, lock, tip }: { role: string; label: string; lock?: boolean; tip?: string }) {
   const { x } = useWx();
   const c = role === 'carrier' ? x.link : role === 'dispatcher' ? x.ok : role === 'sug' ? x.violet : x.gold;
-  return (
+  const pill = (
     <View
       style={{
         flexDirection: 'row',
@@ -157,13 +157,21 @@ export function CfPill({ role, label, lock }: { role: string; label: string; loc
       <Text style={{ fontFamily: w[700], fontSize: 10.2, lineHeight: 14, color: c }}>{label}</Text>
     </View>
   );
+  // the web's title="" tooltip: a tap shows it (no hover on a phone)
+  if (!tip) return pill;
+  return (
+    <Pressable onPress={() => toast(tip)} accessibilityRole="button" accessibilityLabel={label} accessibilityHint={tip} hitSlop={12}>
+      {pill}
+    </Pressable>
+  );
 }
 function pillOf(f: GapField) {
   const s = f.source || {};
   const role = f.empty ? 'open' : s.role || 'carrier';
   if (role === 'open') return <CfPill role="open" label="ask" />;
   const who = role === 'dispatcher' ? (s.by_name || 'You') + (s.at ? ' · ' + fmtDay(s.at) : '') : role === 'carrier' ? 'Carrier' : 'LoadBoot';
-  return <CfPill role={role} label={who} lock={f.locked} />;
+  const tip = !f.locked ? undefined : role === 'carrier' ? 'Entered by the carrier in their portal — read-only for you' : 'Set by the LoadBoot team — read-only for you';
+  return <CfPill role={role} label={who} lock={f.locked} tip={tip} />;
 }
 
 /** .cf-guide — the numbered line on top of a section */
@@ -502,9 +510,9 @@ function FillCell({ r, live }: { r: { k: string; v: ReactNode; wide?: boolean; f
           !f.locked ? (
             <PenBtn label="" a11y="Correct your own entry" onPress={() => setMode('edit')} />
           ) : sug ? (
-            <CfPill role="sug" label={'Suggested · pending'} />
+            <CfPill role="sug" label={'Suggested · pending'} tip={'Waiting for the carrier / LoadBoot to confirm: ' + sug.new_text + (sug.reason ? ' — ' + sug.reason : '')} />
           ) : (
-            <PenBtn label=" suggest" a11y="Suggest the correct value" onPress={() => setMode('suggest')} />
+            <PenBtn label=" suggest" a11y="Wrong on file? Suggest the correct value — the carrier (or LoadBoot) confirms it before it changes" onPress={() => setMode('suggest')} />
           )
         ) : null}
       </View>
@@ -536,6 +544,16 @@ function PenBtn({ label, a11y, onPress }: { label: string; a11y: string; onPress
   );
 }
 
+// one workspace reload 4 s after the last save (debounced), even when the editor that saved has closed
+let reloadTimer: ReturnType<typeof setTimeout> | null = null;
+function reloadSoon(fn: () => void) {
+  if (reloadTimer) clearTimeout(reloadTimer);
+  reloadTimer = setTimeout(() => {
+    reloadTimer = null;
+    fn();
+  }, 4000);
+}
+
 /** editor() / suggestEditor() — one input by the field's kind; a suggestion also needs a reason */
 function Editor({ f, live, suggest, editing, onDone }: { f: GapField; live: Live; suggest: boolean; editing: boolean; onDone: () => void }) {
   const { x } = useWx();
@@ -543,8 +561,6 @@ function Editor({ f, live, suggest, editing, onDone }: { f: GapField; live: Live
   const [val, setVal] = useState(cur == null ? '' : Array.isArray(cur) ? cur.join(', ') : cur === true ? 'true' : cur === false ? 'false' : String(cur));
   const [why, setWhy] = useState('');
   const [busy, setBusy] = useState(false);
-  const reloadT = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => () => (reloadT.current ? clearTimeout(reloadT.current) : undefined), []);
   const asg = live.sh!.asg;
   const read = () => {
     if (String(val).trim() === '') return null;
@@ -567,7 +583,7 @@ function Editor({ f, live, suggest, editing, onDone }: { f: GapField; live: Live
       live.patch(asg.id, f, { value: r.value, empty: r.value == null, locked: false, source: r.source });
       toast(f.label + (f.unit_no ? ' (unit ' + f.unit_no + ')' : '') + ' saved — LoadBoot sees it as added by you', 'success');
       onDone();
-      setTimeout(live.reload, 4000);
+      reloadSoon(live.reload);
     } catch (e) {
       toast((e as Error).message || String(e), 'urgent');
       setBusy(false);

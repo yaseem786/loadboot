@@ -42,15 +42,15 @@ function TrackIcon({ t, color }: { t: Track; color: string }) {
     <Svg width={24} height={24} viewBox="0 0 24 24" stroke={color} {...sv}>
       {t === 'dispatcher' ? (
         <>
-          <Rect x={2} y={3} width={20} height={14} rx={2} />
-          <Path d="M8 21h8M12 17v4" />
+          <Rect x={3} y={4} width={18} height={13} rx={2} />
+          <Path d="M8 21h8M12 17v4M7 9h5M7 12h8" />
         </>
       ) : t === 'referral' ? (
         <Path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z" />
       ) : (
         <>
-          <Circle cx={12} cy={12} r={10} />
-          <Path d="M12 8v8M8 12h8" />
+          <Path d="M4 12h16M12 4v16" />
+          <Circle cx={12} cy={12} r={9} />
         </>
       )}
     </Svg>
@@ -315,7 +315,7 @@ export default function AgentAuth() {
                 ]}
               >
                 <View style={[s.roleIc, { backgroundColor: bg }]}>
-                  <TrackIcon t={k} color={stroke} />
+                  <TrackIcon t={k} color={k === 'dispatcher' ? x('link', '#60a5fa') : k === 'both' ? x('ok', '#4ade80') : stroke} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text

@@ -2,7 +2,7 @@
 // dispatcher_workspace_feed, the ET / Pakistan clock, the tab the dispatcher is on, deep links into a tab, the trial
 // report's help / feedback / mood links, and the phone chrome (header, bottom bar, drawer, More) the web paints over
 // the shell while the workspace is open. Each tab's page lives in its own file (ws-today, ws-trucks, ...).
-import { useCallback, useContext, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { Component, useCallback, useContext, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Animated, Easing, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -351,10 +351,11 @@ export function Workspace({ top, onPull }: { top: ReactNode; /** reload what sit
 
   // ---------------------------------------------------------------- the page
   let body: ReactNode;
-  if (!ok)
+  if (!feed && err) body = <Unavailable msg={err} />;
+  else if (!ok)
     body = (
       <WCard title="Dispatcher workspace">
-        <T tone={x.ink3}>{(feed && feed.error) || err || 'Loading…'}</T>
+        <T tone={x.ink3}>{(feed && feed.error) || 'Loading…'}</T>
       </WCard>
     );
   else if (tab === 'trucks') body = <WsTrucks feed={feed!} load={load} go={go} tgt={tgt} scrollToY={scrollToY} demo={demo} />;
@@ -396,7 +397,7 @@ export function Workspace({ top, onPull }: { top: ReactNode; /** reload what sit
             </View>
           </View>
           <View onLayout={(e) => (bodyY.current = e.nativeEvent.layout.y)} style={{ gap: 14 }}>
-            {body}
+            <WsBoundary key={tab}>{body}</WsBoundary>
           </View>
         </View>
       </ScrollView>
@@ -648,3 +649,23 @@ const s = StyleSheet.create({
   dFoot: { paddingTop: 10, paddingHorizontal: 14, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.08)' },
   dOut: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 46, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(248,113,113,0.3)' },
 });
+
+/** app.js:1707 — the card the web shows when the workspace could not be opened */
+function Unavailable({ msg }: { msg: string }) {
+  const { x } = useWx();
+  return (
+    <WCard title="Workspace unavailable">
+      <T tone={x.ink2}>{'Could not open the dispatcher workspace (' + (msg || 'load error') + '). Pull to refresh, or clear the app cache and sign in again.'}</T>
+    </WCard>
+  );
+}
+/** a screen that throws while drawing shows the same card instead of a blank page; changing tab tries again */
+class WsBoundary extends Component<{ children: ReactNode }, { e: Error | null }> {
+  state: { e: Error | null } = { e: null };
+  static getDerivedStateFromError(e: Error) {
+    return { e };
+  }
+  render() {
+    return this.state.e ? <Unavailable msg={this.state.e.message} /> : this.props.children;
+  }
+}

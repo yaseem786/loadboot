@@ -78,3 +78,9 @@ The owner's rule: web and native end up the same. Each line here is a native dif
 | 1.11 Tour | Progress is kept in the app (AsyncStorage, same key `lb_tour.agent.v1`). The "?" panel has no Live chat row (the agent web has none either); "Contact support ›" opens Settings as on the web. | same |
 | 1.11 Tour | Every agent with the dispatcher track gets the dispatcher flow; the web's "both" flow (referral stops) and the referral-only flow are not built. | not built (out of scope) |
 | 1.11 Tour | "Your dispatch workspace" points at the workspace bottom bar (the web's tip already says so on a phone); "Your numbers" at the Today tiles. | phone only |
+| 1.12 Theme | The top bar keeps the shared cp.ts opacity (0.96 vs the web's 0.92); cp.ts is the carrier theme, so it is not changed for this portal. | shared theme |
+| 1.12 Theme | Dark mode has no blue and orange radial glows behind the page; a plain navy page. | phone only |
+| 0.5 Tracks | The dispatcher and "both" track icons take their colours from the theme link / ok tokens, as the web's CSS vars do. | same |
+| 0.12 / 0.14 | Emoji on the hold page and in phone verify (📞💬, 💬, 📞) are line icons (phone, chat). | no emoji |
+| 5.4 Fill | Cell tooltips (Carrier / LoadBoot lock, "Suggested · pending") show when the pill is tapped and as the accessibility hint; phones have no hover. | phone only |
+| 2.9 Workspace | A tab that throws while drawing shows the "Workspace unavailable" card for that tab only; changing tab tries again. | native extra |

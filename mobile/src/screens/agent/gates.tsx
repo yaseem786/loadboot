@@ -107,7 +107,11 @@ function HoldCard({ p, wa, onReload }: { p: HoldProfile; wa: Wa; onReload: () =>
       </Pressable>
       {resigned ? null : (
         <>
-          <Text style={{ fontFamily: w[400], fontSize: 13, color: '#94a3b8', textAlign: 'center', marginTop: 10 }}>{'Call or WhatsApp · ' + wa.display}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, marginTop: 10 }}>
+            <Glyph name="phone" size={13} color="#94a3b8" />
+            <Glyph name="chat" size={13} color="#94a3b8" />
+            <Text style={{ fontFamily: w[400], fontSize: 13, color: '#94a3b8', textAlign: 'center', marginLeft: 2 }}>{'Call or WhatsApp · ' + wa.display}</Text>
+          </View>
           <Pressable accessibilityRole="button" onPress={onReload} hitSlop={8} style={{ alignSelf: 'center', minHeight: 44, justifyContent: 'center', marginTop: 4 }}>
             <Text style={{ fontFamily: w[400], fontSize: 13, color: '#94a3b8', textDecorationLine: 'underline' }}>Access restored? Reload</Text>
           </Pressable>

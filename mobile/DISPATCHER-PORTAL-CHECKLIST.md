@@ -21,10 +21,10 @@ compared with the web in `mobile/tools/compare` (mode `disp…`). Where the nati
 goes in `mobile/DISPATCHER-WEB-DIFFS.md`.
 
 Rules that hold on every screen (from the web code):
-- [ ] Every time shown is US Eastern (`ET` helpers in dispatcher-workspace.js `:100-135`) unless a section says the web uses the device zone.
-- [ ] No alert / confirm / prompt — sheets only (the web's `modal` / `ask` / `confirmBox`, section 3.8). Native: `Sheet` in `cpx.tsx`.
-- [ ] The server decides what a dispatcher sees (`dispatcher_workspace_feed`); the app never widens it.
-- [ ] Contact lines come from `lb_contact_channel()`; the Riley number (469) 253-7575 is never shown.
+- [x] Every time shown is US Eastern (`ET` helpers in dispatcher-workspace.js `:100-135`) unless a section says the web uses the device zone. — native: workspace times use the ET helpers (lib/agent-ws ET, ws-kit DateField); date-only lines in status / settings keep the web's own format.
+- [x] No alert / confirm / prompt — sheets only (the web's `modal` / `ask` / `confirmBox`, section 3.8). Native: `Sheet` in `cpx.tsx`.
+- [x] The server decides what a dispatcher sees (`dispatcher_workspace_feed`); the app never widens it.
+- [x] Contact lines come from `lb_contact_channel()`; the Riley number (469) 253-7575 is never shown.
 
 ---
 
@@ -261,21 +261,21 @@ Sign-in call (:917):
 - [x] Call: `getContactChannel()` → `rpc('lb_contact_channel')`; uses `.one.url` / `.one.display`; fallback `https://wa.me/18153651168`, "+1 (815) 365-1168".
 - [x] Full-screen modal (z-index above everything, page scroll locked, no close button), navy card with orange border. Two variants by `profile.status === 'resigned'`.
 - On hold (not resigned):
-  - [ ] Chip "⚠ Portal access on hold"
-  - [ ] Title "Your dispatcher portal is on hold"
-  - [ ] Text "LoadBoot has paused your access to this portal while we review an issue with you."
-  - [ ] Box heading "Reason"; body = `profile.portal_hold_reason` or "Contact LoadBoot for details."
-  - [ ] Text "To regain access, message LoadBoot on WhatsApp. Please do not contact your carrier or brokers about this."
-  - [ ] Button "💬 Message LoadBoot on WhatsApp" → WhatsApp URL + `text=` "Hi LoadBoot, this is <full_name or 'a dispatcher'>. My dispatcher portal is on hold and I would like to regain access." (new tab)
-  - [ ] Line "📞💬 Call or WhatsApp · <display number>"
-  - [ ] Link-button "Access restored? Reload" (reloads)
+  - [x] Chip "⚠ Portal access on hold"
+  - [x] Title "Your dispatcher portal is on hold"
+  - [x] Text "LoadBoot has paused your access to this portal while we review an issue with you."
+  - [x] Box heading "Reason"; body = `profile.portal_hold_reason` or "Contact LoadBoot for details."
+  - [x] Text "To regain access, message LoadBoot on WhatsApp. Please do not contact your carrier or brokers about this."
+  - [x] Button "💬 Message LoadBoot on WhatsApp" → WhatsApp URL + `text=` "Hi LoadBoot, this is <full_name or 'a dispatcher'>. My dispatcher portal is on hold and I would like to regain access." (new tab)
+  - [x] Line "📞💬 Call or WhatsApp · <display number>"
+  - [x] Link-button "Access restored? Reload" (reloads)
 - Resigned:
-  - [ ] Chip "Account closed · Resigned"
-  - [ ] Title "Your dispatcher access is closed"
-  - [ ] Text "You resigned from your LoadBoot dispatcher role, so your carrier, phone line, mailbox and tools are no longer available."
-  - [ ] Same "Reason" box.
-  - [ ] Text "To rejoin LoadBoot as a dispatcher, email hello@loadboot.com and our team will review your request. Please do not contact your former carrier or its brokers."
-  - [ ] Button "✉ Email hello@loadboot.com" → `mailto:hello@loadboot.com?subject=Rejoin LoadBoot as a dispatcher — <full_name>`
+  - [x] Chip "Account closed · Resigned"
+  - [x] Title "Your dispatcher access is closed"
+  - [x] Text "You resigned from your LoadBoot dispatcher role, so your carrier, phone line, mailbox and tools are no longer available."
+  - [x] Same "Reason" box.
+  - [x] Text "To rejoin LoadBoot as a dispatcher, email hello@loadboot.com and our team will review your request. Please do not contact your former carrier or its brokers."
+  - [x] Button "✉ Email hello@loadboot.com" → `mailto:hello@loadboot.com?subject=Rejoin LoadBoot as a dispatcher — <full_name>`
   - [ ] No phone line, no reload link.
 
 ### 0.13 Phone gate (`checkPhoneGate`, `app/shared/ui/dispatcherPhoneVerify.js` :126-165)
@@ -297,15 +297,15 @@ Sign-in call (:917):
 - [x] Verified state (green box): "✓ WhatsApp number verified" + " · <verified_phone>"; sub "If you change the number above, you will be asked to verify the new one."
 - [x] Unverified heading: "Required: verify this number on WhatsApp" when `enforce`, else "verify this number on WhatsApp".
 - Step idle:
-  - [ ] Text "We send a 6-digit code to this number on WhatsApp. It must be YOUR number: choose your country code from the list, then type the number."
-  - [ ] or, if a different number was verified before: "You verified <verified_phone> before. The number above is different, so it needs its own code."
-  - [ ] Button "💬 Verify on WhatsApp" (WhatsApp green); busy "Sending…"; cooldown "Send again in N s" (from server `next_send_at`, 1 s tick).
+  - [x] Text "We send a 6-digit code to this number on WhatsApp. It must be YOUR number: choose your country code from the list, then type the number."
+  - [x] or, if a different number was verified before: "You verified <verified_phone> before. The number above is different, so it needs its own code."
+  - [x] Button "💬 Verify on WhatsApp" (WhatsApp green); busy "Sending…"; cooldown "Send again in N s" (from server `next_send_at`, 1 s tick).
 - Step code:
-  - [ ] Text (WhatsApp): "We sent a 6-digit code on WhatsApp to <to or 'your number'>. Enter it here (it lasts 10 minutes)."
-  - [ ] Text (call): "We are calling <to or 'your number'> now. A voice reads a 6-digit code — enter it here (it lasts 10 minutes)."
-  - [ ] Code input: placeholder `••••••`, numeric, max 6, one-time-code, aria-label "6-digit verification code"; digits only; auto-submits at 6 digits; typed value and focus survive the 1 s redraw.
-  - [ ] Busy line "Checking…".
-  - [ ] Link "No message? Send a new code" / cooldown "No message? You can send a new code in N s".
+  - [x] Text (WhatsApp): "We sent a 6-digit code on WhatsApp to <to or 'your number'>. Enter it here (it lasts 10 minutes)."
+  - [x] Text (call): "We are calling <to or 'your number'> now. A voice reads a 6-digit code — enter it here (it lasts 10 minutes)."
+  - [x] Code input: placeholder `••••••`, numeric, max 6, one-time-code, aria-label "6-digit verification code"; digits only; auto-submits at 6 digits; typed value and focus survive the 1 s redraw.
+  - [x] Busy line "Checking…".
+  - [x] Link "No message? Send a new code" / cooldown "No message? You can send a new code in N s".
   - [ ] If `call_enabled`: link "📞 Call me instead — a voice reads the code" / cooldown "📞 Call me instead (in N s)".
   - [ ] Link "Wrong number? Change it above, then verify again" (back to idle).
 - [x] Send (WhatsApp): `dispatcherPhoneSend(phone)` → edge function `dispatcher-phone-otp` body `{phone}` (api.js :539). Wrapper failure text: "Could not send the code right now. Please try again in a minute."
@@ -429,11 +429,11 @@ Track chooser inside the portal (`renderTrackChooser` :1753) — only when no tr
 - [x] `data-tour` hooks the dispatcher home must expose: `disp-apply`, `disp-status`, `disp-steps`, `disp-rules`, `disp-academy`, `dw-tabs`, `dw-kpis`, `dw-queue` (set in other sections' code, e.g. :1740-1741). — native: all present; `dw-tabs` = the workspace bottom bar, `dw-kpis` = the Today tiles, bell = `ag-bell`
 
 ### 1.12 Visual rules (`app/agent/agent-theme.css`, 121 lines; base tokens in `app/shared/theme.css`)
-- [ ] Everything is scoped to `html[data-lbtheme="light"|"dark"]`; light maps the `--lbc-x-*` helper tokens (ink, ok, gold, danger, warn, link, panel, line, field, hero) onto the shared `--lbc-*` tokens; violet `#6D28D9`.
-- [ ] Light: page `--lbc-bg #F5F7FA`, cards white `#FFFFFF` with border `#E3E8EF` + shadow, text `#10223B`, link `#0868C9`, accent `#0883F7`, warn/orange `#FC5305`; top bar white 92% opacity.
-- [ ] Sidebar (and the phone drawer `.dw-dr`) stays navy in both themes: `--lbc-rail-bg #10223B` → `#0D1C33` gradient.
-- [ ] Dark: body navy gradient (`#0d1c34` base, blue + faint orange radial glows), cards `#131f36 → #101a2e`, headings `#eaf1fb`, muted `#8ea2c3`, inputs `#0c1628`, active tab `#3b9dff`.
-- [ ] Dispatcher workspace `.dw` and choose-a-carrier sheet `.cyc` get their own variable sets remapped in light (:45-80).
+- [x] Everything is scoped to `html[data-lbtheme="light"|"dark"]`; light maps the `--lbc-x-*` helper tokens (ink, ok, gold, danger, warn, link, panel, line, field, hero) onto the shared `--lbc-*` tokens; violet `#6D28D9`.
+- [x] Light: page `--lbc-bg #F5F7FA`, cards white `#FFFFFF` with border `#E3E8EF` + shadow, text `#10223B`, link `#0868C9`, accent `#0883F7`, warn/orange `#FC5305`; top bar white 92% opacity. — native: top bar keeps the shared cp.ts value (carrier theme, not changed); see DIFFS.
+- [x] Sidebar (and the phone drawer `.dw-dr`) stays navy in both themes: `--lbc-rail-bg #10223B` → `#0D1C33` gradient.
+- [x] Dark: body navy gradient (`#0d1c34` base, blue + faint orange radial glows), cards `#131f36 → #101a2e`, headings `#eaf1fb`, muted `#8ea2c3`, inputs `#0c1628`, active tab `#3b9dff`. — native: no radial glows; see DIFFS.
+- [x] Dispatcher workspace `.dw` and choose-a-carrier sheet `.cyc` get their own variable sets remapped in light (:45-80). — native: the workspace reads the same light/dark tokens through useWx().
 
 ---
 
@@ -751,8 +751,8 @@ Mounted (a) in `skills_test` once the pass is released (with tabs), (b) above th
 ### 2.9 `trial` / `verified` / `active` (:1696-1711)
 - [x] Layout: idVerifyCard → status card (2.5, with pill for the status and salary terms line) → chooser slot → workspace host showing "Opening your workspace…".
 - [x] Chooser slot: `mountChooseCarrier(slot, {})` (no tabs) only when there is no assignment with status ≠ `ended` **and** status ≠ `active`; failures ignored.
-- [ ] Workspace: `import('../agent/dispatcher-workspace.js')` → `mountDispatcherWorkspace(wsHost, {})` (documented in its own section).
-- [ ] Workspace load failure: card "Workspace unavailable" — "Could not open the dispatcher workspace (<message | load error>). Pull to refresh, or clear the app cache and sign in again."
+- [x] Workspace: `import('../agent/dispatcher-workspace.js')` → `mountDispatcherWorkspace(wsHost, {})` (documented in its own section).
+- [x] Workspace load failure: card "Workspace unavailable" — "Could not open the dispatcher workspace (<message | load error>). Pull to refresh, or clear the app cache and sign in again." — native: ws.tsx Unavailable card on a failed first load, plus a boundary if a tab throws while drawing.
 - [x] No `dSteps`, compliance, academy, waitBanner or referralUpsell are rendered in these states (function returns before them), although `dSteps`/upsell conditions name `trial`/`verified`.
 
 ### Storage keys touched in this section
@@ -787,10 +787,10 @@ Three standing rules (file header :1-14):
 ### 3.0 Imports and module helpers (:15-135)
 - Imports from `shared/api.js` (:15-22): `dispatcherWorkspaceFeed, dispatcherSetAvailability, dispatcherLogBooking, dispatcherBookingUpdate, dispatcherBookingEvent, dispatcherBookingTimeline, dispatcherBrokerUpsert, dispatcherBrokerDelete, dispatcherThreadList, dispatcherThreadSend, dispatcherThreadMarkRead, dispatcherBoard, dispatcherLoadDetail, dispatcherRequestBook, dispatcherPostTruck, dispatcherUpdatePosting, dispatcherPostingMatches, dispatcherMyKpis, dispatcherTrip, dispatcherTripAction, dispatcherTrialFeedback, sessionDemoState, dispatcherPostLoad, dispatcherUpdateLoad, dispatcherWithdrawLoad, dispatcherMyPosts, dispatcherBrokerScreen, fmcsaVerify`; `dmailBootstrap` is imported dynamically (:653).
 - Other imports: `setTrainingBanner, trainingBannerHeight` (training-banner.js); `BALL_LABEL, introLastText` (dispatcher-rules.js); `threadChat, chatFullScreen, chatFullScreenButton` (thread-chat.js); `uploadDocument, signedDocumentUrl` (storage.js); `el, mount, clear` (ui/dom.js); `lockPage, unlockPage` (ui/scrollLock.js); `roadMiles` (usGeo.js); `postMissing, postSeenLine` (dispatcher-post-quality.js); `icon` (ui/icons.js); `dispatchLiveJoin` (dispatch-live.js); `mountDispatcherMail` (dmail.js); `mountDialer` (dialer.js); `prefsCard` (ui/prefs-card.js); `mountCarrierFill` (./carrier-fill.js).
-- [ ] `cityST(v)` :32 — normalises to "City, ST". Strips trailing `USA|US|United States|Canada|CAN`, a US ZIP (`12345` / `12345-6789`) and a Canadian postal code; needs `^(.+?)[ ,]+([A-Za-z]{2})\.?$`; state must be in `DISP_STATES` (50 states + DC, PR + 13 Canadian provinces, :31); city must match `^\p{L}[\p{L} .'-]{1,39}$`; an all-lower or all-upper city is title-cased. Returns `null` when invalid. (Used by later sections, not in this one.)
+- [x] `cityST(v)` :32 — normalises to "City, ST". Strips trailing `USA|US|United States|Canada|CAN`, a US ZIP (`12345` / `12345-6789`) and a Canadian postal code; needs `^(.+?)[ ,]+([A-Za-z]{2})\.?$`; state must be in `DISP_STATES` (50 states + DC, PR + 13 Canadian provinces, :31); city must match `^\p{L}[\p{L} .'-]{1,39}$`; an all-lower or all-upper city is title-cased. Returns `null` when invalid. (Used by later sections, not in this one.)
 - [x] `ic(name,size)` :63 — line icon, default 18 px. Local extras (`XP` :49): `plus, home, rocket, star, scale, chart, paperclip, edit, fileCheck, navigation, copy, globe`; every other name comes from the shared icon set.
-- [ ] `readRateCon(file)` :68 — advisory RC reader, returns `null` on ANY failure and never blocks. Limits: file ≤ 8 MB; mime one of `application/pdf, image/jpeg, image/png, image/webp` (missing type is treated as pdf). Call: `POST <supabaseUrl>/functions/v1/rc-parse`, headers `Content-Type: application/json`, `apikey: <anon key>`, `Authorization: Bearer <session access_token>`, body `{ mime, data_b64 }`, 60 000 ms abort. Result used only when `j.ok`. Not an `rpc`.
-- [ ] `stars(n)` :88 — five `star` icons (12 px), the first n at full opacity, the rest .25; title "n/5".
+- [x] `readRateCon(file)` :68 — advisory RC reader, returns `null` on ANY failure and never blocks. Limits: file ≤ 8 MB; mime one of `application/pdf, image/jpeg, image/png, image/webp` (missing type is treated as pdf). Call: `POST <supabaseUrl>/functions/v1/rc-parse`, headers `Content-Type: application/json`, `apikey: <anon key>`, `Authorization: Bearer <session access_token>`, body `{ mime, data_b64 }`, 60 000 ms abort. Result used only when `j.ok`. Not an `rpc`.
+- [x] `stars(n)` :88 — five `star` icons (12 px), the first n at full opacity, the rest .25; title "n/5".
 - [x] Formatters :91-95: `money` → "$" + en-US number (2 decimals only when not whole); `num` → en-US number or "—"; `yn` → "Yes" / "No" / "—"; `inches` → `v"` or "—"; `ftin` → `f' i"` or "—".
 - [x] Time helpers :98-123: `ET='America/New_York'`, `PKT='Asia/Karachi'`.
   - `partsIn(d,tz)` → numeric `{year,month,day,hour,minute,second}` in that zone (h23; hour 24 → 0).
@@ -831,7 +831,7 @@ Three standing rules (file header :1-14):
 - [x] Phone fold button for empty fields in any field grid (`foldGrids` :398): closed label "+ N field not on file" / "+ N fields not on file", open label "Hide empty fields".
 - [x] Phone accordion on every truck card above the spec grid (`foldSpecs` :405): `truck` icon + " Truck specs & equipment" with a chevron; closed by default; hides the spec grid and the chips.
 - [x] The shell's "Your dispatcher status" card above the workspace folds to its header on phone; tap toggles (`:414`).
-- [ ] Table cells get their column header as a label on phone (`labelTables` :397).
+- [x] Table cells get their column header as a label on phone (`labelTables` :397).
 - [x] On unmount (:419): hide the training banner, restore the shell chrome, stop the clock timer and the thread poll, leave the live channel, remove the hash listener.
 - [ ] Realtime (`dispatchLiveJoin` :424): joins with `{ role:'dispatcher', name, tab }`; an event of type `approved`, `rejected`, `message` or `status_change` calls `load()`. Hints only; the feed stays the source of truth. `name` is set from `feed.profile.name || full_name` after each load. `dwLive.setTab(tab)` on every tab change. **(dispatch-live.js internals unsure)**
 - [x] Boot tail (:1609-1611): `await load()`, then `dwReadHash()`. Returns `{ reload, setTab, open: dwGo, live }`.
@@ -1614,26 +1614,26 @@ Sources: `app/agent/dispatcher-workspace.js` (`:N` = this file), `app/agent/carr
 
 > Native: built in section 3 as `screens/agent/ws-fill.tsx`; ticked after the walk-through re-check.
 Mounted at `:818` as `mountCarrierFill(root, A(), {reload: load, toast})`. It adds to existing cells; it is not a separate screen.
-- [ ] Per assignment: `dispatcherCarrierGaps(assignmentId)` → `rpc('dispatcher_carrier_gaps', {p_assignment})` → `{fields[], phone, whatsapp, contact_name, carrier_name, dispatcher_name, drivers[], postings[], track}`. Each field: `tbl` (profile|prefs|truck), `field`, `label`, `value`, `empty`, `locked`, `core`, `kind` (bool|textarea|number|money|list|text), `options`, `why`, `source{role, by_name, at}`, `truck_id`, `unit_no`.
-- [ ] Failure: small line ic('alert') " Carrier work sheet unavailable right now (<message>)."
-- [ ] Pending suggestions: `dispatcherFieldSuggestions(assignmentId)` → `rpc('dispatcher_field_suggestions', {p_assignment})`, rows with `status==='pending'`, keyed `tbl|field|truck_id`.
-- [ ] Progress strip under the carrier title: ic('clipboard') " Carrier file", progress bar (answered core fields / core fields), "<open> of <total> still to ask" | ic('check') " all <total> answered".
+- [x] Per assignment: `dispatcherCarrierGaps(assignmentId)` → `rpc('dispatcher_carrier_gaps', {p_assignment})` → `{fields[], phone, whatsapp, contact_name, carrier_name, dispatcher_name, drivers[], postings[], track}`. Each field: `tbl` (profile|prefs|truck), `field`, `label`, `value`, `empty`, `locked`, `core`, `kind` (bool|textarea|number|money|list|text), `options`, `why`, `source{role, by_name, at}`, `truck_id`, `unit_no`.
+- [x] Failure: small line ic('alert') " Carrier work sheet unavailable right now (<message>)."
+- [x] Pending suggestions: `dispatcherFieldSuggestions(assignmentId)` → `rpc('dispatcher_field_suggestions', {p_assignment})`, rows with `status==='pending'`, keyed `tbl|field|truck_id`.
+- [x] Progress strip under the carrier title: ic('clipboard') " Carrier file", progress bar (answered core fields / core fields), "<open> of <total> still to ask" | ic('check') " all <total> answered".
   - Number chips: "Owner[ · <contact>]" + number + ic('phone') " Call" (tel: link → dialer; tooltip "Call the owner from your LoadBoot line") + copy button (toast "Copied <n>" / "Could not copy"); if no phone but WhatsApp: "Owner WhatsApp" (tooltip "Call the owner’s WhatsApp number from your LoadBoot line"); per driver "Driver · <name>" (tooltip "No answer from the owner? Call the driver"); none: pill "No owner phone on file — it is the first open task below; until then message the owner from Texts → WhatsApp".
-- [ ] Guide block ① above the profile grid: bold "Introduce yourself, then confirm the file. " + script “Hi <contact|there>, this is <dispatcher|your dispatcher> with LoadBoot Dispatch — LoadBoot has appointed me your dedicated dispatcher effective today. Do you have five minutes so I can confirm what I have on file and start finding you loads?” + "Read the MC and USDOT back digit by digit. Anything marked [ask] below: ask it and type the answer while you are on the call. Locked values were set by the carrier or LoadBoot — if the owner says one is wrong, tell LoadBoot in the Messages thread, do not argue it on the call. No answer? Try the driver, then message the owner from Texts → WhatsApp in your dock (the LoadBoot line)."
-- [ ] Guide ② above preferences: bold "How the owner wants to run. " + "Floor first (“the lowest all-in rate per mile you will run?”), then the target, home base and home-time rule, lanes he likes, states he avoids, notice the driver needs, radius / deadhead, weekends. Every blank is a question; every answer goes straight into the field and is saved with your name."
-- [ ] Guide ③ above each unit grid: bold "Confirm unit <n>. " (or "this unit") + "Trailer type and length, payload, what is on board (straps, load bars, chains, tarps, pallet jack, liftgate), where it parks when empty. One unit at a time — brokers ask exactly these."
-- [ ] Guide ④ above each unit's availability box when no posting exists: bold "Where is the truck now, and when is it empty? " + "Nothing posted by the carrier or the driver yet. Ask on the call and set it below — this is your daily line (status, empty at / from, must be home by, HOS, driver). " + bold "Better: the carrier posts it themselves, then it lands here automatically and you never have to ask. Tell the owner exactly this: " + 4 numbered steps: (1) "Open the LoadBoot app (carrier portal) → tap the blue “Post” button at the bottom of any screen (also: Dashboard → Availability card, or Fleet → “+ Post availability”)." (2) "Pick the truck (if more than one) → “Where the truck is / frees up”: state, then city." (3) "“Available from → until”. Every post expires 24 h after it starts — confirm it every morning, or post the backhaul the moment you are booked." (4) "“Where I want to end up”: a state / city, or Anywhere → Post. Your dispatcher and brokers see it immediately." + track line: B "Track B — nothing posted in the last 7 days: call first (steps 1–3), present today’s loads, post the same day, first booking by day 4." | A "Track A — this carrier is active: day 1 send 2–3 genuine offers (Texts → WhatsApp on the LoadBoot line, or the Messages thread), daily for 3 days regardless of reply; call on day 3 or sooner if the owner engages."
-- [ ] Posted block (posting for that truck, else first posting without a truck): "<The driver|The carrier|name|LoadBoot> posted this availability[ (name)] — do not ask for it again. " + live: "Confirmed <ago> · live to brokers. Work from it; your daily line below only needs touching if something changes on a call." | stale: "Last confirmed <ago> — the post is older than 24 h, so it is not live to brokers. Ask the owner to confirm it (the “Still available” tap in the app) or confirm what changed on your call."; lock pill "Driver"/"Carrier"/"LoadBoot"; cells "Truck is / frees up", "Available", "Wants to end up" (default "Anywhere"), "Equipment", "Min $/mi", "Radius", "HOS left", "Note".
-- [ ] Label → field map (cf:53): profile MC→mc, USDOT→dot, Contact→contact_name, Phone→phone, WhatsApp→whatsapp. prefs: Rate floor→min_rpm, Target rate→target_rpm, Home base→home_base, Home time→home_time, Preferred lanes→preferred_lanes, Avoid states→avoid_states, Equipment→preferred_equipment, Haul type→haul_types, Load size→load_size, Operating radius→operating_radius_miles, Max deadhead→max_deadhead_miles, Max weight→max_weight_lbs, Hazmat→hazmat, Team drivers→team_drivers, Weekends→weekend_ok, Round trips→round_trip_pref, Notice needed→min_notice_hours, Services→services, Likes→facility_likes, Avoids→facility_dislikes. truck: Payload→payload_lbs, Pallet positions→pallet_positions, Trailer→trailer_type, Domicile→domicile_city, Max radius→max_radius_miles, Home time→home_time, Temp control→temp_control.
-- [ ] Legacy profile cells ("Home base", "Carrier min $/mi", "Max deadhead", "Avoid states", "Weekends", "Factoring"): removed when empty; otherwise lock pill "Carrier · signup".
-- [ ] Empty server fields not printed by the grid are appended as new cells, core first.
-- [ ] Cell states:
+- [x] Guide block ① above the profile grid: bold "Introduce yourself, then confirm the file. " + script “Hi <contact|there>, this is <dispatcher|your dispatcher> with LoadBoot Dispatch — LoadBoot has appointed me your dedicated dispatcher effective today. Do you have five minutes so I can confirm what I have on file and start finding you loads?” + "Read the MC and USDOT back digit by digit. Anything marked [ask] below: ask it and type the answer while you are on the call. Locked values were set by the carrier or LoadBoot — if the owner says one is wrong, tell LoadBoot in the Messages thread, do not argue it on the call. No answer? Try the driver, then message the owner from Texts → WhatsApp in your dock (the LoadBoot line)."
+- [x] Guide ② above preferences: bold "How the owner wants to run. " + "Floor first (“the lowest all-in rate per mile you will run?”), then the target, home base and home-time rule, lanes he likes, states he avoids, notice the driver needs, radius / deadhead, weekends. Every blank is a question; every answer goes straight into the field and is saved with your name."
+- [x] Guide ③ above each unit grid: bold "Confirm unit <n>. " (or "this unit") + "Trailer type and length, payload, what is on board (straps, load bars, chains, tarps, pallet jack, liftgate), where it parks when empty. One unit at a time — brokers ask exactly these."
+- [x] Guide ④ above each unit's availability box when no posting exists: bold "Where is the truck now, and when is it empty? " + "Nothing posted by the carrier or the driver yet. Ask on the call and set it below — this is your daily line (status, empty at / from, must be home by, HOS, driver). " + bold "Better: the carrier posts it themselves, then it lands here automatically and you never have to ask. Tell the owner exactly this: " + 4 numbered steps: (1) "Open the LoadBoot app (carrier portal) → tap the blue “Post” button at the bottom of any screen (also: Dashboard → Availability card, or Fleet → “+ Post availability”)." (2) "Pick the truck (if more than one) → “Where the truck is / frees up”: state, then city." (3) "“Available from → until”. Every post expires 24 h after it starts — confirm it every morning, or post the backhaul the moment you are booked." (4) "“Where I want to end up”: a state / city, or Anywhere → Post. Your dispatcher and brokers see it immediately." + track line: B "Track B — nothing posted in the last 7 days: call first (steps 1–3), present today’s loads, post the same day, first booking by day 4." | A "Track A — this carrier is active: day 1 send 2–3 genuine offers (Texts → WhatsApp on the LoadBoot line, or the Messages thread), daily for 3 days regardless of reply; call on day 3 or sooner if the owner engages."
+- [x] Posted block (posting for that truck, else first posting without a truck): "<The driver|The carrier|name|LoadBoot> posted this availability[ (name)] — do not ask for it again. " + live: "Confirmed <ago> · live to brokers. Work from it; your daily line below only needs touching if something changes on a call." | stale: "Last confirmed <ago> — the post is older than 24 h, so it is not live to brokers. Ask the owner to confirm it (the “Still available” tap in the app) or confirm what changed on your call."; lock pill "Driver"/"Carrier"/"LoadBoot"; cells "Truck is / frees up", "Available", "Wants to end up" (default "Anywhere"), "Equipment", "Min $/mi", "Radius", "HOS left", "Note".
+- [x] Label → field map (cf:53): profile MC→mc, USDOT→dot, Contact→contact_name, Phone→phone, WhatsApp→whatsapp. prefs: Rate floor→min_rpm, Target rate→target_rpm, Home base→home_base, Home time→home_time, Preferred lanes→preferred_lanes, Avoid states→avoid_states, Equipment→preferred_equipment, Haul type→haul_types, Load size→load_size, Operating radius→operating_radius_miles, Max deadhead→max_deadhead_miles, Max weight→max_weight_lbs, Hazmat→hazmat, Team drivers→team_drivers, Weekends→weekend_ok, Round trips→round_trip_pref, Notice needed→min_notice_hours, Services→services, Likes→facility_likes, Avoids→facility_dislikes. truck: Payload→payload_lbs, Pallet positions→pallet_positions, Trailer→trailer_type, Domicile→domicile_city, Max radius→max_radius_miles, Home time→home_time, Temp control→temp_control.
+- [x] Legacy profile cells ("Home base", "Carrier min $/mi", "Max deadhead", "Avoid states", "Weekends", "Factoring"): removed when empty; otherwise lock pill "Carrier · signup".
+- [x] Empty server fields not printed by the grid are appended as new cells, core first.
+- [x] Cell states: — native: tooltips are shown on tap (toast) and as the accessibility hint.
   - **Open** (`empty`): dashed pill "ask"; hint "Ask: <why|label>"; input by kind — bool select "Yes / No?" / "Yes" / "No"; textarea placeholder "What the owner said…"; number/money (placeholder "$ per mile" for money, else label; step 0.01 / 1; min 0); list text "comma-separated · e.g. <2 options>"; text "e.g. <a> / <b>" or label; options as autocomplete. Button "Save" (busy "Saving…"). Empty value → toast "Type the answer first". Enter submits (not textarea).
   - **Yours** (`source.role==='dispatcher'`, not locked): pill "<by_name|You> · <Mon D>"; pen button (tooltip "Correct your own entry") → same editor prefilled, button "Update".
   - **Locked** (`locked`): pill with lock icon "Carrier" (tooltip "Entered by the carrier in their portal — read-only for you") or "LoadBoot" (tooltip "Set by the LoadBoot team — read-only for you"); then either pill "Suggested · pending" (tooltip "Waiting for the carrier / LoadBoot to confirm: <new_text>[ — reason]") or pen " suggest" (tooltip "Wrong on file? Suggest the correct value — the carrier (or LoadBoot) confirms it before it changes").
-- [ ] Save: `dispatcherCarrierFill(assignment, tbl, field, value, truck)` → `rpc('dispatcher_carrier_fill', {p_assignment, p_tbl, p_field, p_value, p_truck})`; returns `{value, source}`. Toast "<label>[ (unit n)] saved — LoadBoot sees it as added by you"; workspace reload 4 s later (debounced). Error fallback "save failed".
-- [ ] Suggest editor: line "On file: <value|—> (set by the <carrier|LoadBoot team>). Suggest the correct value:"; value input; reason input (max 300, placeholder "Why? e.g. Said on call <Mon D>: no weekends"); buttons "Send suggestion" (busy "Sending…"), "Cancel". Validation toasts "Type the suggested value first", "Say why — the carrier reads this line". Call `dispatcherFieldSuggest(assignment, tbl, field, value, reason, truck)` → `rpc('dispatcher_field_suggest', {p_assignment, p_tbl, p_field, p_value, p_reason, p_truck})`. Toast "Suggested — the carrier sees it on their Home screen and in Account; LoadBoot can confirm it too". Error fallback "could not send".
-- [ ] Value display: arrays joined ", "; booleans "Yes"/"No"; money "$0.00".
+- [x] Save: `dispatcherCarrierFill(assignment, tbl, field, value, truck)` → `rpc('dispatcher_carrier_fill', {p_assignment, p_tbl, p_field, p_value, p_truck})`; returns `{value, source}`. Toast "<label>[ (unit n)] saved — LoadBoot sees it as added by you"; workspace reload 4 s later (debounced). Error fallback "save failed".
+- [x] Suggest editor: line "On file: <value|—> (set by the <carrier|LoadBoot team>). Suggest the correct value:"; value input; reason input (max 300, placeholder "Why? e.g. Said on call <Mon D>: no weekends"); buttons "Send suggestion" (busy "Sending…"), "Cancel". Validation toasts "Type the suggested value first", "Say why — the carrier reads this line". Call `dispatcherFieldSuggest(assignment, tbl, field, value, reason, truck)` → `rpc('dispatcher_field_suggest', {p_assignment, p_tbl, p_field, p_value, p_reason, p_truck})`. Toast "Suggested — the carrier sees it on their Home screen and in Account; LoadBoot can confirm it too". Error fallback "could not send".
+- [x] Value display: arrays joined ", "; booleans "Yes"/"No"; money "$0.00".
 
 ### 5.5 Company mailbox (`mountDispatcherMail` dm:195) — Email tab
 Mounted once by `vEmail` `:644` with `onUnread(n)` (tab badge); the instance survives tab switches. The tab exists only once a mailbox is assigned (server decides). No login; the password stays server-side.
