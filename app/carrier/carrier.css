@@ -439,6 +439,7 @@ textarea.cp-in { resize: vertical; }
 .ob2-need-t { font-size: .86rem; font-weight: 700; color: var(--lbc-x-ink, #0f172a); }
 .ob2-need-ic { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: rgba(252,83,5,.14); color: #FC5305; }
 .ob2-need-ic.ok { background: #10b981; color: #fff; }
+.ob2-need-ic.wait { background: rgba(148,163,184,.18); color: #64748b; }
 .ob2-actions { display: flex; gap: 10px; margin-top: 16px; }
 .ob2-foot { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 12px; font-size: .74rem; color: #94a3b8; }
 .ob2-donemark { width: 72px; height: 72px; margin: 0 auto; border-radius: 50%; display: grid; place-items: center; background: rgba(22,163,74,.12); color: #16a34a; }
