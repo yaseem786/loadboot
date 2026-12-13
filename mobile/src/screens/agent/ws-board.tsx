@@ -40,6 +40,7 @@ import {
   type Asg,
   type Feed,
 } from '@/lib/agent-ws';
+import { liveSend } from '@/lib/agent-live';
 import { fmcsaVerify } from '@/lib/documents';
 import { w } from '@/theme/cp';
 
@@ -1281,6 +1282,7 @@ function PostLoadSheet({ feed, a, existing, onClose, onDone }: { feed: Feed; a: 
         }
         onClose();
         toast('Post updated — the carrier sees the new version', 'success');
+        liveSend('status_change', { load: r.id });
         onDone();
         return;
       }
@@ -1301,6 +1303,7 @@ function PostLoadSheet({ feed, a, existing, onClose, onDone }: { feed: Feed; a: 
         done.push(y);
         left = left.filter((o) => o !== y.carrier_org_id);
         if (r && r.below_min) flagged = true;
+        liveSend('status_change', { load: r.id });
       }
       if (done.length) onDone();
       if (bad.length) {

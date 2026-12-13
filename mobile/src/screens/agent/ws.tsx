@@ -11,6 +11,7 @@ import { Sheet } from '@/components/cpx';
 import { toast } from '@/components/toast';
 import { useAgent } from '@/lib/agent';
 import { A, clock, demoOrgs, ET, loadFeed, money, peekFeed, PKT, queue, trialFeedback, type Feed } from '@/lib/agent-ws';
+import { liveJoin, liveName, liveTab, setLive } from '@/lib/agent-live';
 import { useAuth } from '@/lib/auth';
 import { rpc } from '@/lib/carrier';
 import { w } from '@/theme/cp';
@@ -150,6 +151,26 @@ export function Workspace({ top, onPull }: { top: ReactNode; /** reload what sit
   useEffect(() => {
     Promise.resolve().then(load);
   }, [load]);
+  // the realtime wire to the Command Center (dispatchLiveJoin :424): hints only, the reloads stay the source of truth
+  useEffect(() => {
+    const h = liveJoin({
+      role: 'dispatcher',
+      name: '',
+      tab: lastTab,
+      onEvent: (e) => {
+        if (['approved', 'rejected', 'message', 'status_change'].includes(e.type)) load();
+      },
+    });
+    setLive(h);
+    return () => {
+      setLive(null);
+      h.leave();
+    };
+  }, [load]);
+  const liveNm = (feed && feed.profile && (feed.profile.name || feed.profile.full_name)) || '';
+  useEffect(() => {
+    liveName(String(liveNm));
+  }, [liveNm]);
   // the clock repaints every 30 s (:403)
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 30000);
@@ -172,6 +193,7 @@ export function Workspace({ top, onPull }: { top: ReactNode; /** reload what sit
     (id: string) => {
       lastTab = id;
       setTabS(id);
+      liveTab(id);
       if (id !== 'board' && id !== 'messages') setFocusOrg(null);
       toTop();
     },
@@ -183,6 +205,7 @@ export function Workspace({ top, onPull }: { top: ReactNode; /** reload what sit
       if (!r) return false;
       lastTab = r.tab;
       setTabS(r.tab);
+      liveTab(r.tab);
       setTgt(r.t);
       if (r.tab !== 'board' && r.tab !== 'messages') setFocusOrg(null);
       toTop();

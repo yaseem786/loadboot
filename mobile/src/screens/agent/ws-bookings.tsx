@@ -37,6 +37,7 @@ import {
   type Feed,
   type Truck,
 } from '@/lib/agent-ws';
+import { liveSend } from '@/lib/agent-live';
 import { uploadDocument, type Picked } from '@/lib/documents';
 import { w } from '@/theme/cp';
 
@@ -354,7 +355,9 @@ function BookingSheet({ b, feed, load, onClose, onEdit }: { b: Bk; feed: Feed; l
                     async () => {
                       if (!rcFile) throw new Error('Choose the RC file first.');
                       const up = await uploadDocument(rcFile, 'rate_confirmation');
-                      return bookingUpdate(b.id, { rc_doc_path: up.path, rc_doc_name: up.fileName, rc_number: rcNo || null });
+                      const r = await bookingUpdate(b.id, { rc_doc_path: up.path, rc_doc_name: up.fileName, rc_number: rcNo || null });
+                      if (r && !r.error) liveSend('rc_uploaded', { booking: b.id, lane: b.origin + ' → ' + b.destination });
+                      return r;
                     },
                     'RC sent to LoadBoot for approval',
                   )
@@ -383,7 +386,17 @@ function BookingSheet({ b, feed, load, onClose, onEdit }: { b: Bk; feed: Feed; l
               icon="phone"
               fit
               disabled={!!busy}
-              onPress={() => act('cc', () => bookingEvent(b.id, 'check_call', note || 'Check call', loc || null, fromET(eta)), 'Check call logged')}
+              onPress={() =>
+                act(
+                  'cc',
+                  async () => {
+                    const r = await bookingEvent(b.id, 'check_call', note || 'Check call', loc || null, fromET(eta));
+                    if (r && !r.error) liveSend('check_call', { booking: b.id });
+                    return r;
+                  },
+                  'Check call logged',
+                )
+              }
               style={{ flex: 1 }}
             />
             <CpBtn
@@ -1123,6 +1136,7 @@ function LogForm({ feed, truckId, pre, load, onClose }: { feed: Feed; truckId: s
       const r = await logBooking(pp);
       if (r && r.availability_warning) toast(r.availability_warning, 'urgent'); // bl_disp_0555
       if (r && r.error) throw new Error(r.error);
+      liveSend('booking_created', { booking: r.id });
       onClose();
       toast(r.status === 'rc_received' ? 'Logged — RC sent to LoadBoot for approval' : 'Logged — attach the RC as soon as you have it', 'success');
       if (Array.isArray(r.warnings) && r.warnings.length) toast('⚠ ' + r.warnings.join(' · '), 'urgent');

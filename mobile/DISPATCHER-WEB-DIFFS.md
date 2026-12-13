@@ -48,8 +48,6 @@ The owner's rule: web and native end up the same. Each line here is a native dif
 | 3.16 Prefs | "Owner note" is printed once (web prints it twice). Owner to confirm. | finish |
 | 3.18 Phone numbers | A tap never opens the phone's own dialer (contact rule): it says to call from the LoadBoot phone; a long press copies. The web's `tel:` link goes to the LoadBoot softphone, which the app does not have yet. | not built yet (dialer) |
 | 3.19 Availability | "Empty from" and "Must be home by" use the phone's day and time pickers, read as US Eastern; the field shows " ET". | finish |
-| 3.19 Availability | Save does not send the live hint `availability_posted` (no realtime channel yet); the feed reload after the save still shows it. | not built yet (realtime) |
-| 3.2 Realtime | No `dispatchLiveJoin`: the workspace reloads on pull-down, Refresh, after saves, and every time it opens. | not built yet |
 | 3.4 Email | The Email tab shows a "use the website for now" card (the mailbox needs `react-native-webview`, a new native package: owner decision). | not built yet |
 | 3.4 Tabs 5 | Board, Packet and My KPIs show a "use the website for now" card until section 5 lands (Bookings, Brokers, Money, Messages are built). | not built yet |
 | 3.9 / 3.14 | The ✓ and ⏳ in the availability boxes are line icons; the words are unchanged. | finish |
@@ -61,7 +59,6 @@ The owner's rule: web and native end up the same. Each line here is a native dif
 | 4.5 Log a booking | Broker name suggestions are tap chips under the field (web: a `<datalist>`); a tap also fills the rep, phone and email like the web blur does. | finish |
 | 4.5 Estimate | "Estimate" geocodes both "City, ST" first, so it fills the miles. On the web this button never works (it passes the raw text to `roadMiles`). Owner to confirm the fix stays. | owner decision |
 | 4.5 RC reader | The ⚠ / ✓ marks in the RC result box are line icons; the warnings toast keeps the web text as written. | finish |
-| 4.2 / 4.5 / 4.8 | Live hints (`rc_uploaded`, `check_call`, `booking_created`, `message`) are not sent: no realtime channel yet. The feed reload after each save shows the change. | not built yet (realtime) |
 | 4.8 Messages | The tab badge clears on the next feed load; the thread picker drops the (n) as soon as the thread has loaded. | same |
 | 4.8 Messages | Full screen is the carrier app's full-screen chat (close, initials, "You · the carrier · LoadBoot"). | phone only |
 | 5.1 Board | "Loading the board…" / "Loading…" are skeletons. | same data, no spinner text |
@@ -85,3 +82,5 @@ The owner's rule: web and native end up the same. Each line here is a native dif
 | 5.4 Fill | Cell tooltips (Carrier / LoadBoot lock, "Suggested · pending") show when the pill is tapped and as the accessibility hint; phones have no hover. | phone only |
 | 2.9 Workspace | A tab that throws while drawing shows the "Workspace unavailable" card for that tab only; changing tab tries again. | native extra |
 | 4.9 Chat | The Messages tab uses the app's shared ThreadChat (the carrier's chat). Its 🌐 / 🕓 marks stay as they are, because the shared component is not changed from this portal. | shared component |
+
+| 3.2 / 4.10 Realtime | Built in lib/agent-live.ts (supabase-js Realtime, no new package): same channel, presence and hint types; the Messages chat reports a sent message through a new optional `onSent` prop on the shared ThreadChat (carrier use unchanged). | same |

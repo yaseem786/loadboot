@@ -33,6 +33,7 @@ import {
   type Feed,
   type Truck,
 } from '@/lib/agent-ws';
+import { liveSend } from '@/lib/agent-live';
 import { w } from '@/theme/cp';
 
 import { Check, useWx } from './kit';
@@ -517,6 +518,7 @@ function AvailEdit({ t, load, onClose }: { t: Truck; load: () => Promise<void>; 
       if (!Object.keys(p).length) p.status = st; // nothing changed → just re-confirm today's line (bumps updated_at)
       const r = await setAvailability(t.id, p);
       if (r && r.error) throw new Error(r.error);
+      liveSend('availability_posted', { truck: t.id });
       toast(r && r.warning ? 'Saved — ' + r.warning : 'Availability saved', r && r.warning ? 'urgent' : 'success');
       await load();
       onClose();

@@ -9,6 +9,7 @@ import { Grad } from '@/components/cp';
 import { Select } from '@/components/cpx';
 import { Glyph } from '@/components/glyph';
 import { ThreadChat } from '@/components/thread-chat';
+import { liveSend } from '@/lib/agent-live';
 import { A, type Asg, type Feed } from '@/lib/agent-ws';
 import { w } from '@/theme/cp';
 
@@ -105,6 +106,7 @@ export function WsMessages({ feed, tgt, setFocusOrg }: { feed: Feed; tgt: Target
         <ThreadChat
           key={a.id + ':' + chatKey}
           assignmentId={a.id}
+          onSent={() => liveSend('message', { assignment: a.id })}
           height={Math.round(height * 0.52)}
           placeholder="Message the carrier…"
           quick={QUICK}
@@ -156,7 +158,17 @@ export function WsMessages({ feed, tgt, setFocusOrg }: { feed: Feed; tgt: Target
             </View>
             {/* the box you type in rides above the keyboard */}
             <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-              {full ? <ThreadChat fill assignmentId={a.id} placeholder="Message the carrier…" quick={QUICK} emptyText={EMPTY} onLoaded={loaded} /> : null}
+              {full ? (
+                <ThreadChat
+                  fill
+                  assignmentId={a.id}
+                  placeholder="Message the carrier…"
+                  quick={QUICK}
+                  emptyText={EMPTY}
+                  onLoaded={loaded}
+                  onSent={() => liveSend('message', { assignment: a.id })}
+                />
+              ) : null}
               <View style={{ height: ins.bottom, backgroundColor: dark ? '#0f1f35' : '#ffffff' }} />
             </KeyboardAvoidingView>
           </View>

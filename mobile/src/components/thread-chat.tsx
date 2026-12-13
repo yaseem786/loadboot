@@ -81,7 +81,7 @@ function rich(text: string, link: string): ReactNode[] {
   return out;
 }
 
-export function ThreadChat({ assignmentId, height = 380, fill, quick, placeholder = 'Type a message', chips, emptyText = 'No messages yet. Everyone in this thread — dispatcher, carrier and LoadBoot — sees what you write.', onLoaded }: { assignmentId: string; height?: number; /** full-screen use: take all the room the parent gives (no fixed height, no card border) */ fill?: boolean; /** one-tap starters shown above the box you type in */ quick?: string[]; placeholder?: string; chips?: string[]; emptyText?: string; onLoaded?: (r: any) => void }) {
+export function ThreadChat({ assignmentId, height = 380, fill, quick, placeholder = 'Type a message', chips, emptyText = 'No messages yet. Everyone in this thread — dispatcher, carrier and LoadBoot — sees what you write.', onLoaded, onSent }: { assignmentId: string; height?: number; /** full-screen use: take all the room the parent gives (no fixed height, no card border) */ fill?: boolean; /** one-tap starters shown above the box you type in */ quick?: string[]; placeholder?: string; chips?: string[]; emptyText?: string; onLoaded?: (r: any) => void; /** optional: called after the server took a message (the dispatcher workspace's realtime hint) */ onSent?: () => void }) {
   const { dark } = useCp();
   const c = dark
     ? { bg: '#0b1728', them: '#14263f', themInk: '#eaf1fb', line: 'rgba(255,255,255,0.1)', mut: '#8ea3c2', inBg: '#0f1f35', inInk: '#eaf1fb', sys: 'rgba(255,255,255,0.07)', q: 'rgba(255,255,255,0.08)' }
@@ -232,6 +232,7 @@ export function ThreadChat({ assignmentId, height = 380, fill, quick, placeholde
         throw e;
       });
       if (r && r.error) throw new Error(r.error);
+      if (onSent) onSent();
       setPending((ps) => ps.filter((x) => x !== m));
       lastId.current = null;
       near.current = true;

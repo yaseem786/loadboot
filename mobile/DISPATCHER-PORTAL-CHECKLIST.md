@@ -833,7 +833,7 @@ Three standing rules (file header :1-14):
 - [x] The shell's "Your dispatcher status" card above the workspace folds to its header on phone; tap toggles (`:414`).
 - [x] Table cells get their column header as a label on phone (`labelTables` :397).
 - [x] On unmount (:419): hide the training banner, restore the shell chrome, stop the clock timer and the thread poll, leave the live channel, remove the hash listener.
-- [ ] Realtime (`dispatchLiveJoin` :424): joins with `{ role:'dispatcher', name, tab }`; an event of type `approved`, `rejected`, `message` or `status_change` calls `load()`. Hints only; the feed stays the source of truth. `name` is set from `feed.profile.name || full_name` after each load. `dwLive.setTab(tab)` on every tab change. **(dispatch-live.js internals unsure)**
+- [x] Realtime (`dispatchLiveJoin` :424): joins with `{ role:'dispatcher', name, tab }`; an event of type `approved`, `rejected`, `message` or `status_change` calls `load()`. Hints only; the feed stays the source of truth. `name` is set from `feed.profile.name || full_name` after each load. `dwLive.setTab(tab)` on every tab change. **(dispatch-live.js internals unsure)**
 - [x] Boot tail (:1609-1611): `await load()`, then `dwReadHash()`. Returns `{ reload, setTab, open: dwGo, live }`.
 - [x] `sessionDemoState()` → `rpc('cc_session_demo_state', { p_org: null })` once at mount; `demo_orgs` array = training carriers (drives C.5 and the "TRAINING — NOT REAL" pill).
 - [x] `dmailBootstrap(null)` → `rpc('dmail_bootstrap', { p_account: null })` once at mount; Email tab is on when `enabled` or `reason === 'paused'`; unread = `counts.inbox`.
@@ -1422,18 +1422,18 @@ Source: `app/agent/dispatcher-workspace.js` (`:N` = line in that file), `app/sha
 
 ### 4.10 Live hints (`dispatchLiveJoin`, dispatch-live.js)
 
-> Native: NOT built. No Realtime `dispatch:live` channel; the app reloads the feed after each save and on pull-to-refresh. Logged in DISPATCHER-WEB-DIFFS.md. Needs no new package (supabase-js already has Realtime) — can be added later if the owner wants it.
+> Native: built in `lib/agent-live.ts` (13 Dec), mounted by the workspace (ws.tsx); sends from Trucks, Bookings, Board and Messages.
 
 
-- [ ] Supabase Realtime channel `dispatch:live`, broadcast event `dispatch`, presence key = user id. Joined once at workspace mount (:426)
+- [x] Supabase Realtime channel `dispatch:live`, broadcast event `dispatch`, presence key = user id. Joined once at workspace mount (:426)
   with `{ role:'dispatcher', name:'', tab }`.
-- [ ] Presence payload on subscribe and on every tab switch (`setTab`): `{ role, name, tab, at }`.
-- [ ] `send(type, payload)` broadcasts `{ ...payload, type, from: <uid>, at }`; silently does nothing when the socket is down. Allowed types:
+- [x] Presence payload on subscribe and on every tab switch (`setTab`): `{ role, name, tab, at }`.
+- [x] `send(type, payload)` broadcasts `{ ...payload, type, from: <uid>, at }`; silently does nothing when the socket is down. Allowed types:
   rc_uploaded, availability_posted, check_call, message, status_change, booking_created, approved, rejected.
-- [ ] Sent from this section: `rc_uploaded { booking, lane }` · `check_call { booking }` · `booking_created { booking }` · `message { assignment }`.
-- [ ] Received: own echoes and unknown types ignored; on `approved`, `rejected`, `message`, `status_change` the workspace calls `load()` (:425).
+- [x] Sent from this section: `rc_uploaded { booking, lane }` · `check_call { booking }` · `booking_created { booking }` · `message { assignment }`.
+- [x] Received: own echoes and unknown types ignored; on `approved`, `rejected`, `message`, `status_change` the workspace calls `load()` (:425).
   A hint is never data — always refetch. Polling stays as the fallback.
-- [ ] `leave()` on workspace unmount.
+- [x] `leave()` on workspace unmount.
 
 ### 4.11 Post quality helpers (dispatcher-post-quality.js) — pure functions, used on the Board tab's "your posts"
 
@@ -1575,7 +1575,7 @@ Sources: `app/agent/dispatcher-workspace.js` (`:N` = this file), `app/agent/carr
 - [x] Payload `p`: board, board_ref, source_reference, source_link, broker, broker_mc, broker_rep, broker_phone, broker_email, origin, origin_zip, destination, destination_zip, pickup_date, pickup_window, delivery_date, delivery_window, miles, deadhead, truck_id, equipment, commodity, weight_lbs, dims{l,w,h}, pieces, load_type, hazmat, temperature, requirements[], rate, accessorials{detention_per_hr, detention_free_hours, tonu, layover_per_day, lumper_policy, payment_terms, quick_pay, factoring_ok}, notes, confidence, broker_screen, below_min_reason, expiry_hours (only when chosen).
 - [x] Submit button: "Save changes" (edit) | "Post to each selected carrier" (multi) | "Post to the carrier’s board"; plus "Cancel".
 - [x] Edit: `dispatcherUpdateLoad(load, p)` → `rpc('dispatcher_update_load', {p_load, p})`; toast "Post updated — the carrier sees the new version".
-- [ ] New: one call per picked carrier, `dispatcherPostLoad(org, p)` → `rpc('dispatcher_post_load', {p_org, p})` (`truck_id` nulled for carriers other than the one the form opened on). `availability_warning` → error toast. After each success: realtime `dwLive.send('status_change', {load})`. — *native: all but the realtime `status_change` send (no realtime channel yet, see 4.10).*
+- [x] New: one call per picked carrier, `dispatcherPostLoad(org, p)` → `rpc('dispatcher_post_load', {p_org, p})` (`truck_id` nulled for carriers other than the one the form opened on). `availability_warning` → error toast. After each success: realtime `dwLive.send('status_change', {load})`.
   - Success toast: "Posted — it is on <carrier>’s board now" [+ " (flagged below floor)"] | "Posted — N separate posts, one on each carrier’s board" [+ " (some flagged below floor)"].
   - Partial failure (multi): "Posted for <names>. Not posted — <carrier>: <error> · …"; single: server error. Failed carriers stay picked.
 
