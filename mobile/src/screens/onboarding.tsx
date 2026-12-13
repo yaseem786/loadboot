@@ -6,7 +6,8 @@
 //     floor) so the dashboard's match card, Post your truck and Account do not ask for it again;
 //   · a later step starts from the earlier answers (carryForward: WhatsApp = phone, account title = company, dispatch
 //     equipment = your equipment; home base is asked once, on step 2);
-//   · Review shows the first truck and driver the submit needs, and opens those forms already filled.
+//   · Review no longer asks for a truck or a driver (bl_onb_0657): a truck cannot be added before the certificate of
+//     insurance is approved, and the Post button asks for both when the carrier gets there.
 // Web twin: loadOnboarding() draws the same wizard (.ob2-* rules). The draft is kept while the app is open.
 import { useEffect, useRef, useState } from 'react';
 import { ScrollView, Text, View, type ScrollViewInstance } from 'react-native';
@@ -19,8 +20,7 @@ import { US_CITIES } from '@/data/us-places';
 import { rpc, useCarrier } from '@/lib/carrier';
 import { fmcsaScreen, fmcsaVerify, pickDoc, saveDocument, uploadDocument, type FmcsaScreen } from '@/lib/documents';
 import { DeepScroll } from '@/lib/deep';
-import { onFleetSaved, openDriverForm, openTruckForm } from '@/lib/fleet-forms';
-import { carryForward, driverPrefill, EQUIP, FACTORS, fmcsaPatch, ONB_JUMP, onboardingPct, prefsOf, profOf, HAUL, haulRadius, missOf, saveBank, savePrefs, saveProfile, STEPS, syncMatching, truckPrefill, type Prefs, type Prof } from '@/lib/onboarding';
+import { carryForward, EQUIP, FACTORS, fmcsaPatch, ONB_JUMP, onboardingPct, prefsOf, profOf, HAUL, haulRadius, missOf, saveBank, savePrefs, saveProfile, STEPS, syncMatching, type Prefs, type Prof } from '@/lib/onboarding';
 import { DocsStep } from '@/screens/onboarding/docs-step';
 import { PrefsStep } from '@/screens/onboarding/prefs-step';
 import { BadCtx, ChipGrid, Choice, Counter, Lbl, ReviewCard, StepHero } from '@/screens/onboarding/kit';
@@ -507,20 +507,6 @@ function NoaUpload({ f, setF }: { f: Prof; setF: (p: Partial<Prof>) => void }) {
 
 function Review({ f, dpf, comp, edit }: { f: Prof; dpf: Prefs; comp: any; edit: (n: number) => void }) {
   const { p, x } = useCp();
-  const [fleet, setFleet] = useState<{ trucks: any[]; drivers: any[] } | null>(null);
-  const [round, setRound] = useState(0);
-  useEffect(() => onFleetSaved(() => setRound((n) => n + 1)), []);
-  useEffect(() => {
-    let on = true;
-    Promise.all([rpc<any[]>('cc_pocket_trucks').catch(() => []), rpc<any[]>('cc_pocket_drivers').catch(() => [])]).then(([t, dr]) => on && setFleet({ trucks: t || [], drivers: dr || [] }));
-    return () => {
-      on = false;
-    };
-  }, [round]);
-  const today = new Date().toISOString().slice(0, 10);
-  const live = (r: any) => String(r.status || 'active') !== 'inactive';
-  const truck = fleet ? fleet.trucks.find(live) : null;
-  const driver = fleet ? fleet.drivers.find((r) => live(r) && String(r.license_exp || '') > today && String(r.medical_exp || '') > today) : null;
   const fs = f.factoring_status;
   const mand = ((comp && comp.requirements) || []).filter((r: any) => r.mandatory);
   const sent = mand.filter((r: any) => !['missing', 'expired', 'rejected'].includes(String(r.status || 'missing').toLowerCase())).length;
@@ -538,10 +524,8 @@ function Review({ f, dpf, comp, edit }: { f: Prof; dpf: Prefs; comp: any; edit: 
   );
   return (
     <View style={{ gap: 12 }}>
-      <ReviewCard icon="truck" title="Ready to dispatch">
-        <RowS style={{ marginTop: 0, marginBottom: 6 }}>A truck and a legal driver must be on file before we can offer you loads. The forms open already filled from your answers.</RowS>
-        {need(!!truck, truck ? 'Truck ' + (truck.unit_no || '') + ' on file' : 'Add your first truck', truck ? [truck.equipment, truck.vin].filter(Boolean).join(' · ') : 'Unit number, VIN and payload — equipment and home base are filled in.', 'Add truck', () => openTruckForm(truckPrefill(f, dpf)))}
-        {need(!!driver, driver ? 'Driver ' + (driver.name || '') + ' on file' : 'Add your first driver', driver ? 'Licence and medical card are current' : f.owner_drives === 'employed' ? 'Name, licence expiry and medical card expiry.' : 'Your name and phone are filled in — add licence and medical card expiry.', 'Add driver', () => openDriverForm(driverPrefill(f)))}
+      <ReviewCard icon="truck" title="Ready to submit">
+        <RowS style={{ marginTop: 0, marginBottom: 6 }}>Your truck and driver are added after this, from the Post button. A truck can be added once your insurance is approved, and posted when its VIN is on your certificate.</RowS>
         {mand.length ? need(sent === mand.length, 'Required documents', sent + ' of ' + mand.length + ' sent', 'Open', () => edit(4)) : null}
       </ReviewCard>
       <ReviewCard icon="building" title="Company & authority" onEdit={() => edit(0)} rows={[['Company', f.company], ['Contact', [f.contact_name, f.phone].filter(Boolean).join(' · ')], ['MC / DOT', (f.mc || '—') + ' / ' + (f.dot || '—')]]} />

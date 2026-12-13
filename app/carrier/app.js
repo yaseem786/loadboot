@@ -3023,7 +3023,9 @@ async function appView(user) {
         promptHost.appendChild(card);
       });
     }
-    if (navigator.geolocation && !(function () { try { return Date.now() - Number(localStorage.getItem('lb_hide_geo') || 0) < 14 * 864e5; } catch (_) { return false; } })()) {
+    // location is for a carrier who can be dispatched: not while onboarding or in review (owner, 13 Dec 2026)
+    const _geoOk9 = !!(ov && ov.compliance_ok) || ['approved', 'active', 'completed'].indexOf(String((ov && ov.onboarding_stage) || '').toLowerCase()) >= 0;
+    if (_geoOk9 && navigator.geolocation && !(function () { try { return Date.now() - Number(localStorage.getItem('lb_hide_geo') || 0) < 14 * 864e5; } catch (_) { return false; } })()) {
       const card = h('div', { class: 'cp-prompt' }, [
         icon('pin', 22),
         h('div', { class: 'cp-prompt-txt' }, [h('b', null, 'Share your location'), h('span', null, 'Let dispatch see your position while a load is active. You stay in control.')]),
@@ -6910,7 +6912,31 @@ function tripStepper(status) {
     // form threw, the modal simply never opened: no dialog, no toast, no console entry, and
     // nothing sent to the server — indistinguishable from a dead button. This wrapper makes
     // that failure speak. _truckFormInner is the original function, untouched.
+    // A NEW truck is refused by the server until the certificate of insurance is verified (fleet_truck_coi_gate, LB004),
+    // so "Add truck" reads the insurance status first and says what stands in the way. null = nothing in the way.
+    // Twin of coiTruckBlock in mobile/src/lib/fleet-forms.ts.
+    function coiTruckBlock(comp) {
+      const coi = ((comp && comp.requirements) || []).find((r) => r.doc_type === 'insurance');
+      if (!coi) return null;
+      const st = String(coi.status || 'missing').toLowerCase();
+      const today = new Date().toISOString().slice(0, 10);
+      const lapsed = st === 'expired' || (st === 'valid' && !!coi.expiry_date && String(coi.expiry_date).slice(0, 10) < today);
+      if (st === 'valid' && !lapsed) return null;
+      if (lapsed) return { title: 'Your insurance has expired', msg: 'Your certificate of insurance has expired. Upload the current one under Documents. You can add a truck as soon as we approve it.' };
+      if (st === 'missing') return { title: 'Upload your insurance first', msg: 'We do not have your certificate of insurance yet. Upload it under Documents. We review it usually the same working day, and then you can add your truck.' };
+      if (st === 'rejected') return { title: 'Your insurance was not accepted', msg: 'Your certificate of insurance was not accepted' + (coi.note ? ': ' + String(coi.note).replace(/[.\s]+$/, '') : '') + '. Upload a corrected one under Documents. You can add a truck as soon as we approve it.' };
+      return { title: 'Your insurance is in review', msg: 'Your certificate of insurance is in review, usually the same working day. You can add your truck as soon as it is approved.' };
+    }
+    let _coiAsking9 = false;
     function truckForm(t) {
+      if (t && t.id) return _truckFormOpen(t); // editing a truck that is already on file
+      if (_coiAsking9) return null;
+      _coiAsking9 = true;
+      pocketCompliance().then((c) => c, () => null) // could not read it: open the form, the server still decides at Save
+        .then((c) => { _coiAsking9 = false; const b9 = coiTruckBlock(c); if (b9) lbToast(b9.msg, 'action', b9.title); else _truckFormOpen(t); });
+      return null;
+    }
+    function _truckFormOpen(t) {
       try { return _truckFormInner(t); }
       catch (eForm9) {
         try { console.error('[fleet] could not build the truck form', eForm9); } catch (_) {}
@@ -7388,8 +7414,12 @@ function tripStepper(status) {
       const f9 = ((ck && ck.findings) || []).filter(x => x && x.code !== 'no_fmcsa');
       if (!f9.length) return;
       const tone = (lv) => lv === 'block' ? 'red' : lv === 'warn' ? 'amber' : 'blue';
-      f9.forEach(x => alertHost.appendChild(h('button', { class: 'cpx-banner ' + tone(x.level), onClick: () =>
-        lbToast(x.detail + (ck.safer_url ? '\n\nYour SAFER snapshot: ' + ck.safer_url : ''), x.level === 'block' ? 'urgent' : 'info', x.title) },
+      // a finding the carrier can fix in the app opens the place where it is fixed (owner, 13 Dec 2026):
+      // a wrong USDOT / MC / company name → Account · Business; fewer trucks here than FMCSA shows → Add truck
+      f9.forEach(x => alertHost.appendChild(h('button', { class: 'cpx-banner ' + tone(x.level), onClick: () => {
+        if (['dot_not_found', 'dot_name_mismatch', 'mc_mismatch', 'usdot_inactive'].indexOf(x.code) >= 0) { location.hash = '#account/business'; return; }
+        if (x.code === 'units_under') { truckForm(null); return; }
+        lbToast(x.detail + (ck.safer_url ? '\n\nYour SAFER snapshot: ' + ck.safer_url : ''), x.level === 'block' ? 'urgent' : 'info', x.title); } },
         [h('span', null, [icon('alert', 15), '']), h('span', null, x.title), h('span', { class: 'cpx-b-go' }, '\u203a')])));
     })();
     // Maintenance reminders: service due (14d) / inspection due (30d) banners
@@ -9556,7 +9586,7 @@ function tripStepper(status) {
       typeSel.onchange = renderGuideW; renderGuideW();
       const reqHost = h('div');
       const hazHost = h('div');
-      const loadReqs = async () => { try { const c = await pocketCompliance(); const rs = ((c && c.requirements) || []).slice().sort((a, b) => (b.mandatory ? 1 : 0) - (a.mandatory ? 1 : 0));   // bl_ob_0532b — required first, optional last
+      const loadReqs = async () => { try { const [c, ds9] = await Promise.all([pocketCompliance(), carrierListDocuments().catch(() => [])]); const sent9 = (ds9 || []).filter((d) => String(d.status || '') !== 'superseded').sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || ''))); const rs = ((c && c.requirements) || []).slice().sort((a, b) => (b.mandatory ? 1 : 0) - (a.mandatory ? 1 : 0));   // bl_ob_0532b — required first, optional last
         const optHelp = (r) => (/mcs-?150/i.test(String(r.requirement_key || r.doc_type || r.name || '')) ? 'Optional \u2014 your latest MCS-150 (biennial update). Not required to get loads.' : 'Optional \u2014 not required to get loads.');
         const need9 = rs.filter((r) => r.mandatory), done9 = need9.filter((r) => ['valid', 'pending', 'in_review', 'review', 'submitted'].indexOf(String(r.status || '').toLowerCase()) >= 0).length;
         mount(reqHost, h('div', { class: 'ob2-docs', 'data-lb': 'doc-checklist' }, [h('div', { class: 'ob2-docs-h' }, [h('span', { class: 'ob2-sec-ic' }, icon('clipboard', 17)), h('div', { style: 'flex:1;min-width:0' }, [h('div', { class: 'ob2-sec-t' }, 'Documents checklist'), h('div', { class: 'ob2-sub' }, 'Required ones first. Optional ones never hold up your approval.')]), need9.length ? h('span', { class: 'ob2-docs-n' + (done9 === need9.length ? ' ok' : '') }, done9 + ' of ' + need9.length) : null].filter(Boolean)), need9.length ? h('div', { class: 'ob2-docs-bar', role: 'progressbar', 'aria-label': 'Required documents sent', 'aria-valuemin': 0, 'aria-valuemax': need9.length, 'aria-valuenow': done9 }, h('i', { style: 'width:' + Math.round(100 * done9 / need9.length) + '%' })) : null, ...rs.map((r) => { const st = String(r.status || 'missing').toLowerCase(); const okd = st === 'valid'; const rev = st === 'pending' || st === 'in_review' || st === 'review' || st === 'submitted'; const bad = st === 'rejected' || st === 'expired'; const col = okd ? 'var(--lbc-x-ok,#34d399)' : rev ? 'var(--lbc-x-link,#3b9dff)' : (bad && r.mandatory) ? 'var(--lbc-x-danger,#f87171)' : r.mandatory ? 'var(--lbc-x-danger,#f87171)' : 'var(--lbc-x-ink3,#94a3b8)';
@@ -9570,15 +9600,6 @@ function tripStepper(status) {
             if (dt0 === 'agreement') { agrBtn.click(); return; }
             if (dt0) { try { typeSel.value = dt0; if (typeSel.value !== dt0) typeSel.value = 'other'; } catch (_) {} }
             try { renderGuideW(); } catch (_) {}
-            // A rejected document is not a re-upload, it is a fix. Throwing the file picker
-            // open on top of the requirements card is how a carrier sends the same wrong
-            // certificate twice — so here we show him the checklist first and let him choose
-            // the moment he is actually ready.
-            if (bad) {
-              try { guideHostW.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (_) {}
-              lbToast('Read the checklist above first \u2014 it lists exactly what this document has to show. Pick your file when you have the corrected one.', 'action', 'Before you re-upload');
-              return;
-            }
             srcBtn = rowBtn; repId = null; autoUp = true; fileIn.click();
           };
           const lab9 = dt0 === 'w9' ? 'Redo W-9' : dt0 === 'agreement' ? 'Re-sign' : '';
@@ -9590,20 +9611,26 @@ function tripStepper(status) {
           try { const _b9 = (act && act.tagName === 'BUTTON') ? act : (act && act.querySelector ? act.querySelector('button') : null); rowBtn = _b9; const _k9 = r.doc_type || dt0; if (_b9 && _k9) _b9.setAttribute('data-lb', 'docbtn-' + _k9); } catch (_) {}
           const why = bad && r.note ? h('div', { class: 'ob2-doc-why', style: 'border-radius:10px;padding:9px 12px;background:rgba(239,68,68,.09);border:1px solid rgba(239,68,68,.28)' }, [h('div', { style: 'font-size:.68rem;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--lbc-x-danger,#f87171);margin-bottom:3px' }, 'Why it was ' + (st === 'expired' ? 'expired' : 'rejected') + (r.reviewed_at ? ' \u00b7 ' + new Date(r.reviewed_at).toLocaleDateString() : '')), h('div', { class: 'cp-row-s', style: 'color:var(--lbc-x-danger,#fca5a5);white-space:pre-wrap' }, r.note)]) : null;
           const sub9 = okd ? 'On file \u2014 nothing to do' : rev ? 'Sent \u2014 we are reviewing it' : bad ? (st === 'expired' ? 'Expired \u2014 send a current one' : 'Rejected \u2014 fix it and re-upload') : r.mandatory ? 'Not on file yet' : optHelp(r).replace(/^Optional \u2014 /, '').replace(/^./, (c) => c.toUpperCase());
+          const file9 = (() => { const d9 = st === 'missing' ? null : sent9.find((d) => d.type && d.type === (r.doc_type || dt0)); if (!d9) return null; let on9 = ''; try { on9 = new Date(d9.created_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }); } catch (_) {} return h('div', { class: 'ob2-doc-file' }, [icon('docs', 15), h('b', { title: d9.file_name }, d9.file_name), on9 ? h('span', null, on9) : null].filter(Boolean)); })();
           const row9 = h('div', { class: 'ob2-doc ' + (okd ? 'ok' : rev ? 'rev' : (bad || r.mandatory) ? 'need' : 'opt'), 'data-lb': (r.doc_type || dt0) ? 'doc-' + (r.doc_type || dt0) : null }, [
-            h('div', { class: 'ob2-doc-h' }, [h('span', { class: 'ob2-doc-ic' }, icon(okd ? 'check' : rev ? 'clock' : bad ? 'alert' : 'docs', 17)), h('div', { class: 'ob2-doc-m' }, [h('div', { class: 'ob2-doc-t' }, r.name), h('div', { class: 'ob2-doc-s' }, sub9)]), h('span', { class: 'cp-pill ' + tag9[0] + ' ob2-doc-tag' }, tag9[1])]),
+            h('div', { class: 'ob2-doc-h' }, [h('span', { class: 'ob2-doc-ic' }, icon(okd ? 'check' : rev ? 'clock' : bad ? 'alert' : 'docs', 17)), h('div', { class: 'ob2-doc-m' }, [h('div', { class: 'ob2-doc-tr' }, [h('div', { class: 'ob2-doc-t' }, r.name), h('span', { class: 'cp-pill ' + tag9[0] + ' ob2-doc-tag' }, tag9[1])]), h('div', { class: 'ob2-doc-s' }, sub9)])]),   // the tag sits beside the title, so the line under it has the card's full width
             why,
+            // the file he sent sits on its own card (owner, 13 Dec 2026): no separate "Files you sent" list in onboarding
+            // sent / approved: the file and its button share one line, so the card has no empty band (owner, 13 Dec 2026)
+            (okd || rev) ? h('div', { class: 'ob2-doc-row' }, [file9 || h('div', { class: 'ob2-doc-file' }, [icon('check', 15), h('b', null, dt0 === 'w9' ? 'Filled in here' : dt0 === 'agreement' ? 'Signed here' : 'File received')]), act]) : file9,
+            // a rejected document is a fix, not a re-upload: what it has to show is on the card, above its button
+            (bad && dt0 && dt0 !== 'w9' && dt0 !== 'agreement') ? (() => { try { const g9 = lbDocGuideCard(dt0); return g9 ? h('details', { class: 'ob2-doc-guide' }, [h('summary', null, 'What this document must show'), g9]) : null; } catch (_) { return null; } })() : null,
             // the early warning stays on the row as one line: it opens the same popup before he phones his agent
-            h('div', { class: 'ob2-doc-f' }, [(isCoi9 && !okd && !rev) ? h('button', { type: 'button', class: 'cp-link ob2-coi-ask', 'data-lb': 'coi-ask', onClick: () => lbCoiHolderPopup(ov && ov.carrier, bad, goUp0) }, 'What to ask your agent \u2192') : null, act].filter(Boolean))].filter(Boolean));
+            (okd || rev) ? null : h('div', { class: 'ob2-doc-f' }, [(isCoi9 && !okd && !rev) ? h('button', { type: 'button', class: 'cp-link ob2-coi-ask', 'data-lb': 'coi-ask', onClick: () => lbCoiHolderPopup(ov && ov.carrier, bad, goUp0) }, 'What to ask your agent \u2192') : null, act].filter(Boolean))].filter(Boolean));
           return row9; })]));
         const hazLeft = rs.filter((r) => /hazmat|phmsa/i.test(r.name || '') && ['missing', 'expired', 'rejected'].indexOf(String(r.status || 'missing').toLowerCase()) >= 0);
         mount(hazHost, (f.hazmat && hazLeft.length) ? h('div', { class: 'cp-ann warning', style: 'margin:8px 0' }, [h('div', { class: 'cp-ann-t' }, 'Hazmat \u2014 ' + hazLeft.length + ' document(s) still needed'), h('div', { class: 'cp-ann-b' }, hazLeft.map((r) => r.name).join(' \u00b7 ') + ' \u2014 mandatory before hazmat loads can be booked.')]) : h('span'));
       } catch (_) {} }; loadReqs();
-      const list = h('div'); const refresh = async () => { try { const ds = ((await carrierListDocuments()) || []).filter(d => String(d.status || '') !== 'superseded'); mount(list, (ds && ds.length) ? h('div', { class: 'ob2-ups' }, ds.map(d => h('div', { class: 'ob2-up' }, [h('span', { class: 'ob2-up-ic' }, icon('docs', 16)), h('div', { class: 'ob2-up-m' }, [h('div', { class: 'ob2-up-t', title: d.file_name }, d.file_name), h('div', { class: 'ob2-up-s' }, [pill(d.status || 'pending'), h('span', null, (types.find((t9) => t9[0] === d.type) || [0, String(d.type || 'Document').replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase())])[1])])]), h('div', { class: 'ob2-up-a' }, [(String(d.status || 'pending').toLowerCase() === 'pending' ? h('button', { class: 'cp-btn cp-btn-sm ghost ob2-doc-btn', onClick: (ev) => { try { typeSel.value = d.type || 'other'; } catch (_) {} srcBtn = ev.currentTarget; repId = d.id; autoUp = true; fileIn.click(); } }, 'Change') : null)].filter(Boolean))]))) : h('div', { class: 'cp-muted' }, 'No documents yet.')); } catch (_) {} };
+      const refresh = async () => {};   // the uploads show on the checklist cards (loadReqs redraws them)
       const up = h('button', { class: 'cp-btn cp-btn-sm', onClick: async () => { const file = fileIn.files && fileIn.files[0]; msg.textContent = ''; msg.className = 'cp-err'; const sb9 = srcBtn, rep9 = repId, was9 = sb9 ? sb9.textContent : ''; srcBtn = null; repId = null; const say9 = (t) => { up.textContent = t; if (sb9 && sb9.isConnected) { sb9.disabled = true; sb9.textContent = t; } }; const done9 = () => { up.disabled = false; up.textContent = 'Upload'; if (sb9 && sb9.isConnected) { sb9.disabled = false; sb9.textContent = was9; } }; if (!file) { msg.textContent = 'Choose a file.'; return; } { const rule = docFmt(typeSel.value); const ex = extOf(file); if (rule.exts.indexOf(ex) < 0) { const _m = 'This document must be ' + (rule.exts.length === 1 ? rule.exts[0].toUpperCase() : rule.exts.map((e) => e.toUpperCase()).join('/')) + ' \u2014 ' + rule.label + '.'; msg.textContent = _m; lbToast(_m, 'urgent', 'Wrong file format'); fileIn.value = ''; return; } } up.disabled = true; say9('Checking your file…');
         const pv9 = await lbCheckUpload(file, typeSel);
         if (pv9 === false) { done9(); fileIn.value = ''; msg.className = 'cp-err ok'; msg.textContent = 'Nothing submitted — fix it first, then upload the corrected file.'; return; }
-        say9('Uploading — please wait'); try { const m = await uploadDocument(file, typeSel.value); await carrierUploadDocument({ type: typeSel.value, fileName: m.fileName, filePath: m.path, aiVerdict: pv9 }); if (rep9) await carrierReplaceDocument(rep9); fileIn.value = ''; msg.className = 'cp-err ok'; msg.textContent = '✓ Uploaded.'; lbToast('Document uploaded \u2014 sent for review. The checklist above now shows \u201cIn review\u201d.', 'success', 'Uploaded \u2713'); await refresh(); try { loadReqs(); } catch (_) {} } catch (e) { const _um = (e && e.message) || 'Upload failed.'; msg.className = 'cp-err'; msg.textContent = _um; lbToast(_um, 'urgent', 'Upload failed'); } done9(); } }, 'Upload');
+        say9('Uploading — please wait'); try { const m = await uploadDocument(file, typeSel.value); await carrierUploadDocument({ type: typeSel.value, fileName: m.fileName, filePath: m.path, aiVerdict: pv9 }); if (rep9) await carrierReplaceDocument(rep9); fileIn.value = ''; msg.className = 'cp-err ok'; msg.textContent = '✓ Uploaded.'; lbToast('Document uploaded \u2014 sent for review. Its card now shows \u201cIn review\u201d.', 'success', 'Uploaded \u2713'); await refresh(); try { loadReqs(); } catch (_) {} } catch (e) { const _um = (e && e.message) || 'Upload failed.'; msg.className = 'cp-err'; msg.textContent = _um; lbToast(_um, 'urgent', 'Upload failed'); } done9(); } }, 'Upload');
       fileIn.addEventListener('change', () => { if (autoUp && fileIn.files && fileIn.files[0]) { autoUp = false; up.click(); } else { srcBtn = null; repId = null; } });
       refresh();
       const w9Btn = h('button', { class: 'cp-btn cp-btn-sm', onClick: () => import('./w9-form.js').then((m) => m.openW9Wizard({ openModal: openModal, toast: (msg) => lbToast(msg, 'success', 'W-9') }, { carrier: f.company }, () => { refresh(); try { loadReqs(); } catch (_) {} })) }, 'Complete W-9 in-app');
@@ -9612,29 +9639,20 @@ function tripStepper(status) {
       return h('div', { class: 'ob2-docstep' }, [reqHost,
         h('div', { class: 'ob2-docs-note' }, [icon('pen', 15), h('span', null, 'W-9 and the Dispatch Agreement are filled in right here \u2014 no file needed. Everything else is a file upload; agent-issued documents must be the original PDF.')]),
         hazHost,
-        h('div', { class: 'ob2-docs' }, [head9('upload', 'Upload another document', 'Pick the type, then the file \u2014 up to 25 MB. Photos are OK where noted.'), h('div', { class: 'ob2-docs-card' }, [typeSel, guideHostW, trustHostW, h('div', { class: 'ob2-docs-up', 'data-lb': 'doc-upload' }, [fileIn, up, msg])])]),
-        h('div', { class: 'ob2-docs' }, [head9('inbox', 'Files you sent', 'Change is open while a file is still waiting for review.'), list])]);
+        // the file input and its Upload button still do the work for every card; they are just not shown
+        h('div', { 'aria-hidden': 'true', style: 'position:absolute;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none' }, [typeSel, fileIn, up, msg])]);
     }
     function reviewStep() {
       const card = (ic9, title, n, rows, kids) => h('section', { class: 'ob2-sec ob2-rev' }, [h('div', { class: 'ob2-sec-h' }, [h('span', { class: 'ob2-sec-ic' }, icon(ic9, 16)), h('div', { class: 'ob2-sec-t', style: 'flex:1' }, title), n != null ? h('button', { type: 'button', class: 'cp-link', 'aria-label': 'Edit ' + title, onClick: () => { st = n; draw(true); } }, 'Edit') : null].filter(Boolean))].concat((rows || []).map((r) => h('div', { class: 'ob2-kv' }, [h('span', null, r[0]), h('b', { class: r[1] ? '' : 'miss' }, r[1] || 'Missing')])), kids || []));
       const fs = String(f.factoring_status || '');
       const readyHost = h('div');
       const need = (ok, title, sub, cta, fn9) => h('div', { class: 'ob2-need' }, [h('span', { class: 'ob2-need-ic' + (ok ? ' ok' : '') }, icon(ok ? 'check' : 'alert', 13)), h('div', { style: 'flex:1;min-width:0' }, [h('div', { class: 'ob2-need-t' }, title), h('div', { class: 'ob2-sub' }, sub)]), ok ? null : h('button', { type: 'button', class: 'cp-btn cp-btn-sm', style: 'margin:0', onClick: fn9 }, cta)].filter(Boolean));
-      const openFleet = (k, row) => { try { window.__lbFleetPrefill = { k: k, row: row }; sessionStorage.setItem('lb:onb:jump', '5'); } catch (_) {} location.hash = '#fleet/add-' + k; };
-      (async () => {
-        let trucks = [], drivers = []; try { [trucks, drivers] = await Promise.all([pocketTrucks().catch(() => []), pocketDrivers().catch(() => [])]); } catch (_) {}
-        const today = new Date().toISOString().slice(0, 10); const live = (r) => String(r.status || 'active') !== 'inactive';
-        const truck = (trucks || []).find(live); const driver = (drivers || []).find((r) => live(r) && String(r.license_exp || '') > today && String(r.medical_exp || '') > today);
+      { // bl_onb_0657: no truck or driver row here - a truck cannot be added before the insurance is approved, and Post truck asks for both
         const mand = ((_obComp && _obComp.requirements) || []).filter((r) => r.mandatory); const sent = mand.filter((r) => ['missing', 'expired', 'rejected'].indexOf(String(r.status || 'missing').toLowerCase()) < 0).length;
-        const hb = String(f.home_base || '').split(',').map((x) => x.trim());
-        mount(readyHost, [
-          need(!!truck, truck ? 'Truck ' + (truck.unit_no || '') + ' on file' : 'Add your first truck', truck ? [truck.equipment, truck.vin].filter(Boolean).join(' · ') : 'Unit number, VIN and payload — equipment and home base are filled in.', 'Add truck', () => openFleet('truck', { equipment: (f.equipment_types || [])[0] || '', domicile_city: hb[0] || '', domicile_state: (hb[1] || '').slice(0, 2).toUpperCase(), max_radius_miles: f.radius_miles || '', min_rpm: dpf.min_rpm || '', hazmat_placarded: !!f.hazmat })),
-          need(!!driver, driver ? 'Driver ' + (driver.name || '') + ' on file' : 'Add your first driver', driver ? 'Licence and medical card are current' : f.owner_drives === 'employed' ? 'Name, licence expiry and medical card expiry.' : 'Your name and phone are filled in — add licence and medical card expiry.', 'Add driver', () => openFleet('driver', f.owner_drives === 'employed' ? null : { name: f.contact_name, phone: f.phone })),
-          mand.length ? need(sent === mand.length, 'Required documents', sent + ' of ' + mand.length + ' sent', 'Open', () => { st = 4; draw(true); }) : null,
-        ].filter(Boolean));
-      })();
+        mount(readyHost, [mand.length ? need(sent === mand.length, 'Required documents', sent + ' of ' + mand.length + ' sent', 'Open', () => { st = 4; draw(true); }) : null].filter(Boolean));
+      }
       return h('div', null, [
-        card('truck', 'Ready to dispatch', null, [], [h('p', { class: 'ob2-sub', style: 'margin:0 0 6px' }, 'A truck and a legal driver must be on file before we can offer you loads. The forms open already filled from your answers.'), readyHost]),
+        card('truck', 'Ready to submit', null, [], [h('p', { class: 'ob2-sub', style: 'margin:0 0 6px' }, 'Your truck and driver are added after this, from the Post button. A truck can be added once your insurance is approved, and posted when its VIN is on your certificate.'), readyHost]),
         card('building', 'Company & authority', 0, [['Company', f.company], ['Contact', [f.contact_name, f.phone].filter(Boolean).join(' · ')], ['MC / DOT', (f.mc || '—') + ' / ' + (f.dot || '—')]]),
         card('pin', 'Operation & equipment', 1, [['Home base', (f.home_base || '') + (f.home_base && f.radius_miles ? ' · ' + f.radius_miles + ' mi' : '')], ['How far', (dpf.haul_types || []).map((k) => ({ local: 'Local', regional: 'Regional', otr: 'OTR' })[k] || k).join(', ') || (f.radius_miles ? f.radius_miles + ' mi' : '')], ['Equipment', (f.equipment_types || []).join(', ')], ['Trucks', f.truck_count], ['Who drives', ({ owner: 'I drive', employed: 'My drivers', both: 'Both' })[f.owner_drives] || 'Not answered']]),
         card('wallet', 'Factoring & payment', 2, [['Factoring', [fs === 'yes' ? 'Yes' : fs === 'no' ? 'No — direct pay' : fs === 'interested' ? 'Wants a recommendation' : '', f.factoring_company].filter(Boolean).join(' · ')], ['Payout', fs === 'yes' ? ('Via ' + (f.factoring_company || 'factor') + (f.fr_title ? ' — remit-to ' + f.fr_title : '') + (f.fr_days ? ' · broker pays in ' + f.fr_days + 'd' : '')) : (f.bank_name ? (f.bank_name + ' ····' + String(f.account_number || '').slice(-4)) : 'Not entered in this visit')]]),

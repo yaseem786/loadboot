@@ -11,6 +11,7 @@ import * as Notifications from 'expo-notifications';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Linking, Pressable, Text, View } from 'react-native';
 import { alertToast } from '@/components/toast';
+import { useCarrier } from '@/lib/carrier';
 import { ensurePushChannel, registerPush } from '@/lib/push';
 import Svg, { Path } from 'react-native-svg';
 
@@ -39,6 +40,8 @@ export function Prompts() {
   const [geoBusy, setGeoBusy] = useState(false);
   const { dark, x } = useCp();
   const ic = dark ? '#3b9dff' : x('link', '#0883F7');
+  const { ov } = useCarrier();
+  const approved = !!ov.compliance_ok || ['approved', 'active', 'completed'].includes(String(ov.onboarding_stage || '').toLowerCase());
 
   useEffect(() => {
     let alive = true;
@@ -51,11 +54,19 @@ export function Prompts() {
         if (alive) setPush(pm.status === 'denied' && !pm.canAskAgain ? 'blocked' : 'ask');
       } catch {}
     })();
-    hidden('lb_hide_geo').then((h) => alive && !h && setGeo(true));
+    // location is for a carrier who can be dispatched: not while onboarding or in review (owner, 13 Dec 2026),
+    // and not when the phone has already allowed it
+    (async () => {
+      try {
+        if (!approved || (await hidden('lb_hide_geo'))) return alive && setGeo(false);
+        const pm = await Location.getForegroundPermissionsAsync();
+        if (alive) setGeo(!pm.granted);
+      } catch {}
+    })();
     return () => {
       alive = false;
     };
-  }, []);
+  }, [approved]);
 
   const enable = async () => {
     setPushBusy(true);

@@ -1,13 +1,12 @@
 // Onboarding step 5 — Documents: docStep() in app/carrier/app.js (:9098). The checklist (required first; Upload /
 // Upload the corrected one / Change / Update / Start W-9 / Sign; the rejection reason; the COI holder box on an open
-// COI row), the hazmat warning, the manual upload (type, guide, who can open it, file) and the list of uploads.
+// COI row) and the hazmat warning. Only the document cards (owner, 13 Dec 2026): each card carries the file that was
+// sent for it, and a rejected card shows what the document must contain; no manual upload box, no "Files you sent".
 // Every upload runs the same gates as the Documents page (components/doc-gates.tsx).
 import { use, useEffect, useState, type ReactNode } from 'react';
 import { Text, View } from 'react-native';
 
-import { CpBtn, Icon, Pill, RowS, RowT, StatusPill } from '@/components/cp';
-import { Select } from '@/components/cpx';
-import { Muted } from '@/components/cpk';
+import { CpBtn, Icon, Pill, RowS, RowT } from '@/components/cp';
 import { useDocGates } from '@/components/doc-gates';
 import { toast } from '@/components/toast';
 import { rpc } from '@/lib/carrier';
@@ -15,7 +14,7 @@ import { DeepTarget, docDeep } from '@/lib/deep';
 import { confirmAsk, docFmt, extOf, listDocuments, optionalHelp, pickDoc, saveDocument, replaceDocument, uploadDocument, type Doc, type Picked, type Req } from '@/lib/documents';
 import { onbDocTypes } from '@/lib/onboarding';
 import { BadCtx, BadMark } from '@/screens/onboarding/kit';
-import { FileBox, GuideCard, Msg, TrustBadge } from '@/screens/documents';
+import { GuideCard } from '@/screens/documents';
 import { AgreementSheet } from '@/screens/documents/agreement';
 import { W9Wizard } from '@/screens/documents/w9';
 import { useCp, w } from '@/theme/cp';
@@ -60,16 +59,14 @@ export function DocsStep({ hazmat, carrier, onComp }: { hazmat: boolean; carrier
   const { x, dark } = useCp();
   const gates = useDocGates(carrier || null);
   const types = onbDocTypes(hazmat);
-  const [t, setT] = useState('insurance');
-  const [file, setFile] = useState<Picked | null>(null);
   const [busy, setBusy] = useState(false);
   // which button started the upload, and how far it is: that button says so, so nobody uploads the same file twice
   const [at, setAt] = useState<{ k: string; up: boolean }>({ k: '', up: false });
   const busyWord = at.up ? 'Uploading — please wait' : 'Checking your file…';
-  const [msg, setMsg] = useState<{ t: string; ok?: boolean }>({ t: '' });
   const [reqs, setReqs] = useState<Req[] | null>(null);
   const [docs, setDocs] = useState<Doc[] | null>(null);
   const [round, setRound] = useState(0);
+  const [guide, setGuide] = useState(''); // the rejected card whose "what it must show" list is open
   const [open, setOpen] = useState<'w9' | 'agreement' | null>(null);
   const [coi, setCoi] = useState<{ r: Req; bad: boolean } | null>(null); // the certificate-holder popup, opened by Upload on an open COI row
 
@@ -79,7 +76,7 @@ export function DocsStep({ hazmat, carrier, onComp }: { hazmat: boolean; carrier
       (c) => on && setReqs(((c && c.requirements) || []).slice().sort((a: Req, b: Req) => (b.mandatory ? 1 : 0) - (a.mandatory ? 1 : 0))),
       () => {},
     );
-    listDocuments().then((d) => on && setDocs((d || []).filter((x) => String(x.status || '') !== 'superseded')), () => {});
+    listDocuments().then((d) => on && setDocs((d || []).filter((x) => String(x.status || '') !== 'superseded').sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')))), () => {});
     return () => {
       on = false;
     };
@@ -91,43 +88,32 @@ export function DocsStep({ hazmat, carrier, onComp }: { hazmat: boolean; carrier
 
   /** the web's Upload button: format rule, the gates, then storage + the documents row */
   const upload = async (f: Picked | null, slot: string, k = 'manual', oldId?: string) => {
-    setMsg({ t: '' });
-    if (!f) return setMsg({ t: 'Choose a file.' });
+    if (!f) return;
     const rule = docFmt(slot);
     if (!rule.exts.includes(extOf(f))) {
       const m = 'This document must be ' + (rule.exts.length === 1 ? rule.exts[0].toUpperCase() : rule.exts.map((e) => e.toUpperCase()).join('/')) + ' — ' + rule.label + '.';
-      setMsg({ t: m });
-      setFile(null);
       return toast(m, 'urgent', 'Wrong file format');
     }
     setAt({ k, up: false });
     setBusy(true);
     const g = await gates.check(f, slot, true);
     if (g === false) {
-      setBusy(false);
-      setFile(null);
-      return setMsg({ t: 'Nothing submitted — fix it first, then upload the corrected file.', ok: true });
+      return setBusy(false); // nothing submitted: the check has already said what to fix
     }
-    setT(g.slot);
     setAt({ k, up: true });
     try {
       const m = await uploadDocument(f, g.slot);
       await saveDocument(g.slot, m.fileName, m.path, g.verdict);
       if (oldId) await replaceDocument(oldId); // Change = this file instead of that one, not next to it
-      setFile(null);
-      setMsg({ t: '✓ Uploaded.', ok: true });
-      toast('Document uploaded — sent for review. The checklist above now shows “In review”.', 'success', 'Uploaded ✓');
+      toast('Document uploaded — sent for review. Its card now shows “In review”.', 'success', 'Uploaded ✓');
       refresh();
     } catch (e) {
-      const um = errOf(e, 'Upload failed.');
-      setMsg({ t: um });
-      toast(um, 'urgent', 'Upload failed');
+      toast(errOf(e, 'Upload failed.'), 'urgent', 'Upload failed');
     }
     setBusy(false);
   };
   /** a checklist row's button: the type is set and the file picker opens; the file goes straight up (autoUp) */
   const pickAndUp = async (slot: string, k?: string, oldId?: string) => {
-    setT(slot);
     try {
       const f = await pickDoc(ALL_EXTS);
       if (f) await upload(f, slot, k, oldId);
@@ -139,16 +125,12 @@ export function DocsStep({ hazmat, carrier, onComp }: { hazmat: boolean; carrier
   const isOpenReq = (r: Req) => !['valid', 'pending', 'in_review', 'review', 'submitted'].includes(String(r.status || 'missing').toLowerCase());
   /** an open COI row: the certificate-holder popup first, then the same upload as every other row */
   const goUp = (r: Req, bad: boolean) => (isCoiReq(r) && isOpenReq(r) ? setCoi({ r, bad }) : goUp0(r, bad));
-  const goUp0 = (r: Req, bad: boolean) => {
+  const goUp0 = (r: Req, _bad: boolean) => {
     const dt = dtOf(r);
     if (dt === 'w9') return setOpen('w9');
     if (dt === 'agreement') return setOpen('agreement');
     const slot = dt && types.some((o) => o[0] === dt) ? dt : 'other';
-    if (bad) {
-      // a rejected document is a fix, not a re-upload: show what it must contain first
-      setT(slot);
-      return toast('Read the checklist below first — it lists exactly what this document has to show. Pick your file when you have the corrected one.', 'action', 'Before you re-upload');
-    }
+    // a rejected document is a fix, not a re-upload: what it must contain is on its own card, above this button
     pickAndUp(slot, 'row:' + r.name);
   };
 
@@ -198,6 +180,20 @@ export function DocsStep({ hazmat, carrier, onComp }: { hazmat: boolean; carrier
               goUp(r, false);
             };
             const askAgent = isCoiReq(r) && !okd && !rev;
+            // the file he sent sits on its own card: the newest one of this type that was not replaced
+            const sentDoc = st === 'missing' ? null : (docs || []).find((d) => !!d.type && d.type === (r.doc_type || dt)) || null;
+            let sentOn = '';
+            try {
+              if (sentDoc) sentOn = new Date(sentDoc.created_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+            } catch {}
+            const strip = (ic: string, name: string, when: string) => (
+              <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: 9, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderColor: dark ? 'rgba(255,255,255,0.10)' : '#e8edf5', backgroundColor: dark ? 'rgba(255,255,255,0.05)' : '#f6f8fc' }}>
+                <Icon name={ic} size={15} color={dark ? '#a9b8cf' : '#64748b'} />
+                <Text numberOfLines={1} style={{ flex: 1, minWidth: 0, fontFamily: w[700], fontSize: 13.1, color: dark ? '#e8eefb' : '#0f172a' }}>{name}</Text>
+                {when ? <Text style={{ fontFamily: w[400], fontSize: 12.5, color: dark ? '#a9b8cf' : '#64748b' }}>{when}</Text> : null}
+              </View>
+            );
+            const fileStrip = sentDoc ? strip('docs', sentDoc.file_name, sentOn) : null;
             return (
               <DeepTarget key={r.name + i} tab="onboarding" {...docDeep(r.doc_type || dt)} onOpen={() => goUp(r, bad)} radius={16}>
                 <View style={[card, { gap: 12 }, need ? { borderColor: dark ? 'rgba(248,113,113,0.75)' : 'rgba(220,38,38,0.7)', borderWidth: 2 } : null]}>
@@ -205,12 +201,15 @@ export function DocsStep({ hazmat, carrier, onComp }: { hazmat: boolean; carrier
                     <View style={{ width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: tileBg }}>
                       <Icon name={okd ? 'check' : rev ? 'clock' : bad ? 'alert' : 'docs'} size={17} color={tileFg} sw={2} />
                     </View>
+                    {/* the tag sits beside the title, so the line under it has the card's full width */}
                     <View style={{ flex: 1, minWidth: 0, paddingTop: 1 }}>
-                      <RowT style={{ fontSize: 14.7, lineHeight: 19 }}>{r.name}</RowT>
+                      <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
+                        <RowT style={{ flex: 1, minWidth: 0, fontSize: 14.7, lineHeight: 19 }}>{r.name}</RowT>
+                        <Pill label={tag[1]} tone={tag[0]} style={{ marginTop: 1 }} />
+                      </View>
                       <RowS style={{ marginTop: 3, ...(dark ? { color: '#a9b8cf' } : null) }}>{sub}</RowS>
                       {need ? <BadMark k={bk} text="Complete this to continue" /> : null}
                     </View>
-                    <Pill label={tag[1]} tone={tag[0]} style={{ marginTop: 1 }} />
                   </View>
                   {bad && r.note ? (
                     <View style={{ borderRadius: 10, paddingVertical: 9, paddingHorizontal: 12, backgroundColor: 'rgba(239,68,68,0.09)', borderWidth: 1, borderColor: 'rgba(239,68,68,0.28)' }}>
@@ -218,17 +217,30 @@ export function DocsStep({ hazmat, carrier, onComp }: { hazmat: boolean; carrier
                       <RowS style={{ marginTop: 0, color: dark ? '#fca5a5' : '#b91c1c' }}>{r.note}</RowS>
                     </View>
                   ) : null}
+                  {/* sent / approved: the file and its button share one line, so the card has no empty band (owner, 13 Dec 2026) */}
+                  {okd || rev ? (
+                    <View style={{ flexDirection: 'row', alignItems: 'stretch', gap: 8 }}>
+                      {fileStrip || strip('check', dt === 'w9' ? 'Filled in here' : dt === 'agreement' ? 'Signed here' : 'File received', '')}
+                      <CpBtn size="sm" ghost icon={mine ? undefined : okd ? 'refresh' : 'pen'} title={mine ? busyWord : word || (okd ? 'Update' : 'Change')} busy={mine} onPress={okd ? replace : () => goUp(r, false)} disabled={busy} />
+                    </View>
+                  ) : fileStrip ? (
+                    <View style={{ flexDirection: 'row' }}>{fileStrip}</View>
+                  ) : null}
+                  {bad && dt && dt !== 'w9' && dt !== 'agreement' ? (
+                    <>
+                      <Text accessibilityRole="button" accessibilityState={{ expanded: guide === r.name }} onPress={() => setGuide(guide === r.name ? '' : r.name)} style={{ alignSelf: 'flex-start', paddingVertical: 4, fontFamily: w[800], fontSize: 12.8, color: link }}>
+                        {'What this document must show ' + (guide === r.name ? '▴' : '▾')}
+                      </Text>
+                      {guide === r.name ? <GuideCard t={dt} carrier={carrier} /> : null}
+                    </>
+                  ) : null}
                   {/* the early warning stays on the card as one line: it opens the same popup before he phones his agent */}
                   {askAgent ? (
                     <Text accessibilityRole="button" onPress={() => setCoi({ r, bad })} style={{ alignSelf: 'flex-start', paddingVertical: 4, fontFamily: w[800], fontSize: 12.8, color: link }}>
                       What to ask your agent →
                     </Text>
                   ) : null}
-                  {okd || rev ? (
-                    <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}>
-                      <CpBtn size="sm" ghost icon={mine ? undefined : okd ? 'refresh' : 'pen'} title={mine ? busyWord : word || (okd ? 'Update' : 'Change')} busy={mine} onPress={okd ? replace : () => goUp(r, false)} disabled={busy} />
-                    </View>
-                  ) : (
+                  {okd || rev ? null : (
                     <CpBtn
                       icon={mine ? undefined : dt === 'w9' ? 'file' : dt === 'agreement' ? 'pen' : bad ? 'refresh' : 'upload'}
                       fill={bad ? ['#dc2626', '#f87171'] : undefined}
@@ -256,46 +268,6 @@ export function DocsStep({ hazmat, carrier, onComp }: { hazmat: boolean; carrier
           <RowS>{hazLeft.map((r) => r.name).join(' · ') + ' — mandatory before hazmat loads can be booked.'}</RowS>
         </View>
       ) : null}
-      <View style={{ gap: 10 }}>
-        <Head icon="upload" title="Upload another document" sub="Pick the type, then the file — up to 25 MB. Photos are OK where noted." />
-        <View style={[card, { gap: 12 }]}>
-          <Select title="Document type" value={t} options={types} onChange={(v) => (setT(v), setFile(null))} />
-          <GuideCard t={t} carrier={carrier} />
-          <TrustBadge t={t} />
-          <DeepTarget tab="onboarding" ids={['upload']} radius={12} style={{ gap: 10 }}>
-            <FileBox file={file} onPick={setFile} exts={ALL_EXTS} busy={busy} />
-            <CpBtn title={busy ? busyWord : 'Upload'} icon={busy ? undefined : 'upload'} busy={busy} disabled={busy} onPress={() => upload(file, t)} style={{ alignSelf: 'stretch' }} />
-          </DeepTarget>
-          <Msg text={msg.t} ok={msg.ok} />
-        </View>
-      </View>
-      <View style={{ gap: 10 }}>
-        <Head icon="inbox" title="Files you sent" sub="Change is open while a file is still waiting for review." />
-        {docs === null ? null : docs.length ? (
-          <View style={[card, { paddingVertical: 0, paddingHorizontal: 0, overflow: 'hidden' }]}>
-            {docs.map((d, i) => {
-              const upMine = busy && at.k === 'doc:' + d.id;
-              return (
-                <View key={d.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14, borderTopWidth: i ? 1 : 0, borderTopColor: dark ? 'rgba(255,255,255,0.08)' : '#eef2f7' }}>
-                  <View style={{ width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: TILE.opt[dark ? 1 : 0][0] }}>
-                    <Icon name="docs" size={16} color={TILE.opt[dark ? 1 : 0][1]} />
-                  </View>
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text numberOfLines={1} style={{ fontFamily: w[700], fontSize: 14.1, color: dark ? '#f1f5f9' : '#0f172a' }}>{d.file_name}</Text>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 5 }}>
-                      <StatusPill status={d.status || 'pending'} />
-                      <Text numberOfLines={1} style={{ flex: 1, fontFamily: w[400], fontSize: 12.5, color: dark ? '#a9b8cf' : '#64748b' }}>{(types.find((o) => o[0] === d.type) || ['', String(d.type || 'Document').replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase())])[1]}</Text>
-                    </View>
-                  </View>
-                  {String(d.status || 'pending').toLowerCase() === 'pending' ? <CpBtn size="sm" ghost title={upMine ? busyWord : 'Change'} busy={upMine} onPress={() => pickAndUp(d.type || 'other', 'doc:' + d.id, d.id)} disabled={busy} /> : null}
-                </View>
-              );
-            })}
-          </View>
-        ) : (
-          <Muted>No documents yet.</Muted>
-        )}
-      </View>
       {gates.ui}
       {open === 'w9' ? <W9Wizard carrier={carrier} onClose={() => setOpen(null)} onDone={refresh} /> : null}
       {open === 'agreement' ? <AgreementSheet onClose={() => setOpen(null)} onSigned={refresh} /> : null}

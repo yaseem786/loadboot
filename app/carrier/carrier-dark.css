@@ -121,6 +121,8 @@ h1, h2, h3, h4 { color: #eaf1fb; }
 .ob2-count button { background: rgba(255,255,255,.05); border-color: rgba(255,255,255,.12); }
 .ob2-note, .ob2-fm { background: rgba(255,255,255,.03); border-color: rgba(255,255,255,.10); }
 .ob2-kv, .ob2-need { border-top-color: rgba(255,255,255,.10); }
+.ob2-doc-file { background: rgba(255,255,255,.05); border-color: rgba(255,255,255,.10); color: #a9b8cf; }
+.ob2-doc-file b { color: #e8eefb; }
 .ob2-kv b.miss { color: #f87171; }
 /* step 4 premium pass (12 Dec 2026) */
 .ob2-stepb, .ob2-ratebox, .ob2-pay > div, .ob2-all, .ob2-rg, .ob2-open, .ob2-states, .ob2-picks, .ob2-pair, .ob2-hits { background: rgba(255,255,255,.03); border-color: rgba(255,255,255,.10); }
