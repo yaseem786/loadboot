@@ -66,6 +66,7 @@ export function DocsStep({ hazmat, carrier, onComp }: { hazmat: boolean; carrier
   const [reqs, setReqs] = useState<Req[] | null>(null);
   const [docs, setDocs] = useState<Doc[] | null>(null);
   const [round, setRound] = useState(0);
+  const [guide, setGuide] = useState(''); // the rejected card whose "what it must show" list is open
   const [open, setOpen] = useState<'w9' | 'agreement' | null>(null);
   const [coi, setCoi] = useState<{ r: Req; bad: boolean } | null>(null); // the certificate-holder popup, opened by Upload on an open COI row
 
@@ -212,7 +213,14 @@ export function DocsStep({ hazmat, carrier, onComp }: { hazmat: boolean; carrier
                       {sentOn ? <Text style={{ fontFamily: w[400], fontSize: 12.5, color: dark ? '#a9b8cf' : '#64748b' }}>{'Sent ' + sentOn}</Text> : null}
                     </View>
                   ) : null}
-                  {bad && dt && dt !== 'w9' && dt !== 'agreement' ? <GuideCard t={dt} carrier={carrier} /> : null}
+                  {bad && dt && dt !== 'w9' && dt !== 'agreement' ? (
+                    <>
+                      <Text accessibilityRole="button" accessibilityState={{ expanded: guide === r.name }} onPress={() => setGuide(guide === r.name ? '' : r.name)} style={{ alignSelf: 'flex-start', paddingVertical: 4, fontFamily: w[800], fontSize: 12.8, color: link }}>
+                        {'What this document must show ' + (guide === r.name ? '▴' : '▾')}
+                      </Text>
+                      {guide === r.name ? <GuideCard t={dt} carrier={carrier} /> : null}
+                    </>
+                  ) : null}
                   {/* the early warning stays on the card as one line: it opens the same popup before he phones his agent */}
                   {askAgent ? (
                     <Text accessibilityRole="button" onPress={() => setCoi({ r, bad })} style={{ alignSelf: 'flex-start', paddingVertical: 4, fontFamily: w[800], fontSize: 12.8, color: link }}>

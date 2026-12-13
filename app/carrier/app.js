@@ -9617,7 +9617,7 @@ function tripStepper(status) {
             // the file he sent sits on its own card (owner, 13 Dec 2026): no separate "Files you sent" list in onboarding
             (() => { const d9 = st === 'missing' ? null : sent9.find((d) => d.type && d.type === (r.doc_type || dt0)); if (!d9) return null; let on9 = ''; try { on9 = new Date(d9.created_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }); } catch (_) {} return h('div', { class: 'ob2-doc-file' }, [icon('docs', 15), h('b', { title: d9.file_name }, d9.file_name), on9 ? h('span', null, 'Sent ' + on9) : null].filter(Boolean)); })(),
             // a rejected document is a fix, not a re-upload: what it has to show is on the card, above its button
-            (bad && dt0 && dt0 !== 'w9' && dt0 !== 'agreement') ? (() => { try { return lbDocGuideCard(dt0); } catch (_) { return null; } })() : null,
+            (bad && dt0 && dt0 !== 'w9' && dt0 !== 'agreement') ? (() => { try { const g9 = lbDocGuideCard(dt0); return g9 ? h('details', { class: 'ob2-doc-guide' }, [h('summary', null, 'What this document must show'), g9]) : null; } catch (_) { return null; } })() : null,
             // the early warning stays on the row as one line: it opens the same popup before he phones his agent
             h('div', { class: 'ob2-doc-f' }, [(isCoi9 && !okd && !rev) ? h('button', { type: 'button', class: 'cp-link ob2-coi-ask', 'data-lb': 'coi-ask', onClick: () => lbCoiHolderPopup(ov && ov.carrier, bad, goUp0) }, 'What to ask your agent \u2192') : null, act].filter(Boolean))].filter(Boolean));
           return row9; })]));
