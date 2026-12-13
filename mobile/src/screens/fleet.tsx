@@ -13,7 +13,7 @@ import { CardHead, CpBtn, CpCard, Grad, Icon, money, Pill, RowS, RowT } from '@/
 import { Field, Row as CpRow, Select, Sheet } from '@/components/cpx';
 import { alertToast, toast } from '@/components/toast';
 import { rpc, useCarrier } from '@/lib/carrier';
-import { DeepScroll, DeepTarget } from '@/lib/deep';
+import { DeepScroll, DeepTarget, openDeepLink } from '@/lib/deep';
 import { hydrate, peekRpc, rpcCached, warm } from '@/lib/rcache';
 import { FadeIn, SkelCard } from '@/components/skeleton';
 import { onFleetSaved, openDriverForm, openTruckForm } from '@/lib/fleet-forms';
@@ -333,7 +333,10 @@ function Optimization() {
 
 // ---------------------------------------------------------------- alerts (:7144)
 
+const FMCSA_BIZ = ['dot_not_found', 'dot_name_mismatch', 'mc_mismatch', 'usdot_inactive'];
+
 function Alerts({ trucks }: { trucks: Row[] }) {
+  const { go } = useCarrier();
   const [ck, setCk] = useState<Row | null>(() => peekRpc<Row>('cc_fleet_fmcsa_check') ?? null);
   const [mt, setMt] = useState<Row[]>(() => peekRpc<Row[]>('cc_fleet_maintenance') || []);
   const [alerts, setAlerts] = useState<Row[]>(() => peekRpc<Row[]>('cc_pocket_fleet_alerts') || []);
@@ -351,7 +354,20 @@ function Alerts({ trucks }: { trucks: Row[] }) {
   f.forEach((q: Row, i: number) =>
     out.push(
       <Banner key={'f' + i} tone={q.level === 'block' ? 'red' : q.level === 'warn' ? 'amber' : 'blue'} icon="alert" text={q.title}
-        onPress={() => toast(q.detail + (ck && ck.safer_url ? '\n\nYour SAFER snapshot: ' + ck.safer_url : ''), q.level === 'block' ? 'urgent' : 'info', q.title)} />,
+        onPress={() => {
+          // a finding the carrier can fix in the app opens the place where it is fixed (owner, 13 Dec 2026):
+          // a wrong USDOT / MC / company name → Account · Business; fewer trucks here than FMCSA shows → Add truck
+          if (FMCSA_BIZ.includes(q.code)) {
+            openDeepLink('account', 'business');
+            go('account');
+            return;
+          }
+          if (q.code === 'units_under') {
+            openTruckForm(null);
+            return;
+          }
+          toast(q.detail + (ck && ck.safer_url ? '\n\nYour SAFER snapshot: ' + ck.safer_url : ''), q.level === 'block' ? 'urgent' : 'info', q.title);
+        }} />,
     ),
   );
   mt.forEach((q, i) => {

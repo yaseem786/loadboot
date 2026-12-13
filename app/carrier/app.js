@@ -3023,7 +3023,9 @@ async function appView(user) {
         promptHost.appendChild(card);
       });
     }
-    if (navigator.geolocation && !(function () { try { return Date.now() - Number(localStorage.getItem('lb_hide_geo') || 0) < 14 * 864e5; } catch (_) { return false; } })()) {
+    // location is for a carrier who can be dispatched: not while onboarding or in review (owner, 13 Dec 2026)
+    const _geoOk9 = !!(ov && ov.compliance_ok) || ['approved', 'active', 'completed'].indexOf(String((ov && ov.onboarding_stage) || '').toLowerCase()) >= 0;
+    if (_geoOk9 && navigator.geolocation && !(function () { try { return Date.now() - Number(localStorage.getItem('lb_hide_geo') || 0) < 14 * 864e5; } catch (_) { return false; } })()) {
       const card = h('div', { class: 'cp-prompt' }, [
         icon('pin', 22),
         h('div', { class: 'cp-prompt-txt' }, [h('b', null, 'Share your location'), h('span', null, 'Let dispatch see your position while a load is active. You stay in control.')]),
@@ -7412,8 +7414,12 @@ function tripStepper(status) {
       const f9 = ((ck && ck.findings) || []).filter(x => x && x.code !== 'no_fmcsa');
       if (!f9.length) return;
       const tone = (lv) => lv === 'block' ? 'red' : lv === 'warn' ? 'amber' : 'blue';
-      f9.forEach(x => alertHost.appendChild(h('button', { class: 'cpx-banner ' + tone(x.level), onClick: () =>
-        lbToast(x.detail + (ck.safer_url ? '\n\nYour SAFER snapshot: ' + ck.safer_url : ''), x.level === 'block' ? 'urgent' : 'info', x.title) },
+      // a finding the carrier can fix in the app opens the place where it is fixed (owner, 13 Dec 2026):
+      // a wrong USDOT / MC / company name → Account · Business; fewer trucks here than FMCSA shows → Add truck
+      f9.forEach(x => alertHost.appendChild(h('button', { class: 'cpx-banner ' + tone(x.level), onClick: () => {
+        if (['dot_not_found', 'dot_name_mismatch', 'mc_mismatch', 'usdot_inactive'].indexOf(x.code) >= 0) { location.hash = '#account/business'; return; }
+        if (x.code === 'units_under') { truckForm(null); return; }
+        lbToast(x.detail + (ck.safer_url ? '\n\nYour SAFER snapshot: ' + ck.safer_url : ''), x.level === 'block' ? 'urgent' : 'info', x.title); } },
         [h('span', null, [icon('alert', 15), '']), h('span', null, x.title), h('span', { class: 'cpx-b-go' }, '\u203a')])));
     })();
     // Maintenance reminders: service due (14d) / inspection due (30d) banners
