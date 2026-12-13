@@ -8969,7 +8969,7 @@ function tripStepper(status) {
         msg.className = 'cp-err ok'; msg.textContent = '✓ Already in review — no need to re-upload. LoadBoot verifies it, usually within a few hours.';
         return;
       }
-      up.disabled = true; up.textContent = 'Uploading…';
+      up.disabled = true; up.textContent = 'Checking your file…';
       try {
         const rule = docFmt(typeSel.value);
         if (!rule.exts.includes(extOf(f))) {
@@ -8979,14 +8979,14 @@ function tripStepper(status) {
           return;
         }
         // 🤖 instant advisory AI pre-check — catches holder/limits/name problems BEFORE submission
-        up.textContent = '🤖 Checking your document…';
+        up.textContent = 'Checking your file…';
         const pv9 = await lbCheckUpload(f, typeSel);
         if (pv9 === false) {
           up.disabled = false; up.textContent = 'Upload document';
           msg.className = 'cp-err ok'; msg.textContent = 'Nothing was submitted — fix it with your agent, then upload the corrected file here.';
           return;
         }
-        up.textContent = 'Uploading…';
+        up.textContent = 'Uploading — please wait';
         const meta = await uploadDocument(f, typeSel.value);
         await carrierUploadDocument({ type: typeSel.value, fileName: meta.fileName, filePath: meta.path, aiVerdict: pv9 });
         fileIn.value = ''; msg.className = 'cp-err ok'; msg.textContent = '✓ Uploaded — in review. You will NOT be asked again; track it right here.';
@@ -9045,16 +9045,16 @@ function tripStepper(status) {
         const file = (fileIn2.files && fileIn2.files[0]) || preset2;
         msg2.textContent = ''; msg2.className = 'cp-err';
         if (!file) { msg2.textContent = 'Choose a file first.'; return; }
-        ev.currentTarget.disabled = true; ev.currentTarget.textContent = 'Submitting…';
+        ev.currentTarget.disabled = true; ev.currentTarget.textContent = 'Checking your file…';
         try {
-          upBtn.textContent = '🤖 Checking your document…';
+          upBtn.textContent = 'Checking your file…';
           const pv9 = await lbCheckUpload(file, typeSel2);
           if (pv9 === false) {
             upBtn.disabled = false; upBtn.textContent = 'Submit for review';
             msg2.className = 'cp-err ok'; msg2.textContent = 'Nothing was submitted — fix it first, then come back and submit the corrected file.';
             return;
           }
-          upBtn.textContent = 'Submitting…';
+          upBtn.textContent = 'Uploading — please wait';
           const meta = await uploadDocument(file, typeSel2.value);
           await carrierUploadDocument({ type: typeSel2.value, fileName: meta.fileName, filePath: meta.path, aiVerdict: pv9 });
           msg2.className = 'cp-err ok'; msg2.textContent = '✓ Submitted — status is now IN REVIEW. You cannot change it until the review decision.';

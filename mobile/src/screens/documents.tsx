@@ -274,7 +274,7 @@ function UploadSheet({ r, carrier, preset, onClose, onDone }: { r: Req; carrier:
   const submit = async () => {
     if (!file) return setMsg({ t: 'Choose a file first.' });
     setMsg({ t: '' });
-    setBusy('Checking your document…');
+    setBusy('Checking your file…');
     try {
       const g = await gates.check(file, t, true);
       if (g === false) {
@@ -282,7 +282,7 @@ function UploadSheet({ r, carrier, preset, onClose, onDone }: { r: Req; carrier:
         return setMsg({ t: 'Nothing was submitted — fix it first, then come back and submit the corrected file.', ok: true });
       }
       setT(g.slot);
-      setBusy('Submitting…');
+      setBusy('Uploading — please wait');
       const meta = await uploadDocument(file, g.slot);
       await saveDocument(g.slot, meta.fileName, meta.path, g.verdict);
       setMsg({ t: '✓ Submitted — status is now IN REVIEW. You cannot change it until the review decision.', ok: true });
@@ -853,7 +853,7 @@ function ExtraUpload({ docs, carrier, reload }: { docs: Doc[]; carrier: string; 
       return setMsg({ t: '✓ Already in review — no need to re-upload. LoadBoot verifies it, usually within a few hours.', ok: true });
     if (!rule.exts.includes(extOf(file)))
       return setMsg({ t: 'This document must be ' + (rule.exts.length === 1 ? rule.exts[0].toUpperCase() : rule.exts.map((e) => e.toUpperCase()).join('/')) + ' — ' + rule.label + '. Tip: use Scan to PDF above to turn photos into a proper PDF.' });
-    setBusy('Checking your document…');
+    setBusy('Checking your file…');
     try {
       const g = await gates.check(file, t, true);
       if (g === false) {
@@ -861,7 +861,7 @@ function ExtraUpload({ docs, carrier, reload }: { docs: Doc[]; carrier: string; 
         return setMsg({ t: 'Nothing was submitted — fix it with your agent, then upload the corrected file here.', ok: true });
       }
       setT(g.slot);
-      setBusy('Uploading…');
+      setBusy('Uploading — please wait');
       const meta = await uploadDocument(file, g.slot);
       await saveDocument(g.slot, meta.fileName, meta.path, g.verdict);
       setFile(null);
