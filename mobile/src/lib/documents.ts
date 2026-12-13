@@ -264,6 +264,14 @@ export async function saveDocument(type: string, fileName: string, filePath: str
   }
 }
 
+/** "Change" on an uploaded file: once the NEW file is saved, the old pending one is retired (bl_doc_0656). A refusal or a
+ *  server without the function changes nothing - the new file is in either way. */
+export async function replaceDocument(oldId: string) {
+  try {
+    await supabase.rpc('carrier_replace_document', { p_old: oldId });
+  } catch {}
+}
+
 // ---------------------------------------------------------------- picking a file
 
 const MIME: Record<string, string> = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', heic: 'image/heic', doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' };
