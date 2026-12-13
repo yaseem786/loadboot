@@ -84,3 +84,4 @@ The owner's rule: web and native end up the same. Each line here is a native dif
 | 0.12 / 0.14 | Emoji on the hold page and in phone verify (📞💬, 💬, 📞) are line icons (phone, chat). | no emoji |
 | 5.4 Fill | Cell tooltips (Carrier / LoadBoot lock, "Suggested · pending") show when the pill is tapped and as the accessibility hint; phones have no hover. | phone only |
 | 2.9 Workspace | A tab that throws while drawing shows the "Workspace unavailable" card for that tab only; changing tab tries again. | native extra |
+| 4.9 Chat | The Messages tab uses the app's shared ThreadChat (the carrier's chat). Its 🌐 / 🕓 marks stay as they are, because the shared component is not changed from this portal. | shared component |

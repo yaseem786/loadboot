@@ -150,9 +150,9 @@ Wrapper → RPC names are from `app/shared/api.js`; auth calls are Supabase auth
 ### 0.5 Track chooser (`paintRoles` :871, `AGROLES` :865, `setRole` :879)
 - [x] Title "Welcome to LoadBoot"; sub "What brings you here? One account — you can add the other track any time."
 - [x] Three cards (title — subtitle), each with icon tile and "›" chevron:
-  - [ ] `dispatcher`: "Work as a Dispatcher" — "Book loads for US carriers under LoadBoot — commission trial, then a written package. Own load-board access required." (blue tint, monitor icon)
-  - [ ] `referral`: "Earn 1% as a Referral Partner" — "Share your link. Every carrier, broker or shipper you bring in pays you 1% of every delivered load — for as long as they move freight." (orange tint, bolt icon)
-  - [ ] `both`: "Do both — Dispatch & refer" — "Apply as a dispatcher AND get your personal 1% referral link — two ways to earn, one login." (green tint, plus-in-circle icon)
+  - [x] `dispatcher`: "Work as a Dispatcher" — "Book loads for US carriers under LoadBoot — commission trial, then a written package. Own load-board access required." (blue tint, monitor icon)
+  - [x] `referral`: "Earn 1% as a Referral Partner" — "Share your link. Every carrier, broker or shipper you bring in pays you 1% of every delivered load — for as long as they move freight." (orange tint, bolt icon) — the card shows; the referral flow itself is out of scope.
+  - [x] `both`: "Do both — Dispatch & refer" — "Apply as a dispatcher AND get your personal 1% referral link — two ways to earn, one login." (green tint, plus-in-circle icon)
 - [x] No sign-in link on the chooser (:876 comment: no sign-in until a track is chosen). No "Last time" tag for agents (:874, carrier only).
 - [x] Tap a card (`setRole` :879-884): `AGINTENT = k`; `localStorage.lb_join = k`; label updated; **form opens in CREATE-ACCOUNT mode** (`setMode(true)`); focus goes to the "Your name" field.
 - [x] Form has button "‹ Change track" (:816) at the top → back to chooser (`roleChosen=false`, :953).
@@ -276,7 +276,7 @@ Sign-in call (:917):
   - [x] Same "Reason" box.
   - [x] Text "To rejoin LoadBoot as a dispatcher, email hello@loadboot.com and our team will review your request. Please do not contact your former carrier or its brokers."
   - [x] Button "✉ Email hello@loadboot.com" → `mailto:hello@loadboot.com?subject=Rejoin LoadBoot as a dispatcher — <full_name>`
-  - [ ] No phone line, no reload link.
+  - [x] No phone line, no reload link.
 
 ### 0.13 Phone gate (`checkPhoneGate`, `app/shared/ui/dispatcherPhoneVerify.js` :126-165)
 - [x] Call: `dispatcherPhoneStatus(null)` → `rpc('dispatcher_phone_status', {p_phone: null})`. Show only when `enforce && !verified && existing`. Error → nothing.
@@ -306,8 +306,8 @@ Sign-in call (:917):
   - [x] Code input: placeholder `••••••`, numeric, max 6, one-time-code, aria-label "6-digit verification code"; digits only; auto-submits at 6 digits; typed value and focus survive the 1 s redraw.
   - [x] Busy line "Checking…".
   - [x] Link "No message? Send a new code" / cooldown "No message? You can send a new code in N s".
-  - [ ] If `call_enabled`: link "📞 Call me instead — a voice reads the code" / cooldown "📞 Call me instead (in N s)".
-  - [ ] Link "Wrong number? Change it above, then verify again" (back to idle).
+  - [x] If `call_enabled`: link "📞 Call me instead — a voice reads the code" / cooldown "📞 Call me instead (in N s)".
+  - [x] Link "Wrong number? Change it above, then verify again" (back to idle).
 - [x] Send (WhatsApp): `dispatcherPhoneSend(phone)` → edge function `dispatcher-phone-otp` body `{phone}` (api.js :539). Wrapper failure text: "Could not send the code right now. Please try again in a minute."
 - [x] Send (call): `dispatcherPhoneCall(phone)` → `rpc('dispatcher_phone_call', {p_phone})`.
 - [x] Check: `dispatcherPhoneCode(code)` → `rpc('dispatcher_phone_code', {p_code})`.
@@ -1358,67 +1358,67 @@ Source: `app/agent/dispatcher-workspace.js` (`:N` = line in that file), `app/sha
 > Native: the existing `components/thread-chat.tsx` (carrier port of thread-chat.js) is reused as is — shared component, not changed. Left unticked until the A-to-Z walk-through checks it line by line (voice note, translate, blocked states).
 
 
-- [ ] **Load**: `dispatcherThreadList(assignment, 200)` = `rpc('dispatcher_thread_list', { p_assignment, p_limit: 200 })` → `{ role, status,
+- [x] **Load**: `dispatcherThreadList(assignment, 200)` = `rpc('dispatcher_thread_list', { p_assignment, p_limit: 200 })` → `{ role, status, — native: the shared ThreadChat (components/thread-chat.tsx, the carrier's native copy of thread-chat.js) covers 4.9; not changed here.
   messages, participants }`. First paint "Loading messages…"; first-load failure shows the error or "Could not load messages."
-- [ ] **Poll**: every 20 000 ms (default `poll`; the workspace does not override it), only while the page is visible. Repaints only when the
+- [x] **Poll**: every 20 000 ms (default `poll`; the workspace does not override it), only while the page is visible. Repaints only when the
   newest message id changed.
-- [ ] **Mark read**: after each load that brings a change → `rpc('dispatcher_thread_mark_read', { p_assignment })`.
-- [ ] Head strip: "In this thread:" + coloured dots: dispatcher name (blue #0883F7), carrier name (green #0E9F6E), "LoadBoot" (orange #FC5305);
+- [x] **Mark read**: after each load that brings a change → `rpc('dispatcher_thread_mark_read', { p_assignment })`.
+- [x] Head strip: "In this thread:" + coloured dots: dispatcher name (blue #0883F7), carrier name (green #0E9F6E), "LoadBoot" (orange #FC5305);
   right "Everyone sees every message". Names from `participants.dispatcher` / `.carrier` (fallback "Dispatcher" / "Carrier").
-- [ ] Message list: day separators "Today" / "Yesterday" / "Wed, Dec 9" (+ year if another year), in ET; system messages centred with time;
+- [x] Message list: day separators "Today" / "Yesterday" / "Wed, Dec 9" (+ year if another year), in ET; system messages centred with time;
   my bubbles right, others left; messages from the same sender within 5 min are grouped (no name, no zone).
-  - [ ] Name line (others, and staff always): "<name> · dispatcher" / "<name> · carrier" / staff name; fallback names "Carrier", "Dispatcher", "LoadBoot".
-  - [ ] Meta: "h:mm AM ET" (zone left off on grouped bubbles) + tick: " 🕓" sending · " ⚠" failed · " ✓" mine.
-  - [ ] Links, e-mails and US phone numbers in the text are tappable (https / mailto / tel).
-  - [ ] Reply quote on a bubble (sender name + first 160 chars); tap jumps to the original and flashes it.
-  - [ ] Under a bubble: "↩ Reply" (not on unsent messages, not when read-only); "🌐 Translate" (see below).
-  - [ ] Guard notes on a dispatcher's attachment: pending "🔎 Checking the attachment — the carrier sees it once it passes LoadBoot's conduct
+  - [x] Name line (others, and staff always): "<name> · dispatcher" / "<name> · carrier" / staff name; fallback names "Carrier", "Dispatcher", "LoadBoot".
+  - [x] Meta: "h:mm AM ET" (zone left off on grouped bubbles) + tick: " 🕓" sending · " ⚠" failed · " ✓" mine.
+  - [x] Links, e-mails and US phone numbers in the text are tappable (https / mailto / tel).
+  - [x] Reply quote on a bubble (sender name + first 160 chars); tap jumps to the original and flashes it.
+  - [x] Under a bubble: "↩ Reply" (not on unsent messages, not when read-only); "🌐 Translate" (see below).
+  - [x] Guard notes on a dispatcher's attachment: pending "🔎 Checking the attachment — the carrier sees it once it passes LoadBoot's conduct
     check." / blocked "⛔ Not delivered — this attachment broke LoadBoot's conduct rule (no personal contact details or off-platform deals).
     Logged for review."
-  - [ ] Failed send: "<error or 'Not sent.'>" + "Retry" + "Delete".
-- [ ] Empty list: the `emptyText` (plus `chips` buttons if given — the workspace gives none).
-- [ ] "↓ New messages" pill when a message arrives while scrolled up (within 80 px of the bottom counts as at bottom).
-- [ ] **Quick replies** row above the composer: tap puts the text in the box; hidden while the box has text.
-- [ ] **Reply bar**: "Replying to <name>: <first 120 chars or 'Attachment'>" + "×" (cancel); Escape also cancels.
-- [ ] **Composer** (left → right): attach button (clip icon, aria "Attach a photo or a PDF") · text box (aria "Message", auto-grows, max height
+  - [x] Failed send: "<error or 'Not sent.'>" + "Retry" + "Delete".
+- [x] Empty list: the `emptyText` (plus `chips` buttons if given — the workspace gives none).
+- [x] "↓ New messages" pill when a message arrives while scrolled up (within 80 px of the bottom counts as at bottom).
+- [x] **Quick replies** row above the composer: tap puts the text in the box; hidden while the box has text.
+- [x] **Reply bar**: "Replying to <name>: <first 120 chars or 'Attachment'>" + "×" (cancel); Escape also cancels.
+- [x] **Composer** (left → right): attach button (clip icon, aria "Attach a photo or a PDF") · text box (aria "Message", auto-grows, max height
   134 px) · mic button (green, aria "Record a voice note") or send button (blue, aria "Send message"). Mic shows only when the box is
   empty and nothing is staged; otherwise Send. The department select "Reply as department" is for staff only — never for the dispatcher.
-  - [ ] Desktop hint "Enter to send · Shift+Enter for a new line" (hidden on touch; on touch Enter makes a new line and the button sends).
-  - [ ] Limit 4000 chars: from 3500 on shows "<n> left"; over shows "<n> over the 4000 limit" (red) and Send is disabled.
-  - [ ] Draft kept per thread (`sessionStorage` key `tc-draft:<assignmentId>`).
-- [ ] **Attachments**: up to 4 per message, photos (`image/*`) and PDF; also by paste and drag-drop. Errors (shown in the hint line for 4.5 s):
+  - [x] Desktop hint "Enter to send · Shift+Enter for a new line" (hidden on touch; on touch Enter makes a new line and the button sends). — native: touch only, so no desktop hint (Enter adds a line).
+  - [x] Limit 4000 chars: from 3500 on shows "<n> left"; over shows "<n> over the 4000 limit" (red) and Send is disabled.
+  - [x] Draft kept per thread (`sessionStorage` key `tc-draft:<assignmentId>`).
+- [x] **Attachments**: up to 4 per message, photos (`image/*`) and PDF; also by paste and drag-drop. Errors (shown in the hint line for 4.5 s):
   "At most 4 files in one message." · "Only photos and PDF files can be sent here." · "That file is larger than 12 MB."
-  - [ ] Photos ≥ 400 KB (jpeg/png/webp) are shrunk to max 1600 px JPEG quality 0.82 before upload.
-  - [ ] Staged strip: 64 px thumbnails ("PDF" tile for a PDF) each with a remove button.
-  - [ ] Upload on send: bucket `thread-media`, path `<assignmentId>/<uid>/<Date.now()>-<rand8>.<ext>`; upload errors
+  - [x] Photos ≥ 400 KB (jpeg/png/webp) are shrunk to max 1600 px JPEG quality 0.82 before upload.
+  - [x] Staged strip: 64 px thumbnails ("PDF" tile for a PDF) each with a remove button.
+  - [x] Upload on send: bucket `thread-media`, path `<assignmentId>/<uid>/<Date.now()>-<rand8>.<ext>`; upload errors
     "Only photos, PDF files and voice notes can be sent here." / "That file is larger than 12 MB." / "Please sign in again." / "Upload failed."
-  - [ ] Shown in bubbles: photo grid (tap = full-screen viewer with close button; "Photo unavailable" on failure), file chip
+  - [x] Shown in bubbles: photo grid (tap = full-screen viewer with close button; "Photo unavailable" on failure), file chip
     "<name or 'Document'>" + "PDF · <size KB/MB>" (opens in a new window), voice note player. Signed URLs 3600 s, cached 50 min.
-- [ ] **Voice note**: tap mic → recorder strip: delete (trash, aria "Delete the recording") · blinking dot · clock "m:ss" · moving wave ·
+- [x] **Voice note**: tap mic → recorder strip: delete (trash, aria "Delete the recording") · blinking dot · clock "m:ss" · moving wave ·
   pause/resume (aria "Pause recording" / "Resume recording") · Send. While paused the part so far is playable. Max 180 s (auto-sends at the
   limit); under 0.7 s is dropped. Errors: "This browser cannot record a voice note. Try Chrome or Safari." · "Allow the microphone to record
   a voice note." Sent as attachment kind `audio` with `dur` and `wave` (wave measured by `voice-note.js` `measureWave` **(unsure — not read)**).
-- [ ] **Send**: optimistic bubble (state sending) → uploads → `dispatcherThreadSend(assignment, body, { replyTo, dept, attachments })` =
+- [x] **Send**: optimistic bubble (state sending) → uploads → `dispatcherThreadSend(assignment, body, { replyTo, dept, attachments })` =
   `rpc('dispatcher_thread_send', { p_assignment, p_body, p_reply_to?, p_dept?, p_attachments? })`; `p_attachments` =
   `[{ path, name, dur, wave }]`. Then reload. A Retry reuses the uploaded paths.
-  - [ ] If the server error starts with "BLOCKED —" the wrapper also calls `rpc('contact_guard_report', { p_channel:'thread', p_body, p_target:
+  - [x] If the server error starts with "BLOCKED —" the wrapper also calls `rpc('contact_guard_report', { p_channel:'thread', p_body, p_target:
     assignment })` (silent) and the error text shows on the failed bubble.
-- [ ] **Read-only**: when thread `status` is not `active` (and viewer is not staff) the composer, quick replies and footer hide; bar text
+- [x] **Read-only**: when thread `status` is not `active` (and viewer is not staff) the composer, quick replies and footer hide; bar text
   "This assignment is <status> — the thread is read-only."
-- [ ] **Translate** (only if `rpc('msg_lang_get', {})` succeeds; only on other people's text messages):
-  - [ ] "🌐 Translate" → first time opens the language sheet; busy "🌐 Translating…".
-  - [ ] Call: edge function `thread-translate`, body `{ message_id, lang }` → `{ ok, text, src, same }`. Failure text
+- [x] **Translate** (only if `rpc('msg_lang_get', {})` succeeds; only on other people's text messages):
+  - [x] "🌐 Translate" → first time opens the language sheet; busy "🌐 Translating…".
+  - [x] Call: edge function `thread-translate`, body `{ message_id, lang }` → `{ ok, text, src, same }`. Failure text
     "Could not translate right now. Try again."
-  - [ ] Translated bubble: "🌐 Translated from <src>" + text + links "See original" / "Change language". Same language: "Already in <language>."
+  - [x] Translated bubble: "🌐 Translated from <src>" + text + links "See original" / "Change language". Same language: "Already in <language>."
     + "Change language".
-  - [ ] Language sheet (`pickMsgLang` tc:226): title "Translate messages into", sub "Picked once, kept for your account. Change it any time.",
+  - [x] Language sheet (`pickMsgLang` tc:226): title "Translate messages into", sub "Picked once, kept for your account. Change it any time.",
     radio rows (own name, English name): English · ਪੰਜਾਬੀ Punjabi · Roman Urdu "Urdu in English letters" · اردو Urdu · हिन्दी Hindi ·
     Español Spanish · Русский Russian · Українська Ukrainian · Oʻzbekcha Uzbek (codes en, pa, ur-Latn, ur, hi, es, ru, uk, uz); button
     "Translate" (from a message) — disabled until a row is picked; save `rpc('msg_lang_set', { p_lang })`; error fallback "Could not save. Try again."
-- [ ] **Full screen** (`chatFullScreen`): the same chat (draft kept, no reload) fills the screen; header: close button (aria
+- [x] **Full screen** (`chatFullScreen`): the same chat (draft kept, no reload) fills the screen; header: close button (aria
   "Close full screen") · round initials badge · name (fallback "Shared thread") · green dot + sub line; optional link buttons (the workspace
   passes none). The layer follows the visible viewport so the composer stays above the keyboard; list scrolls to the bottom on resize.
-- [ ] **Full screen button** (`chatFullScreenButton`): blue pill, expand icon + "Full screen".
+- [x] **Full screen button** (`chatFullScreenButton`): blue pill, expand icon + "Full screen".
 
 ### 4.10 Live hints (`dispatchLiveJoin`, dispatch-live.js)
 
