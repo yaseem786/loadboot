@@ -10,6 +10,7 @@ import { CpBtn, CpCard, Icon } from '@/components/cp';
 import { Field, Select, Sheet } from '@/components/cpx';
 import { Glyph, GlyphTile } from '@/components/glyph';
 import { toast } from '@/components/toast';
+import { dialerAvailable, dialerCall } from '@/lib/agent-dialer';
 import { STATUS } from '@/lib/agent-ws';
 import { pickDoc, snapDoc, type Picked } from '@/lib/documents';
 import { w } from '@/theme/cp';
@@ -157,9 +158,9 @@ export function NoteHead({ icon, color, children }: { icon?: string; color: stri
 
 // ---------------------------------------------------------------- tel(n) (:899)
 // The web's tel: link is caught by the LoadBoot softphone (dialer.js) so the call goes out on the dispatcher's
-// LoadBoot line. The app has no softphone yet, and the contact rule forbids a personal phone, so a tap never
-// opens the phone's own dialer: it says where calls go and offers the number to copy (long press copies too).
-export function Tel({ n, small }: { n: string; small?: boolean }) {
+// LoadBoot line; so does the app's (dialer.tsx). When no line is on (none assigned, or the browser preview) a tap never
+// opens the phone's own dialer — the contact rule forbids a personal phone: it says where calls go and offers the number to copy.
+export function Tel({ n, small, ctx }: { n: string; small?: boolean; ctx?: { contact_name?: string; broker_contact_id?: string; booking_id?: string; load_id?: string } }) {
   const { p } = useAx();
   const copy = () => {
     Clipboard.setStringAsync(n)
@@ -170,7 +171,11 @@ export function Tel({ n, small }: { n: string; small?: boolean }) {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={'Phone ' + n + '. Call with your LoadBoot phone'}
-      onPress={() => toast('Call ' + n + ' with your LoadBoot phone — calls never go from a personal number. Long-press to copy.')}
+      onPress={() =>
+        dialerAvailable()
+          ? dialerCall(n, { source: 'click', ...(ctx || {}) })
+          : toast('Call ' + n + ' with your LoadBoot phone — calls never go from a personal number. Long-press to copy.')
+      }
       onLongPress={copy}
       hitSlop={8}
       style={{ flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start' }}
@@ -433,7 +438,17 @@ export function DateField({ value, onChange, label }: { value: string; onChange:
         accessibilityRole="button"
         accessibilityLabel={label}
         onPress={open}
-        style={{ height: 46, flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderColor: p.fieldLine, borderRadius: 11, paddingHorizontal: 12, backgroundColor: p.field }}
+        style={{
+          height: 46,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 8,
+          borderWidth: 1,
+          borderColor: p.fieldLine,
+          borderRadius: 11,
+          paddingHorizontal: 12,
+          backgroundColor: p.field,
+        }}
       >
         <Text style={{ flex: 1, fontFamily: w[400], fontSize: 14.72, color: value ? p.fieldInk : p.placeholder }}>{shown}</Text>
         {value ? (

@@ -48,7 +48,6 @@ The owner's rule: web and native end up the same. Each line here is a native dif
 | 3.16 Prefs | "Owner note" is printed once (web prints it twice). Owner to confirm. | finish |
 | 3.18 Phone numbers | A tap never opens the phone's own dialer (contact rule): it says to call from the LoadBoot phone; a long press copies. The web's `tel:` link goes to the LoadBoot softphone, which the app does not have yet. | not built yet (dialer) |
 | 3.19 Availability | "Empty from" and "Must be home by" use the phone's day and time pickers, read as US Eastern; the field shows " ET". | finish |
-| 3.4 Email | The Email tab shows a "use the website for now" card (the mailbox needs `react-native-webview`, a new native package: owner decision). | not built yet |
 | 3.4 Tabs 5 | Board, Packet and My KPIs show a "use the website for now" card until section 5 lands (Bookings, Brokers, Money, Messages are built). | not built yet |
 | 3.9 / 3.14 | The ✓ and ⏳ in the availability boxes are line icons; the words are unchanged. | finish |
 | 4.1 / 4.6 / 4.7 | Bookings, broker book and commission ledger are cards (web: table rows); every column is still shown, label over value. | phone only |
@@ -84,3 +83,13 @@ The owner's rule: web and native end up the same. Each line here is a native dif
 | 4.9 Chat | The Messages tab uses the app's shared ThreadChat (the carrier's chat). Its 🌐 / 🕓 marks stay as they are, because the shared component is not changed from this portal. | shared component |
 
 | 3.2 / 4.10 Realtime | Built in lib/agent-live.ts (supabase-js Realtime, no new package): same channel, presence and hint types; the Messages chat reports a sent message through a new optional `onSent` prop on the shared ThreadChat (carrier use unchanged). | same |
+| 5.5 Mail | One composer at a time ("Finish or close a draft first" still shows; a send waiting on Undo counts as open). No Minimise / Full screen; Send sits in the composer header. | phone only |
+| 5.5 Mail | "Sending…" + "Undo" is an inline bar (toasts here cannot hold a button), on the thread or at the top of the tab. | phone only |
+| 5.5 Mail | HTML mail renders in a WebView with JavaScript off, the web's content policy and images blocked until "Show images"; links open in the system browser (http(s)/mailto/tel). The mail sits on a white card in both themes; height is estimated (max 62% of the screen, scrolls inside) plus an "Open full screen" reader. | native |
+| 5.5 Mail | Row hover actions are a long-press sheet (with "Select"); checkboxes show in selection mode with "Clear selection". Insert link is a sheet with an error line for a bad link (the web ignores it silently); send without a subject asks in a sheet. Attachments open the share sheet. No drag-and-drop or arrow keys. The account card shows above the folders. | phone only |
+| 5.5 Mail | The mailbox stays mounted (hidden) while other tabs are open, like the web's one persistent instance. | same |
+| 5.6 Dialer | Voice runs the web's own Telnyx SDK inside a hidden WebView; every screen is native. Speaker cannot be switched from the WebView (the button shows a note). No "Active in another tab" and no title flashing. | native |
+| 5.6 Dialer | A call while the app is in the background relies on the WebView staying alive plus a local notification; no CallKit / ConnectionService. Call alerts use the app's push registration (not yet checked that the server's dialer alerts reach app tokens). The mic picker shows only when the WebView lists microphones. | phone only, to verify on a device |
+| 5.6 Dialer | App wording for the mic-blocked message, the push note, the headset tip, the guide ("in the app") and composer placeholders; terms acceptance sends `p_device` = "LoadBoot native · <os> <version>". Long-press Reply/Copy instead of swipe / double-click; no WhatsApp Full screen / Shrink. WhatsApp voice notes go as m4a. | phone only |
+| 5.6 Dialer | A phone number tap (Tel) calls through the LoadBoot line when the dialer is on; otherwise the same note as before (never the personal phone). Sign out during a live call says "Finish the current call first." | same rule |
+| 1.11 Tour | The "both" tour flow stays out: its stops point at the referral pages, which are outside the dispatcher track. | not built (out of scope) |

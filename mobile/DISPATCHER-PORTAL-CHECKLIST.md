@@ -79,17 +79,17 @@ Native pieces to reuse before drawing anything new: `CpBtn`, `FormSec`, `Pill`, 
 
 ## Decisions for the owner (found while reading; nothing is built around them yet)
 
-- **Referral-program parts a pure dispatcher sees on the web** (12 Dec): the drawer's three numbers (Referred, Carriers,
+- **Referral-program parts a pure dispatcher sees on the web** (12 Dec) — DECIDED 13 Dec: keep them, as on the web: the drawer's three numbers (Referred, Carriers,
   Clearing → My Referrals / Earnings), Settings rows "Agent code" and "Referral link", the "Open Verification Center" button
   (goes to the referral Verification Center) and "My signed documents" (agent agreement, tax form, program rules). The native
   app shows them the same way as the web; the referral pages those buttons open show a "use the website for now" card.
   Decide: keep them for dispatchers, or hide them on both web and app.
 
-1. **Dialer (section 5.6).** The web softphone is Telnyx WebRTC (`@telnyx/webrtc` 2.27.10, vendored in
+1. **Dialer (section 5.6).** DECIDED 13 Dec: build it (owner: "as in the web and the old app"); one package, react-native-webview. The web softphone is Telnyx WebRTC (`@telnyx/webrtc` 2.27.10, vendored in
    `app/shared/vendor/telnyx-webrtc.js`) plus browser-only APIs. The Expo app has no WebRTC package. A native dialer needs a
    new native package (Telnyx React Native SDK or react-native-webrtc) → new APK, not an OTA. Until he says yes: native shows
    the dispatcher's `tel:` links through the phone's own dialer, and the dialer dock is not drawn.
-2. **Company mailbox (section 5.5).** Inbound HTML mail needs a script-less WebView; `react-native-webview` is not installed
+2. **Company mailbox (section 5.5).** DECIDED 13 Dec: built with react-native-webview. Inbound HTML mail needs a script-less WebView; `react-native-webview` is not installed
    (new native package). Until he says yes: list, read as plain text, compose and reply can be built; HTML bodies show as text.
 3. **"Estimate" miles bug (section 4.5).** The web's Estimate button passes typed text to `roadMiles`, which needs
    `[lat,lng]`, so on the web it always shows the "Could not estimate" toast. Copy the bug, or geocode first (then the web
@@ -826,7 +826,7 @@ Three standing rules (file header :1-14):
 ### 3.2 Mount (`mountDispatcherWorkspace(host, opts)` :386)
 - [x] Layout order: clock row, tab row, body.
 - [x] Start tab: `opts.tab`, else `sessionStorage.dw_tab`, else `today`.
-- [ ] `mountDialer()` is called once on mount (softphone dock; shows nothing unless a line is assigned) **(dialer internals unsure)**.
+- [x] `mountDialer()` is called once on mount (softphone dock; shows nothing unless a line is assigned) **(dialer internals unsure)**.
 - [x] Clock row (`paintClock` :416), repainted every 30 000 ms: `globe` icon + " US Eastern " + **clock(ET)** · "Pakistan " + **clock(PKT)** · note "All times in this workspace are ET — brokers, RCs and appointments use it." (note hidden on phone).
 - [x] Phone fold button for empty fields in any field grid (`foldGrids` :398): closed label "+ N field not on file" / "+ N fields not on file", open label "Hide empty fields".
 - [x] Phone accordion on every truck card above the spec grid (`foldSpecs` :405): `truck` icon + " Truck specs & equipment" with a chevron; closed by default; hides the spec grid and the chips.
@@ -863,9 +863,9 @@ Three standing rules (file header :1-14):
   10. `kpis` "My KPIs" — `chart` — none
 - [x] A badge shows only when its count is non-zero (accessibility label "N items").
 - [x] `setTab(id)` :678 — saves `sessionStorage.dw_tab`, tells the live channel, renders, scrolls to top on phone.
-- [ ] Leaving Messages stops the thread poll. The Email view is one persistent instance and is not re-attached by a feed refresh (:667); a change in mail unread re-renders only when another tab is open (:647).
+- [x] Leaving Messages stops the thread poll. The Email view is one persistent instance and is not re-attached by a feed refresh (:667); a change in mail unread re-renders only when another tab is open (:647).
 - [x] `focusOrg` (training-banner focus) is cleared on every tab except Board and Messages.
-- [ ] `vEmail` :644 — mounts `mountDispatcherMail(host, { onUnread })` once; destroyed on unmount **(dmail.js contents unsure)**.
+- [x] `vEmail` :644 — mounts `mountDispatcherMail(host, { onUnread })` once; destroyed on unmount **(dmail.js contents unsure)**.
 
 ### 3.5 Training banner (`syncTrain` :536; `training-banner.js`)
 - [x] Shown when the carrier in focus (`focusOrg`, or the only assignment's `carrier_org_id`) is in `demo_orgs`.
@@ -1636,28 +1636,29 @@ Mounted at `:818` as `mountCarrierFill(root, A(), {reload: load, toast})`. It ad
 - [x] Value display: arrays joined ", "; booleans "Yes"/"No"; money "$0.00".
 
 ### 5.5 Company mailbox (`mountDispatcherMail` dm:195) — Email tab
+> Native (13 Dec, after the owner said bring everything as on the web): `screens/agent/ws-mail*.tsx` + `lib/agent-mail.ts`; HTML mail and the editor in react-native-webview. Untested on a device.
 Mounted once by `vEmail` `:644` with `onUnread(n)` (tab badge); the instance survives tab switches. The tab exists only once a mailbox is assigned (server decides). No login; the password stays server-side.
-- [ ] Boot: `dmailBootstrap(accountId|null)` → `rpc('dmail_bootstrap', {p_account})` → `{enabled, reason, account{id,address,display_name,signature_html,last_sync_at,sync_problem,assigned_name}, staff_view, can_delete, counts{inbox,drafts,spam}}`.
-- [ ] Off states (icon mail + title + text): no_mailbox "No mailbox assigned yet" / "LoadBoot will assign you a company email address. It appears here the moment it is assigned — nothing to set up on your side."; paused "Mailbox paused" / "LoadBoot staff have paused this mailbox. Message your coordinator if you need it back."; not_active "Mailbox not available" / "Your dispatcher account is not active right now."; error "Could not load your mailbox" / message or "Try again in a moment."; default "Mailbox not available".
-- [ ] Timers: `dmailPoll` every 20 000 ms (skipped while hidden) → `rpc('dmail_poll', {p_account})` → counts, last_sync_at, sync_problem, latest; new mail → toast "New email" + silent list reload. Server sync every 45 000 ms (visible only) and once at boot: `dmailAct({action:'sync', account})`.
-- [ ] `dmailAct(body)` api:1877 = edge function `dmail` (actions sync | verify | send | mark | move | delete | attachment; attachment is fetched raw and returns a file). Fallback error "The mail service is unreachable".
-- [ ] Rail: button ic('pen') "Compose"; folders Inbox, Starred, Sent, Drafts, Spam, Trash (Trash only when `can_delete`); counts on Inbox, Drafts, Spam; footer: address, display name, status dot + "Synced <just now|N min ago|N h ago|N d ago|never>" or "Reconnecting…".
-- [ ] Top bar: search (placeholder "Search mail", 350 ms debounce → reload with `q`); icon refresh "Check for new mail" (spins while syncing; failure toast "Mail server: <error|not reachable>").
-- [ ] Banners: staff view "Staff view of <address> · assigned to <name> | · not assigned — anything you do here happens in the dispatcher's real mailbox."; sync problem "The mail server is not answering right now. Your email is safe — this reconnects on its own. LoadBoot staff can see the problem."
-- [ ] List: `dmailList({account, folder, q, before, limit: 40})` → `rpc('dmail_list', {p})` → `{rows, counts, last_sync_at}`; "Load older" when 40 rows returned (`before` = last row date). 9 skeleton rows while loading.
+- [x] Boot: `dmailBootstrap(accountId|null)` → `rpc('dmail_bootstrap', {p_account})` → `{enabled, reason, account{id,address,display_name,signature_html,last_sync_at,sync_problem,assigned_name}, staff_view, can_delete, counts{inbox,drafts,spam}}`.
+- [x] Off states (icon mail + title + text): no_mailbox "No mailbox assigned yet" / "LoadBoot will assign you a company email address. It appears here the moment it is assigned — nothing to set up on your side."; paused "Mailbox paused" / "LoadBoot staff have paused this mailbox. Message your coordinator if you need it back."; not_active "Mailbox not available" / "Your dispatcher account is not active right now."; error "Could not load your mailbox" / message or "Try again in a moment."; default "Mailbox not available".
+- [x] Timers: `dmailPoll` every 20 000 ms (skipped while hidden) → `rpc('dmail_poll', {p_account})` → counts, last_sync_at, sync_problem, latest; new mail → toast "New email" + silent list reload. Server sync every 45 000 ms (visible only) and once at boot: `dmailAct({action:'sync', account})`.
+- [x] `dmailAct(body)` api:1877 = edge function `dmail` (actions sync | verify | send | mark | move | delete | attachment; attachment is fetched raw and returns a file). Fallback error "The mail service is unreachable".
+- [x] Rail: button ic('pen') "Compose"; folders Inbox, Starred, Sent, Drafts, Spam, Trash (Trash only when `can_delete`); counts on Inbox, Drafts, Spam; footer: address, display name, status dot + "Synced <just now|N min ago|N h ago|N d ago|never>" or "Reconnecting…".
+- [x] Top bar: search (placeholder "Search mail", 350 ms debounce → reload with `q`); icon refresh "Check for new mail" (spins while syncing; failure toast "Mail server: <error|not reachable>").
+- [x] Banners: staff view "Staff view of <address> · assigned to <name> | · not assigned — anything you do here happens in the dispatcher's real mailbox."; sync problem "The mail server is not answering right now. Your email is safe — this reconnects on its own. LoadBoot staff can see the problem."
+- [x] List: `dmailList({account, folder, q, before, limit: 40})` → `rpc('dmail_list', {p})` → `{rows, counts, last_sync_at}`; "Load older" when 40 rows returned (`before` = last row date). 9 skeleton rows while loading.
   - Bar: select-all checkbox; folder name or "Search results"; right "N[+] conversation(s)". With a selection: "N selected" + icon actions "Discard drafts" (drafts), "Not spam" (spam) / "Move to inbox" (trash), "Delete forever" (trash/spam, can_delete), "Delete" (other folders, can_delete), "Report spam" (inbox), "Mark as read", "Mark as unread".
   - Groups: "Today", "Yesterday", "This week", "This month", "Older" (not in search).
   - Row: checkbox, star ("Add star"/"Remove star"), avatar letter (colour hashed from email), who ("Draft" + recipients | "To: <names|(no recipient)>" | last 3 sender names, own address shown as "me"), thread count, subject or "(no subject)", " — snippet", clip icon, date (time today; "Mon D" this year; else with 2-digit year), row actions (draft: "Discard draft"; trash/spam: "Move to inbox", "Delete forever"; else "Delete", "Mark as read"/"Mark as unread").
   - Empty states: inbox "Inbox zero" / "New email lands here within a minute of arriving."; starred "No starred email" / "Star the threads you need to come back to."; sent "Nothing sent yet" / "Email you send shows up here."; drafts "No drafts" / "Anything you start writing is saved here automatically."; spam "No spam" / "Good."; trash "Trash is empty" / "Deleted email stays here until it is deleted forever."; search "No results" / "Nothing matches “<q>”."
-- [ ] Actions (optimistic, then `dmailAct`; on failure toast + reload): move `{action:'move', ids, to}` toasts "Moved to Trash" / "Marked as spam" / "Moved to inbox" / "Restored"; `{action:'delete', ids}` "Deleted forever"; `{action:'mark', ids, seen}`; `{action:'mark', ids:[id], starred}`; drafts `dmailDraftDiscard(id)` → `rpc('dmail_draft_discard', {p_id})`, toast "Draft discarded". Generic failure "Something went wrong".
-- [ ] Thread: `dmailThread(account, thread, folder)` → `rpc('dmail_thread', {p_account, p_thread, p_folder})` (folder only for trash/spam) → `messages[]`; unseen messages are marked seen. A single-message draft row opens the composer instead.
+- [x] Actions (optimistic, then `dmailAct`; on failure toast + reload): move `{action:'move', ids, to}` toasts "Moved to Trash" / "Marked as spam" / "Moved to inbox" / "Restored"; `{action:'delete', ids}` "Deleted forever"; `{action:'mark', ids, seen}`; `{action:'mark', ids:[id], starred}`; drafts `dmailDraftDiscard(id)` → `rpc('dmail_draft_discard', {p_id})`, toast "Draft discarded". Generic failure "Something went wrong".
+- [x] Thread: `dmailThread(account, thread, folder)` → `rpc('dmail_thread', {p_account, p_thread, p_folder})` (folder only for trash/spam) → `messages[]`; unseen messages are marked seen. A single-message draft row opens the composer instead.
   - Bar: "Back to list"; "Delete" (can_delete) or in trash/spam "Move to inbox" + "Delete forever"; "Report spam"; "Mark as unread" (also closes).
   - Subject heading; messages collapsed except the last; head: avatar, name ("me" for own), "<email>", "to <names>[, bcc: …]" when open else snippet, date (long when open), icons "Reply", "Forward".
   - Body: HTML mail renders isolated with no scripts and remote images blocked; bar "Images are hidden to protect your privacy." + "Show images"; plain mail as text, "(empty message)" when blank. On native this needs a WebView with JavaScript off and the same content policy.
   - Attachments: chip name + size (KB/MB), tap → `dmailAct({action:'attachment', account, id, idx})` → save file; error "Could not download that file".
   - Draft card in thread: "Draft" + snippet or "(empty)" + "Continue writing".
   - Buttons under the last message (not in trash/spam): "Reply", "Reply all" (only when to+cc > 1), "Forward".
-- [ ] Composer (`compose` dm:394), max 2 open (toast "Finish or close a draft first"):
+- [x] Composer (`compose` dm:394), max 2 open (toast "Finish or close a draft first"):
   - Header title = subject or "New message"; controls "Send" (phone), "Minimise", "Full screen", "Save and close".
   - Fields: "To" (chips; links "Cc", "Bcc" reveal those rows), "Cc", "Bcc", subject (placeholder "Subject"), body (placeholder "Write your message…", paste as plain text).
   - Recipient suggestions after 2 characters, 200 ms debounce: `dmailContacts(account, q)` → `rpc('dmail_contacts', {p_account, p_q})`; Enter/Tab/comma/semicolon/space adds; invalid address chip shown as bad.
@@ -1671,118 +1672,119 @@ Mounted once by `vEmail` `:644` with `onUnread(n)` (tab badge); the instance sur
   - Send validation toasts: "Add at least one recipient"; "“<email>” is not a valid email address".
   - Send: draft saved, composer hidden, toast "Sending…" with "Undo" for 5 s; then `dmailAct({action:'send', account, to, cc, bcc, subject, html, draft_id, reply_to, forward_of, quote_html, attachments})`; toast "Message sent"; failure reopens composer, toast "Not sent — <message|try again>" (7 s).
   - Outgoing HTML is rebuilt from an allow-list (b, strong, i, em, u, br, p, div, ul, ol, li, blockquote, a, span; links only http(s)/mailto/tel).
-- [ ] Keyboard shortcuts (c, /, Esc/u, r, #) are desktop-only; no native equivalent needed.
-- [ ] Mail times use the device locale, not Eastern (`fmtDate` dm:151) — decide whether native follows the Eastern rule.
+- [x] Keyboard shortcuts (c, /, Esc/u, r, #) are desktop-only; no native equivalent needed.
+- [x] Mail times use the device locale, not Eastern (`fmtDate` dm:151) — decide whether native follows the Eastern rule.
 
 ### 5.6 Dialer / softphone (`mountDialer` dl:233, `createDialer` dl:236)
+> Native (13 Dec, owner yes): `screens/agent/dialer*.tsx` + `lib/agent-dialer*.ts`; the web's own Telnyx SDK runs in a hidden react-native-webview (generated `lib/agent-telnyx-sdk.ts`), all screens native. Untested on a device.
 Mounted once at `:390` after the workspace mounts. A floating dock, not a tab. Global `window.LBDialer = {call(number, ctx), open(), refresh()}`; every `tel:` link in the portal is intercepted and dialled through it (ctx from `data-name`, `data-broker`, `data-booking`, `data-load`).
 
 **Telephony technology (decides the native package)**
-- [ ] Voice = **Telnyx WebRTC**, library `@telnyx/webrtc` **v2.27.10**, vendored as a local file `app/shared/vendor/telnyx-webrtc.js` (272 KB, loaded with dynamic `import()` on first connect — not from a CDN). Class `SDK.TelnyxRTC({login_token})`; signalling to `wss://rtc.telnyx.com`.
-- [ ] Browser APIs it depends on: `RTCPeerConnection` / `getUserMedia` (inside the SDK), an `<audio id="lbd-remote">` element for remote sound, Web Audio oscillators for DTMF and ring tones (no sound files), `navigator.locks` (one live phone per browser; second tab shows "Active in another tab"), `navigator.wakeLock` (screen on during a call), `HTMLMediaElement.setSinkId` + `enumerateDevices` (speaker / mic choice), web push (`shared/push.js`) and `Notification` for incoming calls, `navigator.clipboard`, `localStorage` (`lbd_mic`), `sessionStorage` (`lbd_nopush`).
-- [ ] Consequence for React Native: the web SDK cannot run as-is. A native build needs the Telnyx React Native voice SDK (or `react-native-webrtc` under the JS SDK), plus native incoming-call handling (CallKit / ConnectionService with VoIP push) to replace web push, native audio routing for Speaker, and a keep-awake / proximity module. Package choice is **(unsure)** — nothing in the repo names one.
-- [ ] Login token: `dialerToken()` → edge function `telnyx-token` body `{}` → `{token}` (API key never reaches the client). After ready: `dialerClaimWaiting()` → `telnyx-token` body `{claim:true}` → `{claimed}` (picks up a caller still ringing after a push).
-- [ ] SDK events used: `telnyx.ready`, `telnyx.error`, `telnyx.socket.close`, `telnyx.socket.error`, `telnyx.notification` (`callUpdate`, `userMediaError`). Call methods: `client.newCall({destinationNumber, callerNumber, callerName:'LoadBoot', clientState, audio:true, video:false, micId})`, `answer`, `hangup`, `muteAudio`/`unmuteAudio`, `hold`/`unhold`, `dtmf`. Call states treated as live: new, trying, requesting, recovering, ringing, answering, early, active, held; ended on hangup/destroy/purge.
-- [ ] Reconnect: backoff 2 s × 2^n, max 30 s; also on `online` and when the app becomes visible. Heartbeat `dialerHeartbeat()` → `rpc('dialer_heartbeat', {})` every 60 000 ms while ready. Bootstrap + SMS threads + WhatsApp inbox refresh every 45 000 ms (visible, no call).
-- [ ] A second inbound call during a call is declined automatically (goes to voicemail).
+- [x] Voice = **Telnyx WebRTC**, library `@telnyx/webrtc` **v2.27.10**, vendored as a local file `app/shared/vendor/telnyx-webrtc.js` (272 KB, loaded with dynamic `import()` on first connect — not from a CDN). Class `SDK.TelnyxRTC({login_token})`; signalling to `wss://rtc.telnyx.com`.
+- [x] Browser APIs it depends on: `RTCPeerConnection` / `getUserMedia` (inside the SDK), an `<audio id="lbd-remote">` element for remote sound, Web Audio oscillators for DTMF and ring tones (no sound files), `navigator.locks` (one live phone per browser; second tab shows "Active in another tab"), `navigator.wakeLock` (screen on during a call), `HTMLMediaElement.setSinkId` + `enumerateDevices` (speaker / mic choice), web push (`shared/push.js`) and `Notification` for incoming calls, `navigator.clipboard`, `localStorage` (`lbd_mic`), `sessionStorage` (`lbd_nopush`).
+- [x] Consequence for React Native: the web SDK cannot run as-is. A native build needs the Telnyx React Native voice SDK (or `react-native-webrtc` under the JS SDK), plus native incoming-call handling (CallKit / ConnectionService with VoIP push) to replace web push, native audio routing for Speaker, and a keep-awake / proximity module. Package choice is **(unsure)** — nothing in the repo names one.
+- [x] Login token: `dialerToken()` → edge function `telnyx-token` body `{}` → `{token}` (API key never reaches the client). After ready: `dialerClaimWaiting()` → `telnyx-token` body `{claim:true}` → `{claimed}` (picks up a caller still ringing after a push).
+- [x] SDK events used: `telnyx.ready`, `telnyx.error`, `telnyx.socket.close`, `telnyx.socket.error`, `telnyx.notification` (`callUpdate`, `userMediaError`). Call methods: `client.newCall({destinationNumber, callerNumber, callerName:'LoadBoot', clientState, audio:true, video:false, micId})`, `answer`, `hangup`, `muteAudio`/`unmuteAudio`, `hold`/`unhold`, `dtmf`. Call states treated as live: new, trying, requesting, recovering, ringing, answering, early, active, held; ended on hangup/destroy/purge.
+- [x] Reconnect: backoff 2 s × 2^n, max 30 s; also on `online` and when the app becomes visible. Heartbeat `dialerHeartbeat()` → `rpc('dialer_heartbeat', {})` every 60 000 ms while ready. Bootstrap + SMS threads + WhatsApp inbox refresh every 45 000 ms (visible, no call).
+- [x] A second inbound call during a call is declined automatically (goes to voicemail).
 
 **When it shows**
-- [ ] `dialerBootstrap()` → `rpc('dialer_bootstrap', {})` → `{enabled, reason, line{number, forward_number, wa_alert}, calls[], callbacks[], today{calls, connected, talk_sec, missed}, record_calls}`. Nothing is drawn when there is no bootstrap or `reason` is `off` / `not_active`.
-- [ ] Closed state = pill button (aria "Open phone"): top line = caller name/number during a call, else own number, else "Phone"; second line "Incoming call" / "On call" / "Calling…" / connection label / "No line yet"; badge = callbacks + unread texts (SMS + WhatsApp).
-- [ ] Connection labels: "Ready", "Connecting…", "Reconnecting…", "Not connected", "Active in another tab", "Idle", "Accept the Phone Terms to connect".
+- [x] `dialerBootstrap()` → `rpc('dialer_bootstrap', {})` → `{enabled, reason, line{number, forward_number, wa_alert}, calls[], callbacks[], today{calls, connected, talk_sec, missed}, record_calls}`. Nothing is drawn when there is no bootstrap or `reason` is `off` / `not_active`.
+- [x] Closed state = pill button (aria "Open phone"): top line = caller name/number during a call, else own number, else "Phone"; second line "Incoming call" / "On call" / "Calling…" / connection label / "No line yet"; badge = callbacks + unread texts (SMS + WhatsApp).
+- [x] Connection labels: "Ready", "Connecting…", "Reconnecting…", "Not connected", "Active in another tab", "Idle", "Accept the Phone Terms to connect".
 
 **Open panel**
-- [ ] Header: own number (or "LoadBoot Phone") + connection label (or "No line assigned"); icons "Copy my number" (toast "Number copied — give this to brokers and load boards."), "How to use the phone" (?), "Phone settings", "Minimise phone".
-- [ ] Notes: no line "Your dedicated LoadBoot number has not been assigned yet. LoadBoot staff assign it from the Command Center — you will be able to call as soon as it is set."; other tab "The phone is active in another tab. " + "Use it here"; alerts off "Turn on call alerts so a call reaches you when this tab is in the background. " + "Turn on" (toast "Call alerts are on." / error or "Could not turn on alerts."); connection error message; mic "Microphone blocked — allow it in the browser address bar, then try again."
-- [ ] Stats row (from `today`): "Calls", "Connected", "Talk" (`talk_sec` as Ns / N min / Nh Nm), "Missed".
-- [ ] Tabs: "Keypad", "Recent", "Texts", "Callbacks" (badges: callbacks count; unread SMS). No line: "No phone line yet."
-- [ ] View priority: Terms gate → Settings → "Why this call?" → live call → "From this call" → after-call wrap → guide → tabs.
-- [ ] Guide (`dialer-guide.js`, auto once per device, then the ? button) — content **(unsure, not read)**.
+- [x] Header: own number (or "LoadBoot Phone") + connection label (or "No line assigned"); icons "Copy my number" (toast "Number copied — give this to brokers and load boards."), "How to use the phone" (?), "Phone settings", "Minimise phone".
+- [x] Notes: no line "Your dedicated LoadBoot number has not been assigned yet. LoadBoot staff assign it from the Command Center — you will be able to call as soon as it is set."; other tab "The phone is active in another tab. " + "Use it here"; alerts off "Turn on call alerts so a call reaches you when this tab is in the background. " + "Turn on" (toast "Call alerts are on." / error or "Could not turn on alerts."); connection error message; mic "Microphone blocked — allow it in the browser address bar, then try again."
+- [x] Stats row (from `today`): "Calls", "Connected", "Talk" (`talk_sec` as Ns / N min / Nh Nm), "Missed".
+- [x] Tabs: "Keypad", "Recent", "Texts", "Callbacks" (badges: callbacks count; unread SMS). No line: "No phone line yet."
+- [x] View priority: Terms gate → Settings → "Why this call?" → live call → "From this call" → after-call wrap → guide → tabs.
+- [x] Guide (`dialer-guide.js`, auto once per device, then the ? button) — content **(unsure, not read)**.
 
 **Phone Terms gate (`vTerms` dl:344)**
-- [ ] `rpc('dialer_terms_status')` → `{ok, version, required, accepted, title, points[{t,b}], consent}`. Title default "LoadBoot Phone Terms"; "Version <n> · read once, then your line connects"; numbered points; checkbox text default "I have read and accept the LoadBoot Phone Terms."; button "Accept and connect my phone" (busy "Saving…").
-- [ ] Accept: `rpc('dialer_terms_accept', {p_version, p_device})` (device = user agent, 300 chars). Failure toast "Could not save your acceptance — try again."
+- [x] `rpc('dialer_terms_status')` → `{ok, version, required, accepted, title, points[{t,b}], consent}`. Title default "LoadBoot Phone Terms"; "Version <n> · read once, then your line connects"; numbered points; checkbox text default "I have read and accept the LoadBoot Phone Terms."; button "Accept and connect my phone" (busy "Saving…").
+- [x] Accept: `rpc('dialer_terms_accept', {p_version, p_device})` (device = user agent, 300 chars). Failure toast "Could not save your acceptance — try again."
 
 **Keypad (`vKeypad` dl:660)**
-- [ ] Input placeholder "Enter or paste a number", formats as (xxx) xxx-xxxx; backspace "Delete last digit"; 12 keys with letters (2 ABC … 9 WXYZ, 0 +); each key plays its DTMF tone; button ic('phone') "Call" (enabled at ≥10 digits, not blocked, connection ready).
-- [ ] Lookup at ≥10 digits: `dialerLookup(number)` → `rpc('dialer_lookup', {p_number})` → `{match{contact_name, mc, new_authority_ok, kind}, count, last{outcome}, blocked, e164, carrier_call}`.
-- [ ] Match line: "Type or paste any number from DAT, 123Loadboard, an email…" / "Keep typing — 10 digits for a US number." / blocked message / "<name> · MC n · N call(s) · last: <outcome> · no new MCs" / "Called N× before · last: <outcome>" / "New number — you can save it to your broker book after the call."
-- [ ] Carrier tag: "Callback — no reason needed" | "Intro done · urgent reasons only" | "Your intro call[ · <last intro text>]".
+- [x] Input placeholder "Enter or paste a number", formats as (xxx) xxx-xxxx; backspace "Delete last digit"; 12 keys with letters (2 ABC … 9 WXYZ, 0 +); each key plays its DTMF tone; button ic('phone') "Call" (enabled at ≥10 digits, not blocked, connection ready).
+- [x] Lookup at ≥10 digits: `dialerLookup(number)` → `rpc('dialer_lookup', {p_number})` → `{match{contact_name, mc, new_authority_ok, kind}, count, last{outcome}, blocked, e164, carrier_call}`.
+- [x] Match line: "Type or paste any number from DAT, 123Loadboard, an email…" / "Keep typing — 10 digits for a US number." / blocked message / "<name> · MC n · N call(s) · last: <outcome> · no new MCs" / "Called N× before · last: <outcome>" / "New number — you can save it to your broker book after the call."
+- [x] Carrier tag: "Callback — no reason needed" | "Intro done · urgent reasons only" | "Your intro call[ · <last intro text>]".
 
 **"Why this call?" (`vAsk` dl:636)** — before calling an assigned carrier unless `carrier_call.callback_ok`
-- [ ] Header "Why this call?" + "<carrier> · <number>"; rule text from server (`cc.rule`); reason list from server (`cc.reasons[{code, label, hint, urgent, allowed, offpolicy}]`); sub-labels "Done <Mon D>" (intro already done), "Refused after the intro — use the thread", "Outside the rule — allowed, but counted", "Urgent", or hint.
-- [ ] Note input (max 300): placeholder "What is urgent? (the carrier sees this in the thread)" or "Note (optional)". Buttons "Call" / "Call — urgent", "Cancel". Toast "Pick a reason for this call."
-- [ ] Reason goes into the call context as `reason`, `reason_note`. Server may also answer `code:'reason_required'` and re-open this sheet.
+- [x] Header "Why this call?" + "<carrier> · <number>"; rule text from server (`cc.rule`); reason list from server (`cc.reasons[{code, label, hint, urgent, allowed, offpolicy}]`); sub-labels "Done <Mon D>" (intro already done), "Refused after the intro — use the thread", "Outside the rule — allowed, but counted", "Urgent", or hint.
+- [x] Note input (max 300): placeholder "What is urgent? (the carrier sees this in the thread)" or "Note (optional)". Buttons "Call" / "Call — urgent", "Cancel". Toast "Pick a reason for this call."
+- [x] Reason goes into the call context as `reason`, `reason_note`. Server may also answer `code:'reason_required'` and re-open this sheet.
 
 **Placing a call (`dial` dl:430)**
-- [ ] Guards (toasts): "Finish the current call first." / "The phone is not available on your account yet." / "The phone is active in another tab." / "Phone is still connecting — try again in a moment."
-- [ ] `dialerCallStart({to, source, contact_name, broker_contact_id, booking_id, load_id, reason, reason_note})` → `rpc('dialer_call_start', {p})` → `{id, to, from, client_state, contact_name, match}`; failure toast server error or "Could not start the call."; SDK failure "Could not place the call: <message>". Sources seen: keypad, click, history, callback, texts.
-- [ ] Progress reports: `dialerCallUpdate(id, {state, call_control_id, session_id, leg_id, cause, sip_code, by_me})` → `rpc('dialer_call_update', {p_id, p})` with state ringing / active / hangup.
+- [x] Guards (toasts): "Finish the current call first." / "The phone is not available on your account yet." / "The phone is active in another tab." / "Phone is still connecting — try again in a moment."
+- [x] `dialerCallStart({to, source, contact_name, broker_contact_id, booking_id, load_id, reason, reason_note})` → `rpc('dialer_call_start', {p})` → `{id, to, from, client_state, contact_name, match}`; failure toast server error or "Could not start the call."; SDK failure "Could not place the call: <message>". Sources seen: keypad, click, history, callback, texts.
+- [x] Progress reports: `dialerCallUpdate(id, {state, call_control_id, session_id, leg_id, cause, sip_code, by_me})` → `rpc('dialer_call_update', {p_id, p})` with state ringing / active / hangup.
 
 **Live call (`vCall` dl:674)**
-- [ ] Avatar initial; name or number or "Unknown caller"; status "Incoming call" / "Calling…" / "Ringing…" / "On hold" / running timer m:ss; "REC" badge when `record_calls`; context "MC <n> · last load <lane> · last outcome <x>".
-- [ ] Incoming: buttons "Decline", "Answer"; ring tone; screen-reader text "Incoming call"; browser title flashes "📞 Incoming call…"; system notification "Incoming call — LoadBoot" with the number or "Unknown caller". Answer failure toast "Could not answer: <message>".
-- [ ] In call: "Mute"/"Unmute", "Keypad" (DTMF pad, replaces notes), "Hold"/"Resume", "Speaker"; notes label "Call notes (saved with the call)" placeholder "Rate, pickup, reference #, who you spoke to…"; "End call". Mute/Keypad/Hold disabled until connected.
-- [ ] Speaker toasts (web limits): "This browser does not let a web page switch the speaker. Use the phone’s volume keys, or a headset." / "Only one audio output is available on this device." / "Sound: <label>" / "Could not switch the speaker: <message>".
+- [x] Avatar initial; name or number or "Unknown caller"; status "Incoming call" / "Calling…" / "Ringing…" / "On hold" / running timer m:ss; "REC" badge when `record_calls`; context "MC <n> · last load <lane> · last outcome <x>".
+- [x] Incoming: buttons "Decline", "Answer"; ring tone; screen-reader text "Incoming call"; browser title flashes "📞 Incoming call…"; system notification "Incoming call — LoadBoot" with the number or "Unknown caller". Answer failure toast "Could not answer: <message>".
+- [x] In call: "Mute"/"Unmute", "Keypad" (DTMF pad, replaces notes), "Hold"/"Resume", "Speaker"; notes label "Call notes (saved with the call)" placeholder "Rate, pickup, reference #, who you spoke to…"; "End call". Mute/Keypad/Hold disabled until connected.
+- [x] Speaker toasts (web limits): "This browser does not let a web page switch the speaker. Use the phone’s volume keys, or a headset." / "Only one audio output is available on this device." / "Sound: <label>" / "Could not switch the speaker: <message>".
 
 **After-call wrap (`vWrap` dl:702)** — after any answered call or any outbound call
-- [ ] Header name/number + "Talked m:ss" | "Not connected".
-- [ ] "How did it go?" chips (value → label): booked "Booked", quoted "Quoted", load gone "Load gone", rate too low "Rate too low", no new MC "No new MC", setup pending "Setup pending", voicemail left "Left voicemail", check call "Check call / driver update", no answer "No answer", wrong number "Wrong number", other "Other". Unanswered outbound preselects "no answer".
-- [ ] "Notes" (placeholder "Rate quoted, load details, next step…"); "Remind me to call back": "No", "15 min", "1 hour", "3 hours", "Tomorrow" (0/15/60/180/1440 min).
-- [ ] Unknown number only: checkbox "Save this number to my broker book" → inputs "Broker company *", "Rep name".
-- [ ] Buttons "Skip", "Save call". `dialerCallTag(id, {outcome, note, save_broker, broker, rep, callback_at})` → `rpc('dialer_call_tag', {p_id, p})`; toasts "Call saved" / server error / "Could not save the call note.". Skip with nothing entered sends nothing.
-- [ ] A carrier call saved with a note opens "From this call".
+- [x] Header name/number + "Talked m:ss" | "Not connected".
+- [x] "How did it go?" chips (value → label): booked "Booked", quoted "Quoted", load gone "Load gone", rate too low "Rate too low", no new MC "No new MC", setup pending "Setup pending", voicemail left "Left voicemail", check call "Check call / driver update", no answer "No answer", wrong number "Wrong number", other "Other". Unanswered outbound preselects "no answer".
+- [x] "Notes" (placeholder "Rate quoted, load details, next step…"); "Remind me to call back": "No", "15 min", "1 hour", "3 hours", "Tomorrow" (0/15/60/180/1440 min).
+- [x] Unknown number only: checkbox "Save this number to my broker book" → inputs "Broker company *", "Rep name".
+- [x] Buttons "Skip", "Save call". `dialerCallTag(id, {outcome, note, save_broker, broker, rep, callback_at})` → `rpc('dialer_call_tag', {p_id, p})`; toasts "Call saved" / server error / "Could not save the call note.". Skip with nothing entered sends nothing.
+- [x] A carrier call saved with a note opens "From this call".
 
 **"From this call" (`vCallFields` dl:546)** — field candidates from the call note + transcript
-- [ ] Calls: `dispatcherCallFieldsRequest(callId)` → `rpc('dispatcher_call_fields_request', {p_call})`; `dispatcherCallFields(callId)` → `rpc('dispatcher_call_fields', {p_call})` → `{job{status,error}, candidates[], has_note, has_transcript}`; re-polled every 3 000 ms while job is queued/running.
-- [ ] Buttons "‹ Back", "Suggest fields from this call" / "Read again"; heading "From this call".
-- [ ] Status text: "Asking the brain to read the call…" / "Loading…" / "Reading the note + transcript…" / "N candidate(s) — nothing is saved until you click" / "Nothing was said clearly enough — no candidates" / "Could not read the call (<status>: <error>)" / "Not read yet." Warning "No note and no transcript on this call yet — add a note (Save call) first."
-- [ ] Candidate row: checkbox (include in Save all), label [+ " (unit n)"], pill empty / locked / yours / final status, value, quote “…” [— note], where-line: "Empty on file → Save fills it in as you." | "On file: <x> (set by the carrier|LoadBoot team) → Save sends a suggestion; the carrier confirms it." | "On file: <x> (yours) → Save overwrites your entry."; buttons "Save", "Edit"/"Undo", "Skip"; bottom "Save all checked" when >1 open.
-- [ ] `dispatcherCallFieldApply(candidateId, action, value)` → `rpc('dispatcher_call_field_apply', {p_candidate, p_action, p_value})` (action save | skip). Toasts "<label> saved" / "<label> — suggested; the carrier confirms it" / "Skipped" / "Could not save."
+- [x] Calls: `dispatcherCallFieldsRequest(callId)` → `rpc('dispatcher_call_fields_request', {p_call})`; `dispatcherCallFields(callId)` → `rpc('dispatcher_call_fields', {p_call})` → `{job{status,error}, candidates[], has_note, has_transcript}`; re-polled every 3 000 ms while job is queued/running.
+- [x] Buttons "‹ Back", "Suggest fields from this call" / "Read again"; heading "From this call".
+- [x] Status text: "Asking the brain to read the call…" / "Loading…" / "Reading the note + transcript…" / "N candidate(s) — nothing is saved until you click" / "Nothing was said clearly enough — no candidates" / "Could not read the call (<status>: <error>)" / "Not read yet." Warning "No note and no transcript on this call yet — add a note (Save call) first."
+- [x] Candidate row: checkbox (include in Save all), label [+ " (unit n)"], pill empty / locked / yours / final status, value, quote “…” [— note], where-line: "Empty on file → Save fills it in as you." | "On file: <x> (set by the carrier|LoadBoot team) → Save sends a suggestion; the carrier confirms it." | "On file: <x> (yours) → Save overwrites your entry."; buttons "Save", "Edit"/"Undo", "Skip"; bottom "Save all checked" when >1 open.
+- [x] `dispatcherCallFieldApply(candidateId, action, value)` → `rpc('dispatcher_call_field_apply', {p_candidate, p_action, p_value})` (action save | skip). Toasts "<label> saved" / "<label> — suggested; the carrier confirms it" / "Skipped" / "Could not save."
 
 **Recent (`vRecent` dl:732)**
-- [ ] `dialerHistory(80, null, q)` → `rpc('dialer_history', {p_limit, p_before, p_q})`; search placeholder "Search name, number or note" (350 ms). Empty "No calls yet. Your call log builds itself as you dial." / "No calls match that search."
-- [ ] Row: direction icon (missed / inbound / outbound), name or number, sub "number · ago · m:ss or status · “note”"; status words Missed, Voicemail, "Went to Riley", Busy, "No answer", Canceled, Failed; outcome pill or "Tag" button (answered, untagged → wrap sheet); "Fields" (carrier call, answered); play/pause recording; text icon; call icon.
-- [ ] Recording: `dialerRecordingBlob(callId)` → edge function `telnyx-recording` body `{call_id}` → MP3; one at a time; toast "Recording is not ready yet — try again in a minute."
+- [x] `dialerHistory(80, null, q)` → `rpc('dialer_history', {p_limit, p_before, p_q})`; search placeholder "Search name, number or note" (350 ms). Empty "No calls yet. Your call log builds itself as you dial." / "No calls match that search."
+- [x] Row: direction icon (missed / inbound / outbound), name or number, sub "number · ago · m:ss or status · “note”"; status words Missed, Voicemail, "Went to Riley", Busy, "No answer", Canceled, Failed; outcome pill or "Tag" button (answered, untagged → wrap sheet); "Fields" (carrier call, answered); play/pause recording; text icon; call icon.
+- [x] Recording: `dialerRecordingBlob(callId)` → edge function `telnyx-recording` body `{call_id}` → MP3; one at a time; toast "Recording is not ready yet — try again in a minute."
 
 **Callbacks (`vCallbacks` dl:1010)** — from `boot.callbacks`
-- [ ] Empty "Nothing waiting. Missed calls, voicemails and the reminders you set land here."
-- [ ] Row: name/number; scheduled → "Due now" | "Due <Mon D, h:mm> ET"; else "Missed call" / "Left a voicemail" / "Riley took the call" / "Riley promised a call back" + " · ago"; note; voicemail play; ✓ "Mark done"; button "Call back".
-- [ ] `dialerCallbackSet(id, 'done')` → `rpc('dialer_callback_set', {p_id, p_status})`.
+- [x] Empty "Nothing waiting. Missed calls, voicemails and the reminders you set land here."
+- [x] Row: name/number; scheduled → "Due now" | "Due <Mon D, h:mm> ET"; else "Missed call" / "Left a voicemail" / "Riley took the call" / "Riley promised a call back" + " · ago"; note; voicemail play; ✓ "Mark done"; button "Call back".
+- [x] `dialerCallbackSet(id, 'done')` → `rpc('dialer_callback_set', {p_id, p_status})`.
 
 **Texts tab (`vTexts` dl:958)** — two channels: "Texts" (SMS) and "WhatsApp", each with unread badge; "Full screen" / "Shrink"
-- [ ] SMS list: `dialerSmsThreads()` → `rpc('dialer_sms_threads', {})` → `{enabled, role, threads[], unassigned[], unread}`.
+- [x] SMS list: `dialerSmsThreads()` → `rpc('dialer_sms_threads', {})` → `{enabled, role, threads[], unassigned[], unread}`.
   - Not enabled note: "Text messaging switches on once LoadBoot’s carrier registration (10DLC) is approved. Texts people send you still arrive here."
   - Dispatcher note: "Texts from your carriers and their drivers land here. Brokers and unknown numbers go to Command Center, who can hand a conversation to you." (Staff role instead gets an input "Text a number (Command Center only)…"; toast "Enter a 10-digit US number.")
   - Sections "Your carriers · waiting · N" (rows with "Take it") and "Yours"; row: name/number, "You: " prefix, last text or "[picture]", ago, unread badge. Empty "No texts yet. Your carriers and their drivers reach you here, one thread each."
   - Take: `dialerSmsClaim(id)` → `rpc('dialer_sms_claim', {p_id})`; failure "Could not take that conversation."
-- [ ] SMS thread: `dialerSmsThread(number)` → `rpc('dialer_sms_thread', {p_number, p_before})` → `{thread{id, contact_name, owner_user_id, opted_out, broker_blocked}, messages[], match, compose{prefix, suffix, first}, opted_out}`; refresh every 8 000 ms while open.
+- [x] SMS thread: `dialerSmsThread(number)` → `rpc('dialer_sms_thread', {p_number, p_before})` → `{thread{id, contact_name, owner_user_id, opted_out, broker_blocked}, messages[], match, compose{prefix, suffix, first}, opted_out}`; refresh every 8 000 ms while open.
   - Header: back, name + number (or "Text message"), call icon. Unowned: "Nobody has taken this carrier’s conversation yet. " + "Take it".
   - Bubbles: body or "[picture]", ago, status "Sending…" / "Sent" / "Delivered" / "Not sent — <error>"; quoted reply chip ("Original message not available" when missing); reply by double-tap, long-press menu ("↩ Reply", "Copy" → toast "Copied"/"Could not copy") or swipe right; reply strip "Replying to <who>". Empty "No messages yet." / "Loading…".
   - Blocks instead of composer: opted out "This number replied STOP. It cannot be texted until it sends START."; broker "Broker texting not enabled yet." + " Brokers can be texted once LoadBoot’s broker messaging campaign is approved. Call or email them for now."; no consent → consent sheet.
   - Quick texts (chips, truncated at 32 chars): "Hi, this is LoadBoot dispatch following up on our call." / "Please send the rate confirmation when you can. Thank you!" / "Can you share the pickup number and address?" / "Driver is on the way — I will send an ETA shortly." / "Delivered. Please confirm and send the signed POD. Thank you!"
   - Composer: placeholder "Write a text… (Shift+Enter = new line)", max 1000; send icon. Preview of the exact outgoing text: prefix "LoadBoot: " + body + suffix " Reply STOP to opt out." (prefix dropped if body starts with "LoadBoot"; suffix dropped if already present); meter "N segment(s) · len/cap (GSM-7, 160/153)" | "(Unicode, 70/67)" + " · first text to this number carries the full disclosure"; idle text "What goes out, word for word".
   - Send: `dialerSmsSend(to, body, {thread_id, reply_to})` → edge function `telnyx-sms` body `{to, body, thread_id, reply_to}`; failure "Could not send that text."
-- [ ] SMS consent sheet (`vConsent` dl:792): `dialerSmsConsentState(number)` → `rpc('dialer_sms_consent_state', {p:{number}})` → `{consented, script}`.
+- [x] SMS consent sheet (`vConsent` dl:792): `dialerSmsConsentState(number)` → `rpc('dialer_sms_consent_state', {p:{number}})` → `{consented, script}`.
   - Loading "Checking whether this number agreed to texts…"
   - Text: bold "You cannot text this number yet." + " There is no record that they agreed to receive texts from LoadBoot. A number taken from a load board, a rate confirmation or an email signature is not permission — texting it can get the LoadBoot number blocked and the messaging campaign shut down."
   - Two choices: "They said yes on a call" (verbal) → "Read this out, word for word, and only continue if they say yes:" + server script; input "Which call? e.g. call with Dan, 21 Sep 3:10pm"; button "They said yes — let me text them". "Their greeting says to text" (published_cta) → "Only if their own recorded greeting, IVR or website tells people to text this number. Quote it exactly — "I think they said so" is not evidence."; input 'Quote it, e.g. "or text us at this number"'; button "Log this and let me text them". Busy "Saving…".
   - Validation toasts: "Say which call they agreed on." / "Quote what their greeting or site actually says."
   - Save: `dialerSmsConsentRecord({number, method, evidence, contact_name})` → `rpc('dialer_sms_consent_record', {p})`; failure "Could not record that."
   - Expandable "They did not pick up — what now?" with three texts: "A call is not a text, so there is nothing stopping you calling again or leaving a voicemail. Ask them to text YOU back on this line — the moment they do, that is their permission and this thread opens by itself." / voicemail script "Hi, this is LoadBoot dispatch calling about your load. You can call me back on this number, or if it is easier just text this same number and I will send you the details straight away. Thanks." / "Email works too — email is not covered by these rules. Texting a broker needs its own approved opt-in first."
-- [ ] WhatsApp channel lives in `app/shared/dialer-wa.js` (760 lines) — **(unsure, not read)**. Wrappers passed to it: `waInbox` `rpc('wa_inbox')`, `waThread` `rpc('wa_thread', {p_id, p_before})`, `waClaim` `rpc('wa_claim', {p_id})`, `waStart` `rpc('wa_start', {p_number, p_contact_name})`, `waSend`, `waMediaBlob`, `waUploadMedia` (last three are functions at api:1797-1842, targets **unsure**).
+- [x] WhatsApp channel lives in `app/shared/dialer-wa.js` (760 lines) — **(unsure, not read)**. Wrappers passed to it: `waInbox` `rpc('wa_inbox')`, `waThread` `rpc('wa_thread', {p_id, p_before})`, `waClaim` `rpc('wa_claim', {p_id})`, `waStart` `rpc('wa_start', {p_number, p_contact_name})`, `waSend`, `waMediaBlob`, `waUploadMedia` (last three are functions at api:1797-1842, targets **unsure**).
 
 **Settings (`vSettings` dl:1062)**
-- [ ] "← Back to dialer"; "Microphone" select ("System default" + devices, saved in `lbd_mic`); tip "Use a headset. Laptop speakers echo and brokers hear it."
-- [ ] Call alerts: on "Call alerts are ON for this device — you get a notification for incoming and missed calls even when LoadBoot is closed."; off → button "Turn on call alerts on this device" (`enablePush('Dispatcher phone')`, toast "Call alerts are on for this device." / "Could not turn on alerts."); unsupported "This browser cannot show call alerts. On iPhone: Share → Add to Home Screen, then open LoadBoot from the icon."
-- [ ] "Ring my mobile when I do not answer here": input "US mobile, e.g. (214) 555-0123" + "Save" → `dialerForwardSet(number)` → `rpc('dialer_forward_set', {p_number})`; toasts "Unanswered calls will ring <n>." / "Mobile forwarding is off." / "Could not save that number."; help "US or Canada numbers only. Leave empty to turn it off — calls then go straight to the backup line / voicemail."
-- [ ] "WhatsApp call alerts": state line — "Incoming and missed calls are sent to your WhatsApp, even when you are signed out." / "WhatsApp call alerts are switched off for everyone right now." / "OFF — you get no WhatsApp message for calls." / "No WhatsApp number yet — add yours below (with the country code)." / "ON — <n> gets a message for every incoming call | gets a message when a call rings while you are not in LoadBoot, and one for every missed call (with Riley’s summary when she answered)."; input "WhatsApp with country code, e.g. +91 98765 43210" + "Save"; "Leave empty to use the phone on your profile. " + "Turn WhatsApp alerts off" / "Turn alerts back on". Call `dialerWaAlertSet(number, on)` → `rpc('dialer_wa_alert_set', {p_number, p_on})`; toasts "WhatsApp call alerts are off." / "Call alerts go to <n> on WhatsApp." / "Saved — but there is no usable number yet." / "Could not save that number."
-- [ ] "Reconnect phone", "Done".
+- [x] "← Back to dialer"; "Microphone" select ("System default" + devices, saved in `lbd_mic`); tip "Use a headset. Laptop speakers echo and brokers hear it."
+- [x] Call alerts: on "Call alerts are ON for this device — you get a notification for incoming and missed calls even when LoadBoot is closed."; off → button "Turn on call alerts on this device" (`enablePush('Dispatcher phone')`, toast "Call alerts are on for this device." / "Could not turn on alerts."); unsupported "This browser cannot show call alerts. On iPhone: Share → Add to Home Screen, then open LoadBoot from the icon."
+- [x] "Ring my mobile when I do not answer here": input "US mobile, e.g. (214) 555-0123" + "Save" → `dialerForwardSet(number)` → `rpc('dialer_forward_set', {p_number})`; toasts "Unanswered calls will ring <n>." / "Mobile forwarding is off." / "Could not save that number."; help "US or Canada numbers only. Leave empty to turn it off — calls then go straight to the backup line / voicemail."
+- [x] "WhatsApp call alerts": state line — "Incoming and missed calls are sent to your WhatsApp, even when you are signed out." / "WhatsApp call alerts are switched off for everyone right now." / "OFF — you get no WhatsApp message for calls." / "No WhatsApp number yet — add yours below (with the country code)." / "ON — <n> gets a message for every incoming call | gets a message when a call rings while you are not in LoadBoot, and one for every missed call (with Riley’s summary when she answered)."; input "WhatsApp with country code, e.g. +91 98765 43210" + "Save"; "Leave empty to use the phone on your profile. " + "Turn WhatsApp alerts off" / "Turn alerts back on". Call `dialerWaAlertSet(number, on)` → `rpc('dialer_wa_alert_set', {p_number, p_on})`; toasts "WhatsApp call alerts are off." / "Call alerts go to <n> on WhatsApp." / "Saved — but there is no usable number yet." / "Could not save that number."
+- [x] "Reconnect phone", "Done".
 
 **Other behaviour**
-- [ ] Leaving the page during a live call is blocked by a browser warning; the line is torn down on page hide and on sign-out.
-- [ ] While a call, wrap or "From this call" is open, `window.__lbBusy()` is true (silent app updates wait).
-- [ ] Hover tooltips (`TIPS` dl:1188) are desktop-only.
+- [x] Leaving the page during a live call is blocked by a browser warning; the line is torn down on page hide and on sign-out.
+- [x] While a call, wrap or "From this call" is open, `window.__lbBusy()` is true (silent app updates wait).
+- [x] Hover tooltips (`TIPS` dl:1188) are desktop-only.
 
 ### 5.7 Not verified
 - `signedDocumentUrl` internals (`shared/storage.js` :137) and `money` / `num` / `when` / `whenDay` / `dwDay` / `ago` formatters in the workspace — used, not read here.

@@ -12,17 +12,20 @@ import { toast } from '@/components/toast';
 import { useAgent } from '@/lib/agent';
 import { A, clock, demoOrgs, ET, loadFeed, money, peekFeed, PKT, queue, trialFeedback, type Feed } from '@/lib/agent-ws';
 import { liveJoin, liveName, liveTab, setLive } from '@/lib/agent-live';
+import { dialerLiveCall } from '@/lib/agent-dialer';
 import { useAuth } from '@/lib/auth';
 import { rpc } from '@/lib/carrier';
 import { w } from '@/theme/cp';
 
 import { useWx } from './kit';
 import { WsChromeCtx } from './shell';
+import { DialerDock } from './dialer';
 import { Ic, T, useAsk, WCard } from './ws-kit';
 import { WsBookings } from './ws-bookings';
 import { WsBrokers, WsMoney } from './ws-brokers';
 import { WsBoard } from './ws-board';
 import { WsKpis, WsPacket } from './ws-more';
+import { WsMail } from './ws-mail';
 import { WsMessages } from './ws-messages';
 import { WsToday } from './ws-today';
 import { WsTrucks } from './ws-trucks';
@@ -125,6 +128,8 @@ export function Workspace({ top, onPull }: { top: ReactNode; /** reload what sit
   const [tab, setTabS] = useState(lastTab);
   const [tgt, setTgt] = useState<Target>({ n: 0 });
   const [mail, setMail] = useState({ on: false, unread: 0 });
+  // the mailbox reports its unread count on every poll; only a change repaints the tab badge
+  const onUnread = useCallback((n: number) => setMail((m) => (m.unread === n ? m : { ...m, unread: n })), []);
   const [demo, setDemo] = useState<string[]>([]);
   const [focusOrg, setFocusOrg] = useState<string | null>(null);
   const [drawer, setDrawer] = useState(false);
@@ -389,6 +394,8 @@ export function Workspace({ top, onPull }: { top: ReactNode; /** reload what sit
   else if (tab === 'kpis') body = <WsKpis feed={feed!} />;
   else if (tab === 'packet') body = <WsPacket feed={feed!} />;
   else if (tab === 'messages') body = <WsMessages feed={feed!} tgt={tgt} setFocusOrg={setFocusOrg} />;
+  else if (tab === 'email')
+    body = null; // the mailbox stays mounted below, so drafts and timers survive tab switches (vEmail :644)
   else if (tab === 'today' || !NAMES[tab]) body = <WsToday feed={feed!} load={load} go={go} />;
   else body = <Later label={NAMES[tab]} />;
 
@@ -421,9 +428,18 @@ export function Workspace({ top, onPull }: { top: ReactNode; /** reload what sit
           </View>
           <View onLayout={(e) => (bodyY.current = e.nativeEvent.layout.y)} style={{ gap: 14 }}>
             <WsBoundary key={tab}>{body}</WsBoundary>
+            {ok && mail.on ? (
+              <View style={{ display: tab === 'email' ? 'flex' : 'none' }}>
+                <WsBoundary>
+                  <WsMail onUnread={onUnread} />
+                </WsBoundary>
+              </View>
+            ) : null}
           </View>
         </View>
       </ScrollView>
+      {/* mountDialer() once the workspace is up (:390): the pill shows only when a line is assigned */}
+      {ok ? <DialerDock /> : null}
       {ok ? <WsDrawer open={drawer} onClose={() => setDrawer(false)} feed={feed!} tabs={TABS} tab={tab} setTab={setTab} /> : null}
       {more ? (
         <Sheet title="More" onClose={() => setMore(false)}>
@@ -594,7 +610,11 @@ function WsDrawer({
           )}
         </ScrollView>
         <View style={[s.dFoot, { paddingBottom: 8 + insets.bottom }]}>
-          <Pressable onPress={() => close(() => signOut())} accessibilityRole="button" style={({ pressed }) => [s.dOut, pressed && { backgroundColor: 'rgba(248,113,113,0.12)' }]}>
+          <Pressable
+            onPress={() => (dialerLiveCall() ? toast('Finish the current call first.', 'urgent') : close(() => signOut()))}
+            accessibilityRole="button"
+            style={({ pressed }) => [s.dOut, pressed && { backgroundColor: 'rgba(248,113,113,0.12)' }]}
+          >
             <Ic name="logout" size={16} color="#FCA5A5" />
             <Text style={{ fontFamily: w[800], fontSize: 14, color: '#FCA5A5' }}>Sign out</Text>
           </Pressable>
