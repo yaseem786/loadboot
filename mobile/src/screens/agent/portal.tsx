@@ -16,6 +16,7 @@ import { startPushHealth } from '@/lib/pushHealth';
 import { startTicketOutbox } from '@/lib/support';
 import { useCp } from '@/theme/cp';
 
+import { DispHome } from './disp-home';
 import { AgentGates } from './gates';
 import { AgCard, Sub } from './kit';
 import AgSettings from './settings';
@@ -100,7 +101,7 @@ function Page() {
   if (tab === 'settings') return <AgSettings />;
   if (tab === 'dashboard') {
     if (noTrack) return <TrackChooser />;
-    if (!refOnly) return <Later title="Dashboard" text="The dispatcher dashboard is being moved into the app next." />;
+    if (!refOnly) return <DispHome />;
   }
   // Referral-partner pages (referral, chain, earnings, payouts, verify) are outside the dispatcher track this
   // build covers; the owner decides whether a dispatcher should see them here (checklist: Decisions for the owner).

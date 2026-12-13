@@ -23,3 +23,17 @@ The owner's rule: web and native end up the same. Each line here is a native dif
 | 1.8 Settings | Tax form PDF: business name, citizenship, classification and date of birth show "—" here; the web fills them from the open Verification Center form (`window.__agw`) when that page was visited first. | phone only |
 | 1.9 Theme | One theme setting for the whole app (`lb_theme`); the web keeps a separate one for the agent portal (`lb_theme_agent`). | phone only |
 | 1.3 / 1.5 | Referral pages (Referral, My Referrals, Earnings, Payouts, Verification) show a "use the website for now" card; owner decision pending. | not built (out of scope) |
+| 2.1 Dashboard | If `dispatcher_my_status` fails, a "Could not load your dispatcher profile" card with Try again shows (web: the blank application form). Pull down to refresh on every status page. | finish |
+| 2.1 Dashboard | Loading is a skeleton (web: "Loading…" text). | finish |
+| 2.2 Application | A missing required field also shows a warning toast, opens its section and scrolls to it (web: inline line + scroll + focus). | finish |
+| 2.2 / 2.4 Uploads | A "Take photo" button sits beside "Choose file" for the CV and the ID (camera). | phone only |
+| 2.2 Application | Checkboxes are 44 px rows; the three `<details>` sections are 48 px collapsible rows. | finish |
+| 2.4 ID card | Once past the application with no ID on file, the card folds to one line "Government ID still needed — tap to upload" (web folds it only on narrow screens; a phone is always narrow). | phone only |
+| 2.5 Cards | Emoji in card titles, pills and banners are line icons in tinted tiles; the words are unchanged. | finish |
+| 2.6a Skills test | Paste is detected as one change of 25+ characters (an app has no paste event), and the copy/paste menu is hidden on written answers. | phone only |
+| 2.6a Skills test | "Away" is counted when the app goes to the background (web: tab hidden / window blur). | phone only |
+| 2.6a Skills test | The submit confirm is a Sheet (web: a centred dialog). The score ring is drawn as a circle stroke (web: conic gradient). | finish |
+| 2.6a Skills test | No "leave site?" prompt: answers are flushed when the screen closes or the app goes to the background. | phone only |
+| 2.8 Choose carrier | The fleet book, the choose confirm and "Withdraw this choice?" are Sheets (web: overlays). Fleet book rows stack label over value. | finish |
+| 2.8 Choose carrier | The two tabs are a segmented control at the top of the page. | finish |
+| 2.9 Workspace | Until sections 3-5 land, a "Your workspace" card points to the website. | not built yet |

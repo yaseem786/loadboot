@@ -71,7 +71,22 @@ function Lnk({ label, onPress, off, ink }: { label: string; onPress: () => void;
  * phoneVerifyBox(getPhone, { onVerified }). `phone` is the joined number now in the form (null = the one on file).
  * `check` goes up when the web would call box.phoneChanged() (the field's change event, the code select's change).
  */
-export function PhoneVerifyBox({ phone, check, onVerified, ink, mut }: { phone: string | null; check: number; onVerified?: () => void; ink: string; mut: string }) {
+export function PhoneVerifyBox({
+  phone,
+  check,
+  onVerified,
+  onStatus,
+  ink,
+  mut,
+}: {
+  phone: string | null;
+  check: number;
+  onVerified?: () => void;
+  /** box.required() / box.isVerified() for a parent form: (st.enforce, st.verified). */
+  onStatus?: (required: boolean, verified: boolean) => void;
+  ink: string;
+  mut: string;
+}) {
   const [st, setSt] = useState<PhoneStatus | null>(null);
   const [step, setStep] = useState<'idle' | 'code'>('idle');
   const [err, setErr] = useState('');
@@ -83,10 +98,13 @@ export function PhoneVerifyBox({ phone, check, onVerified, ink, mut }: { phone: 
   const [now, setNow] = useState(0);
   const lastPhone = useRef<string | null | undefined>(undefined);
   const ref = useRef<InputRef>(null);
-  const live = useRef({ phone, onVerified });
+  const live = useRef({ phone, onVerified, onStatus });
   useEffect(() => {
-    live.current = { phone, onVerified };
+    live.current = { phone, onVerified, onStatus };
   });
+  useEffect(() => {
+    live.current.onStatus?.(!!st?.enforce, !!st?.verified);
+  }, [st]);
 
   const refresh = useCallback(async () => {
     const ph = live.current.phone;
