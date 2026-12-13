@@ -64,3 +64,13 @@ The owner's rule: web and native end up the same. Each line here is a native dif
 | 4.2 / 4.5 / 4.8 | Live hints (`rc_uploaded`, `check_call`, `booking_created`, `message`) are not sent: no realtime channel yet. The feed reload after each save shows the change. | not built yet (realtime) |
 | 4.8 Messages | The tab badge clears on the next feed load; the thread picker drops the (n) as soon as the thread has loaded. | same |
 | 4.8 Messages | Full screen is the carrier app's full-screen chat (close, initials, "You · the carrier · LoadBoot"). | phone only |
+| 5.1 Board | "Loading the board…" / "Loading…" are skeletons. | same data, no spinner text |
+| 5.1 Board | Emoji in the board lines (👁 ➜ ⚠ 🔔 ⏳ ✓ 🚩 ◐ ● ⏸ 🔒) are line icons in front of the same words. | finish |
+| 5.1 Board | The Delete posting button is a 44 px icon button (×) with the label "Delete posting". | touch target |
+| 5.1 Post a load | The broker company list (`datalist`) is a row of up to 5 matching broker chips under the field. | phone has no datalist |
+| 5.1 Post a load / truck | Date inputs are a native date picker (YYYY-MM-DD, Eastern as on the web). | phone |
+| 5.1 Post a load | Estimate, auto-miles on leaving origin/destination and auto-deadhead work (they never work on the web: `roadMiles` gets strings). Same owner decision as the 4.x Estimate fix. | owner decision |
+| 5.1 Post a load | Hazmat and Factoring OK are 44 px check rows; carrier and requirement toggles are 44 px chips with a tick. | touch target |
+| 5.1 Board | The confirm for Request to book / Withdraw / Delete opens over whichever sheet is open (details or matches), as the web's stacked modal. | same |
+| 5.2 KPIs | The tile tooltip text shows as a small line under the label. | phone has no hover |
+| 5.3 Packet | The card icon is the clipboard line icon (the web uses a paperclip, not in the icon set). | icon set |

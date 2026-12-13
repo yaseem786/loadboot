@@ -525,3 +525,49 @@ export function cityST(v: unknown) {
   if (city === city.toLowerCase() || city === city.toUpperCase()) city = city.toLowerCase().replace(/(^|[^\p{L}])(\p{L})/gu, (_, a, b) => a + b.toUpperCase());
   return city + ', ' + st;
 }
+
+// ---------------------------------------------------------------- the Board tab (shared/api.js :680-698)
+export const boardRead = (org: string, limit?: number) => rpc<any>('dispatcher_board', { p_org: org, p_limit: limit ?? 20 });
+export const loadDetail = (org: string, load: string) => rpc<any>('dispatcher_load_detail', { p_org: org, p_load: load });
+export const requestBook = (org: string, load: string, note?: string | null) => rpc<any>('dispatcher_request_book', { p_org: org, p_load: load, p_note: note ?? null });
+export const postTruck = (org: string, p: Record<string, unknown>) => rpc<any>('dispatcher_post_truck', { p_org: org, p: p ?? {} });
+export const postLoad = (org: string, p: Record<string, unknown>) => rpc<any>('dispatcher_post_load', { p_org: org, p: p ?? {} });
+export const updateLoad = (load: string, p: Record<string, unknown>) => rpc<any>('dispatcher_update_load', { p_load: load, p: p ?? {} });
+export const withdrawLoad = (load: string, reason?: string | null) => rpc<any>('dispatcher_withdraw_load', { p_load: load, p_reason: reason ?? null });
+export const myPosts = (org: string | null, limit?: number) => rpc<any>('dispatcher_my_posts', { p_org: org ?? null, p_limit: limit ?? 100 });
+export const brokerScreen = (mc: string) => rpc<any>('dispatcher_broker_screen', { p_mc: mc });
+export const updatePosting = (org: string, id: string, action: string) => rpc<any>('dispatcher_update_posting', { p_org: org, p_id: id, p_action: action });
+export const postingMatches = (org: string, id: string) => rpc<any>('dispatcher_posting_matches', { p_org: org, p_id: id });
+
+// ---------------------------------------------------------------- dispatcher-post-quality.js (1:1)
+const CITY_ST = /^[^,]{2,},\s*[A-Za-z]{2}\b/;
+export type Miss = { label: string; level: 'high' | 'low'; why?: string };
+/** postMissing(p) — fields the dispatcher left out of a load post; `high` = the carrier cannot judge the load without it */
+export function postMissing(p: Record<string, any>): Miss[] {
+  const d = (p && p.details) || {};
+  const out: Miss[] = [];
+  const add = (label: string, level: 'high' | 'low', why?: string) => out.push({ label, level, why });
+  if (!CITY_ST.test(String(p.origin || '').trim())) add('Origin as "City, ST"', 'high', 'Origin reads "' + (p.origin || '—') + '" — the carrier cannot place it on a map.');
+  if (!CITY_ST.test(String(p.destination || '').trim())) add('Destination as "City, ST"', 'high', 'Destination reads "' + (p.destination || '—') + '".');
+  if (!(Number(p.miles) > 0)) add('Loaded miles', 'high', 'No miles → no $/mile, and the carrier’s floor rate was not checked.');
+  if (!String(d.broker_mc || '').trim()) add('Broker MC', 'high', 'No MC → the broker was not screened on FMCSA.');
+  if (!String(d.broker_phone || '').trim() && !String(d.broker_email || '').trim())
+    add('Broker phone / e-mail', 'low', 'For the LoadBoot record and the RC — the carrier sees it only after accepting.');
+  if (!String(p.source_reference || d.board_ref || '').trim())
+    add('Board load ID', 'low', 'For the LoadBoot record — finds the load again on the board; the carrier sees it only after accepting.');
+  if (!String(p.pickup_window || d.pickup_window || '').trim()) add('Pickup window', 'low');
+  if (!p.delivery_date && !d.delivery_date) add('Delivery date', 'low');
+  if (!String(p.commodity || d.commodity || '').trim()) add('Commodity', 'low');
+  if (!p.weight && !d.weight_lbs) add('Weight', 'low');
+  if (!String(d.origin_zip || d.origin_full || '').trim() || !String(d.destination_zip || d.destination_full || '').trim()) add('ZIP / address', 'low');
+  if (!String(p.notes || d.notes || '').trim()) add('Note to the carrier', 'low');
+  return out;
+}
+/** postSeenLine(p, fmt) — did the carrier see it, in one sentence */
+export function postSeenLine(p: Record<string, any>, f: (v: any) => string) {
+  const s = (p && p.seen) || {};
+  if (s.opened_at) return 'Opened' + (s.opened_by ? ' by ' + s.opened_by : '') + ' · ' + f(s.opened_at) + (s.opens > 1 ? ' · ' + s.opens + ' opens, last ' + f(s.last_opened_at) : '');
+  if (s.board_at) return 'On their board since ' + f(s.board_at) + ' — not opened yet';
+  if (s.notif_read_at) return 'Notification read ' + f(s.notif_read_at) + ' — not opened yet';
+  return 'Not seen by the carrier yet';
+}

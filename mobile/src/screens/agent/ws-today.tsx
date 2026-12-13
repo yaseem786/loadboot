@@ -27,13 +27,14 @@ export function Kpis({ feed }: { feed: Feed }) {
   );
 }
 /** .dw-kpis — value over a small upper-case label; 3 across (2 on a narrow phone, or when `two`) */
-export function Tiles({ tiles, two }: { tiles: [string, unknown][]; two?: boolean }) {
+/** .dw-kpis — tiles of [label, value, good?, hint?]; good true/false tints the border (web: green / orange), hint = the web's tooltip, shown under the label */
+export function Tiles({ tiles, two }: { tiles: [string, unknown, (boolean | null)?, string?][]; two?: boolean }) {
   const { x } = useWx();
   const { width } = useWindowDimensions();
   const cols = two || width <= 350 ? 2 : 3;
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-      {tiles.map(([l, v]) => (
+      {tiles.map(([l, v, good, hint]) => (
         <View
           key={l}
           style={{
@@ -44,7 +45,7 @@ export function Tiles({ tiles, two }: { tiles: [string, unknown][]; two?: boolea
             paddingBottom: 9,
             borderRadius: 13,
             borderWidth: 1,
-            borderColor: x.line,
+            borderColor: good === true ? 'rgba(74,222,128,.5)' : good === false ? 'rgba(252,83,5,.5)' : x.line,
             backgroundColor: x.panel,
           }}
         >
@@ -52,6 +53,7 @@ export function Tiles({ tiles, two }: { tiles: [string, unknown][]; two?: boolea
             {v == null ? '—' : String(v)}
           </Text>
           <Text style={{ fontFamily: w[800], fontSize: 9.3, lineHeight: 12, letterSpacing: 0.46, textTransform: 'uppercase', color: x.ink3, marginTop: 3 }}>{l}</Text>
+          {hint ? <Text style={{ fontFamily: w[500], fontSize: 11, lineHeight: 14.5, color: x.ink3, marginTop: 4 }}>{hint}</Text> : null}
         </View>
       ))}
     </View>

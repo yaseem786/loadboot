@@ -20,6 +20,8 @@ import { WsChromeCtx } from './shell';
 import { Ic, T, useAsk, WCard } from './ws-kit';
 import { WsBookings } from './ws-bookings';
 import { WsBrokers, WsMoney } from './ws-brokers';
+import { WsBoard } from './ws-board';
+import { WsKpis, WsPacket } from './ws-more';
 import { WsMessages } from './ws-messages';
 import { WsToday } from './ws-today';
 import { WsTrucks } from './ws-trucks';
@@ -359,6 +361,9 @@ export function Workspace({ top, onPull }: { top: ReactNode; /** reload what sit
   else if (tab === 'bookings') body = <WsBookings feed={feed!} load={load} go={go} tgt={tgt} />;
   else if (tab === 'brokers') body = <WsBrokers feed={feed!} load={load} tgt={tgt} />;
   else if (tab === 'money') body = <WsMoney feed={feed!} />;
+  else if (tab === 'board') body = <WsBoard feed={feed!} go={go} tgt={tgt} setFocusOrg={setFocusOrg} />;
+  else if (tab === 'kpis') body = <WsKpis feed={feed!} />;
+  else if (tab === 'packet') body = <WsPacket feed={feed!} />;
   else if (tab === 'messages') body = <WsMessages feed={feed!} tgt={tgt} setFocusOrg={setFocusOrg} />;
   else if (tab === 'today' || !NAMES[tab]) body = <WsToday feed={feed!} load={load} go={go} />;
   else body = <Later label={NAMES[tab]} />;

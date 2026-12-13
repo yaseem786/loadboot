@@ -143,7 +143,7 @@ function CarrierCard({ a, demo, sh, patch, reload }: { a: Asg; demo: boolean; sh
 }
 
 /** availabilityChip(a) (:567) — the carrier's own availability post, and the one intro call */
-function AvailChip({ a }: { a: Asg }) {
+export function AvailChip({ a }: { a: Asg }) {
   const { x } = useWx();
   const g = a.availability;
   if (!g || !g.assigned) return null;

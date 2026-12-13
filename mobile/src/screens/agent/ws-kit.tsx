@@ -411,6 +411,44 @@ export function EtField({ value, onChange, label }: { value: string; onChange: (
   );
 }
 
+/** <input type="date"> holding a day ("YYYY-MM-DD", read as US Eastern like the web's dateET): the phone's day picker. */
+export function DateField({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) {
+  const { p } = useAx();
+  const [ios, setIos] = useState(false);
+  const z = (n: number) => String(n).padStart(2, '0');
+  const toDate = (s: string) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
+    return m ? new Date(+m[1], +m[2] - 1, +m[3], 12) : new Date();
+  };
+  const toStr = (d: Date) => d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate());
+  if (Platform.OS === 'web') return <Field value={value} onChangeText={onChange} placeholder="YYYY-MM-DD" />;
+  const open = () => {
+    if (Platform.OS !== 'android') return setIos(!ios);
+    DateTimePickerAndroid.open({ value: toDate(value), mode: 'date', onValueChange: (_e, day) => onChange(toStr(day)) });
+  };
+  const shown = value ? toDate(value).toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' }) : 'mm/dd/yyyy';
+  return (
+    <View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        onPress={open}
+        style={{ height: 46, flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderColor: p.fieldLine, borderRadius: 11, paddingHorizontal: 12, backgroundColor: p.field }}
+      >
+        <Text style={{ flex: 1, fontFamily: w[400], fontSize: 14.72, color: value ? p.fieldInk : p.placeholder }}>{shown}</Text>
+        {value ? (
+          <Pressable onPress={() => onChange('')} accessibilityRole="button" accessibilityLabel={'Clear ' + label} hitSlop={10} style={{ padding: 4 }}>
+            <Ic name="x" size={15} color={p.fieldInk} />
+          </Pressable>
+        ) : (
+          <Ic name="clock" size={15} color={p.placeholder} />
+        )}
+      </Pressable>
+      {ios ? <DateTimePicker value={toDate(value)} mode="date" display="inline" onValueChange={(_e, d) => onChange(toStr(d))} /> : null}
+    </View>
+  );
+}
+
 /** the error line (.dw-err) — red text, nothing when empty */
 export function ErrLine({ msg }: { msg?: string | null }) {
   const { p } = useAx();

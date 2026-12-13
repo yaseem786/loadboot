@@ -57,6 +57,10 @@ Rules that hold on every screen (from the web code):
   Log a booking with the RC reader), `ws-brokers.tsx` (Brokers, broker sheet, Money), `ws-messages.tsx` (Messages, full screen);
   `lib/agent-ws.ts` gained the booking, broker and trip RPCs, `readRateCon`, `cityST`, `estimateMiles`, `docUrl`. Open in section 4:
   4.9 (the shared chat, re-checked in the walk-through), 4.10 live hints (not built), 4.11 (lands with the Board).
+- 13 Dec (later): section 5.1-5.3 and 4.11 built: `screens/agent/ws-board.tsx` (Board: your posts, board lists, details,
+  matches, Post the truck, Post a load with the broker screen), `ws-more.tsx` (My KPIs, Packet); `lib/agent-ws.ts` gained the board
+  RPCs and `postMissing` / `postSeenLine`; `ws-kit.tsx` gained `DateField`. 5.4 is `ws-fill.tsx` from section 3 (ticks owed after
+  the walk-through re-check). Open: 5.5 mailbox and 5.6 dialer (new native packages, owner decision), the realtime send after a post.
 
 ## Contents and build order
 
@@ -1436,21 +1440,21 @@ Source: `app/agent/dispatcher-workspace.js` (`:N` = line in that file), `app/sha
 > Native: built with the Board tab (section 5), which is the only place that uses them.
 
 
-- [ ] `postMissing(p)` → list of `{ label, level, why }`. "City, ST" test = `^[^,]{2,},\s*[A-Za-z]{2}\b`. Items, in order:
-  - [ ] high "Origin as "City, ST"" — why: "Origin reads "<origin or —>" — the carrier cannot place it on a map."
-  - [ ] high "Destination as "City, ST"" — "Destination reads "<destination or —>"."
-  - [ ] high "Loaded miles" (miles not > 0) — "No miles → no $/mile, and the carrier’s floor rate was not checked."
-  - [ ] high "Broker MC" (`details.broker_mc` empty) — "No MC → the broker was not screened on FMCSA."
-  - [ ] low "Broker phone / e-mail" (both empty) — "For the LoadBoot record and the RC — the carrier sees it only after accepting."
-  - [ ] low "Board load ID" (`source_reference` / `details.board_ref` empty) — "For the LoadBoot record — finds the load again on the board;
+- [x] `postMissing(p)` → list of `{ label, level, why }`. "City, ST" test = `^[^,]{2,},\s*[A-Za-z]{2}\b`. Items, in order:
+  - [x] high "Origin as "City, ST"" — why: "Origin reads "<origin or —>" — the carrier cannot place it on a map."
+  - [x] high "Destination as "City, ST"" — "Destination reads "<destination or —>"."
+  - [x] high "Loaded miles" (miles not > 0) — "No miles → no $/mile, and the carrier’s floor rate was not checked."
+  - [x] high "Broker MC" (`details.broker_mc` empty) — "No MC → the broker was not screened on FMCSA."
+  - [x] low "Broker phone / e-mail" (both empty) — "For the LoadBoot record and the RC — the carrier sees it only after accepting."
+  - [x] low "Board load ID" (`source_reference` / `details.board_ref` empty) — "For the LoadBoot record — finds the load again on the board;
     the carrier sees it only after accepting."
-  - [ ] low, no why: "Pickup window" · "Delivery date" · "Commodity" · "Weight" · "ZIP / address" (origin or destination zip/full missing) ·
+  - [x] low, no why: "Pickup window" · "Delivery date" · "Commodity" · "Weight" · "ZIP / address" (origin or destination zip/full missing) ·
     "Note to the carrier".
-- [ ] `postSeenLine(p, fmt)` (workspace passes `ago`, and prefixes "👁 "):
-  - [ ] opened: "Opened by <opened_by> · <time>" + " · <n> opens, last <time>" when opens > 1
-  - [ ] on board: "On their board since <time> — not opened yet"
-  - [ ] notification read: "Notification read <time> — not opened yet"
-  - [ ] else "Not seen by the carrier yet"
+- [x] `postSeenLine(p, fmt)` (workspace passes `ago`, and prefixes "👁 "):
+  - [x] opened: "Opened by <opened_by> · <time>" + " · <n> opens, last <time>" when opens > 1
+  - [x] on board: "On their board since <time> — not opened yet"
+  - [x] notification read: "Notification read <time> — not opened yet"
+  - [x] else "Not seen by the carrier yet"
 
 ### 4.12 Road miles (usGeo.js)
 
@@ -1487,48 +1491,48 @@ Sources: `app/agent/dispatcher-workspace.js` (`:N` = this file), `app/agent/carr
 ### 5.1 Board tab (`vBoard` :1289)
 
 **Shell**
-- [ ] No assignment: card title "Load board", text "No carrier assigned yet."
-- [ ] Starting carrier = `openBoardId` assignment if set, else first; sets `focusOrg`.
-- [ ] Card title: ic('search') + " LoadBoot board — <carrier name>".
-- [ ] Carrier select (aria "Carrier", only when >1 assignment; option = carrier name or "Carrier"); change → repaint.
-- [ ] Icon button ic('refresh') aria "Refresh board" → `paint(true)` (forces refetch; otherwise `boardCache[assignment.id]`).
-- [ ] Button ic('plus') "Post a load" (when >1 carrier) / "Post a load for <carrier>" (fallback "the carrier") → `postLoadForm(cur,null)`. Disabled when `gated(cur)`.
-- [ ] Button ic('plus') "Post the truck" → `postForm(cur)`. Disabled when `gated(cur)`.
-- [ ] `gated(a)` :565 = `a.availability.blocked`; tooltip `GATE_MSG` :566 "Carrier has not posted availability — nothing to work until they do."
-- [ ] Availability chip (`availabilityChip` :567), only if `a.availability.assigned`:
+- [x] No assignment: card title "Load board", text "No carrier assigned yet."
+- [x] Starting carrier = `openBoardId` assignment if set, else first; sets `focusOrg`.
+- [x] Card title: ic('search') + " LoadBoot board — <carrier name>".
+- [x] Carrier select (aria "Carrier", only when >1 assignment; option = carrier name or "Carrier"); change → repaint.
+- [x] Icon button ic('refresh') aria "Refresh board" → `paint(true)` (forces refetch; otherwise `boardCache[assignment.id]`).
+- [x] Button ic('plus') "Post a load" (when >1 carrier) / "Post a load for <carrier>" (fallback "the carrier") → `postLoadForm(cur,null)`. Disabled when `gated(cur)`.
+- [x] Button ic('plus') "Post the truck" → `postForm(cur)`. Disabled when `gated(cur)`.
+- [x] `gated(a)` :565 = `a.availability.blocked`; tooltip `GATE_MSG` :566 "Carrier has not posted availability — nothing to work until they do."
+- [x] Availability chip (`availabilityChip` :567), only if `a.availability.assigned`:
   - fresh (ok): "✓ Availability posted by the carrier <last_label> · <trucks> truck(s) · " + intro text.
   - else (warn if blocked, info otherwise): bold "⏳ <chip|'Waiting for availability'>" + " — " + ("nothing to post or book until the carrier posts it (the board is hidden on their side too)." | "post only what fits a posted truck.") + " Do not call about it — the portal reminds them. " + intro text.
   - intro text: "Intro call done <day> · from here the portal, call only if urgent" | "Intro call pending" + (" (<introLastText>) — call again" | " — the one call you make") + ": show them where to post availability and why".
-- [ ] Help text: "Loads posted on LoadBoot by brokers and shippers, ranked for this carrier’s truck. Requesting a load sends the broker a 30-minute booking request under the carrier’s MC; when the broker accepts, the booking appears under Bookings automatically. Found a load on DAT, Truckstop or a broker call? “Post a load” puts it on the carrier’s LoadBoot board, tagged with your name — they tap “I’ll take it” and the booking opens for the RC."
-- [ ] Filter row, label "Filter:"; three inputs, client-side, re-filter on every keystroke: number placeholder "min $/mi" (step 0.05), number "max DH mi", text "equipment / text".
+- [x] Help text: "Loads posted on LoadBoot by brokers and shippers, ranked for this carrier’s truck. Requesting a load sends the broker a 30-minute booking request under the carrier’s MC; when the broker accepts, the booking appears under Bookings automatically. Found a load on DAT, Truckstop or a broker call? “Post a load” puts it on the carrier’s LoadBoot board, tagged with your name — they tap “I’ll take it” and the booking opens for the RC."
+- [x] Filter row, label "Filter:"; three inputs, client-side, re-filter on every keystroke: number placeholder "min $/mi" (step 0.05), number "max DH mi", text "equipment / text".
   - Filter rule: rpm = `loaded_rpm || rpm || rate/miles`; hide if below min; hide if `deadhead_miles` > max; text = substring match on the whole row JSON, case-insensitive.
-- [ ] Loading text "Loading the board…"; error → error box with server message.
-- [ ] Calls: `dispatcherBoard(org, 20)` → `rpc('dispatcher_board', {p_org, p_limit})`; returns `best{loads,assumptions,last_location_basis,skipped_ineligible}`, `available`, `requests`, `postings`.
-- [ ] If `openAction === 'post-load'` on entry → opens `postLoadForm` at once.
+- [x] Loading text "Loading the board…"; error → error box with server message.
+- [x] Calls: `dispatcherBoard(org, 20)` → `rpc('dispatcher_board', {p_org, p_limit})`; returns `best{loads,assumptions,last_location_basis,skipped_ineligible}`, `available`, `requests`, `postings`.
+- [x] If `openAction === 'post-load'` on entry → opens `postLoadForm` at once.
 
 **Card "Loads you posted" (`paintPosts` :1313)** — above the board card
-- [ ] Call `dispatcherMyPosts(org, 30)` → `rpc('dispatcher_my_posts', {p_org, p_limit})`; shows first 12.
-- [ ] Title: ic('package') " Loads you posted for <carrier>" + " · N open" (N = status `available` and not `expired`). Header button ic('plus') "Post a load".
-- [ ] Row: "origin → destination"; pill "BELOW FLOOR" when `below_min` (tooltip `below_min_reason`); status pill: available "OPEN", carrier_accepted "ACCEPTED", booked "BOOKED", declined "DECLINED", expired "EXPIRED", withdrawn "WITHDRAWN", in_transit "MOVING", delivered "DELIVERED" (status shown as expired when `expired` && available).
-- [ ] Meta line joined " · ": money(rate), "$x.xx/mi" (`rpm`), "<miles> mi", equipment, "PU <day>", broker, "found on <board_label|board|—>", (available) "⏳ <Xh Ym left | Nm left | expired>" from `expires_at`, "posted <ago>".
-- [ ] Seen line "👁 " + `postSeenLine` (`dispatcher-post-quality.js` :48): "Opened[ by X] · <ago>[ · N opens, last <ago>]" | "On their board since <ago> — not opened yet" | "Notification read <ago> — not opened yet" | "Not seen by the carrier yet".
-- [ ] Stage line (when `stage.ball !== 'closed'`): "➜ <BALL_LABEL> · <stage.label>[ — <stage.dispatcher_next>]"; BALL_LABEL: carrier "Waiting on the carrier", dispatcher "Your move", broker "Waiting on the broker", loadboot "Waiting on LoadBoot", driver "Driver moving", done "Done", closed "Closed".
-- [ ] Missing line (`postMissing` :9): "⚠ Missing: <high labels>[ · also: <low labels>]" or "Could add: <low labels>". High: 'Origin as "City, ST"', 'Destination as "City, ST"', "Loaded miles", "Broker MC". Low: "Broker phone / e-mail", "Board load ID", "Pickup window", "Delivery date", "Commodity", "Weight", "ZIP / address", "Note to the carrier".
-- [ ] Staff alerts (last 2): "🔔 LoadBoot (<by|staff>, <ago>): <message>".
-- [ ] Declined: "Carrier declined: <reason>". Accepted: "Carrier said “I’ll take it” — get the rate confirmation from the broker and attach it to the booking." Withdrawn: "Withdrawn: <reason>".
-- [ ] Buttons: (available) ic('edit') "Edit" → `postLoadForm(cur, post)`; (available) "Withdraw"; (available) "Log booking" (tooltip "The carrier took it off-platform (phone/WhatsApp) — log the booking with the RC"; prefills the Bookings log form and switches tab); (has booking) ic('doc') "Attach the RC" when `booking.status==='pending_rc'` else "Open booking" → `dwGo('bookings', id)`; (expired/declined/withdrawn) "Post again" → form prefilled, new post.
-- [ ] Withdraw sheet: title "Withdraw this post?", text "<lane> comes off the carrier’s board. If they already opened it, they are told.", field "Reason (the carrier sees it)" (textarea, placeholder "e.g. broker covered it elsewhere"), ok "Withdraw" (danger). Call `dispatcherWithdrawLoad(load, reason)` → `rpc('dispatcher_withdraw_load', {p_load, p_reason})`. Toast "Withdrawn" + " — carrier notified" when `carrier_notified`.
-- [ ] Empty: "Nothing posted yet. Found a load on DAT, Truckstop, 123Loadboard, Direct Freight or a broker call? Post it here — it lands on the carrier’s LoadBoot board as “Posted by your dispatcher”, they tap “I’ll take it”, and the booking opens for the RC."
+- [x] Call `dispatcherMyPosts(org, 30)` → `rpc('dispatcher_my_posts', {p_org, p_limit})`; shows first 12.
+- [x] Title: ic('package') " Loads you posted for <carrier>" + " · N open" (N = status `available` and not `expired`). Header button ic('plus') "Post a load".
+- [x] Row: "origin → destination"; pill "BELOW FLOOR" when `below_min` (tooltip `below_min_reason`); status pill: available "OPEN", carrier_accepted "ACCEPTED", booked "BOOKED", declined "DECLINED", expired "EXPIRED", withdrawn "WITHDRAWN", in_transit "MOVING", delivered "DELIVERED" (status shown as expired when `expired` && available).
+- [x] Meta line joined " · ": money(rate), "$x.xx/mi" (`rpm`), "<miles> mi", equipment, "PU <day>", broker, "found on <board_label|board|—>", (available) "⏳ <Xh Ym left | Nm left | expired>" from `expires_at`, "posted <ago>".
+- [x] Seen line "👁 " + `postSeenLine` (`dispatcher-post-quality.js` :48): "Opened[ by X] · <ago>[ · N opens, last <ago>]" | "On their board since <ago> — not opened yet" | "Notification read <ago> — not opened yet" | "Not seen by the carrier yet".
+- [x] Stage line (when `stage.ball !== 'closed'`): "➜ <BALL_LABEL> · <stage.label>[ — <stage.dispatcher_next>]"; BALL_LABEL: carrier "Waiting on the carrier", dispatcher "Your move", broker "Waiting on the broker", loadboot "Waiting on LoadBoot", driver "Driver moving", done "Done", closed "Closed".
+- [x] Missing line (`postMissing` :9): "⚠ Missing: <high labels>[ · also: <low labels>]" or "Could add: <low labels>". High: 'Origin as "City, ST"', 'Destination as "City, ST"', "Loaded miles", "Broker MC". Low: "Broker phone / e-mail", "Board load ID", "Pickup window", "Delivery date", "Commodity", "Weight", "ZIP / address", "Note to the carrier".
+- [x] Staff alerts (last 2): "🔔 LoadBoot (<by|staff>, <ago>): <message>".
+- [x] Declined: "Carrier declined: <reason>". Accepted: "Carrier said “I’ll take it” — get the rate confirmation from the broker and attach it to the booking." Withdrawn: "Withdrawn: <reason>".
+- [x] Buttons: (available) ic('edit') "Edit" → `postLoadForm(cur, post)`; (available) "Withdraw"; (available) "Log booking" (tooltip "The carrier took it off-platform (phone/WhatsApp) — log the booking with the RC"; prefills the Bookings log form and switches tab); (has booking) ic('doc') "Attach the RC" when `booking.status==='pending_rc'` else "Open booking" → `dwGo('bookings', id)`; (expired/declined/withdrawn) "Post again" → form prefilled, new post.
+- [x] Withdraw sheet: title "Withdraw this post?", text "<lane> comes off the carrier’s board. If they already opened it, they are told.", field "Reason (the carrier sees it)" (textarea, placeholder "e.g. broker covered it elsewhere"), ok "Withdraw" (danger). Call `dispatcherWithdrawLoad(load, reason)` → `rpc('dispatcher_withdraw_load', {p_load, p_reason})`. Toast "Withdrawn" + " — carrier notified" when `carrier_notified`.
+- [x] Empty: "Nothing posted yet. Found a load on DAT, Truckstop, 123Loadboard, Direct Freight or a broker call? Post it here — it lands on the carrier’s LoadBoot board as “Posted by your dispatcher”, they tap “I’ll take it”, and the booking opens for the RC."
 
 **Board lists (`paintRows` :1346)**
-- [ ] Assumptions line: "Ranking assumes target $<target_rpm>/mi, max deadhead <max_deadhead> mi · location basis: <last_location_basis|—>" + " · N loads hidden (not eligible for this truck)".
-- [ ] Heading "Best fit for this truck (<shown>[ of <total>])"; empty "Nothing passes your filter." / "Nothing scores for this truck right now."
-- [ ] Heading "All available (N)" (excludes ids already in best fit); empty "No other loads on the board."
-- [ ] Load row: lane; pill "FIT <score>/100" (green ≥70, gold ≥45, grey) or "DIRECT OFFER" (`direct_to_you`); meta " · ": equipment, money(rate) | "rate on request", "<miles> mi", "$x.xx/mi", "DH ~<n> mi", "all-in $<all_in_rpm>", "PU <pickup_date>", broker, commodity, weight; factor chips "<factor> <points>/<max>" (tooltip detail); "Req: <requirements>"; buttons "Request to book", "Details"; text "direct offer expired" when `direct_offer_expired`.
-- [ ] Request sheet: title "Request to book", text "<lane> — the broker gets a 30-minute booking request under <carrier>’s MC.", field "Note to the broker (optional)" (placeholder "e.g. can pick up today 14:00, liftgate on board"), ok "Send request". Call `dispatcherRequestBook(org, load, note)` → `rpc('dispatcher_request_book', {p_org, p_load, p_note})`. Toasts: `availability_warning` (as error), then "Request sent — the broker has <expires_in_minutes|30> minutes to respond."; then refetch.
-- [ ] Details sheet "Load details": loading "Loading…", error "Could not load."; call `dispatcherLoadDetail(org, load)` → `rpc('dispatcher_load_detail', {p_org, p_load})`. Fields: Rate (money + " · $x.xx/mi"), Miles, Equipment, Commodity, Weight, Pickup (date · window), Delivery (date · window), Scheduling, Reference, Posted by, Load size, Pallets, Tarps, Pickup loading, Delivery unloading, Pickup hours, Delivery hours, "Driver assist" = "REQUIRED", "Drivers" = "TEAM required"; instructions text; info "Exact addresses, pickup numbers and the executed RC are released the moment the broker accepts the request."; button "Request to book".
-- [ ] Heading "Booking requests (N)": row lane + status pill (PENDING/APPROVED/DECLINED/EXPIRED/CANCELLED) + "money · sent <when>[ · decided <when>][ · note]"; empty "No requests yet."
-- [ ] Heading "Truck postings (N)": title "[BACKHAUL · ][Unit N · ][delivers ]<origin> [zip] → <dest_pref|anywhere>"; pill "<STATUS> · N matches"; meta "<equipment a/b> · <from> → <to> · <radius> mi[ · min $x/mi][ · notes]".
+- [x] Assumptions line: "Ranking assumes target $<target_rpm>/mi, max deadhead <max_deadhead> mi · location basis: <last_location_basis|—>" + " · N loads hidden (not eligible for this truck)".
+- [x] Heading "Best fit for this truck (<shown>[ of <total>])"; empty "Nothing passes your filter." / "Nothing scores for this truck right now."
+- [x] Heading "All available (N)" (excludes ids already in best fit); empty "No other loads on the board."
+- [x] Load row: lane; pill "FIT <score>/100" (green ≥70, gold ≥45, grey) or "DIRECT OFFER" (`direct_to_you`); meta " · ": equipment, money(rate) | "rate on request", "<miles> mi", "$x.xx/mi", "DH ~<n> mi", "all-in $<all_in_rpm>", "PU <pickup_date>", broker, commodity, weight; factor chips "<factor> <points>/<max>" (tooltip detail); "Req: <requirements>"; buttons "Request to book", "Details"; text "direct offer expired" when `direct_offer_expired`.
+- [x] Request sheet: title "Request to book", text "<lane> — the broker gets a 30-minute booking request under <carrier>’s MC.", field "Note to the broker (optional)" (placeholder "e.g. can pick up today 14:00, liftgate on board"), ok "Send request". Call `dispatcherRequestBook(org, load, note)` → `rpc('dispatcher_request_book', {p_org, p_load, p_note})`. Toasts: `availability_warning` (as error), then "Request sent — the broker has <expires_in_minutes|30> minutes to respond."; then refetch.
+- [x] Details sheet "Load details": loading "Loading…", error "Could not load."; call `dispatcherLoadDetail(org, load)` → `rpc('dispatcher_load_detail', {p_org, p_load})`. Fields: Rate (money + " · $x.xx/mi"), Miles, Equipment, Commodity, Weight, Pickup (date · window), Delivery (date · window), Scheduling, Reference, Posted by, Load size, Pallets, Tarps, Pickup loading, Delivery unloading, Pickup hours, Delivery hours, "Driver assist" = "REQUIRED", "Drivers" = "TEAM required"; instructions text; info "Exact addresses, pickup numbers and the executed RC are released the moment the broker accepts the request."; button "Request to book".
+- [x] Heading "Booking requests (N)": row lane + status pill (PENDING/APPROVED/DECLINED/EXPIRED/CANCELLED) + "money · sent <when>[ · decided <when>][ · note]"; empty "No requests yet."
+- [x] Heading "Truck postings (N)": title "[BACKHAUL · ][Unit N · ][delivers ]<origin> [zip] → <dest_pref|anywhere>"; pill "<STATUS> · N matches"; meta "<equipment a/b> · <from> → <to> · <radius> mi[ · min $x/mi][ · notes]".
   - Freshness line: paused "⏸ Carrier marked this truck NOT AVAILABLE — do not source for it." | fresh "● Confirmed by carrier <N>h ago|today · expires in <N>h|24h — work this truck" | expired "⚠ Expired — carrier has not confirmed in 24h. Do not source until they repost." | else "◐ Not confirmed in 24h — ask the carrier to confirm before you work it."
   - Buttons: "Matches" → `dispatcherPostingMatches(org, id)` → `rpc('dispatcher_posting_matches', {p_org, p_id})`; sheet "Matches — <origin>", rows lane + "money · mi · equipment · PU date · basis[ · GONE]" + "Request to book" when `still_available`; empty "No matches yet — the matcher runs as brokers post."
   - "Pause" / "Resume" → `dispatcherUpdatePosting(org, id, 'pause'|'resume')` → `rpc('dispatcher_update_posting', {p_org, p_id, p_action})`.
@@ -1536,49 +1540,49 @@ Sources: `app/agent/dispatcher-workspace.js` (`:N` = this file), `app/agent/carr
   - Empty: "No active posting. Post the truck so brokers can find it and the matcher can alert you."
 
 **Sheet "Post the truck on LoadBoot" (`postForm` :1380)**
-- [ ] No truck: toast "No active truck on file for this carrier."
-- [ ] Intro: "Brokers searching LoadBoot see this truck; the matcher alerts you when a fitting load is posted. Auto-request is always OFF for dispatcher postings — you confirm every load. Dates are Eastern."
-- [ ] Fields: "Truck" (select "Unit <n> · <equipment>"), "Available at (City, ST) *" (placeholder "City, ST"; default `availability.empty_location` or domicile), "Destination preference" (placeholder "e.g. GA / Southeast / anywhere"), "From *" (date, default `empty_at` or today ET), "To *" (date, default `must_be_home_by` or today+5d), "Radius (mi)" (default `max_radius_miles` or 300), "Min $/mile" (step 0.05, default `minFor`), "Notes for brokers" (placeholder "e.g. liftgate + dock-high, no residential, home by Thursday"; prefilled from liftgate / dock-high / "home by <day>").
-- [ ] Changing the truck resets origin, radius, min rate.
-- [ ] `minFor` :548 = truck `effective_min_rpm` → truck `min_rpm` → carrier `min_rpm` → null.
-- [ ] Validation: "Where is the truck available?", '"To" is before "From".'
-- [ ] Buttons "Post truck", "Cancel". Call `dispatcherPostTruck(org, {truck_id, origin, dest_pref, available_from, available_to, radius_miles, min_rpm, notes})` → `rpc('dispatcher_post_truck', {p_org, p})`. Toast "Truck posted" or "Truck posted — <availability_warning>".
+- [x] No truck: toast "No active truck on file for this carrier."
+- [x] Intro: "Brokers searching LoadBoot see this truck; the matcher alerts you when a fitting load is posted. Auto-request is always OFF for dispatcher postings — you confirm every load. Dates are Eastern."
+- [x] Fields: "Truck" (select "Unit <n> · <equipment>"), "Available at (City, ST) *" (placeholder "City, ST"; default `availability.empty_location` or domicile), "Destination preference" (placeholder "e.g. GA / Southeast / anywhere"), "From *" (date, default `empty_at` or today ET), "To *" (date, default `must_be_home_by` or today+5d), "Radius (mi)" (default `max_radius_miles` or 300), "Min $/mile" (step 0.05, default `minFor`), "Notes for brokers" (placeholder "e.g. liftgate + dock-high, no residential, home by Thursday"; prefilled from liftgate / dock-high / "home by <day>").
+- [x] Changing the truck resets origin, radius, min rate.
+- [x] `minFor` :548 = truck `effective_min_rpm` → truck `min_rpm` → carrier `min_rpm` → null.
+- [x] Validation: "Where is the truck available?", '"To" is before "From".'
+- [x] Buttons "Post truck", "Cancel". Call `dispatcherPostTruck(org, {truck_id, origin, dest_pref, available_from, available_to, radius_miles, min_rpm, notes})` → `rpc('dispatcher_post_truck', {p_org, p})`. Toast "Truck posted" or "Truck posted — <availability_warning>".
 
 **Sheet "Post a load" (`postLoadForm` :1403)** — one page, sections in this order
-- [ ] Title: "Edit the posted load" (edit) | "Post a load" (several carriers) | "Post a load for <carrier>".
-- [ ] Section "Post for" (new post and >1 carrier only): toggle chips with ✓ — "All N carriers" (only when >2) + one per carrier; text "Pick one or more carriers. Each one gets its own separate post on its own board — no carrier sees another’s. A carrier whose fleet cannot haul the equipment, or whose floor is above the rate without a reason, is skipped and named."
-- [ ] Info: "One page — the truck is empty, so no wizard. The load appears on <carrier>’s LoadBoot board as “Posted by your dispatcher”, only to them. They tap “I’ll take it” or Decline; on yes, a booking opens under Bookings for the rate confirmation and LoadBoot approves from the RC as always. Dates are Eastern."
-- [ ] Section "Source": "Board *" select — "Where did you find it? *", "DAT", "Truckstop", "123Loadboard", "Direct Freight", "Broker direct (call / e-mail)", "Other" (values dat, truckstop, 123loadboard, direct_freight, broker_direct, other); "Board load ID / reference" (placeholder "board load ID / reference"); "Link" (url, placeholder "link to the posting (optional)"); note "🔒 For the LoadBoot record — the carrier sees the board load ID and link only after they accept."
-- [ ] Section "Broker": "Company *" (placeholder "company *", autocomplete from `feed.brokers`; picking a known broker fills empty MC/rep/phone/email), "MC # (screened on blur)" (placeholder "MC #"), "Rep" ("rep name"), "Phone" ("phone"), "Email" ("email"); note "🔒 The carrier sees the company and MC now; rep, phone and email only after they accept."
-- [ ] Broker screen (on MC blur, `screen` :1434): text ic('search') " Screening MC <mc> on FMCSA…"; calls in parallel `dispatcherBrokerScreen(mc)` → `rpc('dispatcher_broker_screen', {p_mc})` and `fmcsaVerify({mc})` → edge function `fmcsa-verify` (header `x-region: us-east-1`, body `{carrier_org, dot, mc}`, 25 s timeout).
+- [x] Title: "Edit the posted load" (edit) | "Post a load" (several carriers) | "Post a load for <carrier>".
+- [x] Section "Post for" (new post and >1 carrier only): toggle chips with ✓ — "All N carriers" (only when >2) + one per carrier; text "Pick one or more carriers. Each one gets its own separate post on its own board — no carrier sees another’s. A carrier whose fleet cannot haul the equipment, or whose floor is above the rate without a reason, is skipped and named."
+- [x] Info: "One page — the truck is empty, so no wizard. The load appears on <carrier>’s LoadBoot board as “Posted by your dispatcher”, only to them. They tap “I’ll take it” or Decline; on yes, a booking opens under Bookings for the rate confirmation and LoadBoot approves from the RC as always. Dates are Eastern."
+- [x] Section "Source": "Board *" select — "Where did you find it? *", "DAT", "Truckstop", "123Loadboard", "Direct Freight", "Broker direct (call / e-mail)", "Other" (values dat, truckstop, 123loadboard, direct_freight, broker_direct, other); "Board load ID / reference" (placeholder "board load ID / reference"); "Link" (url, placeholder "link to the posting (optional)"); note "🔒 For the LoadBoot record — the carrier sees the board load ID and link only after they accept."
+- [x] Section "Broker": "Company *" (placeholder "company *", autocomplete from `feed.brokers`; picking a known broker fills empty MC/rep/phone/email), "MC # (screened on blur)" (placeholder "MC #"), "Rep" ("rep name"), "Phone" ("phone"), "Email" ("email"); note "🔒 The carrier sees the company and MC now; rep, phone and email only after they accept."
+- [x] Broker screen (on MC blur, `screen` :1434): text ic('search') " Screening MC <mc> on FMCSA…"; calls in parallel `dispatcherBrokerScreen(mc)` → `rpc('dispatcher_broker_screen', {p_mc})` and `fmcsaVerify({mc})` → edge function `fmcsa-verify` (header `x-region: us-east-1`, body `{carrier_org, dot, mc}`, 25 s timeout).
   - Result line: "🚩 Broker authority NOT active — <status>. You can still post it; the carrier sees this flag." | "✓ Broker authority active" [+ " (carrier authority only — check this is really a broker)"] | "◐ Could not confirm the authority live (<status>) — call the broker and check the MC on FMCSA yourself."
   - Detail " · ": legal name, "USDOT <n>", "authority age <N months|N.N years>", "broker authority on file", "on LoadBoot: <name> (<tier>)" | "not a LoadBoot brokerage", "LoadBoot screening: <outcome> <ago>".
   - "Your book: <broker> · <rep> · last <outcome> <ago>" (also fills empty rep/phone/email).
   - Both sources empty: "FMCSA live read unavailable right now (insurance on file is not read here — the RC and the broker’s bond are checked by LoadBoot at approval)."
   - Sets `confidence` = low (flagged) / high (active) / medium; `broker_screen` object sent with the post. Active/flagged regexes as in code :1438-1439.
   - Edit with stored screen: "Broker screen from the original post: <authority>[ · legal name] — re-check by leaving the MC field."
-- [ ] Section "Lane": "Origin *" ("City, ST *"), "Origin ZIP / address" ("ZIP / full address"), "Destination *" ("City, ST *"), "Destination ZIP / address", "Pickup date *" (date), "Pickup window" ("e.g. 08:00-14:00 or FCFS"), "Delivery date" (date), "Delivery window" ("e.g. by 10:00"), "Loaded miles" ("loaded miles") + button "Estimate" (`roadMiles(origin, dest)` from `shared/usGeo.js`; failure toast 'Could not estimate — use "City, ST" for both.'), "Deadhead from the truck (auto)" ("deadhead miles"; auto = roadMiles(truck empty location or domicile → origin) when blank).
+- [x] Section "Lane": "Origin *" ("City, ST *"), "Origin ZIP / address" ("ZIP / full address"), "Destination *" ("City, ST *"), "Destination ZIP / address", "Pickup date *" (date), "Pickup window" ("e.g. 08:00-14:00 or FCFS"), "Delivery date" (date), "Delivery window" ("e.g. by 10:00"), "Loaded miles" ("loaded miles") + button "Estimate" (`roadMiles(origin, dest)` from `shared/usGeo.js`; failure toast 'Could not estimate — use "City, ST" for both.'), "Deadhead from the truck (auto)" ("deadhead miles"; auto = roadMiles(truck empty location or domicile → origin) when blank).
   - Leaving origin/destination auto-fills miles when blank.
-- [ ] Section "Freight": "Truck" (or "Truck (<carrier>)"; options "Any truck" + "Unit <n> · <equipment>"), "Equipment * (must be in the fleet)" (options = distinct fleet equipment; "No truck on file" when none; follows the chosen truck), "Commodity" ("commodity"), "Weight (lbs)" ("lbs"), "Dims L × W × H (in)" ("L in", "W in", "H in"), "Pieces / pallets" ("e.g. 4 pallets / 12 pieces"), "Load type" (Full / Partial), checkbox "Hazmat", "Reefer temp" ("°F (reefer only)"), "Special requirements" toggle chips: liftgate, pallet jack, team, TWIC, tarps, straps, chains, dock-high, residential, driver assist, lumper, hazmat endorsement.
-- [ ] Section "Money":
+- [x] Section "Freight": "Truck" (or "Truck (<carrier>)"; options "Any truck" + "Unit <n> · <equipment>"), "Equipment * (must be in the fleet)" (options = distinct fleet equipment; "No truck on file" when none; follows the chosen truck), "Commodity" ("commodity"), "Weight (lbs)" ("lbs"), "Dims L × W × H (in)" ("L in", "W in", "H in"), "Pieces / pallets" ("e.g. 4 pallets / 12 pieces"), "Load type" (Full / Partial), checkbox "Hazmat", "Reefer temp" ("°F (reefer only)"), "Special requirements" toggle chips: liftgate, pallet jack, team, TWIC, tarps, straps, chains, dock-high, residential, driver assist, lumper, hazmat endorsement.
+- [x] Section "Money":
   - "Rate — gross line-haul $ *" (number, step 0.01, placeholder "gross line-haul $ *").
   - RPM box. Empty: "Enter miles + rate to see $/mile." Filled: "$<rate/miles> per loaded mile" + (deadhead > 0: " · $<rate/(miles+deadhead)>/mi all-in with <deadhead> mi deadhead") + (floor known: " — BELOW the floor of $<min>/mi: a written reason is required." | " — above the $<min> floor"). Floor = `minFor` of the chosen truck (else carrier).
   - Reason (shown only when below floor, or when the server answers `below_min`): "Below the carrier’s floor — written reason *", placeholder "Why post it anyway? (stored with the load — the carrier and LoadBoot see it)".
   - "Detention $/hr" ("$/hr"), "after (free hours)" ("free hrs"), "TONU $" ("$"), "Layover $/day" ("$/day"), "Lumper" (—, Reimbursed with receipt, Paid by broker, Paid by carrier, No lumper), "Payment terms" (—, Quick pay, Net 15, Net 30, Net 45, Net 60; values "quick pay", "net 15"…), "Quick pay" ("quick-pay terms, e.g. 3% / 2 days"), checkbox "Factoring OK".
-- [ ] Section "Notes to the carrier": "Notes" (placeholder "What the carrier should know — dock hours, why it fits, anything the broker said"), "Expires in" (30 minutes, 1 hour, 2 hours (default), 4 hours, 8 hours, 24 hours; values 0.5/1/2/4/8/24; edit adds first option "keep current expiry").
-- [ ] Validation, in order: "Pick the board you found this load on." / "Origin and destination are required." / "Origin must be City, ST — e.g. Dallas, TX." / "Destination must be City, ST — e.g. Houston, TX." / "Loaded miles are required (1–4,000) — tap Estimate if you do not have them." / "Broker company is required — the carrier has to know who pays." / "Pickup date is required." / "Rate is required." / "Equipment is required — add a truck to the carrier first." / (multi) "Pick at least one carrier."
+- [x] Section "Notes to the carrier": "Notes" (placeholder "What the carrier should know — dock hours, why it fits, anything the broker said"), "Expires in" (30 minutes, 1 hour, 2 hours (default), 4 hours, 8 hours, 24 hours; values 0.5/1/2/4/8/24; edit adds first option "keep current expiry").
+- [x] Validation, in order: "Pick the board you found this load on." / "Origin and destination are required." / "Origin must be City, ST — e.g. Dallas, TX." / "Destination must be City, ST — e.g. Houston, TX." / "Loaded miles are required (1–4,000) — tap Estimate if you do not have them." / "Broker company is required — the carrier has to know who pays." / "Pickup date is required." / "Rate is required." / "Equipment is required — add a truck to the carrier first." / (multi) "Pick at least one carrier."
   - `cityST` :32 normalises to "City, ST" (drops country/ZIP, checks state code, title-cases all-caps/all-lower).
-- [ ] Payload `p`: board, board_ref, source_reference, source_link, broker, broker_mc, broker_rep, broker_phone, broker_email, origin, origin_zip, destination, destination_zip, pickup_date, pickup_window, delivery_date, delivery_window, miles, deadhead, truck_id, equipment, commodity, weight_lbs, dims{l,w,h}, pieces, load_type, hazmat, temperature, requirements[], rate, accessorials{detention_per_hr, detention_free_hours, tonu, layover_per_day, lumper_policy, payment_terms, quick_pay, factoring_ok}, notes, confidence, broker_screen, below_min_reason, expiry_hours (only when chosen).
-- [ ] Submit button: "Save changes" (edit) | "Post to each selected carrier" (multi) | "Post to the carrier’s board"; plus "Cancel".
-- [ ] Edit: `dispatcherUpdateLoad(load, p)` → `rpc('dispatcher_update_load', {p_load, p})`; toast "Post updated — the carrier sees the new version".
-- [ ] New: one call per picked carrier, `dispatcherPostLoad(org, p)` → `rpc('dispatcher_post_load', {p_org, p})` (`truck_id` nulled for carriers other than the one the form opened on). `availability_warning` → error toast. After each success: realtime `dwLive.send('status_change', {load})`.
+- [x] Payload `p`: board, board_ref, source_reference, source_link, broker, broker_mc, broker_rep, broker_phone, broker_email, origin, origin_zip, destination, destination_zip, pickup_date, pickup_window, delivery_date, delivery_window, miles, deadhead, truck_id, equipment, commodity, weight_lbs, dims{l,w,h}, pieces, load_type, hazmat, temperature, requirements[], rate, accessorials{detention_per_hr, detention_free_hours, tonu, layover_per_day, lumper_policy, payment_terms, quick_pay, factoring_ok}, notes, confidence, broker_screen, below_min_reason, expiry_hours (only when chosen).
+- [x] Submit button: "Save changes" (edit) | "Post to each selected carrier" (multi) | "Post to the carrier’s board"; plus "Cancel".
+- [x] Edit: `dispatcherUpdateLoad(load, p)` → `rpc('dispatcher_update_load', {p_load, p})`; toast "Post updated — the carrier sees the new version".
+- [ ] New: one call per picked carrier, `dispatcherPostLoad(org, p)` → `rpc('dispatcher_post_load', {p_org, p})` (`truck_id` nulled for carriers other than the one the form opened on). `availability_warning` → error toast. After each success: realtime `dwLive.send('status_change', {load})`. — *native: all but the realtime `status_change` send (no realtime channel yet, see 4.10).*
   - Success toast: "Posted — it is on <carrier>’s board now" [+ " (flagged below floor)"] | "Posted — N separate posts, one on each carrier’s board" [+ " (some flagged below floor)"].
   - Partial failure (multi): "Posted for <names>. Not posted — <carrier>: <error> · …"; single: server error. Failed carriers stay picked.
 
 ### 5.2 My KPIs tab (`vKpis` :1562)
-- [ ] Card title ic('chart') " My KPIs"; period select (aria "Period"): "Last 7 days", "Trial window (<start> → <end>)" (only when profile has `trial_start` and `trial_end`; value = days inclusive), "Last 30 days", "Last 90 days". Default = trial window when `profile.status==='trial'`, else 30.
-- [ ] Call `dispatcherMyKpis(days)` → `rpc('dispatcher_my_kpis', {p_days})`. Loading "Loading…"; error box on failure.
-- [ ] Tiles (label ← field; "—" when null; green/orange border by rule):
+- [x] Card title ic('chart') " My KPIs"; period select (aria "Period"): "Last 7 days", "Trial window (<start> → <end>)" (only when profile has `trial_start` and `trial_end`; value = days inclusive), "Last 30 days", "Last 90 days". Default = trial window when `profile.status==='trial'`, else 30.
+- [x] Call `dispatcherMyKpis(days)` → `rpc('dispatcher_my_kpis', {p_days})`. Loading "Loading…"; error box on failure.
+- [x] Tiles (label ← field; "—" when null; green/orange border by rule):
   - "Bookings" ← `bookings`
   - "Delivered" ← `delivered`
   - "Cancelled / rejected" ← `cancelled` (good = 0)
@@ -1594,19 +1598,21 @@ Sources: `app/agent/dispatcher-workspace.js` (`:N` = this file), `app/agent/carr
   - "Below-floor bookings" ← `below_min_share` + "%" (hint "share of bookings under the carrier’s floor rate")
   - "Brokers used" ← `brokers_used`
   - "Trucks" ← `trucks`
-- [ ] Footer lines: "These are the numbers LoadBoot looks at when the trial ends and when pay is reviewed. They are computed from what you log — so log everything." / "Good trial: ≥ 3 loads/week per truck, avg $/mile above the floor, 100% RC attached, ≥ 2 check calls per load, deadhead under 15%, 0 cancellations caused by dispatch."
-- [ ] All values are server-computed; no client formulas.
+- [x] Footer lines: "These are the numbers LoadBoot looks at when the trial ends and when pay is reviewed. They are computed from what you log — so log everything." / "Good trial: ≥ 3 loads/week per truck, avg $/mile above the floor, 100% RC attached, ≥ 2 check calls per load, deadhead under 15%, 0 cancellations caused by dispatch."
+- [x] All values are server-computed; no client formulas.
 
 ### 5.3 Packet tab (`vPacket` :1594)
-- [ ] No assignment: title "Carrier packet", "No carrier assigned yet."
-- [ ] One card per assigned carrier. Title ic('paperclip') " <carrier|Carrier> — broker setup packet"; button ic('copy') "Copy carrier details" → clipboard, toast "Carrier details copied".
-- [ ] Summary block (one per line): name, "MC <mc>", "USDOT <dot>", contact_name, phone, email, home_base, then "Factoring: <company> (NOA on file — pay the factor)" | "Direct pay — payment details come from LoadBoot, not from dispatch".
-- [ ] Text: "Approved documents on file. Open → download → attach to the broker’s carrier-setup email. Never edit them. Bank letters, voided checks and insurance changes are never yours to send — those requests go to LoadBoot."
-- [ ] Documents from `assignment.documents` (no extra call), order authority, insurance, w9, noa. Labels: "Operating authority (MC certificate)", "Certificate of insurance (COI)", "W-9", "Notice of assignment (factoring)". Row: label, "<file_name> · <when created_at>", button "Open" → `signedDocumentUrl(file_path, 600)` (`shared/storage.js` :137, Supabase storage signed URL **(unsure of bucket call details)**), opens the URL; on failure the button reads "No access — ask LoadBoot".
-- [ ] No docs: "No approved documents yet — ask LoadBoot to send you the packet."
-- [ ] Missing (NOA counted only when carrier has a factoring company): "Missing from the packet: <labels> — tell LoadBoot before a broker asks."
+- [x] No assignment: title "Carrier packet", "No carrier assigned yet."
+- [x] One card per assigned carrier. Title ic('paperclip') " <carrier|Carrier> — broker setup packet"; button ic('copy') "Copy carrier details" → clipboard, toast "Carrier details copied".
+- [x] Summary block (one per line): name, "MC <mc>", "USDOT <dot>", contact_name, phone, email, home_base, then "Factoring: <company> (NOA on file — pay the factor)" | "Direct pay — payment details come from LoadBoot, not from dispatch".
+- [x] Text: "Approved documents on file. Open → download → attach to the broker’s carrier-setup email. Never edit them. Bank letters, voided checks and insurance changes are never yours to send — those requests go to LoadBoot."
+- [x] Documents from `assignment.documents` (no extra call), order authority, insurance, w9, noa. Labels: "Operating authority (MC certificate)", "Certificate of insurance (COI)", "W-9", "Notice of assignment (factoring)". Row: label, "<file_name> · <when created_at>", button "Open" → `signedDocumentUrl(file_path, 600)` (`shared/storage.js` :137, Supabase storage signed URL **(unsure of bucket call details)**), opens the URL; on failure the button reads "No access — ask LoadBoot".
+- [x] No docs: "No approved documents yet — ask LoadBoot to send you the packet."
+- [x] Missing (NOA counted only when carrier has a factoring company): "Missing from the packet: <labels> — tell LoadBoot before a broker asks."
 
 ### 5.4 Carrier work sheet (`mountCarrierFill` cf:118) — decorates the Trucks tab
+
+> Native: built in section 3 as `screens/agent/ws-fill.tsx`; ticked after the walk-through re-check.
 Mounted at `:818` as `mountCarrierFill(root, A(), {reload: load, toast})`. It adds to existing cells; it is not a separate screen.
 - [ ] Per assignment: `dispatcherCarrierGaps(assignmentId)` → `rpc('dispatcher_carrier_gaps', {p_assignment})` → `{fields[], phone, whatsapp, contact_name, carrier_name, dispatcher_name, drivers[], postings[], track}`. Each field: `tbl` (profile|prefs|truck), `field`, `label`, `value`, `empty`, `locked`, `core`, `kind` (bool|textarea|number|money|list|text), `options`, `why`, `source{role, by_name, at}`, `truck_id`, `unit_no`.
 - [ ] Failure: small line ic('alert') " Carrier work sheet unavailable right now (<message>)."
