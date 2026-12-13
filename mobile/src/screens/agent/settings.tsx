@@ -9,10 +9,10 @@ import { Sheet } from '@/components/cpx';
 import { useAgent, type AgentFeed, type ObProfile } from '@/lib/agent';
 import { useAuth } from '@/lib/auth';
 import { openPrintable } from '@/lib/my-loads';
-import { useCp, w } from '@/theme/cp';
+import { w } from '@/theme/cp';
 import { setThemeMode, useTheme, type ThemeMode } from '@/theme/tokens';
 
-import { AgCard, KvRow, Seg, Sub } from './kit';
+import { AgCard, KvRow, Seg, Sub, useAx } from './kit';
 
 const ST: Record<string, [tone: string, label: string]> = {
   approved: ['ok', 'Verified'],
@@ -204,7 +204,7 @@ const RULES: [string, string[]][] = [
 
 /** rulesModal9 (:1168) */
 export function RulesSheet({ onClose }: { onClose: () => void }) {
-  const { p } = useCp();
+  const { p } = useAx();
   return (
     <Sheet title="Referral Partner Program — Rules, Policies & Terms" onClose={onClose}>
       {RULES.map(([h, ps]) => (
@@ -223,7 +223,7 @@ export function RulesSheet({ onClose }: { onClose: () => void }) {
 }
 
 export default function AgSettings() {
-  const { p } = useCp();
+  const { p } = useAx();
   const { mode } = useTheme();
   const { feed, ob, obStatus, isVerified, go } = useAgent();
   const { session, signOut, resetPassword } = useAuth();

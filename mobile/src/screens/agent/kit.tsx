@@ -8,6 +8,33 @@ import { CpCard } from '@/components/cp';
 import { Glyph, GlyphTile } from '@/components/glyph';
 import { useCp, w } from '@/theme/cp';
 
+// Dark mode leaves the --lbc-x-* roles unset (theme/cp.ts dark.x is empty), so the web falls back to the literal
+// in var(--lbc-x-role, literal). useAx() is useAx() with those literals filled in, so p.x.<role> is always a colour.
+const DX: Record<string, string> = {
+  onfill: '#0A1322',
+  ink: '#FFFFFF',
+  ink2: '#C3D1E6',
+  ink3: '#94A3B8',
+  ok: '#4ADE80',
+  gold: '#FBBF24',
+  danger: '#F87171',
+  warn: '#FB923C',
+  link: '#7CC0FF',
+  violet: '#C4B5FD',
+  panel: 'rgba(255,255,255,0.045)',
+  line: 'rgba(255,255,255,0.09)',
+  field: '#0C1628',
+};
+export function useAx() {
+  const c = useCp();
+  return c.dark ? { ...c, p: { ...c.p, x: { ...DX, ...c.p.x } } } : c;
+}
+/** useAx() with `x` = the filled role colours (p.x), for the workspace screens */
+export function useWx() {
+  const a = useAx();
+  return { ...a, x: a.p.x as Record<string, string> };
+}
+
 /** agCard(title, kids) — a card with its heading; `icon` stands in for the emoji in the web title */
 export function AgCard({
   icon,
@@ -15,21 +42,26 @@ export function AgCard({
   children,
   style,
   tour,
+  right,
+  onPress,
 }: {
   icon?: string;
   title: string;
   children?: ReactNode;
   style?: StyleProp<ViewStyle>;
   /** the web's tourTag() id */ tour?: string;
+  /** something at the right end of the title row (a pill, a small button, a chevron) */ right?: ReactNode;
+  /** makes the whole card a button (a folded card opening) */ onPress?: () => void;
 }) {
-  const { p, dark } = useCp();
+  const { p, dark } = useAx();
   return (
-    <CpCard tour={tour} style={[{ padding: 16, gap: 10 }, style]}>
+    <CpCard tour={tour} onPress={onPress} style={[{ padding: 16, gap: 10 }, style]}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         {icon ? <GlyphTile name={icon} dark={dark} size={32} /> : null}
         <Text accessibilityRole="header" style={{ flex: 1, fontFamily: w[800], fontSize: 15.5, lineHeight: 21, color: p.ink }}>
           {title}
         </Text>
+        {right}
       </View>
       {children}
     </CpCard>
@@ -38,7 +70,7 @@ export function AgCard({
 
 /** kv9 — label left, bold value right, hairline under; an empty value shows — */
 export function KvRow({ k, v, last }: { k: string; v?: string | null; last?: boolean }) {
-  const { p } = useCp();
+  const { p } = useAx();
   return (
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: 9, borderBottomWidth: last ? 0 : 1, borderBottomColor: p.line }}>
       <Text style={{ fontFamily: w[400], fontSize: 13.8, lineHeight: 20, color: p.x.ink3 }}>{k}</Text>
@@ -51,13 +83,13 @@ export function KvRow({ k, v, last }: { k: string; v?: string | null; last?: boo
 
 /** .cp-row-s */
 export function Sub({ children, style }: { children: ReactNode; style?: object }) {
-  const { p } = useCp();
+  const { p } = useAx();
   return <Text style={[{ fontFamily: w[400], fontSize: 13, lineHeight: 20.8, color: p.x.ink3 }, style]}>{children}</Text>;
 }
 
 /** .cpx-seg — equal segments, the chosen one filled */
 export function Seg<T extends string>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: [T, string][] }) {
-  const { dark } = useCp();
+  const { dark } = useAx();
   return (
     <View
       accessibilityRole="radiogroup"
@@ -102,7 +134,7 @@ export function Seg<T extends string>({ value, onChange, options }: { value: T; 
 
 /** a checkbox with its label — one 44 px tap row (the web's <label><input type=checkbox> …</label>) */
 export function Check({ on, onChange, label, style }: { on: boolean; onChange: (v: boolean) => void; label: string; style?: StyleProp<ViewStyle> }) {
-  const { p, dark } = useCp();
+  const { p, dark } = useAx();
   return (
     <Pressable
       accessibilityRole="checkbox"
@@ -163,7 +195,7 @@ export function Collapse({
   defaultOpen?: boolean;
   children: ReactNode;
 }) {
-  const { p } = useCp();
+  const { p } = useAx();
   const [own, setOwn] = useState(!!defaultOpen);
   const open = openIn ?? own;
   return (

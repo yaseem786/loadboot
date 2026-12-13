@@ -7,6 +7,7 @@ import { BackHandler, ScrollView, View } from 'react-native';
 
 import { SmsOptIn, WhatsNew } from '@/components/boot-sheets';
 import { SkelCard } from '@/components/skeleton';
+import { TrainingBanner } from '@/components/training-banner';
 import { ToastHost } from '@/components/toast';
 import { AgentProvider, useAgent } from '@/lib/agent';
 import { useAuth } from '@/lib/auth';
@@ -20,7 +21,7 @@ import { DispHome } from './disp-home';
 import { AgentGates } from './gates';
 import { AgCard, Sub } from './kit';
 import AgSettings from './settings';
-import { AgBottomBar, AgDrawer, AgTopBar } from './shell';
+import { AgBottomBar, AgDrawer, AgTopBar, WsBar, WsChromeCtx, type WsChrome } from './shell';
 import { NotLinked, TrackChooser } from './track-chooser';
 
 export default function AgentPortal() {
@@ -70,6 +71,8 @@ function Frame() {
   const { p } = useCp();
   const { phase, tab, go } = useAgent();
   const [menu, setMenu] = useState(false);
+  // the dispatcher workspace's header and bottom bar while it is open (paintChrome / restoreChrome)
+  const [ws, setWs] = useState<WsChrome | null>(null);
   // Android back: Dashboard first, then leave (initBackNav :2348)
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -84,14 +87,17 @@ function Frame() {
   if (phase.k === 'loading') return <Loading />;
   if (phase.k === 'none') return <NotLinked />;
   return (
-    <View style={{ flex: 1, backgroundColor: p.bg }}>
-      <AgTopBar onMenu={() => setMenu(true)} />
-      <View style={{ flex: 1 }}>
-        <Page />
+    <WsChromeCtx.Provider value={setWs}>
+      <View style={{ flex: 1, backgroundColor: p.bg }}>
+        {ws?.banner ? <TrainingBanner state={{ is_demo: true }} text={ws.banner} /> : null}
+        <AgTopBar onMenu={() => setMenu(true)} ws={ws} noInset={!!ws?.banner} />
+        <View style={{ flex: 1 }}>
+          <Page />
+        </View>
+        {ws ? <WsBar c={ws} /> : <AgBottomBar />}
+        <AgDrawer open={menu} onClose={() => setMenu(false)} />
       </View>
-      <AgBottomBar />
-      <AgDrawer open={menu} onClose={() => setMenu(false)} />
-    </View>
+    </WsChromeCtx.Provider>
   );
 }
 

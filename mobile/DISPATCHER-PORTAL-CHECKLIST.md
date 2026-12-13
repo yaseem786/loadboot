@@ -46,6 +46,13 @@ Rules that hold on every screen (from the web code):
   for sections 3-5 (a "Your workspace" card stands in). 2.6's "test module failed to load" card has no native case (nothing is lazy-loaded).
   **A tick means: built and checked line by line against the web code.** The screenshot compare is still owed: this cloud
   copy cannot download a browser, so the light/dark screenshots run on the owner's machine (listed in the A-to-Z walk).
+- 13 Dec (later): section 3 built: `lib/agent-ws.ts` (feed, queue, time helpers, preference tiles), `screens/agent/ws.tsx`
+  (workspace frame, tabs, deep links, trial feedback, drawer, More sheet, clock), `ws-kit.tsx`, `ws-today.tsx`, `ws-trucks.tsx`,
+  `ws-fill.tsx` (the carrier work sheet from `carrier-fill.js`); the phone header, bottom bar and training strip come from the
+  workspace through `WsChromeCtx` (`shell.tsx`, `portal.tsx`). Mounted under the ID and status cards in `disp-home.tsx`.
+  Open in section 3: the softphone (dialer, owner decision), realtime hints (`dispatchLiveJoin`), the Email tab (needs a
+  native package, owner decision); `cityST`, `readRateCon` and `stars` land with sections 4-5. Tabs of sections 4-5 show a
+  "open it on the website for now" card until built.
 
 ## Contents and build order
 
@@ -765,19 +772,19 @@ RPC names from `app/shared/api.js`. Line refs `:N` are in `dispatcher-workspace.
 Everything below was read line by line except where marked **(unsure)**.
 
 Three standing rules (file header :1-14):
-- [ ] Every time shown is US Eastern (`America/New_York`) with the suffix " ET"; inputs typed by the dispatcher are ET and converted to UTC ISO before sending.
-- [ ] No alert/confirm/prompt anywhere: only sheets (`modal`, `ask`, `confirmBox`) and toasts.
-- [ ] The client never decides what a dispatcher may see: every list comes from `dispatcher_workspace_feed` (assignment-scoped server-side).
+- [x] Every time shown is US Eastern (`America/New_York`) with the suffix " ET"; inputs typed by the dispatcher are ET and converted to UTC ISO before sending.
+- [x] No alert/confirm/prompt anywhere: only sheets (`modal`, `ask`, `confirmBox`) and toasts.
+- [x] The client never decides what a dispatcher may see: every list comes from `dispatcher_workspace_feed` (assignment-scoped server-side).
 
 ### 3.0 Imports and module helpers (:15-135)
 - Imports from `shared/api.js` (:15-22): `dispatcherWorkspaceFeed, dispatcherSetAvailability, dispatcherLogBooking, dispatcherBookingUpdate, dispatcherBookingEvent, dispatcherBookingTimeline, dispatcherBrokerUpsert, dispatcherBrokerDelete, dispatcherThreadList, dispatcherThreadSend, dispatcherThreadMarkRead, dispatcherBoard, dispatcherLoadDetail, dispatcherRequestBook, dispatcherPostTruck, dispatcherUpdatePosting, dispatcherPostingMatches, dispatcherMyKpis, dispatcherTrip, dispatcherTripAction, dispatcherTrialFeedback, sessionDemoState, dispatcherPostLoad, dispatcherUpdateLoad, dispatcherWithdrawLoad, dispatcherMyPosts, dispatcherBrokerScreen, fmcsaVerify`; `dmailBootstrap` is imported dynamically (:653).
 - Other imports: `setTrainingBanner, trainingBannerHeight` (training-banner.js); `BALL_LABEL, introLastText` (dispatcher-rules.js); `threadChat, chatFullScreen, chatFullScreenButton` (thread-chat.js); `uploadDocument, signedDocumentUrl` (storage.js); `el, mount, clear` (ui/dom.js); `lockPage, unlockPage` (ui/scrollLock.js); `roadMiles` (usGeo.js); `postMissing, postSeenLine` (dispatcher-post-quality.js); `icon` (ui/icons.js); `dispatchLiveJoin` (dispatch-live.js); `mountDispatcherMail` (dmail.js); `mountDialer` (dialer.js); `prefsCard` (ui/prefs-card.js); `mountCarrierFill` (./carrier-fill.js).
 - [ ] `cityST(v)` :32 — normalises to "City, ST". Strips trailing `USA|US|United States|Canada|CAN`, a US ZIP (`12345` / `12345-6789`) and a Canadian postal code; needs `^(.+?)[ ,]+([A-Za-z]{2})\.?$`; state must be in `DISP_STATES` (50 states + DC, PR + 13 Canadian provinces, :31); city must match `^\p{L}[\p{L} .'-]{1,39}$`; an all-lower or all-upper city is title-cased. Returns `null` when invalid. (Used by later sections, not in this one.)
-- [ ] `ic(name,size)` :63 — line icon, default 18 px. Local extras (`XP` :49): `plus, home, rocket, star, scale, chart, paperclip, edit, fileCheck, navigation, copy, globe`; every other name comes from the shared icon set.
+- [x] `ic(name,size)` :63 — line icon, default 18 px. Local extras (`XP` :49): `plus, home, rocket, star, scale, chart, paperclip, edit, fileCheck, navigation, copy, globe`; every other name comes from the shared icon set.
 - [ ] `readRateCon(file)` :68 — advisory RC reader, returns `null` on ANY failure and never blocks. Limits: file ≤ 8 MB; mime one of `application/pdf, image/jpeg, image/png, image/webp` (missing type is treated as pdf). Call: `POST <supabaseUrl>/functions/v1/rc-parse`, headers `Content-Type: application/json`, `apikey: <anon key>`, `Authorization: Bearer <session access_token>`, body `{ mime, data_b64 }`, 60 000 ms abort. Result used only when `j.ok`. Not an `rpc`.
 - [ ] `stars(n)` :88 — five `star` icons (12 px), the first n at full opacity, the rest .25; title "n/5".
-- [ ] Formatters :91-95: `money` → "$" + en-US number (2 decimals only when not whole); `num` → en-US number or "—"; `yn` → "Yes" / "No" / "—"; `inches` → `v"` or "—"; `ftin` → `f' i"` or "—".
-- [ ] Time helpers :98-123: `ET='America/New_York'`, `PKT='Asia/Karachi'`.
+- [x] Formatters :91-95: `money` → "$" + en-US number (2 decimals only when not whole); `num` → en-US number or "—"; `yn` → "Yes" / "No" / "—"; `inches` → `v"` or "—"; `ftin` → `f' i"` or "—".
+- [x] Time helpers :98-123: `ET='America/New_York'`, `PKT='Asia/Karachi'`.
   - `partsIn(d,tz)` → numeric `{year,month,day,hour,minute,second}` in that zone (h23; hour 24 → 0).
   - `dtET(v)` → `YYYY-MM-DDTHH:MM` in ET (value for date-time inputs).
   - `fromET(s)` → takes `YYYY-MM-DDTHH:MM` typed as ET, returns UTC ISO; two-pass offset correction for DST; `null` on empty / no match.
@@ -788,8 +795,8 @@ Three standing rules (file header :1-14):
   - `ago(v)` → "just now" (<1 min) / "N min ago" (<60) / "N h ago" (<48 h) / "N d ago".
   - `sixAmET()` → epoch ms of 06:00 ET today.
   - `dwDay(s)` :134 → "Dec 12" in the DEVICE locale/zone (`toLocaleDateString(undefined,…)`), a bare date is read at 12:00; "?" when empty. (The one helper that is not forced to ET.)
-- [ ] `STATUS` labels :125 (status → pill text): `pending_rc` "Awaiting RC" (gold) · `rc_received` "RC in — awaiting LoadBoot approval" (link blue) · `approved` "Approved — dispatch the driver" (green) · `dispatched` "Dispatched" (green) · `picked_up` "Picked up · in transit" (green) · `delivered` "Delivered" · `invoiced` "Invoiced" · `paid` "Paid" (pale green) · `cancelled` "Cancelled" (grey) · `rejected` "Not approved" (red). Unknown status prints the raw value.
-- [ ] Status groups: `OPEN = pending_rc, rc_received, approved, dispatched, picked_up`; `MOVING = approved, dispatched, picked_up`; `DONE = delivered, invoiced, paid, cancelled, rejected`.
+- [x] `STATUS` labels :125 (status → pill text): `pending_rc` "Awaiting RC" (gold) · `rc_received` "RC in — awaiting LoadBoot approval" (link blue) · `approved` "Approved — dispatch the driver" (green) · `dispatched` "Dispatched" (green) · `picked_up` "Picked up · in transit" (green) · `delivered` "Delivered" · `invoiced` "Invoiced" · `paid` "Paid" (pale green) · `cancelled` "Cancelled" (grey) · `rejected` "Not approved" (red). Unknown status prints the raw value.
+- [x] Status groups: `OPEN = pending_rc, rc_received, approved, dispatched, picked_up`; `MOVING = approved, dispatched, picked_up`; `DONE = delivered, invoiced, paid, cancelled, rejected`.
 
 ### 3.1 Visual rules (`CSS` :137-384, summary)
 - Dark premium theme, font Manrope; brand blue `#0883F7`/`#4EA6F9`, orange `#FC5305` for hot/badges; cards = translucent panel, 1 px line, radius 18 (16 on phone).
@@ -809,33 +816,33 @@ Three standing rules (file header :1-14):
 - Reduced motion: no slide/scale animations.
 
 ### 3.2 Mount (`mountDispatcherWorkspace(host, opts)` :386)
-- [ ] Layout order: clock row, tab row, body.
-- [ ] Start tab: `opts.tab`, else `sessionStorage.dw_tab`, else `today`.
+- [x] Layout order: clock row, tab row, body.
+- [x] Start tab: `opts.tab`, else `sessionStorage.dw_tab`, else `today`.
 - [ ] `mountDialer()` is called once on mount (softphone dock; shows nothing unless a line is assigned) **(dialer internals unsure)**.
-- [ ] Clock row (`paintClock` :416), repainted every 30 000 ms: `globe` icon + " US Eastern " + **clock(ET)** · "Pakistan " + **clock(PKT)** · note "All times in this workspace are ET — brokers, RCs and appointments use it." (note hidden on phone).
-- [ ] Phone fold button for empty fields in any field grid (`foldGrids` :398): closed label "+ N field not on file" / "+ N fields not on file", open label "Hide empty fields".
-- [ ] Phone accordion on every truck card above the spec grid (`foldSpecs` :405): `truck` icon + " Truck specs & equipment" with a chevron; closed by default; hides the spec grid and the chips.
-- [ ] The shell's "Your dispatcher status" card above the workspace folds to its header on phone; tap toggles (`:414`).
+- [x] Clock row (`paintClock` :416), repainted every 30 000 ms: `globe` icon + " US Eastern " + **clock(ET)** · "Pakistan " + **clock(PKT)** · note "All times in this workspace are ET — brokers, RCs and appointments use it." (note hidden on phone).
+- [x] Phone fold button for empty fields in any field grid (`foldGrids` :398): closed label "+ N field not on file" / "+ N fields not on file", open label "Hide empty fields".
+- [x] Phone accordion on every truck card above the spec grid (`foldSpecs` :405): `truck` icon + " Truck specs & equipment" with a chevron; closed by default; hides the spec grid and the chips.
+- [x] The shell's "Your dispatcher status" card above the workspace folds to its header on phone; tap toggles (`:414`).
 - [ ] Table cells get their column header as a label on phone (`labelTables` :397).
-- [ ] On unmount (:419): hide the training banner, restore the shell chrome, stop the clock timer and the thread poll, leave the live channel, remove the hash listener.
+- [x] On unmount (:419): hide the training banner, restore the shell chrome, stop the clock timer and the thread poll, leave the live channel, remove the hash listener.
 - [ ] Realtime (`dispatchLiveJoin` :424): joins with `{ role:'dispatcher', name, tab }`; an event of type `approved`, `rejected`, `message` or `status_change` calls `load()`. Hints only; the feed stays the source of truth. `name` is set from `feed.profile.name || full_name` after each load. `dwLive.setTab(tab)` on every tab change. **(dispatch-live.js internals unsure)**
-- [ ] Boot tail (:1609-1611): `await load()`, then `dwReadHash()`. Returns `{ reload, setTab, open: dwGo, live }`.
-- [ ] `sessionDemoState()` → `rpc('cc_session_demo_state', { p_org: null })` once at mount; `demo_orgs` array = training carriers (drives C.5 and the "TRAINING — NOT REAL" pill).
-- [ ] `dmailBootstrap(null)` → `rpc('dmail_bootstrap', { p_account: null })` once at mount; Email tab is on when `enabled` or `reason === 'paused'`; unread = `counts.inbox`.
+- [x] Boot tail (:1609-1611): `await load()`, then `dwReadHash()`. Returns `{ reload, setTab, open: dwGo, live }`.
+- [x] `sessionDemoState()` → `rpc('cc_session_demo_state', { p_org: null })` once at mount; `demo_orgs` array = training carriers (drives C.5 and the "TRAINING — NOT REAL" pill).
+- [x] `dmailBootstrap(null)` → `rpc('dmail_bootstrap', { p_account: null })` once at mount; Email tab is on when `enabled` or `reason === 'paused'`; unread = `counts.inbox`.
 
 ### 3.3 Data (`load` :526, accessors :532-548)
-- [ ] `load()` → `dispatcherWorkspaceFeed()` = `rpc('dispatcher_workspace_feed', {})`. On throw: `feed = { error: e.message || 'Could not load your workspace.' }`. Then `render()`.
-- [ ] Before the feed arrives or on error, the body is one card: title "Dispatcher workspace", text = the error or "Loading…"; the tab row is empty.
+- [x] `load()` → `dispatcherWorkspaceFeed()` = `rpc('dispatcher_workspace_feed', {})`. On throw: `feed = { error: e.message || 'Could not load your workspace.' }`. Then `render()`.
+- [x] Before the feed arrives or on error, the body is one card: title "Dispatcher workspace", text = the error or "Loading…"; the tab row is empty.
 - Feed fields read in this section: `now`, `profile{ name, full_name, status, trial_end, commission_pct }`, `kpi{ active, awaiting_rc, awaiting_approval, approved, gross_7d, avg_rpm }`, `commission{ pending, approved }`, `rules{ availability_gate_mode, text, intro_script, call_rule_mode }`, `assignments[]`, `bookings[]`.
 - Assignment fields: `id, carrier_org_id, carrier{…}, sop{…}, prefs{…}, drivers[], trucks[], documents[], availability{ assigned, fresh, blocked, last_label, trucks, chip }, intro_call_at, intro_last{ result, at, tries }, flagged_at, flag_stats{ attempts, days }, ack_state, carrier_ack_at, last_message{ role, body }, unread`.
-- [ ] `A()` = `feed.assignments || []`; `B()` = `feed.bookings || []`.
-- [ ] `trucksAll()` = every truck of every assignment, each carrying its assignment as `_a`.
-- [ ] `activeFor(truckId)` = bookings with that `truck_id` and a status in `OPEN`.
-- [ ] `minFor(t)` = `t.effective_min_rpm` → else `t.min_rpm` → else `t._a.carrier.min_rpm` → else null.
-- [ ] `rulesMode()` = `feed.rules.availability_gate_mode || 'warn'`; `gated(a)` = `a.availability.blocked`; `GATE_MSG` = "Carrier has not posted availability — nothing to work until they do." (used by later sections).
+- [x] `A()` = `feed.assignments || []`; `B()` = `feed.bookings || []`.
+- [x] `trucksAll()` = every truck of every assignment, each carrying its assignment as `_a`.
+- [x] `activeFor(truckId)` = bookings with that `truck_id` and a status in `OPEN`.
+- [x] `minFor(t)` = `t.effective_min_rpm` → else `t.min_rpm` → else `t._a.carrier.min_rpm` → else null.
+- [x] `rulesMode()` = `feed.rules.availability_gate_mode || 'warn'`; `gated(a)` = `a.availability.blocked`; `GATE_MSG` = "Carrier has not posted availability — nothing to work until they do." (used by later sections).
 
 ### 3.4 Tab bar (`render` :658, `TABS` :662)
-- [ ] Tabs in order — id, label, icon, badge count:
+- [x] Tabs in order — id, label, icon, badge count:
   1. `today` "Today" — `clipboard` — number of hot queue items
   2. `board` "Board" — `search` — none
   3. `trucks` "Trucks" — `truck` — none
@@ -846,84 +853,84 @@ Three standing rules (file header :1-14):
   8. `email` "Email" — `mail` — mailbox unread — **only when a mailbox is assigned (C.2)**
   9. `packet` "Packet" — `paperclip` — none
   10. `kpis` "My KPIs" — `chart` — none
-- [ ] A badge shows only when its count is non-zero (accessibility label "N items").
-- [ ] `setTab(id)` :678 — saves `sessionStorage.dw_tab`, tells the live channel, renders, scrolls to top on phone.
+- [x] A badge shows only when its count is non-zero (accessibility label "N items").
+- [x] `setTab(id)` :678 — saves `sessionStorage.dw_tab`, tells the live channel, renders, scrolls to top on phone.
 - [ ] Leaving Messages stops the thread poll. The Email view is one persistent instance and is not re-attached by a feed refresh (:667); a change in mail unread re-renders only when another tab is open (:647).
-- [ ] `focusOrg` (training-banner focus) is cleared on every tab except Board and Messages.
+- [x] `focusOrg` (training-banner focus) is cleared on every tab except Board and Messages.
 - [ ] `vEmail` :644 — mounts `mountDispatcherMail(host, { onUnread })` once; destroyed on unmount **(dmail.js contents unsure)**.
 
 ### 3.5 Training banner (`syncTrain` :536; `training-banner.js`)
-- [ ] Shown when the carrier in focus (`focusOrg`, or the only assignment's `carrier_org_id`) is in `demo_orgs`.
-- [ ] Title "TRAINING ACCOUNT — nothing here is real"; sub "<carrier name> is a practice carrier — calls, SMS, WhatsApp and emails to it are switched off" (carrier name fallback "This carrier").
-- [ ] Strip: sticky at the very top, navy `#10223B` background, orange `#FC5305` text and 2 px bottom border, orange dot, uppercase 800 weight, min height 30; sub line in light text, not uppercase, hidden under 560 px width. The page header moves down by the strip's height.
-- [ ] `setTrainingBanner(false)` hides it; `trainingBannerHeight()` = its height or 0 (used for the sticky tab row offset).
+- [x] Shown when the carrier in focus (`focusOrg`, or the only assignment's `carrier_org_id`) is in `demo_orgs`.
+- [x] Title "TRAINING ACCOUNT — nothing here is real"; sub "<carrier name> is a practice carrier — calls, SMS, WhatsApp and emails to it are switched off" (carrier name fallback "This carrier").
+- [x] Strip: sticky at the very top, navy `#10223B` background, orange `#FC5305` text and 2 px bottom border, orange dot, uppercase 800 weight, min height 30; sub line in light text, not uppercase, hidden under 560 px width. The page header moves down by the strip's height.
+- [x] `setTrainingBanner(false)` hides it; `trainingBannerHeight()` = its height or 0 (used for the sticky tab row offset).
 
 ### 3.6 Deep links (`dwGo` :442, `dwReadHash` :473)
-- [ ] Hash scheme: `#dashboard/<tab>[/<target>]` or bare `#<tab>[/<target>]`; anything after `?` is ignored; parts are URI-decoded. The first part that is a tab or alias wins; the rest is the target. After handling, the hash is replaced with `#dashboard` (so Back works and targets never re-fire). Read once after the first load and on every `hashchange`.
-- [ ] Tab ids: `today, board, trucks, bookings, brokers, money, messages, email, packet, kpis`.
-- [ ] Aliases: `queue, home` → today · `loads, search, post, postload` → board · `fleet, truck, availability` → trucks · `booking, rc` → bookings · `thread, chat, message` → messages · `commission, pay` → money · `docs, documents, packet` → packet · `broker` → brokers · `kpi` → kpis.
-- [ ] Targets:
+- [x] Hash scheme: `#dashboard/<tab>[/<target>]` or bare `#<tab>[/<target>]`; anything after `?` is ignored; parts are URI-decoded. The first part that is a tab or alias wins; the rest is the target. After handling, the hash is replaced with `#dashboard` (so Back works and targets never re-fire). Read once after the first load and on every `hashchange`.
+- [x] Tab ids: `today, board, trucks, bookings, brokers, money, messages, email, packet, kpis`.
+- [x] Aliases: `queue, home` → today · `loads, search, post, postload` → board · `fleet, truck, availability` → trucks · `booking, rc` → bookings · `thread, chat, message` → messages · `commission, pay` → money · `docs, documents, packet` → packet · `broker` → brokers · `kpi` → kpis.
+- [x] Targets:
   - `#bookings/<id>` opens that booking; `#bookings/new` (also `log`, `add`) opens the Log-booking form.
   - `#messages/<assignmentId>` opens that thread.
   - `#board/<assignmentId>` opens the board for that assignment; `#board/post` (also `new`, `postload`) opens "Post a load".
   - `#brokers/new` (also `add`) opens the new-broker form.
   - `#trucks/<id>` scrolls to and flashes that truck card; `#trucks/<id>/availability` or `#availability/<id>` also opens the availability editor.
   - `#today`, `#money`, `#packet`, `#kpis` just open the tab.
-- [ ] Unknown tab → ignored (returns false). Unknown id → the tab still opens, nothing else happens.
-- [ ] `dwFlash(node)` :465 — smooth-scroll to the card and draw a 2 px `#0883F7` outline (offset 3 px) for 3 500 ms.
-- [ ] `dwGo` also saves `sessionStorage.dw_tab` and resets any earlier pending target.
-- [ ] Trial links: any hash containing `trial` → `#trial/help`, `#trial/feedback`, `#trial/mood/<smooth|mixed|stuck>`; hash is replaced with `#dashboard` and `trialAsk` runs (C.7).
+- [x] Unknown tab → ignored (returns false). Unknown id → the tab still opens, nothing else happens.
+- [x] `dwFlash(node)` :465 — smooth-scroll to the card and draw a 2 px `#0883F7` outline (offset 3 px) for 3 500 ms.
+- [x] `dwGo` also saves `sessionStorage.dw_tab` and resets any earlier pending target.
+- [x] Trial links: any hash containing `trial` → `#trial/help`, `#trial/feedback`, `#trial/mood/<smooth|mixed|stuck>`; hash is replaced with `#dashboard` and `trialAsk` runs (C.7).
 
 ### 3.7 Trial feedback (`trialAsk(kind, mood)` :495)
 - Server call: `dispatcherTrialFeedback(kind, mood, note)` = `rpc('disp_trial_feedback', { p_kind, p_mood, p_note })` (mood/note null when absent).
-- [ ] Mood (`smooth` / `mixed` / `stuck`): sent at once as `('mood', mood, null)`. No sheet for smooth/mixed.
-- [ ] Mood `stuck`, after the save succeeds: sheet title "What is blocking you?"; text "Optional. A line or two helps the coordinator call you with the answer ready."; field "What happened" (textarea, 4 rows, placeholder "e.g. The carrier has not answered about the truck length since Tuesday."); buttons "Skip" and "Send". A non-empty note is sent as `('help', null, note)`.
-- [ ] Help: sheet title "I need help"; text "Tell us what is in the way. A LoadBoot coordinator reads this the same day, usually within the hour during US business hours."; field "What do you need help with? *" (textarea, 5 rows, required, placeholder "e.g. I cannot reach the carrier, the dialer drops calls, I am not sure about a rate…"); buttons "Cancel" and "Send". Sends `('help', null, note)`.
-- [ ] Feedback: sheet title "Send feedback"; text "What is working, what is not, what would make your day easier. It goes straight to LoadBoot."; field "Your feedback *" (textarea, 5 rows, required, no placeholder); buttons "Cancel" and "Send". Sends `('feedback', null, note)`.
-- [ ] Success toasts: help → "Sent. A LoadBoot coordinator will get back to you today." · feedback → "Thanks. Your feedback reached LoadBoot." · mood stuck → "Got it. LoadBoot will call you today." · other mood → "Thanks. Noted for today."
-- [ ] Failure toast (red): server `error`, or the thrown message, else "Could not send. Try again, or use Messages."
+- [x] Mood (`smooth` / `mixed` / `stuck`): sent at once as `('mood', mood, null)`. No sheet for smooth/mixed.
+- [x] Mood `stuck`, after the save succeeds: sheet title "What is blocking you?"; text "Optional. A line or two helps the coordinator call you with the answer ready."; field "What happened" (textarea, 4 rows, placeholder "e.g. The carrier has not answered about the truck length since Tuesday."); buttons "Skip" and "Send". A non-empty note is sent as `('help', null, note)`.
+- [x] Help: sheet title "I need help"; text "Tell us what is in the way. A LoadBoot coordinator reads this the same day, usually within the hour during US business hours."; field "What do you need help with? *" (textarea, 5 rows, required, placeholder "e.g. I cannot reach the carrier, the dialer drops calls, I am not sure about a rate…"); buttons "Cancel" and "Send". Sends `('help', null, note)`.
+- [x] Feedback: sheet title "Send feedback"; text "What is working, what is not, what would make your day easier. It goes straight to LoadBoot."; field "Your feedback *" (textarea, 5 rows, required, no placeholder); buttons "Cancel" and "Send". Sends `('feedback', null, note)`.
+- [x] Success toasts: help → "Sent. A LoadBoot coordinator will get back to you today." · feedback → "Thanks. Your feedback reached LoadBoot." · mood stuck → "Got it. LoadBoot will call you today." · other mood → "Thanks. Noted for today."
+- [x] Failure toast (red): server `error`, or the thrown message, else "Could not send. Try again, or use Messages."
 
 ### 3.8 Sheets and toasts (`modal` :551, `toast` :562, `ask` :577, `confirmBox` :596)
-- [ ] `modal(title, content, { narrow, sticky, onClose })`: title row with a close button (`x` icon, 16 px, label "Close"); closes on scrim tap unless `sticky`, and on Escape; locks page scroll; focuses the first input / primary button; returns focus on close.
-- [ ] `toast(msg, bad)`: 3 500 ms; `bad` (red) stays 6 000 ms.
-- [ ] `ask({ title, text, fields, ok, cancel, danger })` → values object or `null`. Narrow sheet. Field types: `select` (options `[value,label]`), `textarea` (rows default 3), else a text input of the given type. Label gets " *" when required. Buttons: cancel label default "Cancel" (ghost), ok label default "OK" (orange `warn` style when `danger`). Validation: first empty required field → "<label> is required." and focus it. Closing the sheet any other way resolves `null`.
-- [ ] `confirmBox(title, text, ok, danger)` = `ask` with no fields → true / false.
+- [x] `modal(title, content, { narrow, sticky, onClose })`: title row with a close button (`x` icon, 16 px, label "Close"); closes on scrim tap unless `sticky`, and on Escape; locks page scroll; focuses the first input / primary button; returns focus on close.
+- [x] `toast(msg, bad)`: 3 500 ms; `bad` (red) stays 6 000 ms.
+- [x] `ask({ title, text, fields, ok, cancel, danger })` → values object or `null`. Narrow sheet. Field types: `select` (options `[value,label]`), `textarea` (rows default 3), else a text input of the given type. Label gets " *" when required. Buttons: cancel label default "Cancel" (ghost), ok label default "OK" (orange `warn` style when `danger`). Validation: first empty required field → "<label> is required." and focus it. Closing the sheet any other way resolves `null`.
+- [x] `confirmBox(title, text, ok, danger)` = `ask` with no fields → true / false.
 
 ### 3.9 Availability chip (`availabilityChip(a)` :567)
-- [ ] Shown only when `a.availability.assigned`.
-- [ ] Intro text: with `a.intro_call_at` → "Intro call done <dwDay> · from here the portal, call only if urgent"; else "Intro call pending" + (" (<introLastText>) — call again" when `a.intro_last`, otherwise " — the one call you make") + ": show them where to post availability and why".
-- [ ] `introLastText(l)` (`dispatcher-rules.js` :19): "last try <Mon D>, <h:mm AM> ET: <result>" + " · N tries" when tries > 1. Result words: `connected` "connected" · `short` "picked up, ended in seconds" · `voicemail` "voicemail" · `no_answer` "no answer" · `busy` "line busy" · `declined` "declined" · `bad_number` "number not reachable". Empty when no result.
-- [ ] Fresh (`availability.fresh`): green box "✓ Availability posted by the carrier <last_label> · N truck(s) · " + intro text (muted).
-- [ ] Not fresh: orange box when `blocked`, blue box otherwise: bold "⏳ <availability.chip or 'Waiting for availability'>" + " — " + (blocked: "nothing to post or book until the carrier posts it (the board is hidden on their side too)." / else: "post only what fits a posted truck.") + " Do not call about it — the portal reminds them. " + intro text (muted).
+- [x] Shown only when `a.availability.assigned`.
+- [x] Intro text: with `a.intro_call_at` → "Intro call done <dwDay> · from here the portal, call only if urgent"; else "Intro call pending" + (" (<introLastText>) — call again" when `a.intro_last`, otherwise " — the one call you make") + ": show them where to post availability and why".
+- [x] `introLastText(l)` (`dispatcher-rules.js` :19): "last try <Mon D>, <h:mm AM> ET: <result>" + " · N tries" when tries > 1. Result words: `connected` "connected" · `short` "picked up, ended in seconds" · `voicemail` "voicemail" · `no_answer` "no answer" · `busy` "line busy" · `declined` "declined" · `bad_number` "number not reachable". Empty when no result.
+- [x] Fresh (`availability.fresh`): green box "✓ Availability posted by the carrier <last_label> · N truck(s) · " + intro text (muted).
+- [x] Not fresh: orange box when `blocked`, blue box otherwise: bold "⏳ <availability.chip or 'Waiting for availability'>" + " — " + (blocked: "nothing to post or book until the carrier posts it (the board is hidden on their side too)." / else: "post only what fits a posted truck.") + " Do not call about it — the portal reminds them. " + intro text (muted).
 
 ### 3.10 Phone chrome (:677-770)
-- [ ] `isPhone()` = viewport ≤ 900 px.
-- [ ] Bottom bar (`paintChrome` :739) replaces the shell's bar: "Today", "Board", centre action, "Bookings", "More". Each item uses its tab's icon (21 px) and badge; badge text "9+" above 9.
-- [ ] Centre action: round button, `plus` icon (24 px), label "Log", accessibility label "Log a booking"; short haptic (8 ms); opens `#bookings/new` (`dwGo('bookings','new')`).
-- [ ] "More" item: icon `more`; badge = sum of the badges of every tab not in the bar; shown active when the open tab is not Today/Board/Bookings.
-- [ ] More sheet (`openMore` :728), title "More", narrow: heading "Workspace" + one row per remaining tab (icon, label, count badge, "›"); heading "Your account" + one row per shell bar link except Home/Dashboard (icon `user`, the link's own text). Tapping a row closes the sheet first.
-- [ ] Header: title = open tab's label on phone (fallback "Today"), with the eyebrow "LOADBOOT · DISPATCH"; restored to the shell title on wider screens and on unmount.
-- [ ] Avatar button in the header (label "Open menu"): up to two initials of `profile.full_name` (fallback "D"); opens the drawer. The shell's burger button also opens the drawer on phone.
-- [ ] Drawer (`openDrawer` :686), accessibility label "Menu":
+- [x] `isPhone()` = viewport ≤ 900 px.
+- [x] Bottom bar (`paintChrome` :739) replaces the shell's bar: "Today", "Board", centre action, "Bookings", "More". Each item uses its tab's icon (21 px) and badge; badge text "9+" above 9.
+- [x] Centre action: round button, `plus` icon (24 px), label "Log", accessibility label "Log a booking"; short haptic (8 ms); opens `#bookings/new` (`dwGo('bookings','new')`).
+- [x] "More" item: icon `more`; badge = sum of the badges of every tab not in the bar; shown active when the open tab is not Today/Board/Bookings.
+- [x] More sheet (`openMore` :728), title "More", narrow: heading "Workspace" + one row per remaining tab (icon, label, count badge, "›"); heading "Your account" + one row per shell bar link except Home/Dashboard (icon `user`, the link's own text). Tapping a row closes the sheet first.
+- [x] Header: title = open tab's label on phone (fallback "Today"), with the eyebrow "LOADBOOT · DISPATCH"; restored to the shell title on wider screens and on unmount.
+- [x] Avatar button in the header (label "Open menu"): up to two initials of `profile.full_name` (fallback "D"); opens the drawer. The shell's burger button also opens the drawer on phone.
+- [x] Drawer (`openDrawer` :686), accessibility label "Menu":
   - close button (`x`, label "Close menu"); closes on scrim tap and Escape.
   - Head: initials avatar, name (`profile.full_name` or "Dispatcher"), role pill "Dispatcher" + " · <profile.status>" when set.
   - Three stats: "Loads moving" = `kpi.active` · "Awaiting RC" = `kpi.awaiting_rc` · "Commission pending" = money(`commission.pending + commission.approved`). Missing counts show "—".
   - Section "Workspace": every tab (icon, label, badge; the open one highlighted).
   - Section "Your account": the shell's side-nav links after the first; icon by label: contains "setting" → `cog`, "verif" → `shield`, "earn"/"payout" → `dollar`, else `user`. Labels come from the shell **(not read)**.
   - Footer: "Sign out" (`logout` icon) when the shell has a sign-out control; line "loadboot.com · The Operating System for Trucking".
-- [ ] `restoreChrome` :717 — puts back the shell bar, title and header; removes avatar and drawer.
+- [x] `restoreChrome` :717 — puts back the shell bar, title and header; removes avatar and drawer.
 
 ### 3.11 KPI tiles (`kpis` :772)
-- [ ] Six tiles, in order: "Loads moving" = `kpi.active` · "Awaiting RC" = `kpi.awaiting_rc` · "Awaiting approval" = `kpi.awaiting_approval` · "Gross · 7 days" = money(`kpi.gross_7d`) · "Avg $/mile" = "$" + `kpi.avg_rpm` to 2 decimals, or "—" · "Commission pending" = money(`commission.pending + commission.approved`). A null value shows "—".
+- [x] Six tiles, in order: "Loads moving" = `kpi.active` · "Awaiting RC" = `kpi.awaiting_rc` · "Awaiting approval" = `kpi.awaiting_approval` · "Gross · 7 days" = money(`kpi.gross_7d`) · "Avg $/mile" = "$" + `kpi.avg_rpm` to 2 decimals, or "—" · "Commission pending" = money(`commission.pending + commission.approved`). A null value shows "—".
 
 ### 3.12 Today tab (`vToday` :781)
-- [ ] Greeting card: "Good morning (ET), <first name>" before 12:00 ET / "Good afternoon (ET), …" before 18:00 ET / "Good evening (ET), …"; first name from `profile.full_name` (fallback "dispatcher"); green pill = `profile.status` in upper case.
-- [ ] Sub line: "N carrier(s) · N truck(s) · N load(s) moving" (singular without "s"; moving = bookings in `MOVING`).
-- [ ] KPI tiles (C.11).
-- [ ] Card "Work queue" with a small ghost button `refresh` icon + "Refresh" (calls `load()`).
-- [ ] Each queue row: icon (20 px), bold title, muted sub; hot rows styled orange; tap (or Enter/Space) → `dwGo(item.go, item.id)`.
-- [ ] Empty queue: green box "Nothing urgent. Trucks are covered, RCs are in, check calls are current."
-- [ ] Card "Rules of the road":
+- [x] Greeting card: "Good morning (ET), <first name>" before 12:00 ET / "Good afternoon (ET), …" before 18:00 ET / "Good evening (ET), …"; first name from `profile.full_name` (fallback "dispatcher"); green pill = `profile.status` in upper case.
+- [x] Sub line: "N carrier(s) · N truck(s) · N load(s) moving" (singular without "s"; moving = bookings in `MOVING`).
+- [x] KPI tiles (C.11).
+- [x] Card "Work queue" with a small ghost button `refresh` icon + "Refresh" (calls `load()`).
+- [x] Each queue row: icon (20 px), bold title, muted sub; hot rows styled orange; tap (or Enter/Space) → `dwGo(item.go, item.id)`.
+- [x] Empty queue: green box "Nothing urgent. Trucks are covered, RCs are in, check calls are current."
+- [x] Card "Rules of the road":
   - When `feed.rules.text` exists: orange box, bold "LoadBoot standing rules — every carrier", then `rules.text` one line per `\n`.
   - When `rules.intro_script` exists: bold "Intro call, in one breath: " + italic “<intro_script>”.
   - Last line: `rules.call_rule_mode === 'enforce'` → "The phone refuses a non-urgent carrier call after the intro." else → "The phone asks why before every carrier call; a non-urgent call after the intro is allowed for now but counted."
@@ -939,52 +946,52 @@ Three standing rules (file header :1-14):
 Built on the device from the feed. `now` = `feed.now` (server) or device time; `six` = 06:00 ET today. Hot items sort first; order is otherwise the order below. Each item: icon · title · sub · target.
 
 Profile
-- [ ] Trial countdown — when `profile.trial_end` and days left ≥ 0 (counted to 23:59:59 of that date). Icon `rocket`; hot when ≤ 2 days. Title "Trial: N day(s) left (ends <trial_end>)". Sub "Commission <commission_pct or 0>% of gross on every load delivered during the trial. My KPIs shows what LoadBoot reviews." → `kpis`.
+- [x] Trial countdown — when `profile.trial_end` and days left ≥ 0 (counted to 23:59:59 of that date). Icon `rocket`; hot when ≤ 2 days. Title "Trial: N day(s) left (ends <trial_end>)". Sub "Commission <commission_pct or 0>% of gross on every load delivered during the trial. My KPIs shows what LoadBoot reviews." → `kpis`.
 
 Per assignment
-- [ ] Unreachable carrier — when `a.flagged_at`. Icon `alert`. Title "<carrier name> is unreachable — we e-mailed them". Sub "They did not answer <flag_stats.attempts or 'your'> calls" + " over <flag_stats.days> days" (when set) + ". Keep one attempt a day from your LoadBoot line and log it. Loads and RCs are not held against you while they are unreachable, and these days are paused in your trial." → `messages/<assignment id>`.
-- [ ] Not confirmed — when `a.ack_state` (or, if absent, `carrier_ack_at ? 'confirmed' : 'pending'`) is `pending`. Icon `building`. Title "<carrier name> has not confirmed you yet". Sub "The owner got the intro e-mail and sees a card in their portal. Introduce yourself in Messages and in the WhatsApp group so they tap it today." → `messages/<assignment id>`.
-- [ ] Unread — when `a.last_message.role !== 'dispatcher'` and `a.unread > 0`. Icon `chat`, hot. Title "N unread from <carrier name>" (role `carrier`) or "N unread from LoadBoot". Sub = `last_message.body`. → `messages/<assignment id>`.
+- [x] Unreachable carrier — when `a.flagged_at`. Icon `alert`. Title "<carrier name> is unreachable — we e-mailed them". Sub "They did not answer <flag_stats.attempts or 'your'> calls" + " over <flag_stats.days> days" (when set) + ". Keep one attempt a day from your LoadBoot line and log it. Loads and RCs are not held against you while they are unreachable, and these days are paused in your trial." → `messages/<assignment id>`.
+- [x] Not confirmed — when `a.ack_state` (or, if absent, `carrier_ack_at ? 'confirmed' : 'pending'`) is `pending`. Icon `building`. Title "<carrier name> has not confirmed you yet". Sub "The owner got the intro e-mail and sees a card in their portal. Introduce yourself in Messages and in the WhatsApp group so they tap it today." → `messages/<assignment id>`.
+- [x] Unread — when `a.last_message.role !== 'dispatcher'` and `a.unread > 0`. Icon `chat`, hot. Title "N unread from <carrier name>" (role `carrier`) or "N unread from LoadBoot". Sub = `last_message.body`. → `messages/<assignment id>`.
 
 Per truck (label = "<carrier name> · Unit <unit_no or '?'> (<equipment or 'truck'>)"; `act` = that truck's bookings in `MOVING`)
-- [ ] Find a load — no moving booking and `availability.status` (default `empty`) is `empty`. Icon `search`, hot. Title "Find a load — <label>". Sub "Empty at <empty_location>" + " from <when(empty_at)>" (when set), or "Location not set — update availability"; plus " · home by <whenDay(must_be_home_by)>" when set. → `board/<assignment id>`.
-- [ ] Availability not set — `availability.updated_at` missing. Icon `pin`, hot. Title "Availability not set — <label>". Sub "Brokers ask "where is the truck and when is it empty?" — set it before you call anyone." → `trucks/<truck id>/availability`.
-- [ ] Daily line due — else when last update is before 06:00 ET today AND now is after 08:00 ET AND `updated_by_role !== 'eld'`. Icon `pin`, not hot. Title "Daily availability line is due — <label>". Sub "Last update <ago> by <updated_by_role or '?'>. Ask in the group ("Truck where? Empty since? Home by? Hours OK?") and put the answer in Trucks." → `trucks/<truck id>/availability`.
-- [ ] Home-time deadline — `must_be_home_by` is 0–48 h away. Icon `home`; hot under 24 h. Title "Home-time deadline in N h — <label>". Sub "Every load from here must land the truck at <home_location or 'home'> by <whenDay>." → `trucks/<truck id>`.
-- [ ] HOS low — `hos_drive_left_h` < 3 and a booking is moving. Icon `clock`, hot. Title "HOS: only N h drive left — <label>". Sub "Plan the next stop around a reset." + " (<hos_note>)" when set. → `trucks/<truck id>`.
-- [ ] Truck off — status `maintenance` or `off`. Icon `alert`. Title "Truck is MAINTENANCE — <label>" / "Truck is OFF — <label>". Sub "Do not book it. Check with the owner when it is back." → `trucks/<truck id>`.
+- [x] Find a load — no moving booking and `availability.status` (default `empty`) is `empty`. Icon `search`, hot. Title "Find a load — <label>". Sub "Empty at <empty_location>" + " from <when(empty_at)>" (when set), or "Location not set — update availability"; plus " · home by <whenDay(must_be_home_by)>" when set. → `board/<assignment id>`.
+- [x] Availability not set — `availability.updated_at` missing. Icon `pin`, hot. Title "Availability not set — <label>". Sub "Brokers ask "where is the truck and when is it empty?" — set it before you call anyone." → `trucks/<truck id>/availability`.
+- [x] Daily line due — else when last update is before 06:00 ET today AND now is after 08:00 ET AND `updated_by_role !== 'eld'`. Icon `pin`, not hot. Title "Daily availability line is due — <label>". Sub "Last update <ago> by <updated_by_role or '?'>. Ask in the group ("Truck where? Empty since? Home by? Hours OK?") and put the answer in Trucks." → `trucks/<truck id>/availability`.
+- [x] Home-time deadline — `must_be_home_by` is 0–48 h away. Icon `home`; hot under 24 h. Title "Home-time deadline in N h — <label>". Sub "Every load from here must land the truck at <home_location or 'home'> by <whenDay>." → `trucks/<truck id>`.
+- [x] HOS low — `hos_drive_left_h` < 3 and a booking is moving. Icon `clock`, hot. Title "HOS: only N h drive left — <label>". Sub "Plan the next stop around a reset." + " (<hos_note>)" when set. → `trucks/<truck id>`.
+- [x] Truck off — status `maintenance` or `off`. Icon `alert`. Title "Truck is MAINTENANCE — <label>" / "Truck is OFF — <label>". Sub "Do not book it. Check with the owner when it is back." → `trucks/<truck id>`.
 
 Per booking (lane = "<origin> → <destination>"; all → `bookings/<booking id>`)
-- [ ] `pending_rc` — icon `doc`, hot. "Attach the rate confirmation — <lane>". Sub "LoadBoot cannot approve, and the driver cannot move, until the RC is on file."
-- [ ] `rc_received` — icon `clock`. "Waiting for LoadBoot approval — <lane>" + " (<ago(rc_received_at)>)" when set. Sub when `below_min`: "Below the carrier’s minimum rate — LoadBoot needs a reason to approve. Expect a question."; else "Usually minutes. Message LoadBoot if pickup is close."
-- [ ] `approved` — icon `truck`, hot. "Approved — dispatch the driver — <lane>". Sub "<carrier_ack>. " (when set) + "Post pickup details in the group, then mark Dispatched."
-- [ ] Pickup passed — status in `MOVING`, not `picked_up`, `pickup_at` before now. Icon `alert`, hot. "Pickup time passed — <lane>". Sub "Pickup was <when(pickup_at)>. Mark Picked up, or log an exception and tell the broker."
-- [ ] Check call due — status `dispatched` or `picked_up` and ≥ 4 h since `last_event_at` (else `updated_at`). Icon `phone`; hot at ≥ 8 h. "Check call due (N h since last update) — <lane>". Sub "Log location + ETA. Brokers expect an update every 4 hours."
-- [ ] Delivery passed — status `dispatched` or `picked_up` and `delivery_at` before now. Icon `alert`, hot. "Delivery time passed — <lane>". Sub "Mark delivered with the POD, or log an exception."
-- [ ] POD missing — status `delivered`, has `trip_id`, `pod_count` is 0. Icon `doc`. "POD missing — <lane>". Sub "Delivered but no POD photo on the trip. The carrier cannot invoice without it — ask the driver in the group."
-- [ ] Carrier problem — `carrier_ack` contains "PROBLEM" and status in `MOVING`. Icon `alert`, hot. "Carrier flagged a problem — <lane>". Sub = `carrier_ack`.
+- [x] `pending_rc` — icon `doc`, hot. "Attach the rate confirmation — <lane>". Sub "LoadBoot cannot approve, and the driver cannot move, until the RC is on file."
+- [x] `rc_received` — icon `clock`. "Waiting for LoadBoot approval — <lane>" + " (<ago(rc_received_at)>)" when set. Sub when `below_min`: "Below the carrier’s minimum rate — LoadBoot needs a reason to approve. Expect a question."; else "Usually minutes. Message LoadBoot if pickup is close."
+- [x] `approved` — icon `truck`, hot. "Approved — dispatch the driver — <lane>". Sub "<carrier_ack>. " (when set) + "Post pickup details in the group, then mark Dispatched."
+- [x] Pickup passed — status in `MOVING`, not `picked_up`, `pickup_at` before now. Icon `alert`, hot. "Pickup time passed — <lane>". Sub "Pickup was <when(pickup_at)>. Mark Picked up, or log an exception and tell the broker."
+- [x] Check call due — status `dispatched` or `picked_up` and ≥ 4 h since `last_event_at` (else `updated_at`). Icon `phone`; hot at ≥ 8 h. "Check call due (N h since last update) — <lane>". Sub "Log location + ETA. Brokers expect an update every 4 hours."
+- [x] Delivery passed — status `dispatched` or `picked_up` and `delivery_at` before now. Icon `alert`, hot. "Delivery time passed — <lane>". Sub "Mark delivered with the POD, or log an exception."
+- [x] POD missing — status `delivered`, has `trip_id`, `pod_count` is 0. Icon `doc`. "POD missing — <lane>". Sub "Delivered but no POD photo on the trip. The carrier cannot invoice without it — ask the driver in the group."
+- [x] Carrier problem — `carrier_ack` contains "PROBLEM" and status in `MOVING`. Icon `alert`, hot. "Carrier flagged a problem — <lane>". Sub = `carrier_ack`.
 
 ### 3.14 Trucks tab (`vTrucks` :811)
-- [ ] No trucks: one card titled "Trucks" with "Your carrier has no active truck on file yet — ask LoadBoot to add it." (has an assignment) or "No carrier assigned yet." (none).
-- [ ] Otherwise: one carrier card per assignment, then one truck card per truck.
-- [ ] `mountCarrierFill(root, A(), { reload: load, toast })` runs over the tab: in-place fill of empty fields and provenance pills on the grids tagged `profile`, `prefs`, `truck`, `avail` **(carrier-fill.js not read — unsure; must be covered by another section)**.
+- [x] No trucks: one card titled "Trucks" with "Your carrier has no active truck on file yet — ask LoadBoot to add it." (has an assignment) or "No carrier assigned yet." (none).
+- [x] Otherwise: one carrier card per assignment, then one truck card per truck.
+- [x] `mountCarrierFill(root, A(), { reload: load, toast })` runs over the tab: in-place fill of empty fields and provenance pills on the grids tagged `profile`, `prefs`, `truck`, `avail` **(carrier-fill.js not read — unsure; must be covered by another section)**.
 
 ### 3.15 Carrier card (`carrierCard(a)` :821)
-- [ ] Header: `building` icon + carrier name (fallback "Carrier"). Pills: "ASSIGNED" (green); "TRAINING — NOT REAL" (orange on navy, only for a training carrier); "LIVE TO BROKERS" (green, `carrier.broker_visible`) or "NOT YET VISIBLE" (gold).
-- [ ] Field grid (empty value shows "—"): "MC" `mc` · "USDOT" `dot` · "Contact" `contact_name` · "Phone" `phone` (tap-to-call link, C.18) · "WhatsApp" `whatsapp` · "Email" `email` (full width) · "Home base" `home_base` · "Carrier min $/mi" "$x.xx" from `min_rpm` · "Max deadhead" "<max_deadhead> mi" · "Avoid states" (array joined ", ") · "Weekends" Yes/No/— from `weekend_ok` · "Factoring" "<factoring_company>" + " · <factoring_status>".
-- [ ] Red box, `alert` icon + " Contact rule — permanent block":
+- [x] Header: `building` icon + carrier name (fallback "Carrier"). Pills: "ASSIGNED" (green); "TRAINING — NOT REAL" (orange on navy, only for a training carrier); "LIVE TO BROKERS" (green, `carrier.broker_visible`) or "NOT YET VISIBLE" (gold).
+- [x] Field grid (empty value shows "—"): "MC" `mc` · "USDOT" `dot` · "Contact" `contact_name` · "Phone" `phone` (tap-to-call link, C.18) · "WhatsApp" `whatsapp` · "Email" `email` (full width) · "Home base" `home_base` · "Carrier min $/mi" "$x.xx" from `min_rpm` · "Max deadhead" "<max_deadhead> mi" · "Avoid states" (array joined ", ") · "Weekends" Yes/No/— from `weekend_ok` · "Factoring" "<factoring_company>" + " · <factoring_status>".
+- [x] Red box, `alert` icon + " Contact rule — permanent block":
   - "Reach this carrier only through the LoadBoot WhatsApp group, your LoadBoot line and your LoadBoot mailbox. Never a personal phone, WhatsApp, e-mail or social account — yours or theirs. Never move the carrier, a driver, a broker or a load off LoadBoot."
   - (bold) "The carrier is told to report anything else. A confirmed report = same-day suspension, permanent block, no re-application."
   - "Carriers: one during the trial. After it, LoadBoot may add up to 3 carriers / 5 trucks once you have 3 delivered loads and no carrier report — you never add a carrier yourself."
-- [ ] Availability chip (C.9).
-- [ ] SOP box — only when any of `sop.scope_value, lanes, rules, min_rate, min_rate_note` is set. `scale` icon + " Your SOP for this carrier (set by LoadBoot)". Lines, each only when set: "Scope: <scope_value> — only source loads inside this scope." · "Lanes: <lanes>" · "Min rate/mile: **$x.xx**" + " — <min_rate_note>" · "Equipment: <equipment>" · "Home time: <home_time>" · "Rules: <rules>".
-- [ ] Preferences block (C.16), then drivers block (C.17).
+- [x] Availability chip (C.9).
+- [x] SOP box — only when any of `sop.scope_value, lanes, rules, min_rate, min_rate_note` is set. `scale` icon + " Your SOP for this carrier (set by LoadBoot)". Lines, each only when set: "Scope: <scope_value> — only source loads inside this scope." · "Lanes: <lanes>" · "Min rate/mile: **$x.xx**" + " — <min_rate_note>" · "Equipment: <equipment>" · "Home time: <home_time>" · "Rules: <rules>".
+- [x] Preferences block (C.16), then drivers block (C.17).
 
 ### 3.16 Carrier preferences (`prefsBlock(pf)` :852; `prefsCard` in `prefs-card.js` :208)
-- [ ] Heading: `filter` icon + " Carrier preferences — set by the owner"; right side "updated <whenDay(prefs.updated_at)>" when set.
-- [ ] No prefs row at all: gold box, `alert` icon + " No preferences set by the carrier yet" and "Ask the owner for rate floor, lanes and home time in the thread — do not guess them." The tile grid is still printed below (all empty).
-- [ ] Tile grid — called as `prefsCard(pf, { bare: true, viewer: 'dispatcher', fillCompat: true })`: no card frame, no title, no Edit button, all 22 tiles always printed, empty value "—" (dashed, dimmed). 2 columns under 600 px, 1 under 380 px. Read-only: **prefs-card.js makes no server call**.
-- [ ] Tiles in order (label ← field → wording):
+- [x] Heading: `filter` icon + " Carrier preferences — set by the owner"; right side "updated <whenDay(prefs.updated_at)>" when set.
+- [x] No prefs row at all: gold box, `alert` icon + " No preferences set by the carrier yet" and "Ask the owner for rate floor, lanes and home time in the thread — do not guess them." The tile grid is still printed below (all empty).
+- [x] Tile grid — called as `prefsCard(pf, { bare: true, viewer: 'dispatcher', fillCompat: true })`: no card frame, no title, no Edit button, all 22 tiles always printed, empty value "—" (dashed, dimmed). 2 columns under 600 px, 1 under 380 px. Read-only: **prefs-card.js makes no server call**.
+- [x] Tiles in order (label ← field → wording):
   1. "Rate floor" ← `min_rpm` → "$x.xx/mi" + " (<min_rpm_basis> miles)"; else `min_total_rate` → "$x.xx minimum"
   2. "Target rate" ← `target_rpm` → "$x.xx/mi"
   3. "Cost per mile" ← `cost_per_mile` → "$x.xx/mi"
@@ -1007,36 +1014,36 @@ Per booking (lane = "<origin> → <destination>"; all → `bookings/<booking id>
   20. "Services" ← `services`
   21. "Likes" ← `facility_likes`
   22. "Avoids" ← `facility_dislikes`
-- [ ] Owner note: "Owner note: <prefs.notes>" under the grid. Web prints it twice for the dispatcher (once by `prefsCard` :241, once by `prefsBlock` :875) — build it once and confirm with the owner.
+- [x] Owner note: "Owner note: <prefs.notes>" under the grid (built once). Web prints it twice for the dispatcher (once by `prefsCard` :241, once by `prefsBlock` :875) — build it once and confirm with the owner.
 - Not reachable from this call (no `sources`, `suggestions`, `onEdit` passed) but in the shared component: provenance line under a filled tile ("Carrier on <Mon D>" / "Dispatcher · <name> on <Mon D>" / "LoadBoot · <name> on <Mon D>"); pending suggestion box "<name or 'Dispatcher'> suggests: <old> → <new> — “<reason>”" (or "From your call with <name>: …" for source `call_ai`) with, for the dispatcher viewer, the line "Waiting for the carrier / LoadBoot to confirm" and no buttons. Whether `carrier-fill.js` adds these on the dispatcher screen is **(unsure)**.
 - The shared component's carrier/staff paths ("Accept", "Keep mine"/"Reject", "Accepted ✓", "Kept yours", "Rejected", "Edit", "Set preferences", "Edit preferences", "+N more", fold card "n of m set", title "🎯 Dispatch preferences") belong to other portals; note that its error path uses a native `alert` (:152), which the dispatcher app must not copy.
 - `prefsBlock` also builds an unused local `rows` list (:858-870, dead code) — do not port.
 
 ### 3.17 Drivers (`driversBlock(ds)` :879)
-- [ ] None: gold box, `alert` icon + " No driver on file" and "Brokers need a driver name and phone for every load — ask the owner to add one in Fleet."
-- [ ] Heading: `user` icon + " Drivers on file (N)".
-- [ ] Per driver, line 1: "<name or '?'>" + " · on <driving>" or " · not on a truck" + " · <status>" when status is not `active`.
-- [ ] Line 2: phone as tap-to-call (name "<driver name or 'Driver'> (driver)") or "no phone"; " · <email>" when set.
-- [ ] Line 3 (small): "CDL <license_state or '—'>" + " · exp <whenDay(license_exp)>" + expiry flag · " · medical <whenDay(medical_exp)>" + expiry flag · " · app installed" / " · app not installed" + " · GPS on" (when `location_on`) · " · seen <whenDay(last_seen_at)>".
-- [ ] Expiry flag: past → " · EXPIRED"; under 30 days → " · expires in N d"; otherwise nothing.
+- [x] None: gold box, `alert` icon + " No driver on file" and "Brokers need a driver name and phone for every load — ask the owner to add one in Fleet."
+- [x] Heading: `user` icon + " Drivers on file (N)".
+- [x] Per driver, line 1: "<name or '?'>" + " · on <driving>" or " · not on a truck" + " · <status>" when status is not `active`.
+- [x] Line 2: phone as tap-to-call (name "<driver name or 'Driver'> (driver)") or "no phone"; " · <email>" when set.
+- [x] Line 3 (small): "CDL <license_state or '—'>" + " · exp <whenDay(license_exp)>" + expiry flag · " · medical <whenDay(medical_exp)>" + expiry flag · " · app installed" / " · app not installed" + " · GPS on" (when `location_on`) · " · seen <whenDay(last_seen_at)>".
+- [x] Expiry flag: past → " · EXPIRED"; under 30 days → " · expires in N d"; otherwise nothing.
 
 ### 3.18 Small builders (:899-900)
-- [ ] `tel(number, { name, broker, booking })` — `phone` icon (13 px) + number; a `tel:` link carrying name / broker / booking ids, tooltip "Call with your LoadBoot phone". The dialer turns it into click-to-call **(dialer.js not read)**.
-- [ ] `f(label, value, cls)` — one grid field; an empty value prints "—" and is tagged empty (hidden behind the phone fold button).
+- [x] `tel(number, { name, broker, booking })` — `phone` icon (13 px) + number; a `tel:` link carrying name / broker / booking ids, tooltip "Call with your LoadBoot phone". The dialer turns it into click-to-call **(dialer.js not read)**.
+- [x] `f(label, value, cls)` — one grid field; an empty value prints "—" and is tagged empty (hidden behind the phone fold button).
 
 ### 3.19 Truck card (`truckCard(t)` :901)
-- [ ] Header: `truck` icon + " Unit <unit_no or '?'>" + " — <year make model> · <equipment>" (parts that exist). Pill: "N LOAD MOVING" / "N LOADS MOVING" (green) when a booking is in `MOVING`; else "N BOOKING PENDING" / "N BOOKINGS PENDING" (gold) for open bookings not yet moving; else the availability status in upper case (default "EMPTY") (gold).
-- [ ] Sub line: carrier name.
-- [ ] Spec grid (behind the "Truck specs & equipment" accordion on phone): "Payload" "N lb" · "Interior L × W × H" "<ft' in"> × <in"> × <in">" (from `cargo_len_in`, `cargo_width_in`, `cargo_height_in`) · "Deck height" `N"` · "GVWR" · "Pallet positions" · "Trailer" "<trailer_type> · <trailer_len_ft> ft" (row only when `trailer_type`) · "Domicile" city, state, zip · "Floor $/mile" "$x.xx" from `minFor` + " (SOP)" when `effective_min_rpm` differs from `min_rpm` · "Max radius" "N mi" · "Home time" · "Temp control" · "Inspection exp".
-- [ ] Equipment chips (only those the feed sends non-null; `check` icon when true, `x` icon + struck through when false): "Dock-high" `dock_high` · "Liftgate" (+ " N lb" from `liftgate_cap_lbs`) `liftgate` · "Pallet jack" `has_pallet_jack` · "Ramp" `has_ramp` · "Straps" `has_straps` · "Chains" `has_chains` · "Tarps" `has_tarps` · "E-track" `has_etrack` · "Load bars" `has_load_bars` · "Blankets" `has_blankets` · "Team" `team_driven` · "Hazmat" `hazmat_placarded`.
-- [ ] `spec_note` → orange box with `alert` icon. `capacity_note` → muted paragraph.
-- [ ] Availability box, read mode:
+- [x] Header: `truck` icon + " Unit <unit_no or '?'>" + " — <year make model> · <equipment>" (parts that exist). Pill: "N LOAD MOVING" / "N LOADS MOVING" (green) when a booking is in `MOVING`; else "N BOOKING PENDING" / "N BOOKINGS PENDING" (gold) for open bookings not yet moving; else the availability status in upper case (default "EMPTY") (gold).
+- [x] Sub line: carrier name.
+- [x] Spec grid (behind the "Truck specs & equipment" accordion on phone): "Payload" "N lb" · "Interior L × W × H" "<ft' in"> × <in"> × <in">" (from `cargo_len_in`, `cargo_width_in`, `cargo_height_in`) · "Deck height" `N"` · "GVWR" · "Pallet positions" · "Trailer" "<trailer_type> · <trailer_len_ft> ft" (row only when `trailer_type`) · "Domicile" city, state, zip · "Floor $/mile" "$x.xx" from `minFor` + " (SOP)" when `effective_min_rpm` differs from `min_rpm` · "Max radius" "N mi" · "Home time" · "Temp control" · "Inspection exp".
+- [x] Equipment chips (only those the feed sends non-null; `check` icon when true, `x` icon + struck through when false): "Dock-high" `dock_high` · "Liftgate" (+ " N lb" from `liftgate_cap_lbs`) `liftgate` · "Pallet jack" `has_pallet_jack` · "Ramp" `has_ramp` · "Straps" `has_straps` · "Chains" `has_chains` · "Tarps" `has_tarps` · "E-track" `has_etrack` · "Load bars" `has_load_bars` · "Blankets" `has_blankets` · "Team" `team_driven` · "Hazmat" `hazmat_placarded`.
+- [x] `spec_note` → orange box with `alert` icon. `capacity_note` → muted paragraph.
+- [x] Availability box, read mode:
   - Heading: `pin` icon + " Availability · updated <ago> by <role>" (role `eld` printed "ELD") or " Availability · NOT SET".
   - Right side: when `rulesMode() === 'enforce'` → text "Carrier posts this — ask in the thread" (hint: "The carrier posts their own availability. Ask in the thread."), no button. Otherwise small button "Update" (has `updated_at`) or "Set availability" (hint: "A line you enter never counts as the carrier’s own post — ask them to post it in their portal").
   - Fields: "Status" (upper case, default EMPTY) · "Empty at" "<empty_location> <empty_zip>" · "Empty from" `when(empty_at)` · "Must be home by" "<whenDay> · <home_location>" · "Overnight weekdays" Yes/No/— · "Overnight weekends" Yes/No/— · "HOS drive left" "N h · <hos_note>" (or the note alone) · "Driver" name + " · " tap-to-call phone (name "<driver> (driver)") · "Last GPS" (only when `last_gps.lat`) "lat, lng · <ago>" to 3 decimals, opens `https://www.google.com/maps?q=<lat>,<lng>`.
   - `availability.note` as a muted line.
   - When `updated_by_role === 'carrier'` and a driver name is set: "The carrier set the driver — ask in the thread before changing it."
-- [ ] Availability box, edit mode — heading `pin` icon + " Update availability". Fields:
+- [x] Availability box, edit mode — heading `pin` icon + " Update availability". Fields:
   - "Status" — select: EMPTY, LOADED, OFF, MAINTENANCE (values `empty, loaded, off, maintenance`)
   - "Empty at (City, ST)" · "ZIP" · "Empty from (ET)" (date-time) · "Must be home by (ET)" (date-time) · "Home location"
   - "HOS drive hours left (0–14)" — number, step 0.5, min 0, max 14
@@ -1044,12 +1051,12 @@ Per booking (lane = "<origin> → <destination>"; all → `bookings/<booking id>
   - checkbox "Overnight OK on weekdays" (on unless the stored value is false) · checkbox "Overnight OK on weekends" (on only when stored true)
   - "Note for LoadBoot / carrier" — textarea, 2 rows
   - Buttons "Save" and "Cancel" (Cancel returns to read mode).
-- [ ] Save: date-times converted with `fromET`; **only keys whose value changed are sent**; if nothing changed send `{ status }` alone (re-confirms today's line). No client-side validation. Button disabled while saving (no busy label).
+- [x] Save: date-times converted with `fromET`; **only keys whose value changed are sent**; if nothing changed send `{ status }` alone (re-confirms today's line). No client-side validation. Button disabled while saving (no busy label).
   - Call: `dispatcherSetAvailability(truckId, p)` = `rpc('dispatcher_set_availability', { p_truck, p })`; `p` keys: `status, empty_location, empty_zip, empty_at, must_be_home_by, home_location, overnight_weekdays, overnight_weekends, hos_drive_left_h (number or null), driver_name, driver_phone, note`.
   - Result `error` → shown in red under the form, button re-enabled.
   - Success: live hint `availability_posted { truck }`; toast "Availability saved", or red toast "Saved — <warning>" when the result has `warning`; then `load()`.
-- [ ] Deep link / queue row for this truck: after 60 ms scroll + flash the card; with the availability action also open edit mode.
-- [ ] Bottom buttons: `plus` icon + "Log a booking for this truck" → Bookings tab + the Log-booking form pre-set to this truck (`openLogForm(t)`, defined in the Bookings section) · ghost `search` icon + "Find a load" → Board tab.
+- [x] Deep link / queue row for this truck: after 60 ms scroll + flash the card; with the availability action also open edit mode.
+- [x] Bottom buttons: `plus` icon + "Log a booking for this truck" → Bookings tab + the Log-booking form pre-set to this truck (`openLogForm(t)`, defined in the Bookings section) · ghost `search` icon + "Find a load" → Board tab.
 
 ### 3.20 `dispatcher-rules.js` (other exports)
 - `BALL_LABEL` (used on posted loads in a later section): `carrier` "Waiting on the carrier" · `dispatcher` "Your move" · `broker` "Waiting on the broker" · `loadboot` "Waiting on LoadBoot" · `driver` "Driver moving" · `done` "Done" · `closed` "Closed".
@@ -1069,7 +1076,7 @@ Storage keys: `sessionStorage.dw_tab` (open tab). No `localStorage` key is used 
 Timers: clock 30 000 ms; toast 3 500 / 6 000 ms; flash 3 500 ms; RC reader timeout 60 000 ms. The feed itself has no polling timer in the lines read — it reloads on Refresh, after saves, and on live events.
 
 ### 3 — Not verified
-- `carrier-fill.js` (`mountCarrierFill`): what it adds to the Trucks tab (ask cells, in-place edit, provenance pills, call script) — not read.
+- ~~`carrier-fill.js`~~ read in full and built (ws-fill.tsx): ask cells, in-place save, suggest on locked fields, provenance pills, guides 1-4, the posted box, the file strip.
 - `dialer.js`, `dispatch-live.js`, `dmail.js`, `thread-chat.js`, `scrollLock.js`, `ui/icons.js`: only their call sites were read. Shared icon names (`clipboard, search, truck, package, phone, dollar, chat, mail, more, building, alert, pin, clock, doc, refresh, filter, user, check, x, cog, shield, logout`) are assumed to exist in the shared set.
 - Labels of the shell's own links shown under "Your account" (drawer and More sheet) and the shell's "Your dispatcher status" card: they come from `carrier/app.js`, not read.
 - The exact text of `feed.rules.text`, `rules.intro_script`, `availability.chip`, `availability.last_label`, `carrier_ack`, and every server `error` / `warning` string: written by the server.

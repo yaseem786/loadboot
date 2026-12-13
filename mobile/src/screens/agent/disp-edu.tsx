@@ -4,12 +4,12 @@ import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { Glyph } from '@/components/glyph';
-import { useCp, w } from '@/theme/cp';
+import { w } from '@/theme/cp';
 
-import { AgCard, Sub } from './kit';
+import { AgCard, Sub, useAx } from './kit';
 
 export function DHero() {
-  const { p, dark } = useCp();
+  const { p, dark } = useAx();
   const x = p.x;
   return (
     <View
@@ -55,7 +55,7 @@ const STEPS: [string, string][] = [
 
 /** dSteps(status) */
 export function DSteps({ status }: { status?: string | null }) {
-  const { p } = useCp();
+  const { p } = useAx();
   const x = p.x;
   const idx = ORDER.indexOf(status || '');
   return (
@@ -79,7 +79,7 @@ export function DSteps({ status }: { status?: string | null }) {
 }
 
 export function DSalary() {
-  const { p } = useCp();
+  const { p } = useAx();
   return (
     <AgCard icon="wallet" title="Your salary package">
       <View style={{ gap: 8 }}>
@@ -145,7 +145,7 @@ const LESSONS: [string, string, string][] = [
 
 /** det() — a lesson that opens on tap (the web's <details>) */
 function Lesson({ icon, title, body }: { icon: string; title: string; body: string }) {
-  const { p } = useCp();
+  const { p } = useAx();
   const x = p.x;
   const [open, setOpen] = useState(false);
   return (

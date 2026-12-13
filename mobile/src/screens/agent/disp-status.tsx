@@ -13,16 +13,16 @@ import { dispatcherReapply, dispatcherSubmitId, REJ_LABEL, ST_MSG, type DispProf
 import { rpc } from '@/lib/carrier';
 import { uploadDocument } from '@/lib/documents';
 import { pickFile, takePhoto, type Picked } from '@/lib/my-loads';
-import { useCp, w } from '@/theme/cp';
+import { w } from '@/theme/cp';
 
-import { AgCard, Sub } from './kit';
+import { AgCard, Sub, useAx } from './kit';
 
 const kick = { fontFamily: w[800], fontSize: 11.2, letterSpacing: 1.6 } as const;
 const head = (c: string) => ({ fontFamily: w[800], fontSize: 19.5, lineHeight: 23.5, color: c, marginTop: 7, marginBottom: 4 }) as const;
 
 /** idVerifyCard — always shown: orange "action needed" with no ID on file, a calm "on file" card with one */
 export function IdVerifyCard({ prof }: { prof: DispProfile }) {
-  const { p, dark } = useCp();
+  const { p, dark } = useAx();
   const x = p.x;
   const [sk, setSk] = useState(() => prof.skills || {});
   const onFile = !!sk.id_doc;
@@ -126,7 +126,7 @@ function CpBtnRow({ onPress, text, color, bg, line }: { onPress: () => void; tex
 
 /** waitBanner — screening / skills_test */
 export function WaitBanner() {
-  const { p, dark } = useCp();
+  const { p, dark } = useAx();
   return (
     <View
       style={{
@@ -152,7 +152,7 @@ export function WaitBanner() {
 
 /** referralUpsell — screening / skills_test / trial (kept as on the web until the owner decides; see the checklist) */
 export function ReferralUpsell() {
-  const { p, dark } = useCp();
+  const { p, dark } = useAx();
   const { optedIn, go, restart } = useAgent();
   const [st, setSt] = useState<'idle' | 'busy' | 'again'>('idle');
   const act = async () => {
@@ -190,12 +190,33 @@ export function ReferralUpsell() {
 }
 
 /** "Your dispatcher status" — the pill, the team's note and the salary terms */
-export function StatusCard({ prof }: { prof: DispProfile }) {
-  const { p } = useCp();
+export function StatusCard({ prof, fold }: { prof: DispProfile; /** above the workspace: folded to its title until tapped (:414) */ fold?: boolean }) {
+  const { p } = useAx();
+  const [open, setOpen] = useState(false);
   const st = ST_MSG[prof.status] || ST_MSG.applied;
   const cur = prof.currency || 'PKR';
+  if (fold && !open)
+    return (
+      <AgCard
+        icon="user"
+        title="Your dispatcher status"
+        tour="disp-status"
+        onPress={() => setOpen(true)}
+        right={
+          <View style={{ transform: [{ rotate: '90deg' }] }}>
+            <Glyph name="chevron" size={16} color={p.x.ink3} sw={2.2} />
+          </View>
+        }
+      />
+    );
   return (
-    <AgCard icon="user" title="Your dispatcher status" tour="disp-status">
+    <AgCard
+      icon="user"
+      title="Your dispatcher status"
+      tour="disp-status"
+      onPress={fold ? () => setOpen(false) : undefined}
+      right={fold ? <View style={{ transform: [{ rotate: '-90deg' }] }}><Glyph name="chevron" size={16} color={p.x.ink3} sw={2.2} /></View> : undefined}
+    >
       <View style={{ flexDirection: 'row' }}>
         <View style={{ borderRadius: 999, paddingVertical: 6, paddingHorizontal: 12, backgroundColor: p.x.panel }}>
           <Text style={{ fontFamily: w[800], fontSize: 13, color: p.x[st[0]] }}>{st[1]}</Text>
@@ -221,7 +242,7 @@ export function StatusCard({ prof }: { prof: DispProfile }) {
 
 /** rejPanel9 — the decision, the team's own note and the named points to close */
 export function RejPanel({ prof }: { prof: DispProfile }) {
-  const { p, dark } = useCp();
+  const { p, dark } = useAx();
   const x = p.x;
   const rr = (Array.isArray(prof.reject_reasons) ? prof.reject_reasons : []).filter(Boolean);
   const danger = dark ? '#FCA5A5' : x.danger;
@@ -269,7 +290,7 @@ const fmtDate = (iso: string) => {
 
 /** reapplyCard (dispatcher-reapply.js) — the server decides: cooldown, limit or open */
 export function ReapplyCard({ onReopened }: { onReopened: () => void }) {
-  const { p, dark } = useCp();
+  const { p, dark } = useAx();
   const x = p.x;
   const [r, setR] = useState<any>(undefined);
   const [now, setNow] = useState(0);
@@ -405,7 +426,7 @@ export function ReapplyCard({ onReopened }: { onReopened: () => void }) {
 
 /** "Your assigned carriers (n)" with each carrier's SOP, and the latest salary line */
 export function AsgCards({ d, prof }: { d: DispStatus; prof: DispProfile }) {
-  const { p } = useCp();
+  const { p } = useAx();
   const x = p.x;
   const asg = (d.assignments || []).filter((a: any) => a.status !== 'ended');
   if (!asg.length) {
@@ -461,7 +482,7 @@ const RULES: [boolean, string][] = [
 
 /** "Compliance rules — never break these" */
 export function RulesCard() {
-  const { p } = useCp();
+  const { p } = useAx();
   const x = p.x;
   return (
     <AgCard icon="scale" title="Compliance rules — never break these" tour="disp-rules">

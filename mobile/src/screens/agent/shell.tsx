@@ -1,10 +1,12 @@
 // The Agent Portal's frame: top bar (menu, title, theme, bell), bottom tab bar and side drawer.
 // A native copy of the agent shell in app/carrier/app.js (:2342-2492). The carrier shell (components/shell.tsx)
 // reads the carrier's data, so this one copies its look and reads useAgent() instead.
-import { useEffect, useState, type ReactNode } from 'react';
+import { createContext, useEffect, useState, type ReactNode } from 'react';
 import { Animated, Easing, Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
+
+import * as Haptics from 'expo-haptics';
 
 import { Grad, Icon } from '@/components/cp';
 import { Sheet } from '@/components/cpx';
@@ -12,13 +14,32 @@ import { Glyph } from '@/components/glyph';
 import { fmtWhen, money2, useAgent } from '@/lib/agent';
 import { useAuth } from '@/lib/auth';
 import { rpc } from '@/lib/carrier';
-import { useCp, w } from '@/theme/cp';
+import { w } from '@/theme/cp';
+
+import { useAx } from './kit';
 import { setThemeMode } from '@/theme/tokens';
 
 const badgeText = (n: number) => (n > 9 ? '9+' : String(n));
 
+/**
+ * The dispatcher workspace takes over the phone chrome while it is open (dispatcher-workspace.js paintChrome :739):
+ * the header names the open tab under "LOADBOOT · DISPATCH" with an initials avatar, the bottom bar becomes
+ * Today · Board · Log · Bookings · More, and the burger opens the workspace's own menu. The workspace sends plain data
+ * plus one act() function; the frame draws it and puts the portal's own chrome back when it is cleared (restoreChrome).
+ */
+export type WsChrome = {
+  title: string;
+  initials: string;
+  tab: string;
+  /** [id, label, icon, badge] for every workspace tab */
+  tabs: [string, string, string, number][];
+  banner: { title: string; sub: string } | null;
+  act: (kind: 'tab' | 'log' | 'more' | 'menu', id?: string) => void;
+};
+export const WsChromeCtx = createContext<(c: WsChrome | null) => void>(() => {});
+
 function TopBtn({ label, onPress, children }: { label: string; onPress: () => void; children: ReactNode }) {
-  const { p, dark } = useCp();
+  const { p, dark } = useAx();
   return (
     <Pressable
       onPress={onPress}
@@ -40,20 +61,33 @@ function TopBtn({ label, onPress, children }: { label: string; onPress: () => vo
 }
 
 /** .cp-top — burger, title, theme toggle, bell (:2468-2478) */
-export function AgTopBar({ onMenu }: { onMenu: () => void }) {
-  const { p, dark } = useCp();
+export function AgTopBar({
+  onMenu,
+  ws,
+  noInset,
+}: {
+  onMenu: () => void;
+  /** the dispatcher workspace's header */ ws?: WsChrome | null;
+  /** a banner above already took the status-bar inset */ noInset?: boolean;
+}) {
+  const { p, dark } = useAx();
   const insets = useSafeAreaInsets();
-  const { title, unread, loadBell } = useAgent();
+  const ag = useAgent();
+  const { unread, loadBell } = ag;
+  const title = ws ? ws.title : ag.title;
   const [bell, setBell] = useState(false);
   return (
-    <View style={[s.top, { paddingTop: 12 + insets.top, backgroundColor: p.topBg, borderBottomColor: p.line }]}>
+    <View style={[s.top, { paddingTop: 12 + (noInset ? 0 : insets.top), backgroundColor: p.topBg, borderBottomColor: p.line }]}>
       <View style={s.topLeft}>
-        <Pressable onPress={onMenu} accessibilityRole="button" accessibilityLabel="Menu" style={s.burger}>
+        <Pressable onPress={ws ? () => ws.act('menu') : onMenu} accessibilityRole="button" accessibilityLabel="Menu" style={s.burger}>
           <Icon name="menu" size={24} color={p.ink} />
         </Pressable>
-        <Text numberOfLines={1} accessibilityRole="header" style={{ flexShrink: 1, fontFamily: w[700], fontSize: 17.6, lineHeight: 20.8, letterSpacing: -0.352, color: p.ink }}>
-          {title}
-        </Text>
+        <View style={{ flexShrink: 1 }}>
+          {ws ? <Text style={{ fontFamily: w[800], fontSize: 9, lineHeight: 12, letterSpacing: 1.6, marginBottom: 2, color: p.x.link }}>LOADBOOT · DISPATCH</Text> : null}
+          <Text numberOfLines={1} accessibilityRole="header" style={{ fontFamily: w[700], fontSize: 17.6, lineHeight: 20.8, letterSpacing: -0.352, color: p.ink }}>
+            {title}
+          </Text>
+        </View>
       </View>
       <View style={s.topRight}>
         <TopBtn label={dark ? 'Switch to light mode' : 'Switch to dark mode'} onPress={() => setThemeMode(dark ? 'off' : 'on')}>
@@ -82,6 +116,20 @@ export function AgTopBar({ onMenu }: { onMenu: () => void }) {
             </View>
           ) : null}
         </TopBtn>
+        {ws ? (
+          <Pressable
+            onPress={() => ws.act('menu')}
+            accessibilityRole="button"
+            accessibilityLabel="Open menu"
+            style={({ pressed }) => [s.ava, pressed && { transform: [{ scale: 0.94 }] }]}
+          >
+            <View style={s.avaIn}>
+              <Grad colors={['#0883F7', '#0a5fc0']} angle={135} />
+              <Text style={{ fontFamily: w[800], fontSize: 13.8, color: '#FFFFFF' }}>{ws.initials}</Text>
+            </View>
+            <View style={[s.avaDot, { borderColor: p.topBg }]} />
+          </Pressable>
+        ) : null}
       </View>
       {bell ? <BellSheet onClose={() => setBell(false)} /> : null}
     </View>
@@ -90,7 +138,7 @@ export function AgTopBar({ onMenu }: { onMenu: () => void }) {
 
 /** the bell's list (:2352-2373) — the web drops a panel under the bell; here it is a sheet */
 function BellSheet({ onClose }: { onClose: () => void }) {
-  const { p } = useCp();
+  const { p } = useAx();
   const { notifs, loadBell } = useAgent();
   const ns = notifs || [];
   return (
@@ -147,7 +195,7 @@ function BellSheet({ onClose }: { onClose: () => void }) {
 
 /** .cp-tabbar — MOBTABS (:1124) */
 export function AgBottomBar() {
-  const { p } = useCp();
+  const { p } = useAx();
   const insets = useSafeAreaInsets();
   const { tabbar, tab, go } = useAgent();
   return (
@@ -174,6 +222,67 @@ export function AgBottomBar() {
       })}
     </View>
   );
+}
+
+/** the workspace's bottom bar (paintChrome :739): Today · Board · centre Log · Bookings · More */
+const WS_MAIN = ['today', 'board', 'bookings'];
+export function WsBar({ c }: { c: WsChrome }) {
+  const { p } = useAx();
+  const insets = useSafeAreaInsets();
+  const by = Object.fromEntries(c.tabs.map((t) => [t[0], t]));
+  const moreN = c.tabs.filter(([id]) => !WS_MAIN.includes(id)).reduce((s0, t) => s0 + Number(t[3] || 0), 0);
+  const item = (id: string, label: string, icon: string, n: number, on: boolean, run: () => void) => (
+    <Pressable
+      key={id}
+      onPress={run}
+      accessibilityRole="tab"
+      accessibilityState={{ selected: on }}
+      accessibilityLabel={label + (n ? ', ' + n + ' items' : '')}
+      style={({ pressed }) => [s.tab, on && { backgroundColor: p.tabOnBg }, pressed && { transform: [{ scale: 0.94 }] }]}
+    >
+      <View style={on ? { transform: [{ translateY: -1 }] } : null}>
+        <WsIcon name={icon} size={21} color={on ? p.tabOn : p.tabInk} sw={on ? 2.35 : 1.8} />
+        {n ? (
+          <View style={[s.wsBadge, { borderColor: p.tabBg }]}>
+            <Text style={s.bellBadgeT}>{badgeText(n)}</Text>
+          </View>
+        ) : null}
+      </View>
+      <Text numberOfLines={1} style={{ fontFamily: on ? w[800] : w[700], fontSize: 10.24, lineHeight: 15.87, letterSpacing: 0.123, color: on ? p.tabOn : p.tabInk }}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+  const main = WS_MAIN.filter((id) => by[id]).map((id) => item(id, by[id][1], by[id][2], by[id][3], c.tab === id, () => c.act('tab', id)));
+  main.splice(
+    2,
+    0,
+    <Pressable
+      key="_log"
+      onPress={() => {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+        c.act('log');
+      }}
+      accessibilityRole="button"
+      accessibilityLabel="Log a booking"
+      style={({ pressed }) => [s.tab, pressed && { transform: [{ scale: 0.94 }] }]}
+    >
+      <View style={s.fab}>
+        <Grad colors={['#FC5305', '#E04A04']} angle={135} />
+        <Icon name="plus" size={24} color="#FFFFFF" sw={2.4} />
+      </View>
+      <Text style={{ fontFamily: w[800], fontSize: 10.24, lineHeight: 15.87, color: p.tabInk }}>Log</Text>
+    </Pressable>,
+  );
+  main.push(item('_more', 'More', 'more', moreN, !WS_MAIN.includes(c.tab), () => c.act('more')));
+  return <View style={[s.tabbar, { backgroundColor: p.tabBg, borderTopColor: p.tabEdge, paddingBottom: 7 + insets.bottom }]}>{main}</View>;
+}
+/** the workspace's icon names drawn from the app's two line sets */
+function WsIcon({ name, size, color, sw }: { name: string; size: number; color: string; sw: number }) {
+  const cp: Record<string, string> = { search: 'search', package: 'box', more: 'menu' };
+  const gl: Record<string, string> = { clipboard: 'clipboard', truck: 'truck', phone: 'phone', dollar: 'wallet', chat: 'chat', mail: 'mail', paperclip: 'doc', chart: 'chart' };
+  if (cp[name]) return <Icon name={cp[name]} size={size} color={color} sw={sw} />;
+  return <Glyph name={gl[name] || name} size={size} color={color} sw={sw} />;
 }
 
 /** .cpx-drawer — openAgDrawer() (:2426-2457): profile, three numbers, the whole menu, sign out */
@@ -234,7 +343,7 @@ export function AgDrawer({ open, onClose }: { open: boolean; onClose: () => void
           style={({ pressed }) => [s.dHead, pressed && { backgroundColor: 'rgba(255,255,255,0.05)' }]}
         >
           <View style={s.dAva}>
-            <Grad colors={['#0883F7', '#1D4ED8']} angle={135} />
+            <Grad colors={['#0883F7', '#0a5fc0']} angle={135} />
             <Text style={{ fontFamily: w[800], fontSize: 20, color: '#FFFFFF' }}>{(feed.name || 'A').trim().charAt(0).toUpperCase()}</Text>
           </View>
           <View style={{ flex: 1, minWidth: 0 }}>
@@ -291,6 +400,32 @@ const s = StyleSheet.create({
   bellBadgeT: { fontFamily: w[800], fontSize: 10.56, lineHeight: 12, color: '#FFFFFF' },
   ghostSm: { minHeight: 44, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   nRow: { paddingVertical: 10, paddingHorizontal: 14, borderBottomWidth: 1, borderRadius: 8, minHeight: 44 },
+  ava: { width: 42, height: 42 },
+  avaIn: { width: 42, height: 42, borderRadius: 21, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: 'rgba(8,131,247,0.55)' },
+  avaDot: { position: 'absolute', right: -1, bottom: -1, width: 11, height: 11, borderRadius: 6, borderWidth: 2, backgroundColor: '#22C55E' },
+  wsBadge: {
+    position: 'absolute',
+    top: -6,
+    right: -10,
+    minWidth: 17,
+    height: 17,
+    paddingHorizontal: 3,
+    borderRadius: 9,
+    borderWidth: 2,
+    backgroundColor: '#FC5305',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  fab: {
+    width: 46,
+    height: 46,
+    marginTop: -18,
+    borderRadius: 23,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+    boxShadow: '0px 10px 22px -8px rgba(252,83,5,0.7)',
+  },
   tabbar: { flexDirection: 'row', justifyContent: 'space-around', paddingTop: 7, paddingHorizontal: 4, borderTopWidth: 1, boxShadow: '0px -10px 30px -20px rgba(2,6,23,0.45)' },
   tab: { flex: 1, minWidth: 0, minHeight: 44, alignItems: 'center', gap: 3, paddingVertical: 6, paddingHorizontal: 4, borderRadius: 12 },
   drawer: { position: 'absolute', top: 0, bottom: 0, left: 0, backgroundColor: '#0B1220', paddingBottom: 12, boxShadow: '24px 0px 60px -30px rgba(2,6,23,0.8)' },

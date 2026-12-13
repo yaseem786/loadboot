@@ -17,6 +17,7 @@ import { DAcademy, DSteps } from './disp-edu';
 import { DispApply } from './disp-apply';
 import { AsgCards, IdVerifyCard, ReapplyCard, RejPanel, ReferralUpsell, RulesCard, StatusCard, WaitBanner } from './disp-status';
 import { DispTest } from './disp-test';
+import { Workspace } from './ws';
 import { AgCard, Seg, Sub } from './kit';
 
 type Load = { d: DispStatus | null; err: string | null; done: boolean };
@@ -73,15 +74,18 @@ export function DispHome() {
 
   if (['trial', 'verified', 'active'].includes(status))
     return (
-      <Page refresh={refresh}>
-        <IdVerifyCard prof={prof} />
-        <StatusCard prof={prof} />
-        {!asg.length && status !== 'active' ? <InlineChooser /> : null}
-        {/* the dispatcher workspace (Today, Trucks, Bookings, Brokers, Money, Messages, Board, KPIs) lands here: checklist sections 3-5 */}
-        <AgCard title="Your workspace">
-          <Sub>The dispatcher workspace is being moved into the app next. Until then, open it at loadboot.com/app/agent/ in your browser.</Sub>
-        </AgCard>
-      </Page>
+      // the dispatcher workspace (Today, Trucks, Bookings, Brokers, Money, Messages, Board, KPIs) under the ID and
+      // status cards; it has its own scroll, pull-to-refresh and chrome (ws.tsx)
+      <Workspace
+        onPull={load}
+        top={
+          <>
+            <IdVerifyCard prof={prof} />
+            <StatusCard prof={prof} fold />
+            {!asg.length && status !== 'active' ? <InlineChooser /> : null}
+          </>
+        }
+      />
     );
 
   // the status cards, in the web's order: ID, wait banner, referral upsell, status / rejected (+ re-apply),

@@ -36,4 +36,20 @@ The owner's rule: web and native end up the same. Each line here is a native dif
 | 2.6a Skills test | No "leave site?" prompt: answers are flushed when the screen closes or the app goes to the background. | phone only |
 | 2.8 Choose carrier | The fleet book, the choose confirm and "Withdraw this choice?" are Sheets (web: overlays). Fleet book rows stack label over value. | finish |
 | 2.8 Choose carrier | The two tabs are a segmented control at the top of the page. | finish |
-| 2.9 Workspace | Until sections 3-5 land, a "Your workspace" card points to the website. | not built yet |
+| 2.x / 3 | Dark mode: the web's `var(--lbc-x-role, literal)` fallbacks are filled in on the phone (`useAx`), so text and borders never go blank in dark. | finish |
+| 3.2 Status card | The "Your dispatcher status" card folds to its header above the workspace (web does this under 900 px only). | phone only |
+| 3.2 Workspace | The open tab is kept while the app runs (web: sessionStorage). | phone only |
+| 3.3 Load | A failed refresh keeps what is on screen and shows a red toast; the error card shows only when nothing was loaded yet (web: the whole body becomes the error). | finish |
+| 3.6 Links | `openWorkspaceLink(path)` takes the same `#dashboard/<tab>/<target>` paths (for push taps); nothing in the app sends them yet. "Log a booking for this truck" uses `bookings/new/<truck id>`. | phone only |
+| 3.10 Chrome | The header, bottom bar, drawer and More sheet are the web's phone versions; there is no desktop tab row. | phone only |
+| 3.14-3.19 Trucks | The truck spec accordion shows "· N to ask" in its header and holds guide 3 (web: guide 3 sits above the grid, outside the fold). | finish |
+| 3.14 Work sheet | A cell being filled in takes the full row; the catalog's answers are tap chips under the input (web: a `<datalist>`). | finish |
+| 3.14 Work sheet | Saving a cell updates the sheet in place and re-reads the feed 4 s later, as the web does. | same |
+| 3.16 Prefs | "Owner note" is printed once (web prints it twice). Owner to confirm. | finish |
+| 3.18 Phone numbers | A tap never opens the phone's own dialer (contact rule): it says to call from the LoadBoot phone; a long press copies. The web's `tel:` link goes to the LoadBoot softphone, which the app does not have yet. | not built yet (dialer) |
+| 3.19 Availability | "Empty from" and "Must be home by" use the phone's day and time pickers, read as US Eastern; the field shows " ET". | finish |
+| 3.19 Availability | Save does not send the live hint `availability_posted` (no realtime channel yet); the feed reload after the save still shows it. | not built yet (realtime) |
+| 3.2 Realtime | No `dispatchLiveJoin`: the workspace reloads on pull-down, Refresh, after saves, and every time it opens. | not built yet |
+| 3.4 Email | The Email tab shows a "use the website for now" card (the mailbox needs `react-native-webview`, a new native package: owner decision). | not built yet |
+| 3.4 Tabs 4-5 | Board, Bookings, Brokers, Money, Messages, Packet and My KPIs show a "use the website for now" card until sections 4-5 land. | not built yet |
+| 3.9 / 3.14 | The ✓ and ⏳ in the availability boxes are line icons; the words are unchanged. | finish |

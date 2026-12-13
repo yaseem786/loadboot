@@ -10,9 +10,9 @@ import { Chip, Field, Sheet } from '@/components/cpx';
 import { Glyph } from '@/components/glyph';
 import { toast } from '@/components/toast';
 import { dispatcherAcceptConductTerms, dispatcherCapacity, dispatcherCarrierOptions, dispatcherChooseCarrier, dispatcherWithdrawChoice } from '@/lib/agent-disp';
-import { useCp, w } from '@/theme/cp';
+import { w } from '@/theme/cp';
 
-import { Check, Sub } from './kit';
+import { Check, Sub, useAx } from './kit';
 
 type Book = Record<string, any>;
 type Opts = Record<string, any>;
@@ -83,7 +83,7 @@ export function useCarrierOptions() {
 // ---------------------------------------------------------------- small pieces
 type Tone = '' | 'on' | 'off' | 'warn';
 function CChip({ label, tone = '' }: { label: string; tone?: Tone }) {
-  const { p } = useCp();
+  const { p } = useAx();
   const x = p.x;
   const m = {
     '': [x.panel, x.ink2, p.line],
@@ -98,7 +98,7 @@ function CChip({ label, tone = '' }: { label: string; tone?: Tone }) {
   );
 }
 function MatchPill({ kind }: { kind?: string }) {
-  const { p } = useCp();
+  const { p } = useAx();
   const m = MATCH[kind || ''] || MATCH.unknown;
   return (
     <View style={{ alignSelf: 'flex-start', borderRadius: 999, paddingVertical: 5, paddingHorizontal: 11, backgroundColor: m[1], borderWidth: 1, borderColor: m[2] }}>
@@ -107,11 +107,11 @@ function MatchPill({ kind }: { kind?: string }) {
   );
 }
 function Kick({ children, color }: { children: string; color?: string }) {
-  const { p } = useCp();
+  const { p } = useAx();
   return <Text style={{ fontFamily: w[800], fontSize: 11.2, letterSpacing: 1.5, color: color || p.x.link }}>{children}</Text>;
 }
 function Tile({ val, label, strip }: { val: string | null; label: string; strip?: boolean }) {
-  const { p, dark } = useCp();
+  const { p, dark } = useAx();
   return (
     <View
       style={{
@@ -203,7 +203,7 @@ function truckChips(t: any): [string, Tone][] {
 
 /** a label / value list; a null value reads "NULL — ask" in red, an undefined one drops the row (the web's kv()) */
 function Kv({ rows }: { rows: ([string, string | null | undefined] | null | false)[] }) {
-  const { p } = useCp();
+  const { p } = useAx();
   return (
     <View style={{ gap: 9 }}>
       {rows
@@ -224,7 +224,7 @@ function Kv({ rows }: { rows: ([string, string | null | undefined] | null | fals
   );
 }
 function Sec({ title, children }: { title: string; children: ReactNode }) {
-  const { p } = useCp();
+  const { p } = useAx();
   return (
     <View style={{ borderRadius: 16, padding: 16, backgroundColor: p.x.panel, borderWidth: 1, borderColor: p.line, gap: 10 }}>
       <Text style={{ fontFamily: w[800], fontSize: 11.2, letterSpacing: 1.5, color: p.x.link }}>{title.toUpperCase()}</Text>
@@ -233,7 +233,7 @@ function Sec({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 function Steps({ items }: { items: string[] }) {
-  const { p } = useCp();
+  const { p } = useAx();
   return (
     <View style={{ gap: 9 }}>
       {items.map((s, i) => (
@@ -248,7 +248,7 @@ function Steps({ items }: { items: string[] }) {
   );
 }
 function Box({ tone, children }: { tone: 'stop' | 'note'; children: ReactNode }) {
-  const { dark } = useCp();
+  const { dark } = useAx();
   const stop = tone === 'stop';
   return (
     <View
@@ -272,7 +272,7 @@ function Box({ tone, children }: { tone: 'stop' | 'note'; children: ReactNode })
   );
 }
 function Banner({ tone, icon, bold, text, children }: { tone: 'ok' | 'warn' | 'info'; icon: string; bold: string; text: string; children?: ReactNode }) {
-  const { p } = useCp();
+  const { p } = useAx();
   const c = {
     ok: ['rgba(74,222,128,0.09)', 'rgba(74,222,128,0.4)', p.x.ok],
     warn: ['rgba(251,191,36,0.09)', 'rgba(251,191,36,0.45)', p.x.gold],
@@ -306,13 +306,13 @@ function Banner({ tone, icon, bold, text, children }: { tone: 'ok' | 'warn' | 'i
   );
 }
 function Card({ children, accent, dim }: { children: ReactNode; accent?: string; dim?: boolean }) {
-  const { p } = useCp();
+  const { p } = useAx();
   return (
     <View style={{ borderRadius: 20, padding: 20, gap: 12, backgroundColor: p.x.panel, borderWidth: 1, borderColor: accent || p.line, opacity: dim ? 0.72 : 1 }}>{children}</View>
   );
 }
 function NameBlock({ b, kick, kickColor }: { b: Book; kick: string; kickColor?: string }) {
-  const { p } = useCp();
+  const { p } = useAx();
   const org = b.org || {};
   return (
     <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
@@ -325,7 +325,7 @@ function NameBlock({ b, kick, kickColor }: { b: Book; kick: string; kickColor?: 
 
 // ---------------------------------------------------------------- the full book (sheet)
 function BookSheet({ b, idx, onChoose, onClose }: { b: Book; idx: number; onChoose: (() => void) | null; onClose: () => void }) {
-  const { p: pc } = useCp();
+  const { p: pc } = useAx();
   const a = b.authority || {},
     p = b.prefs || {},
     ops = b.ops || {},
@@ -539,7 +539,7 @@ function BookSheet({ b, idx, onChoose, onClose }: { b: Book; idx: number; onChoo
 
 // ---------------------------------------------------------------- the contact rules (server text, bl_disp_0442 §3b)
 function TermsBlock({ t }: { t: any }) {
-  const { p, dark } = useCp();
+  const { p, dark } = useAx();
   const rules: string[] = (t && t.rules) || [];
   return (
     <View style={{ borderRadius: 14, padding: 12, paddingHorizontal: 14, borderWidth: 1, borderColor: 'rgba(239,68,68,0.45)', backgroundColor: 'rgba(239,68,68,0.07)', gap: 6 }}>
@@ -616,7 +616,7 @@ function ChooseSheet({ b, terms, onClose, onYes }: { b: Book; terms: any; onClos
 
 // ---------------------------------------------------------------- screens
 function CapacityCard({ c }: { c: any }) {
-  const { p } = useCp();
+  const { p } = useAx();
   if (!c || c.error) return null;
   const n = (k: string) => Number(c[k] || 0);
   const step = (now: boolean, b: string, s: string) => (
@@ -672,7 +672,7 @@ function CapacityCard({ c }: { c: any }) {
 }
 
 function Hero({ o, title, sub }: { o: Opts; title: string; sub: string }) {
-  const { p, dark } = useCp();
+  const { p, dark } = useAx();
   const d = o.dispatcher || {};
   const eq: string[] = d.equipment || [];
   const kpi = (b: string, s: string) => (
@@ -702,7 +702,7 @@ function Hero({ o, title, sub }: { o: Opts; title: string; sub: string }) {
 }
 
 function CarrierCard({ b, idx, onBook, onChoose }: { b: Book; idx: number; onBook: () => void; onChoose: () => void }) {
-  const { p } = useCp();
+  const { p } = useAx();
   const held = !!b.held; // bl_disp_0501 — paused for new dispatchers: visible, not choosable
   const mk = b.match_kind;
   return (
@@ -743,7 +743,7 @@ function CarrierCard({ b, idx, onBook, onChoose }: { b: Book; idx: number; onBoo
 }
 
 function PendingCard({ o, onBook, reload }: { o: Opts; onBook: (b: Book) => void; reload: () => void }) {
-  const { p } = useCp();
+  const { p } = useAx();
   const pend = o.pending;
   const b: Book = pend.book || {};
   const [ask, setAsk] = useState(false);
@@ -794,7 +794,7 @@ function PendingCard({ o, onBook, reload }: { o: Opts; onBook: (b: Book) => void
 }
 
 function History({ o }: { o: Opts }) {
-  const { p } = useCp();
+  const { p } = useAx();
   const hs = (o.history || []).filter((x: any) => x.status === 'declined' || x.status === 'withdrawn');
   if (!hs.length) return null;
   return (
@@ -816,7 +816,7 @@ function History({ o }: { o: Opts }) {
 
 /** the chooser's cards (no scroll view of its own: the caller's page holds them) */
 export function ChooseCarrier({ o: o0, cap: c, reload }: { o: Opts; cap: any; reload: () => void }) {
-  const { p } = useCp();
+  const { p } = useAx();
   const [terms, setTerms] = useState(() => o0.conduct_terms);
   const [book, setBook] = useState<{ b: Book; idx: number; choose: boolean } | null>(null);
   const [pick, setPick] = useState<Book | null>(null);

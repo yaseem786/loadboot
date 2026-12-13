@@ -12,9 +12,9 @@ import { SkelCard } from '@/components/skeleton';
 import Svg, { Circle } from 'react-native-svg';
 import { rpc } from '@/lib/carrier';
 import { peekRpc, rpcCached } from '@/lib/rcache';
-import { useCp, w } from '@/theme/cp';
+import { w } from '@/theme/cp';
 
-import { Sub } from './kit';
+import { Sub, useAx } from './kit';
 
 type Q = {
   id: string;
@@ -86,12 +86,12 @@ export function DispTest({ top }: { top?: ReactNode }) {
 }
 
 function Card({ children, style }: { children: ReactNode; style?: object }) {
-  const { p } = useCp();
+  const { p } = useAx();
   return <View style={[{ borderRadius: 18, padding: 20, gap: 10, backgroundColor: p.x.panel, borderWidth: 1, borderColor: p.line }, style]}>{children}</View>;
 }
 
 export function Hero({ title, kicker, sub, accent }: { title: string; kicker: string; sub?: string; accent?: string }) {
-  const { p, dark } = useCp();
+  const { p, dark } = useAx();
   return (
     <View style={{ borderRadius: 18, padding: 22, backgroundColor: dark ? '#0D2A4D' : '#EAF3FE', borderWidth: 1, borderColor: accent || 'rgba(8,131,247,0.35)' }}>
       <Text style={{ fontFamily: w[800], fontSize: 11.5, letterSpacing: 1.4, color: p.x.link }}>{kicker}</Text>
@@ -102,7 +102,7 @@ export function Hero({ title, kicker, sub, accent }: { title: string; kicker: st
 }
 
 function Fact({ h, s }: { h: string; s: string }) {
-  const { p } = useCp();
+  const { p } = useAx();
   return (
     <View style={{ borderRadius: 12, padding: 12, paddingHorizontal: 14, backgroundColor: 'rgba(8,131,247,0.06)', borderWidth: 1, borderColor: 'rgba(8,131,247,0.2)' }}>
       <Text style={{ fontFamily: w[800], fontSize: 14.4, color: p.x.link }}>{h}</Text>
@@ -112,7 +112,7 @@ function Fact({ h, s }: { h: string; s: string }) {
 }
 
 function Briefing({ d, reload }: { d: TestState; reload: () => void }) {
-  const { p, dark } = useCp();
+  const { p, dark } = useAx();
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   const [now] = useState(() => Date.now());
@@ -206,7 +206,7 @@ function Briefing({ d, reload }: { d: TestState; reload: () => void }) {
 }
 
 function Receipt({ d }: { d: TestState }) {
-  const { p } = useCp();
+  const { p } = useAx();
   const passed = d.result === 'pass';
   const hasScore = d.score != null;
   const max = Number(d.max_score) || 100;
@@ -315,7 +315,7 @@ type Per = { seconds: number; paste: number; dirty: boolean; saving: boolean; fo
 const PASTE_JUMP = 25; // a single change that adds this many characters is counted as a paste (the app has no paste event)
 
 function Live({ d, reload, top }: { d: TestState; reload: () => void; top?: ReactNode }) {
-  const { p, dark } = useCp();
+  const { p, dark } = useAx();
   const x = p.x;
   const [qs] = useState<Q[]>(() => d.questions || []);
   const [ans, setAns] = useState<Record<string, string>>(() => Object.fromEntries(qs.map((q) => [q.id, q.answer || ''])));

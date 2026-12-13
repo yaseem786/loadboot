@@ -50,11 +50,11 @@ export function bannerText(st: DemoState) {
  * .lb-train-banner. `state` is useDemoState()'s value; renders nothing unless state.is_demo.
  * It takes the status-bar inset itself, so the bar below it must not add it a second time.
  */
-export function TrainingBanner({ state }: { state: DemoState | null }) {
+export function TrainingBanner({ state, text }: { state: DemoState | null; /** optional own words (the dispatcher workspace names the practice carrier) */ text?: { title: string; sub: string } }) {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   if (!state || !state.is_demo) return null;
-  const { title, sub } = bannerText(state);
+  const { title, sub } = text || bannerText(state);
   const phone = width <= 560; // @media (max-width:560px): smaller type, tighter padding, no sub line
   const fs = phone ? 11.2 : 11.84;
   return (
