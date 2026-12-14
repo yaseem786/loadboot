@@ -6,7 +6,7 @@ import { printExecutedW9 } from './w9-form.js';
 import { lockPage, unlockPage } from '../shared/ui/scrollLock.js';   // bl_ui_0413: page lock behind every sheet/drawer
 import { attachAddressSuggest } from '../shared/addr-suggest.js';
 import { uploadDocument } from '../shared/storage.js';
-import { accountHealth, pocketCompliance, getDispatchPrefs, pocketGetPreferences, pocketSavePreferences, myPaymentProfile, setMyPaymentProfile, myTrustProfile, myHazmatReadiness, carrierRequestReverify, carrierAgreementSignature, setMyAvatar, myAvatar, requestAccountAction } from '../shared/api.js';
+import { accountHealth, pocketCompliance, getDispatchPrefs, pocketGetPreferences, pocketSavePreferences, myPaymentProfile, setMyPaymentProfile, myTrustProfile, myHazmatReadiness, carrierRequestReverify, carrierAgreementSignature, setMyAvatar, myAvatar, requestAccountAction, withdrawAccountRequest, accountCloseState, reopenAccount } from '../shared/api.js';
 import { payAutopayStatus, payAutopayDisable, payAutopayStart } from '../shared/api.js';
 import { pocketFieldSuggestions, pocketFieldSuggestionDecide, pocketFieldSources } from '../shared/api.js';   // bl_fill_0534 · bl_pref_0536
 import { prefsSourcesMap } from '../shared/ui/prefs-card.js';   // bl_pref_0536 — the shared Dispatch preferences card
@@ -136,8 +136,11 @@ export async function renderPremiumAccount(host, ctx) {
   // the deal: nobody is verifying anything, because nothing was ever sent to us.
   const _stageNone = ['', 'not_started'].indexOf(String(ov.onboarding_stage || '').toLowerCase()) >= 0 && !compliant;
   const _isPaused = String(ov.account_status || '') === 'paused';
+  const _isClosed = String(ov.account_status || '') === 'closed';   // bl_acct_0700
   const _poaReq = !_isPaused && ov.poa_required;
-  const vpill = _stageRejected && !_isPaused
+  const vpill = _isClosed
+    ? '<div class="vpill" style="background:linear-gradient(90deg,rgba(148,163,184,.22),rgba(148,163,184,.08));color:var(--lbc-x-ink2,#cbd5e1);border-color:rgba(148,163,184,.35)"><span class="gdot" style="background:#94a3b8;box-shadow:0 0 0 4px rgba(148,163,184,.2)"></span> ACCOUNT CLOSED \u2014 YOU CAN REOPEN IT BELOW</div>'
+    : _stageRejected && !_isPaused
     ? '<div class="vpill" style="background:linear-gradient(90deg,rgba(239,68,68,.3),rgba(239,68,68,.12));color:var(--lbc-x-danger,#fca5a5);border-color:rgba(239,68,68,.45)"><span class="gdot" style="background:#ef4444;box-shadow:0 0 0 4px rgba(239,68,68,.25)"></span> ACCESS REVOKED — CONTACT SUPPORT</div>'
     : _isPaused
     ? '<div class="vpill" style="background:linear-gradient(90deg,rgba(239,68,68,.3),rgba(239,68,68,.12));color:var(--lbc-x-danger,#fca5a5);border-color:rgba(239,68,68,.45)"><span class="gdot" style="background:#ef4444;box-shadow:0 0 0 4px rgba(239,68,68,.25)"></span> PAUSED' + (ov.pause_reason ? ' — ' + String(ov.pause_reason).replace(/</g,'&lt;').toUpperCase().slice(0,60) : '') + '</div>'
@@ -427,8 +430,69 @@ export async function renderPremiumAccount(host, ctx) {
     'Pause new load offers?\n\nYou keep your account, documents and history — we simply stop sending you new offers until you tell us to start again. A person handles this; nothing changes automatically.',
     'Pause requested — a person will confirm with you shortly.');
   askAction(root.querySelector('#acx-close'), 'close',
-    'Request to close your account?\n\nBefore anything is closed we check two things with you: that any load in progress is finished or handed over, and that you have been paid everything you are owed. Nothing is deactivated until you confirm.',
+    'Request to close your account?\n\nBefore anything is closed we check two things with you: that any load in progress is finished or handed over, and that you have been paid everything you are owed. Nothing is deactivated until you confirm. Once closed, you can reopen it yourself for 30 days.',
     'Closure requested — we will confirm with you before anything is deactivated.');
+
+  // bl_acct_0700 — the Danger zone shows where the account really stands: a request already open (with Cancel request),
+  // or a closed account with its reopen window and a Reopen button. Before this, "Requested ✓" vanished on reload and a
+  // closed carrier had no way back even though the 30-day promise was in the server.
+  (async () => {
+    let cs;
+    try { cs = await accountCloseState(); } catch (_) { return; }
+    if (!cs) return;
+    const dz = root.querySelector('#s-danger');
+    if (!dz) return;
+    const fmt = (t) => { try { return new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); } catch (_) { return ''; } };
+    if (cs.closed) {
+      const canReopen = cs.reversible_until && Number(cs.days_left) > 0;
+      dz.querySelectorAll('.row').forEach((r) => { r.style.display = 'none'; });
+      const box = document.createElement('div');
+      box.className = 'row';
+      box.innerHTML = '<div style="min-width:0;flex:1"><div class="rt">Your account is closed</div><div class="rs">'
+        + (cs.closed_at ? 'Closed on ' + fmt(cs.closed_at) + '. ' : '')
+        + (canReopen ? 'You can reopen it yourself until ' + fmt(cs.reversible_until) + ' (' + cs.days_left + ' day' + (Number(cs.days_left) === 1 ? '' : 's') + ' left). Everything is still where you left it.'
+                     : 'The 30-day reopen window has ended. Email hello@loadboot.com and a person will look at it.')
+        + '</div></div>' + (canReopen ? '<button class="btn sm" style="flex:none" id="acx-reopen">Reopen account</button>' : '');
+      dz.insertBefore(box, dangerMsg);
+      const rb = box.querySelector('#acx-reopen');
+      if (rb) rb.addEventListener('click', async () => {
+        if (!confirm('Reopen your account?\n\nYour account becomes active again, with your documents and history exactly as you left them.')) return;
+        rb.disabled = true; rb.textContent = 'Reopening…';
+        try {
+          await reopenAccount();
+          toast('Welcome back — your account is open again');
+          setTimeout(() => { try { location.reload(); } catch (_) {} }, 900);
+        } catch (e) {
+          rb.disabled = false; rb.textContent = 'Reopen account';
+          if (dangerMsg) { dangerMsg.style.color = '#e0304a'; dangerMsg.textContent = (e && e.message) || 'Could not reopen the account.'; }
+        }
+      });
+      return;
+    }
+    (cs.open_requests || []).forEach((q) => {
+      const btn = root.querySelector(q.action === 'close' ? '#acx-close' : '#acx-pause');
+      if (!btn) return;
+      const fresh = btn.cloneNode(false);   // drop the "request" handler
+      fresh.textContent = 'Cancel request';
+      fresh.className = 'btn ghost sm';
+      btn.replaceWith(fresh);
+      const rs = fresh.parentNode && fresh.parentNode.querySelector('.rs');
+      if (rs) rs.textContent = 'Requested on ' + fmt(q.created_at) + ' — a person is on it. Changed your mind? Cancel it here.';
+      fresh.addEventListener('click', async () => {
+        if (!confirm(q.action === 'close' ? 'Cancel your request to close your account?' : 'Cancel your pause request?')) return;
+        fresh.disabled = true; fresh.textContent = 'Cancelling…';
+        try {
+          await withdrawAccountRequest(q.action);
+          toast('Request cancelled — nothing changes on your account');
+          if (rs) rs.textContent = 'Request cancelled. Nothing changed on your account.';
+          fresh.textContent = 'Cancelled ✓';
+        } catch (e) {
+          fresh.disabled = false; fresh.textContent = 'Cancel request';
+          if (dangerMsg) { dangerMsg.style.color = '#e0304a'; dangerMsg.textContent = (e && e.message) || 'Could not cancel that.'; }
+        }
+      });
+    });
+  })();
 
   // bl_ui_0650 — message language: the row shows only where the server has translate (same test as the thread's button)
   const mlRow = root.querySelector('#acx-mlang-row');

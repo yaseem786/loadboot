@@ -839,6 +839,13 @@ export const accountRequests = (status, limit) =>
   rpc('cc_account_requests', { p_status: status ?? 'open', p_limit: limit ?? 100 });
 export const resolveAccountRequest = (id, status, note) =>
   rpc('cc_resolve_account_request', { p_id: id, p_status: status, p_note: note ?? null });
+// bl_acct_0700 — Account requests desk (pause / close) and the carrier's own withdraw.
+export const ccAccountRequestsDesk = (view) => rpc('cc_account_requests_desk', { p_view: view ?? 'open' });
+export const ccAccountRequestAct = (id, act, note) =>
+  rpc('cc_account_request_act', { p_id: id, p_act: act, p_note: note ?? null });
+export const withdrawAccountRequest = (action) => rpc('cc_withdraw_account_request', { p_action: action });
+export const accountCloseState = () => rpc('cc_account_close_state', {});
+export const reopenAccount = () => rpc('cc_reopen_account', {});
 export const setCoiCoverage = (o = {}) => rpc('cc_set_coi_coverage', {
   p_org: o.org, p_mode: o.mode, p_vins: o.vins ?? null,
   p_document: o.document ?? null, p_expiry: o.expiry ?? null, p_note: o.note ?? null,
