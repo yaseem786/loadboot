@@ -120,12 +120,97 @@ const CSS = `
 .lbp-fold-edit{display:flex;align-items:center;justify-content:center;width:calc(100% - 8px);min-height:46px;margin:10px 4px 0;border:0;border-radius:13px;background:linear-gradient(135deg,#0883F7,#0A6FD6);color:#fff;font-family:inherit;font-weight:800;font-size:.875rem;cursor:pointer}
 .lbp.fold .lbp-btn{font-family:inherit;font-weight:800;font-size:.74rem}
 .lbp-fold-edit:active{opacity:.88}
+.lbp-sec{margin-top:14px;padding-top:12px;border-top:1px solid var(--lbp-line)}
+.lbp-eye{font-size:.64rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--lbp-blue-l);display:flex;align-items:center;gap:6px}
+.lbp-eye-s{color:var(--lbp-muted);font-size:.74rem;font-weight:600;margin:2px 0 10px}
+.lbp-hero{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 14px;margin-bottom:8px;border-radius:14px;border:1px solid rgba(78,166,249,.32);background:linear-gradient(135deg,rgba(8,131,247,.22),rgba(8,131,247,.06))}
+.lbp-hero-n{font-weight:800;font-size:1.6rem;line-height:1.1;letter-spacing:-.02em;color:#fff;font-variant-numeric:tabular-nums}
+.lbp-hero-n small{font-size:.8rem;font-weight:700;color:var(--lbp-ink2);margin-left:4px;letter-spacing:0}
+.lbp-hero-k{font-size:.64rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--lbp-muted);margin-bottom:2px}
+.lbp-pills{display:flex;gap:6px;flex-wrap:wrap}
+.lbp-pill{border-radius:99px;padding:3px 10px;font-size:.72rem;font-weight:800;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:var(--lbp-ink2);white-space:nowrap}
+.lbp-pill.ok{border-color:rgba(52,211,153,.4);background:rgba(52,211,153,.14);color:#6ee7b7}
+.lbp-pill.warn{border-color:rgba(249,168,107,.45);background:rgba(249,168,107,.14);color:var(--lbp-orange)}
+.lbp-pill.dim{opacity:.6;border-style:dashed}
+.lbp-tile .d{font-size:.68rem;color:var(--lbp-muted);font-weight:600;margin-top:2px}
+.lbp-steps{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px 8px}
+.lbp-step{display:flex;align-items:center;gap:8px;padding:7px 9px;border-radius:11px;border:1px solid var(--lbp-line);background:var(--lbp-panel);min-width:0}
+.lbp-step i{flex:none;width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:.66rem;font-weight:800}
+.lbp-step.ok i{background:rgba(52,211,153,.18);color:#6ee7b7}.lbp-step.skip i{background:rgba(249,168,107,.18);color:var(--lbp-orange)}.lbp-step.none i{background:rgba(255,255,255,.07);color:var(--lbp-muted)}
+.lbp-step.none{opacity:.62;border-style:dashed}
+.lbp-step b{display:block;font-size:.78rem;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lbp-step span{display:block;font-size:.68rem;line-height:1.35;color:var(--lbp-muted);font-weight:600}
 @media(max-width:600px){.lbp-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:380px){.lbp-grid{grid-template-columns:minmax(0,1fr)}}
 `;
 let cssDone = false;
 function ensureCss() { if (cssDone || document.getElementById('lbp-css')) { cssDone = true; return; } cssDone = true; document.head.appendChild(el('style', { id: 'lbp-css' }, CSS)); }
 const day = (d) => { try { return new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); } catch (_) { return ''; } };
+
+// bl_pref_0664 (14 Dec 2026, owner): staff (CC → Carrier 360) see EVERYTHING the carrier saved — the truck economics the
+// carrier volunteered on the break-even / cost screens, the DAT seat answer, and which profile-strength questions were
+// answered or skipped. The carrier's own card does not show these: they live on the carrier's Economics screen.
+const per = (v) => (v == null || v === '' ? null : '$' + Number(v).toFixed(2) + '/mi');
+const ECON = [
+  ['truck_mpg', 'Fuel economy', (p) => (p.truck_mpg != null && p.truck_mpg !== '' ? Number(p.truck_mpg).toFixed(1) + ' MPG' : null)],
+  ['fuel_price', 'Fuel price', (p) => (p.fuel_price != null && p.fuel_price !== '' ? '$' + Number(p.fuel_price).toFixed(2) + '/gal' : null)],
+  ['_fuel_mile', 'Fuel per mile', (p) => (Number(p.truck_mpg) > 0 && Number(p.fuel_price) > 0 ? per(Number(p.fuel_price) / Number(p.truck_mpg)) : null), 'fuel price ÷ MPG'],
+  ['driver_pay_per_mile', 'Driver pay', (p) => per(p.driver_pay_per_mile)],
+  ['maint_per_mile', 'Maintenance', (p) => per(p.maint_per_mile)],
+  ['fixed_per_mile', 'Fixed costs', (p) => per(p.fixed_per_mile)],
+  ['factoring_pct', 'Factoring fee', (p) => (p.factoring_pct != null && p.factoring_pct !== '' ? Number(p.factoring_pct) + '%' : null)],
+  ['dat_seat', 'Own DAT seat', (p) => (p.dat_seat === 'yes' ? 'Yes' : p.dat_seat === 'no' ? 'No' : p.dat_seat || null), null, (p) => p.dat_seat_note || null],
+];
+const SECTIONS = [['lanes', 'Lanes'], ['home_base', 'Home base'], ['equipment', 'Equipment'], ['rate_floor', 'Rate floor'], ['home_time', 'Home time'],
+  ['weekends', 'Weekends'], ['load_size', 'Load size'], ['facility', 'Facilities'], ['boards', 'Load boards']];
+
+function econSection(pf) {
+  const tiles = ECON.map(([f, label, fmt, hint, note]) => ({ f, label, value: fmt(pf), hint, note: note ? note(pf) : null })).filter((t) => t.value != null);
+  const wk = pf.weekly_operating_cost != null && pf.weekly_operating_cost !== '' ? Number(pf.weekly_operating_cost) : null;
+  if (wk == null && !tiles.length) {
+    return el('div', { class: 'lbp-sec', 'data-lb': 'prefs-econ' }, [el('div', { class: 'lbp-eye' }, '💵 Truck economics'),
+      el('div', { class: 'lbp-eye-s', style: 'margin-bottom:0' }, 'The carrier has not shared their running costs yet.')]);
+  }
+  return el('div', { class: 'lbp-sec', 'data-lb': 'prefs-econ' }, [
+    el('div', { class: 'lbp-eye' }, '💵 Truck economics'),
+    el('div', { class: 'lbp-eye-s' }, 'What the carrier told us it costs to run the truck'),
+    wk != null ? el('div', { class: 'lbp-hero' }, [
+      el('div', null, [el('div', { class: 'lbp-hero-k' }, 'Weekly operating cost'),
+        el('div', { class: 'lbp-hero-n' }, ['$' + Math.round(wk).toLocaleString('en-US'), el('small', null, '/ week')])]),
+      el('div', { class: 'lbp-pills' }, [
+        pf.weekly_cost_includes_pay === true ? el('span', { class: 'lbp-pill ok' }, 'Includes driver pay')
+          : pf.weekly_cost_includes_pay === false ? el('span', { class: 'lbp-pill warn' }, 'Driver pay not included') : null,
+        pf.weekly_cost_updated_at ? el('span', { class: 'lbp-pill' }, 'Updated ' + day(pf.weekly_cost_updated_at)) : null,
+      ].filter(Boolean)),
+    ]) : null,
+    tiles.length ? el('div', { class: 'lbp-grid' }, tiles.map((t) => el('div', { class: 'lbp-tile', 'data-pref': t.f }, [
+      el('div', { class: 'k' }, t.label), el('div', { class: 'v' }, t.value),
+      t.hint ? el('div', { class: 'd' }, t.hint) : null, t.note ? el('div', { class: 'd' }, t.note) : null,
+    ].filter(Boolean)))) : null,
+  ].filter(Boolean));
+}
+
+function sectionsSection(pf) {
+  const ps = (pf && typeof pf.prefs_sections === 'object' && pf.prefs_sections) || {};
+  const now = Date.now();
+  const steps = SECTIONS.map(([k, label]) => {
+    const s = ps[k] || {};
+    const skipped = s.skipped_at && (!s.answered_at || new Date(s.skipped_at) > new Date(s.answered_at));
+    if (s.answered_at && !skipped) return { cls: 'ok', ico: '✓', label, sub: 'Answered ' + day(s.answered_at) };
+    if (skipped) {
+      const again = s.snooze_until ? (new Date(s.snooze_until).getTime() > now ? ' · asks again ' + day(s.snooze_until) : ' · due to ask again') : '';
+      return { cls: 'skip', ico: '↷', label, sub: 'Skipped ' + day(s.skipped_at) + again };
+    }
+    return { cls: 'none', ico: '·', label, sub: 'Not asked yet' };
+  });
+  const ok = steps.filter((x) => x.cls === 'ok').length; const sk = steps.filter((x) => x.cls === 'skip').length;
+  return el('div', { class: 'lbp-sec', 'data-lb': 'prefs-steps' }, [
+    el('div', { class: 'lbp-eye', style: 'justify-content:space-between;flex-wrap:wrap' }, ['📈 Profile strength questions',
+      el('span', { class: 'lbp-pills' }, [el('span', { class: 'lbp-pill ok' }, ok + ' answered'), sk ? el('span', { class: 'lbp-pill warn' }, sk + ' skipped') : null].filter(Boolean))]),
+    el('div', { class: 'lbp-eye-s' }, 'The short questions on the carrier dashboard — a skipped one is a good thing to ask on the next call'),
+    el('div', { class: 'lbp-steps' }, steps.map((x) => el('div', { class: 'lbp-step ' + x.cls }, [el('i', null, x.ico), el('div', { style: 'min-width:0' }, [el('b', null, x.label), el('span', null, x.sub)])]))),
+  ]);
+}
 
 function provenance(src, viewer) {
   if (!src || !src.role) return null;
@@ -238,6 +323,7 @@ export function prefsCard(pf, opts) {
   else parts.push(grid);
   if (hidden > 0) parts.push(el('button', { type: 'button', class: 'lbp-more', onClick: (ev) => { mount(grid, answered.map(tile)); ev.currentTarget.remove(); } }, '+' + hidden + ' more'));
   orphan.forEach((o) => parts.push(o));
+  if (viewer === 'staff' && !opts.compact && !opts.noExtras) { parts.push(econSection(pf)); parts.push(sectionsSection(pf)); }
   if (pf.notes && !opts.compact && viewer !== 'carrier') parts.push(el('div', { class: 'lbp-sub', style: 'margin-top:8px;white-space:pre-wrap' }, 'Owner note: ' + pf.notes));
   const root = el('div', { class: 'lbp' + (opts.bare ? ' bare' : ''), 'data-lb': 'prefs-card' }, parts);
   root.lbpGrid = grid;
