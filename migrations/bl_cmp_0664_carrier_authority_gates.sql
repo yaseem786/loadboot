@@ -4,15 +4,17 @@
 --      Now a carrier FMCSA reports not active gets its mc_authority requirement set to 'expired' and is taken off the
 --      broker portals. carrier_mandatory_ok() then fails, so match/pre-book/book refuse NEW loads. profiles.status is
 --      NOT touched: the carrier can still sign in, and booked trips, tracking, invoices and payments keep running.
---      When FMCSA shows the authority active again, the requirement goes back to 'valid' by itself (only rows the
---      collector expired, marked 'FMCSA auto-check:'). Broker visibility is not restored automatically.
+--      When FMCSA shows the authority active again, a row the collector expired goes to 'pending' with a staff alert;
+--      only a staff approval makes it valid again. Broker visibility is never restored automatically.
 --   B. Insurance: fmcsa-verify v37 now passes QCMobile's BIPD filing (bipdOnFile / bipdRequiredAmount). When both are
 --      real numbers and on file < required, insurance_coi is set to 'expired' (same booking effect as A), staff and
 --      the carrier are told, and the carrier is taken off the portals. Restoring it needs a new certificate review.
 --      Missing or non-numeric values mean "unknown" and change nothing.
 --   C. On 22 Aug an mc_authority screenshot was approved while the live check said "unknown". admin_review_document now
 --      holds mc_authority at 'pending' (note 'Held for FMCSA:') unless carrier_safety shows authority active and not
---      out of service. The daily collector turns it 'valid' the day FMCSA confirms the authority.
+--      out of service. The daily collector turns it 'valid' the day FMCSA confirms the authority (staff approval +
+--      FMCSA active = both conditions). cc_set_compliance (staff's direct approve) refuses mc_authority 'valid' while
+--      FMCSA does not show the authority active.
 --   D. On 22 Aug the carrier was published to brokers with no actor on the audit row. A BEFORE trigger on organizations
 --      now keeps any non-demo carrier off the portals unless authority is active, not out of service and every
 --      mandatory requirement is valid (it sets broker_visible back to false and logs why). cc_set_broker_visibility
@@ -61,14 +63,28 @@ $b$;
 
   a := $a$      v_carriers := v_carriers + 1;
 $a$;
-  b := $b$      -- bl_cmp_0664 (A, C): authority active again undoes only what this check did, and releases a held approval.
+  b := $b$      -- bl_cmp_0664 (A, C): FMCSA active again never makes a lapsed authority valid by itself (owner, 14 Dec:
+      -- the auto check comes WITH staff review). A collector-expired row goes to 'pending' for staff review and staff
+      -- are alerted. A row staff already approved but held for FMCSA becomes valid: both conditions are now met.
       if v_status = 'active' then
         update app_private.carrier_compliance
-           set status = 'valid', updated_at = now(),
-               note = 'FMCSA auto-check: operating authority active (checked ' || to_char(now(),'YYYY-MM-DD') || ').'
+           set status = 'pending', updated_at = now(),
+               note = 'Staff review needed: FMCSA shows operating authority active again (checked ' || to_char(now(),'YYYY-MM-DD')
+                      || '). Bookings stay blocked until staff approve it.'
          where carrier_id = r.org_id and requirement_key = 'mc_authority'
-           and ((status = 'expired' and note like 'FMCSA auto-check:%')
-                or (status = 'pending' and note like 'Held for FMCSA:%' and document_id is not null));
+           and status = 'expired' and note like 'FMCSA auto-check:%';
+        if found then
+          insert into app_private.notifications(recipient_role, channel, template_key, payload, status, sent_at)
+          values ('staff', 'in_app', 'authority.restored_review',
+            jsonb_build_object('title', 'FMCSA: authority active again for ' || coalesce(v_orgname, 'carrier') || ', review needed',
+              'body', 'Check the FMCSA record and the MC authority document, then approve it to reopen bookings. Broker listing stays off until you publish it.',
+              'tone', 'action', 'url', '/carriers', 'org_id', r.org_id), 'sent', now());
+        end if;
+        update app_private.carrier_compliance
+           set status = 'valid', updated_at = now(),
+               note = 'Staff approved; FMCSA confirmed operating authority active (checked ' || to_char(now(),'YYYY-MM-DD') || ').'
+         where carrier_id = r.org_id and requirement_key = 'mc_authority'
+           and status = 'pending' and note like 'Held for FMCSA:%' and document_id is not null;
       end if;
       -- bl_cmp_0664 (B): BIPD liability insurance FMCSA has on file (fmcsa-verify v37). Acts only on two real numbers.
       if coalesce(car->'insurance'->>'bipdOnFile', '') ~ '^[0-9]+(\.[0-9]+)?$'
@@ -182,6 +198,25 @@ begin
   end if;
   insert into app_private.carrier_safety(carrier_id,$b$;
   if (length(d) - length(replace(d, a, ''))) / length(a) <> 1 then raise exception 'bl_cmp_0664: cc_upsert_carrier_safety anchor missing'; end if;
+  execute replace(d, a, b);
+end $do$;
+
+-- C) staff's direct approve path: mc_authority 'valid' needs FMCSA active too
+do $do$
+declare d text; a text; b text;
+begin
+  d := pg_get_functiondef('public.cc_set_compliance(uuid,text,text,date,text)'::regprocedure);
+  if position('bl_cmp_0664' in d) > 0 then return; end if;
+  a := $a$  v_final := case when p_status='valid'$a$;
+  b := $b$  -- bl_cmp_0664 (C): staff approval and an active FMCSA authority are both required for mc_authority.
+  if p_status = 'valid' and p_requirement_key = 'mc_authority'
+     and not coalesce((select o.is_demo from public.organizations o where o.id = p_carrier), false)
+     and not exists (select 1 from app_private.carrier_safety cs where cs.carrier_id = p_carrier
+                      and cs.authority_status = 'active' and not coalesce(cs.out_of_service, false)) then
+    raise exception 'MC authority cannot be approved yet: FMCSA does not show this carrier''s operating authority as active. Run the FMCSA check first.' using errcode = '22023';
+  end if;
+  v_final := case when p_status='valid'$b$;
+  if (length(d) - length(replace(d, a, ''))) / length(a) <> 1 then raise exception 'bl_cmp_0664: cc_set_compliance anchor missing'; end if;
   execute replace(d, a, b);
 end $do$;
 
