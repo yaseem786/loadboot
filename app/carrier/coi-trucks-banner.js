@@ -64,7 +64,7 @@ function owedCard(h, b, openCards) {
     const pct = Math.min(100, Math.max(4, Math.round(((total - days) / total) * 100)));
     countdown = h('div', { style: 'margin-top:12px;padding:11px 12px;border-radius:13px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08)' }, [
       h('div', { style: 'display:flex;justify-content:space-between;gap:10px;font-size:13px;font-weight:700;color:#dbe7f5' }, [
-        h('span', null, 'Insurance copy from your agent · due ' + shortDate(ac.due)), h('span', null, plural(days, 'day') + ' left')]),
+        h('span', { style: 'flex:1;min-width:0' }, 'Insurance copy from your agent'), h('span', { style: 'flex:none;white-space:nowrap;color:#f9a86b' }, 'Due ' + shortDate(ac.due))]),
       h('div', { style: 'height:6px;border-radius:3px;background:rgba(255,255,255,.1);margin-top:8px;overflow:hidden' }, [
         h('i', { style: 'display:block;height:6px;border-radius:3px;background:#3B9DFF;width:' + pct + '%' })]),
       h('div', { style: 'font-size:12px;color:#8ea2c3;margin-top:7px;line-height:1.45' }, 'If it has not arrived by then, insurance goes back to review and bookings pause.'),

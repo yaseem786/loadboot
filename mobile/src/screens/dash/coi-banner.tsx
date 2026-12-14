@@ -180,8 +180,8 @@ export function CoiBanner({ openAvail }: { openAvail?: () => void }) {
         {ac ? (
           <View style={{ marginTop: 12, paddingVertical: 11, paddingHorizontal: 12, borderRadius: 13, backgroundColor: 'rgba(255,255,255,0.05)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)' }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 10 }}>
-              <Text style={{ fontFamily: w[700], fontSize: 13, color: '#dbe7f5' }}>{'Insurance copy from your agent · due ' + shortDate(ac.due)}</Text>
-              <Text style={{ fontFamily: w[700], fontSize: 13, color: '#dbe7f5' }}>{plural(days, 'day') + ' left'}</Text>
+              <Text style={{ flex: 1, minWidth: 0, fontFamily: w[700], fontSize: 13, color: '#dbe7f5' }}>Insurance copy from your agent</Text>
+              <Text style={{ flexShrink: 0, fontFamily: w[700], fontSize: 13, color: '#f9a86b' }}>{'Due ' + shortDate(ac.due)}</Text>
             </View>
             <View style={{ height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.1)', marginTop: 8, overflow: 'hidden' }}>
               <View style={{ height: 6, borderRadius: 3, backgroundColor: '#3B9DFF', width: `${pct}%` }} />
