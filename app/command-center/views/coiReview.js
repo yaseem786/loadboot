@@ -9,6 +9,9 @@ import { documentFile } from '../../shared/api.js';
 import { signedDocumentUrl } from '../../shared/storage.js';
 import { coiReviewContext, coiReviewSave } from '../../shared/agent-copy.js';
 
+// bl_comp_0668: 'carrier_and_agent' = the carrier uploaded it AND the agent e-mailed it - counts as from the agent.
+const FROM_AGENT = new Set(['agent', 'carrier_and_agent']);
+
 const VIN_RE = /(?:^|[^A-Z0-9])([A-HJ-NPR-Z0-9]{17})(?=[^A-Z0-9]|$)/g;
 export function pullVins(text) {
   const t = String(text || '').toUpperCase().replace(/[-.]/g, '');
@@ -103,9 +106,10 @@ export async function openCoiReview(opts = {}) {
   const paste = el('textarea', { class: 'cc-input', rows: '2', placeholder: 'Paste VINs from an ID card, schedule or e-mail — then "Pull VINs"' });
   const prov = el('select', { class: 'cc-input' }, [
     ['carrier', 'The carrier (uploaded / forwarded by them)'], ['agent', 'The insurance agent (e-mailed to us directly)'],
+    ['carrier_and_agent', 'Both — the carrier uploaded it AND the agent e-mailed it to us'],
     ['broker_platform', 'A broker platform (RMIS / MyCarrierPackets)'], ['unknown', 'Not sure'],
   ].map(([v, l]) => el('option', { value: v, selected: v === st.provenance ? 'selected' : null }, l)));
-  prov.addEventListener('change', () => { st.provenance = prov.value; if (st.provenance !== 'agent') st.agentCopy = true; draw(); });
+  prov.addEventListener('change', () => { st.provenance = prov.value; if (!FROM_AGENT.has(st.provenance)) st.agentCopy = true; draw(); });
 
   // ---- live parts ----
   const covBox = el('div'); const reqBox = el('div'); const decBox = el('div'); const seenBox = el('div'); const footBtns = el('div', { style: 'display:flex;gap:10px' });
@@ -138,7 +142,7 @@ export async function openCoiReview(opts = {}) {
     ]);
 
     // request (agent copy)
-    const canSkip = st.provenance === 'agent' && !editFlag;
+    const canSkip = FROM_AGENT.has(st.provenance) && !editFlag;
     if (!canSkip) st.agentCopy = true;
     const noVins = st.mode === 'scheduled' && !st.vins.length;
     mount(reqBox, [
@@ -151,9 +155,9 @@ export async function openCoiReview(opts = {}) {
           el('br'),
           st.agentCopy
             ? 'The carrier gets one e-mail: their agent sends this same certificate to hello@loadboot.com within 14 days (reminders day 5 and 12, back to review on day 14).'
-            : 'Not asked: the certificate came straight from the agent.',
+            : (st.provenance === 'carrier_and_agent' ? 'Not asked: the agent already e-mailed us this certificate.' : 'Not asked: the certificate came straight from the agent.'),
           !canSkip ? el('div', { style: `margin-top:4px;color:${editFlag ? C.bad : C.muted};font-size:.74rem` },
-            editFlag ? 'Locked on: the edit check flagged this PDF.' : 'Always asked unless the certificate came from the insurance agent.') : null,
+            editFlag ? 'Locked on: the edit check flagged this PDF.' : 'Always asked unless the certificate came from the insurance agent (or both).') : null,
         ]),
       ]),
       st.agentCopy ? el('div', { class: 'cc-field', style: 'margin-top:8px' }, [el('span', null, 'Insurance agent (shown to the carrier, optional)'), agent]) : null,

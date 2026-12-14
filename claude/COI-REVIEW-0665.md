@@ -27,3 +27,11 @@ Anon SECDEF staging 35, names md5 9b7ea66f… unchanged. Prod functions replaced
 ## Not yet
 - Agent-copy mail still old hand-made HTML and has no VIN line (step 3 of the plan rewrites `document.agent_copy.request`).
 - When the agent copy is skipped and VINs are still needed, the old `document.coi_vins.request` mail goes too (until step 3).
+
+## bl_comp_0668 — "Came from: Both" (15 Dec 2026, owner's ask)
+New provenance `carrier_and_agent` ("Both — the carrier uploaded it AND the agent e-mailed it to us"). Counts as from the
+agent: agent-copy request may be switched off (edit-check lock still applies), `from_agent` true; `cc_coi_panel` warning
+unchanged (carrier/unknown only). Staging proof (rolled back, Golden Test Carrier): carrier + skip → refused; both + skip →
+approved, no agent copy, 0 mails; context from_agent true; bogus value refused. **Staging + prod applied 15 Dec.**
+md5 after (both): context `ecc0b56f…`, set_coi_limits `0659ed13…`; review_save prod `92a2c348…` / staging `a30df059…`
+(comment-only difference, as before). Anon SECDEF unchanged: prod 36, staging 35.
