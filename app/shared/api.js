@@ -585,6 +585,8 @@ export const ccDispatcherSalarySet = (user, base, perTruck, currency) => rpc('cc
 export const ccDispatcherSalaryRun = (user, period, bonus, kpi, note) => rpc('cc_dispatcher_salary_run', { p_user: user, p_period: period, p_bonus: bonus ?? 0, p_kpi: kpi ?? {}, p_note: note ?? null });
 export const ccDispatcherSalaryStatus = (id, status) => rpc('cc_dispatcher_salary_status', { p_id: id, p_status: status });
 export const ccCarrierPrefs = (carrier) => rpc('cc_carrier_prefs', { p_carrier: carrier });
+// bl_comp_0664: what FMCSA holds on file for the carrier's liability insurance, from the daily check.
+export const ccCarrierInsuranceFiling = (carrier) => rpc('cc_carrier_insurance_filing', { p_carrier: carrier });
 // ---- Dispatcher Workspace (bl_disp_0288) — assignment-scoped server-side ----
 export const dispatcherWorkspaceFeed = () => rpc('dispatcher_workspace_feed', {});
 export const dispatcherSetAvailability = (truck, p) => rpc('dispatcher_set_availability', { p_truck: truck, p: p ?? {} });

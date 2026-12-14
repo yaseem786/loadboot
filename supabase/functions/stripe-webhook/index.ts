@@ -10,7 +10,7 @@
 // Deploy:  supabase functions deploy stripe-webhook --no-verify-jwt --project-ref <ref>
 // Secrets: STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY
 // Stripe → Developers → Webhooks → add endpoint, send:
-//   invoice.paid, invoice.payment_failed, invoice.marked_uncollectible,
+//   invoice.paid, invoice.payment_failed, invoice.marked_uncollectible, invoice.voided,
 //   payment_intent.processing, charge.dispute.created
 import Stripe from 'https://esm.sh/stripe@14.25.0?target=deno';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.0';
@@ -86,6 +86,19 @@ Deno.serve(async (req) => {
         });
         if (error) throw new Error(error.message);
         handled = 'unpaid';
+        break;
+      }
+
+      case 'invoice.voided': {
+        // bl_stripe_0662: voided in the Stripe dashboard (or by stripe-worker after staff voided it in CC).
+        // A LoadBoot invoice that is already PAID is never un-paid from here; the RPC flags the conflict.
+        const inv = event.data.object as Stripe.Invoice;
+        const { data, error } = await db.rpc('cc_fee_invoice_mark_void', {
+          p_stripe_invoice_id: inv.id, p_reason: 'Voided in Stripe',
+        });
+        if (error) throw new Error(error.message);
+        handled = 'void';
+        console.log('[stripe-webhook] void', inv.id, JSON.stringify(data));
         break;
       }
 
