@@ -64,7 +64,7 @@ function owedCard(h, b, openCards) {
     const pct = Math.min(100, Math.max(4, Math.round(((total - days) / total) * 100)));
     countdown = h('div', { style: 'margin-top:12px;padding:11px 12px;border-radius:13px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08)' }, [
       h('div', { style: 'display:flex;justify-content:space-between;gap:10px;font-size:13px;font-weight:700;color:#dbe7f5' }, [
-        h('span', null, 'Agent copy due ' + shortDate(ac.due)), h('span', null, plural(days, 'day') + ' left')]),
+        h('span', null, 'Insurance copy from your agent · due ' + shortDate(ac.due)), h('span', null, plural(days, 'day') + ' left')]),
       h('div', { style: 'height:6px;border-radius:3px;background:rgba(255,255,255,.1);margin-top:8px;overflow:hidden' }, [
         h('i', { style: 'display:block;height:6px;border-radius:3px;background:#3B9DFF;width:' + pct + '%' })]),
       h('div', { style: 'font-size:12px;color:#8ea2c3;margin-top:7px;line-height:1.45' }, 'If it has not arrived by then, insurance goes back to review and bookings pause.'),
@@ -83,8 +83,8 @@ function owedCard(h, b, openCards) {
   ].filter(Boolean));
 
   const todo = [];
-  if (ac) todo.push(row('owed', 'Agent emails hello@loadboot.com', pend ? 'The same certificate + your vehicle schedule' : 'The same certificate, from your agent'));
-  else if (received) todo.push(row('done', 'Certificate received from your agent', ''));
+  if (ac) todo.push(row('owed', 'Your insurance agent emails us a copy', pend ? 'Ask your agent to email the same insurance certificate + your vehicle schedule to hello@loadboot.com' : 'Ask your agent to email the same insurance certificate to hello@loadboot.com'));
+  else if (received) todo.push(row('done', 'Insurance copy received from your agent', ''));
   if (pend) {
     if (inReview > 0) todo.push(row('wait', plural(inReview, 'ID card') + ' sent — we are checking them', 'Usually within one business day', ['Add more →', openCards]));
     else todo.push(row('owed', 'Truck VINs', ac ? 'Comes with the schedule — or upload ID cards now' : 'Upload an insurance ID card for each truck, or the vehicle schedule', ['Upload →', openCards]));

@@ -118,8 +118,8 @@ export function CoiBanner({ openAvail }: { openAvail?: () => void }) {
   );
 
   const todo: ReactNode[] = [];
-  if (ac) todo.push(row('owed', 'Agent emails hello@loadboot.com', pend ? 'The same certificate + your vehicle schedule' : 'The same certificate, from your agent'));
-  else if (received) todo.push(row('done', 'Certificate received from your agent', ''));
+  if (ac) todo.push(row('owed', 'Your insurance agent emails us a copy', pend ? 'Ask your agent to email the same insurance certificate + your vehicle schedule to hello@loadboot.com' : 'Ask your agent to email the same insurance certificate to hello@loadboot.com'));
+  else if (received) todo.push(row('done', 'Insurance copy received from your agent', ''));
   if (pend) {
     if (inReview > 0) todo.push(row('wait', plural(inReview, 'ID card') + ' sent — we are checking them', 'Usually within one business day', ['Add more →', openCards]));
     else todo.push(row('owed', 'Truck VINs', ac ? 'Comes with the schedule — or upload ID cards now' : 'Upload an insurance ID card for each truck, or the vehicle schedule', ['Upload →', openCards]));
@@ -180,7 +180,7 @@ export function CoiBanner({ openAvail }: { openAvail?: () => void }) {
         {ac ? (
           <View style={{ marginTop: 12, paddingVertical: 11, paddingHorizontal: 12, borderRadius: 13, backgroundColor: 'rgba(255,255,255,0.05)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)' }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 10 }}>
-              <Text style={{ fontFamily: w[700], fontSize: 13, color: '#dbe7f5' }}>{'Agent copy due ' + shortDate(ac.due)}</Text>
+              <Text style={{ fontFamily: w[700], fontSize: 13, color: '#dbe7f5' }}>{'Insurance copy from your agent · due ' + shortDate(ac.due)}</Text>
               <Text style={{ fontFamily: w[700], fontSize: 13, color: '#dbe7f5' }}>{plural(days, 'day') + ' left'}</Text>
             </View>
             <View style={{ height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.1)', marginTop: 8, overflow: 'hidden' }}>
