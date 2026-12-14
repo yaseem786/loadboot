@@ -129,6 +129,16 @@ async function fromSocrata(dot: string, mc: string) {
   } };
 }
 
+// v37 — INSURANCE ON FILE (bl_cmp_0664). QCMobile's carrier record carries the BIPD liability filing
+// (bipdInsuranceOnFile / bipdRequiredAmount, in $ thousands). Passed through untouched as `insurance`;
+// the collector acts only when both numbers are present and on file < required. Missing = unknown.
+function insuranceFrom(c: any) {
+  if (!c) return null;
+  const onFile = num(c.bipdInsuranceOnFile), required = num(c.bipdRequiredAmount);
+  if (onFile == null && required == null && c.bipdInsuranceRequired == null) return null;
+  return { bipdOnFile: onFile, bipdRequiredAmount: required, bipdRequired: c.bipdInsuranceRequired ?? null, source: "qcmobile" };
+}
+
 async function fromQC(webKey: string, dot: string, mc: string) {
   const url = dot ? `${QC}/${dot}?webKey=${webKey}` : `${QC}/docket-number/${mc}?webKey=${webKey}`;
   const res = await fetchJson(url, 5000);
@@ -149,6 +159,7 @@ async function fromQC(webKey: string, dot: string, mc: string) {
     powerUnits: c.totalPowerUnits ?? null, drivers: c.totalDrivers ?? null, phone: c.phyPhone ?? null,
     physicalAddress: addr(c.phyStreet, c.phyCity, c.phyState, c.phyZipcode),
     outOfService: !!c.oosDate, oosDate: c.oosDate ?? null, cargoCarried: [],
+    insurance: insuranceFrom(c),
   } };
 }
 
@@ -274,6 +285,7 @@ function mergeCarrier(base: any, extra: any) {
     // v36: QCMobile is live; the census file lags. When QC states the USDOT status, it wins.
     if (extra.registrationStatus) out.registrationStatus = extra.registrationStatus;
     if (extra.oosDate) { out.outOfService = extra.outOfService; out.oosDate = extra.oosDate; }
+    if (extra.insurance) out.insurance = extra.insurance;
   }
   out.authority = "unknown"; out.authorityVerified = false;
   return out;
