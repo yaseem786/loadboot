@@ -1,6 +1,6 @@
 # bl_comp_0667 — the ONE Insurance card + agent-copy mail with the VIN ask (14 Dec 2026)
 
-Plan: "Insurance verification plan" artifact, step 3 of 3. **Staging: applied. Prod: NOT applied** (0665 + 0666 + 0667
+Plan: "Insurance verification plan" artifact, step 3 of 3. **Staging: applied. Prod: applied 14 Dec 2026** (0665 + 0666 + 0667
 go to prod together; doc-precheck v9 with them).
 
 ## What
@@ -46,3 +46,19 @@ cc_coi_request_vins `7927a2d8…`. Then the 0665/0666 list from those docs. Afte
 
 ## Not tested live
 Native card on a phone (syntax-checked only; no node_modules here for tsc). Clipboard copy on a real browser/phone.
+
+## Prod rollout — 14 Dec 2026 (done)
+- Before: all 8 md5s as listed (coi_ingest 4814fb76, trg_add_truck 2bb65a3a, approve_agent_copy 83ae9737,
+  protect_document_insert 547f2a74, banner 2a71164b, agent_copy_mail 24ba74b8, email_kit 26e20e77, request_vins 7927a2d8);
+  new functions absent; anon 36 `948a3af9…`.
+- Applied the three repo files in order (prod migration names `bl_comp_0665_coi_review_drawer`,
+  `bl_comp_0666_insurance_id_card`, `bl_comp_0667_insurance_card`) + doc-precheck v9 (prod fn version 18 → 19, verify_jwt on).
+  Prod's newest migration before this was another lane's `bl_cmp_0665_directory_access_by_posting_gate` (same number,
+  different name/lane — no shared functions).
+- After: anon **36, `948a3af9…` unchanged**. 0667's five (agent_copy_mail 704da928, agent_copy_msg 4f59d32d, banner 08c17ae1,
+  request_vins f0d640f7, email_kit 426b4b52) = staging, plus cc_coi_review_context, cc_vin_proof_list/ask_again, coi_money,
+  coi_name_norm, protect_document_insert, vin_proof_rows. Seven others differ from staging ONLY by comment lines (staging
+  was applied with comments stripped; md5 with `--` comments + whitespace removed is equal on both): cc_coi_review_save,
+  cc_compliance_approve_agent_copy, cc_vin_proof_add, coi_ai_read, coi_ingest_from_document, trg_coi_approved_add_truck,
+  vin_proof_policy_match. Prod = repo file.
+- Web/native UI for these is on the branch with `[no-deploy]` — not live on loadboot.com until the next deploying push to main.

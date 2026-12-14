@@ -1,7 +1,7 @@
 # bl_comp_0666 — insurance ID cards as VIN proof (14 Dec 2026)
 
 Plan: "Insurance verification plan" artifact, step 2 of 3. **Staging: applied (migration + doc-precheck v9, staging fn
-version 27). Prod: NOT applied.**
+version 27). Prod: applied 14 Dec 2026 + doc-precheck v9 = prod fn version 19 (verify_jwt on).**
 
 ## What
 - New document type **`insurance_id_card`** (no compliance-requirement row: it is proof for the approved COI).

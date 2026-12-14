@@ -1,6 +1,6 @@
 # bl_comp_0665 — one COI review drawer in CC Carrier 360 (14 Dec 2026)
 
-Plan: "Insurance verification plan" artifact, step 1 of 3. **Staging: applied. Prod: NOT applied yet.**
+Plan: "Insurance verification plan" artifact, step 1 of 3. **Staging: applied. Prod: applied 14 Dec 2026** (with 0666 + 0667; record in `INSURANCE-CARD-0667.md` → Prod rollout).
 
 ## What
 - CC → Carrier 360 → Onboarding & compliance → COI row → **🛡 Review** opens `views/coiReview.js` (openDrawer lg):
