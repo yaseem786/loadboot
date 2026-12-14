@@ -40,7 +40,7 @@ export async function mountCoiTrucksBanner(host, ctx = {}) {
       ? '✅ Insurance approved — all ' + covered + ' of your trucks are covered'
       : '✅ Insurance approved — you can post truck availability now';
   const sub = pending
-    ? 'Your certificate does not list the vehicles it covers. Upload your insurance ID card for each truck or the vehicle schedule from your policy under Documents (or ask your agent to email it to hello@loadboot.com). You can add trucks now; they can be posted as soon as we match the VIN.'
+    ? 'Your certificate does not list the vehicles it covers. Upload your insurance ID card for each truck or the vehicle schedule from your policy (or ask your agent to email it to hello@loadboot.com). You can add trucks now; they can be posted as soon as we match the VIN.'
     : anyAuto
     ? 'Your auto liability covers any auto, so every truck in your fleet can be posted. Just add each truck with its VIN under Fleet.'
     : 'Only trucks whose VIN is on your insurance certificate can be posted and dispatched.'
@@ -74,7 +74,8 @@ export async function mountCoiTrucksBanner(host, ctx = {}) {
     tiles.length ? h('div', { style: 'display:flex;gap:10px;flex-wrap:wrap;margin:0 0 14px' }, tiles) : null,
     vinList, note,
     h('div', { style: 'display:flex;gap:10px;flex-wrap:wrap' }, pending ? [
-      btn('Upload ID cards or vehicle schedule →', true, () => { if (ctx.go) ctx.go('documents'); }),
+      // bl_comp_0666: opens the ID-card popup (type preset) instead of the Documents page
+      btn('Upload ID cards or vehicle schedule →', true, () => { if (typeof ctx.openIdCards === 'function') ctx.openIdCards(); else if (ctx.go) ctx.go('documents'); }),
       btn('Add a truck', false, () => { if (ctx.go) ctx.go('fleet'); }),
     ] : [
       btn('Post truck availability →', true, () => { if (typeof ctx.openAvail === 'function') ctx.openAvail(); else if (ctx.go) ctx.go('fleet'); }),

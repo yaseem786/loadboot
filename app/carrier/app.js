@@ -257,9 +257,18 @@ const LB_DEEP = {
   },
 };
 LB_DEEP.onboarding = LB_DEEP.documents;   // bl_ob_0532 — the onboarding Documents step prints the same data-lb="doc-<type>" rows
+// bl_comp_0666: the insurance ID-card popup (type preset). One opener for the banner, Documents and the
+// #documents/id-cards link a bell or email carries.
+function lbOpenIdCards(onDone) {
+  import('./id-card-popup.js').then((m9) => m9.openIdCardPopup({
+    h, openModal, legalName: window.__lbCarrierLegal || null, onDone,
+    toast: (m, t) => lbToast(m, t === 'error' ? 'urgent' : (t || 'info'), t === 'error' ? 'Not sent' : 'Insurance ID cards'),
+  })).catch(() => {});
+}
 function lbRunDeepLink(tab) {
   let de; try { de = window.__lbDeepEnt; } catch (_) { return; }
   if (!de || !de.id || de.tab !== tab) return;
+  if (tab === 'documents' && String(de.id).toLowerCase() === 'id-cards') { window.__lbDeepEnt = null; lbOpenIdCards(); return; }
   const map = LB_DEEP[tab]; if (!map) return;                    // loads/trips keep their own handlers
   const spec = map[String(de.id).toLowerCase()]; if (!spec) return;
   window.__lbDeepEnt = null;
@@ -2692,6 +2701,7 @@ async function appView(user) {
   catch (e) { if (/carrier account/i.test((e && e.message) || '')) { notCarrier(); return; } mount(root, h('div', { class: 'cp-auth' }, h('div', { class: 'cp-auth-card' }, [h('h1', null, 'Could not load'), h('p', { class: 'cp-auth-sub' }, 'Please refresh and try again.'), h('button', { class: 'cp-btn cp-btn-lg', onClick: () => boot() }, 'Retry')]))); return; }
   }
 
+  try { window.__lbCarrierLegal = (ov && ov.carrier) || null; } catch (_) {}   // bl_comp_0666: ID-card popup's AI check
   const EXTRA_TABS = ['onboarding', 'notifications', 'settings', 'reinstate'];
   let tab = (location.hash || '').replace('#', '') || 'dashboard';
   if (tab.indexOf('/') > 0) { const _dl9 = tab.split('/'); tab = _dl9[0]; if (_dl9[1]) window.__lbDeepEnt = { tab: _dl9[0], id: _dl9.slice(1).join('/') }; }  // entity deep links: #loads/<id>, #trips/<id>
@@ -4315,7 +4325,7 @@ async function appView(user) {
     // three cards sat flush with their rounded corners touching — read as overlapping. Empty hosts collapse to no gap.
     // bl_comp_0504: "Insurance approved → post the trucks on your certificate" (server decides show/hide).
     const coiHost9 = h('div');
-    import('./coi-trucks-banner.js').then((m9) => m9.mountCoiTrucksBanner(coiHost9, { h, go, openAvail: (typeof openAvailFromBar === 'function') ? openAvailFromBar : null })).catch(() => {});
+    import('./coi-trucks-banner.js').then((m9) => m9.mountCoiTrucksBanner(coiHost9, { h, go, openIdCards: lbOpenIdCards, openAvail: (typeof openAvailFromBar === 'function') ? openAvailFromBar : null })).catch(() => {});
     // bl_disp_0549: "N loads from your dispatcher waiting" — one strip, straight to the board (server already sorts them first)
     const dispStrip9 = h('div');
     (async () => { try {
@@ -9234,7 +9244,7 @@ function tripStepper(status) {
     async function loadList() {
       mount(listWrap, h('div', { class: 'cp-muted' }, 'Loading…'));
       let docs; try { docs = await carrierListDocuments(); } catch (e) { mount(listWrap, h('div', { class: 'cp-muted' }, 'Could not load.')); return; }
-      const label = (t) => (DOC_TYPES.find(d => d[0] === t) || [t, t])[1];
+      const label = (t) => (DOC_TYPES.find(d => d[0] === t) || [t, ({ insurance_id_card: 'Insurance ID card / vehicle schedule' })[t] || t])[1];
       docs = (docs || []).filter(d => String(d.status || '') !== 'superseded');
       mount(listWrap, (docs && docs.length) ? h('div', null, docs.map(d => h('div', { class: 'cp-row' }, [
         h('div', null, [h('div', { class: 'cp-row-t' }, label(d.type)), h('div', { class: 'cp-row-s' },

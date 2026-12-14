@@ -1,4 +1,4 @@
-// doc-precheck v8 — instant ADVISORY AI pre-check for the carrier portal's document upload.
+// doc-precheck v9 — instant ADVISORY AI pre-check for the carrier portal's document upload.
 // Same strict checklists as lc-doc-check, but authenticated with the carrier's own session JWT
 // (no visitor key, no storage write — the portal's normal upload flow handles storage).
 // Verdict is ADVISORY ONLY: the UI may warn/redirect the carrier, staff verification stays final.
@@ -25,6 +25,12 @@
 // v2: every certificate-holder instruction now carries LoadBoot's FULL legal name and address.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 
+// v9 (bl_comp_0666, 14 Dec 2026): new slot "insurance_id_card" — the carrier's insurance ID cards / vehicle schedule,
+//     uploaded from the ID-card popup so CC can add the VINs to coverage. Its checklist reads every VIN, the policy
+//     number, insurer and dates. Every verdict's fields now also carry policy_number, effective_date and vins[] (the
+//     COI too), so CC can match a card's policy against the approved certificate. VINs are cleaned here (17 chars,
+//     no I/O/Q); the database checks them again before anything is saved.
+
 // v8 (7 Dec 2026): CORS now allows x-client-info + x-lb-app. CC "Run AI check" calls through sb.functions.invoke, which
 // sends both; the old list (authorization, apikey, content-type) made the browser drop the POST after the preflight, so
 // every staff re-run failed with "Failed to send a request to the Edge Function" and never reached Gemini.
@@ -43,11 +49,11 @@ const KINDS: Record<string, string> = {
   w9: "IRS Form W-9", noa: "factoring Notice of Assignment letter", bank_check: "voided check or bank account verification letter",
   mcs150: "MCS-150 biennial update form", boc3: "BOC-3 process-agent filing", hazmat_reg: "PHMSA hazmat registration certificate",
   hazmat_h: "driver's licence / CDL", agreement: "signed contract or agreement", rate_con: "rate confirmation", bol: "bill of lading",
-  pod: "proof of delivery", other: "anything else",
+  pod: "proof of delivery", insurance_id_card: "auto insurance ID card(s) or a policy vehicle schedule listing VINs", other: "anything else",
 };
 const KIND_LIST = Object.entries(KINDS).map(([k, v]) => `"${k}" = ${v}`).join("; ");
 // a slot that legitimately holds another kind of file
-const SAME_SLOT: Record<string, string[]> = { hazmat_coi: ["insurance"], insurance: [], dispatch_agreement: ["agreement"], safety: ["authority", "mcs150", "other"] };
+const SAME_SLOT: Record<string, string[]> = { hazmat_coi: ["insurance"], insurance: [], insurance_id_card: ["insurance"], dispatch_agreement: ["agreement"], safety: ["authority", "mcs150", "other"] };
 function slotCheck(v: any, slot: string) {
   const dt = String(v?.detected_type || "").toLowerCase().trim();
   v.detected_type = KINDS[dt] ? dt : (dt ? "other" : null);
@@ -71,6 +77,7 @@ const HOLDER_FIX = `Ask your insurance agent to issue a fresh certificate whose 
 
 const CHECKS: Record<string, string> = {
   insurance: `This should be a Certificate of Insurance (ACORD 25) for a US FOR-HIRE TRUCKING company being onboarded by LoadBoot (a dispatch platform). Verify EVERY item and extract the exact values you read as evidence:\n1) It IS an ACORD 25 COI (not a quote, binder, dec page, policy schedule, invoice or other doc).\n2) COMMERCIAL AUTO LIABILITY of at least $1,000,000 in the AUTOMOBILE LIABILITY section (combined single limit). GENERAL LIABILITY or umbrella NEVER counts as auto liability — GL-only certificates are a REJECT.\n3) MOTOR TRUCK CARGO coverage explicitly listed (cargo/inland-marine line), typically $100,000. No cargo line anywhere = REJECT.\n4) CERTIFICATE HOLDER box: it must name "${HOLDER_NAME}" at ${HOLDER_ADDRESS}. Judge the REJECT on the company NAME only — if the holder box names any other company, or is empty, that is a REJECT. If the name is right but the address is missing, abbreviated or slightly different, that is a WARNING, not a reject. Whenever you raise either, the fix must quote the full holder block, line for line:\n${HOLDER_BLOCK}\nExtract exactly who is listed.\n5) SCHEDULED VEHICLES: the certificate (or attached schedule) should list the trucks that will be dispatched, ideally with VINs. FMCSA shows this carrier operates {UNITS} power unit(s). If fewer vehicles are listed than {UNITS}, or none at all, flag it (warning if coverage says "any auto"/"all owned autos", REJECT if specific-vehicle coverage lists the wrong or too few trucks). Extract the vehicles/VINs you can read, and say plainly whether the policy is ANY AUTO or SCHEDULED AUTOS — the carrier can only be dispatched on vehicles the policy actually covers.\n6) Policy dates: expired = REJECT; expiring within 14 days of {TODAY} = warning. Extract EFF and EXP dates.\n7) Insured legal name vs expected "{NAME}": different entity = REJECT (ignore case/punctuation/LLC vs INC — but a misspelled company name IS a reject, e.g. an extra or missing letter).\n8) Producer/agent contact present; document legible.`,
+  insurance_id_card: `These should be AUTO INSURANCE ID CARDS (one per vehicle, e.g. from the insurer's app) or a VEHICLE SCHEDULE page from the commercial auto policy, for "{NAME}", a US trucking company. LoadBoot uses them ONLY to learn which trucks (VINs) the policy covers. Check:\n1) It IS an insurance ID card or a policy vehicle schedule (a COI that lists VINs is acceptable too). A registration card, title, bill of sale, cab card or plain photo of a truck is NOT — that is a REJECT.\n2) Read EVERY VIN printed (17 characters each). Put them all in fields.vins. Never guess a character you cannot read: leave that VIN out and add a WARNING naming the truck.\n3) Policy number and insurer company name. Missing on the card = WARNING.\n4) Named insured vs expected "{NAME}": a different company = REJECT (ignore case/punctuation/LLC vs INC).\n5) Dates: expired before {TODAY} = REJECT. Extract EFF and EXP dates.\n6) FMCSA shows {UNITS} power unit(s). Fewer VINs than that is only a WARNING (say how many were read).\n7) Legible; a photo with a VIN cut off or blurred = WARNING for that VIN.`,
   w9: `This should be an IRS Form W-9 for "{NAME}" (or its owner). Check deeply: 1) it IS a W-9 (current revision); 2) Line 1 name filled AND consistent with the expected carrier/owner — a completely unrelated name = reject; 3) exactly ONE federal tax classification box checked (none or multiple = reject); 4) full address present (street + city/state/ZIP); 5) a TIN (SSN or EIN) is entered with the right digit pattern — do NOT transcribe it, note present/absent and whether it is SSN-format or EIN-format; 6) SIGNED and DATED — unsigned or undated = REJECT; 7) legible, no fields cut off.\nNote on a common trap: if Line 1 shows the LLC name but the classification ticked is "Individual/sole proprietor", that is a MISMATCH and a reject — a single-member LLC filing on the owner's SSN puts the OWNER'S legal name on Line 1 and the LLC on Line 2. Say which of the two corrections applies.`,
   authority: `This should be an FMCSA operating authority document (MC certificate / authority letter) for "{NAME}". Check deeply: 1) it IS an FMCSA authority document (not a UCR receipt, BOC-3, or insurance filing); 2) legal name matches expected "{NAME}" — different entity = REJECT; 3) MC/DOT numbers visible and matching expected MC {MC} / DOT {DOT} — mismatched numbers = REJECT; 4) authority TYPE and STATUS language present (common/contract, active/granted) — revoked or inactive language = REJECT; 5) legible and complete. Extract the names, numbers and status you read.`,
   noa: `This should be a factoring Notice of Assignment (NOA) letter for "{NAME}". Check: 1) it IS an NOA from a factoring company (names the factor, assigns accounts receivable, gives remit-to details); 2) the carrier name matches expected "{NAME}"; 3) the factor's remit-to details are present and legible — a bank name with only the last four digits of an account is NOT complete remit-to detail, flag that the full account and routing numbers are still needed; 4) it is signed/issued by the factor. Extract the factoring company name and remit-to you read.`,
@@ -158,7 +165,7 @@ function pdfForensics(b64: string): Record<string, unknown> | null {
 // Turns forensics into advisory issues. Only for documents an insurer / FMCSA / a factor ISSUES; a W-9 is filled
 // in by the carrier, so edits there are normal.
 function forensicIssues(f: Record<string, unknown> | null, docType: string): Array<{ severity: string; problem: string; fix: string }> {
-  if (!f || !["insurance", "authority", "noa"].includes(docType)) return [];
+  if (!f || !["insurance", "insurance_id_card", "authority", "noa"].includes(docType)) return [];
   const out: Array<{ severity: string; problem: string; fix: string }> = [];
   const inc = Number(f.incremental_updates || 0);
   const days = f.mod_after_creation_days as number | null;
@@ -188,7 +195,7 @@ Deno.serve(async (req) => {
     if (!u.ok) return json({ error: "not_authorized" }, 401);
 
     const b = await req.json().catch(() => ({}));
-    const docType = ["insurance", "w9", "authority", "noa", "other"].includes(b.doc_type) ? b.doc_type : "other";
+    const docType = ["insurance", "insurance_id_card", "w9", "authority", "noa", "other"].includes(b.doc_type) ? b.doc_type : "other";
     const mime = String(b.mime || "");
     const dataB64 = String(b.data_b64 || "");
     const ctx = b.context || {};
@@ -227,7 +234,7 @@ Deno.serve(async (req) => {
     if (GEMINI_KEY) {
       const today = new Date().toISOString().slice(0, 10);
       const checklist = CHECKS[docType].replace(/\{TODAY\}/g, today).replace(/\{NAME\}/g, String(ctx.legal_name || "(not provided)")).replace(/\{MC\}/g, String(ctx.mc || "?")).replace(/\{DOT\}/g, String(ctx.dot || "?")).replace(/\{UNITS\}/g, String(ctx.power_units || "an unknown number of"));
-      const prompt = `You are a STRICT broker-compliance document analyst for a US trucking platform. Real money is lost on bad paperwork, so you NEVER give the benefit of the doubt: if a required item is missing, ambiguous, partially cut off, or not clearly readable, that item FAILS — the verdict cannot be "pass". Only what is printed on the document counts; never assume coverage "probably exists".\n${checklist}\nFIRST say what the file actually is — "detected_type" is one of: ${KIND_LIST}. If it is NOT the expected document, set is_expected_type=false, verdict=reject, and say plainly in "summary" what it is instead.\nRespond with ONLY minified JSON, no markdown: {"is_expected_type":bool,"detected_type":string,"detected_confidence":"high"|"medium"|"low","verdict":"pass"|"warning"|"reject","doc_label":string,"issues":[{"severity":"reject"|"warning","problem":string,"fix":string}],"fields":{"insured_name":string|null,"expiry_date":string|null,"auto_liability":string|null,"cargo_limit":string|null,"certificate_holder":string|null,"vehicles_listed":string|null,"coverage_basis":string|null,"insurer":string|null},"summary":string}.\nRules: verdict=reject if ANY reject-severity issue exists. verdict=warning for near-expiry, incomplete vehicle schedules with any-auto coverage, or anything you could not fully verify. verdict=pass ONLY when EVERY required item is explicitly verified with values extracted into "fields". Set "coverage_basis" to "any auto" or "scheduled autos" for insurance documents. Every "fix" must tell the user exactly how to get a corrected original (which line their insurance agent must change, what to ask for) — and where a certificate holder is involved it must quote it in full, line for line:\n${HOLDER_BLOCK}\n"summary" = 2 friendly but honest sentences for the carrier — no sugarcoating.`;
+      const prompt = `You are a STRICT broker-compliance document analyst for a US trucking platform. Real money is lost on bad paperwork, so you NEVER give the benefit of the doubt: if a required item is missing, ambiguous, partially cut off, or not clearly readable, that item FAILS — the verdict cannot be "pass". Only what is printed on the document counts; never assume coverage "probably exists".\n${checklist}\nFIRST say what the file actually is — "detected_type" is one of: ${KIND_LIST}. If it is NOT the expected document, set is_expected_type=false, verdict=reject, and say plainly in "summary" what it is instead.\nRespond with ONLY minified JSON, no markdown: {"is_expected_type":bool,"detected_type":string,"detected_confidence":"high"|"medium"|"low","verdict":"pass"|"warning"|"reject","doc_label":string,"issues":[{"severity":"reject"|"warning","problem":string,"fix":string}],"fields":{"insured_name":string|null,"expiry_date":string|null,"auto_liability":string|null,"cargo_limit":string|null,"certificate_holder":string|null,"vehicles_listed":string|null,"coverage_basis":string|null,"insurer":string|null,"policy_number":string|null,"effective_date":string|null,"vins":[string]},"summary":string}.\nRules: verdict=reject if ANY reject-severity issue exists. verdict=warning for near-expiry, incomplete vehicle schedules with any-auto coverage, or anything you could not fully verify. verdict=pass ONLY when EVERY required item is explicitly verified with values extracted into "fields". Set "coverage_basis" to "any auto" or "scheduled autos" for insurance documents. "vins" = every 17-character VIN printed anywhere on the document ([] when none); "policy_number" = the AUTO LIABILITY policy number. Every "fix" must tell the user exactly how to get a corrected original (which line their insurance agent must change, what to ask for) — and where a certificate holder is involved it must quote it in full, line for line:\n${HOLDER_BLOCK}\n"summary" = 2 friendly but honest sentences for the carrier — no sugarcoating.`;
       const g = await callGemini(GEMINI_KEY, { contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: mime, data: dataB64 } }] }], generationConfig: { temperature: 0, maxOutputTokens: 8192, responseMimeType: "application/json" } }, deadline);
       if (g.ok) {
         let raw = g.data?.candidates?.[0]?.content?.parts?.map((p: any) => p.text).join("") ?? "";
@@ -236,6 +243,13 @@ Deno.serve(async (req) => {
         if (!verdict || typeof verdict !== "object" || !["pass", "warning", "reject"].includes(verdict.verdict)) {
           verdict = null; aiDown = true; aiStatus = "unparseable";
           aiError = "finish=" + String(g.data?.candidates?.[0]?.finishReason || "?") + " len=" + raw.length;
+        }
+        if (verdict) {
+          // v9: clean VINs once, here. 17 chars, no I/O/Q; anything else is dropped (the DB re-checks before saving).
+          const f = verdict.fields = verdict.fields || {};
+          const vs = Array.isArray(f.vins) ? f.vins : [];
+          f.vins = [...new Set(vs.map((x: unknown) => String(x || "").toUpperCase().replace(/[^A-Z0-9]/g, ""))
+            .filter((x: string) => /^[A-HJ-NPR-Z0-9]{17}$/.test(x)))];
         }
         if (verdict && verdict.verdict === "pass" && docType === "insurance") {
           const f = verdict.fields || {};

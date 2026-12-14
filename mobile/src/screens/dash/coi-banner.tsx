@@ -13,6 +13,8 @@ import { rpc, useCarrier } from '@/lib/carrier';
 import { peekRpc, rpcCached } from '@/lib/rcache';
 import { w } from '@/theme/cp';
 
+import { IdCardSheet } from './id-card-sheet';
+
 const INK = '#FFFFFF';
 const INK2 = '#b8c7dc';
 const OK = '#5ee3a1';
@@ -26,6 +28,7 @@ export function CoiBanner({ openAvail }: { openAvail?: () => void }) {
   const { go } = useCarrier();
   const [b, setB] = useState<any>(() => peekRpc('carrier_coi_trucks_banner') ?? null);
   const [gone, setGone] = useState(false);
+  const [cards, setCards] = useState(false);   // bl_comp_0666: the ID-card sheet
 
   useEffect(() => {
     let alive = true;
@@ -54,7 +57,7 @@ export function CoiBanner({ openAvail }: { openAvail?: () => void }) {
         ? '✅ Insurance approved — all ' + covered + ' of your trucks are covered'
         : '✅ Insurance approved — you can post truck availability now';
   const sub = pending
-    ? 'Your certificate does not list the vehicles it covers. Upload your insurance ID card for each truck or the vehicle schedule from your policy under Documents (or ask your agent to email it to hello@loadboot.com). You can add trucks now; they can be posted as soon as we match the VIN.'
+    ? 'Your certificate does not list the vehicles it covers. Upload your insurance ID card for each truck or the vehicle schedule from your policy (or ask your agent to email it to hello@loadboot.com). You can add trucks now; they can be posted as soon as we match the VIN.'
     : anyAuto
       ? 'Your auto liability covers any auto, so every truck in your fleet can be posted. Just add each truck with its VIN under Fleet.'
       : 'Only trucks whose VIN is on your insurance certificate can be posted and dispatched.' + (scheduled && covered ? ' Your policy lists specific vehicles, so these are the trucks we can run for you:' : '');
@@ -90,6 +93,7 @@ export function CoiBanner({ openAvail }: { openAvail?: () => void }) {
   );
 
   return (
+    <>
     <View accessibilityRole="summary" style={{ borderRadius: 20, padding: 18, overflow: 'hidden', borderWidth: 1, borderColor: warn ? 'rgba(253,186,116,0.35)' : 'rgba(52,211,153,0.4)', boxShadow: '0px 18px 40px -22px rgba(2,6,23,0.75)' }}>
       <Grad colors={warn ? ['#0E2A44', '#16233B', '#2B2117'] : ['#0B3326', '#0F2F45', '#10233F']} angle={140} />
 
@@ -159,12 +163,14 @@ export function CoiBanner({ openAvail }: { openAvail?: () => void }) {
 
       <View style={{ gap: 10 }}>
         {pending
-          ? [btn('Upload ID cards or vehicle schedule →', true, () => go('documents')), btn('Add a truck', false, () => go('fleet'))]
+          ? [btn('Upload ID cards or vehicle schedule →', true, () => setCards(true)), btn('Add a truck', false, () => go('fleet'))]
           : [
               btn('Post truck availability →', true, () => (openAvail ? openAvail() : go('fleet'))),
               warn || !anyAuto ? btn('Upload updated certificate', false, () => go('documents')) : null,
             ]}
       </View>
     </View>
+    {cards ? <IdCardSheet onClose={() => setCards(false)} /> : null}
+    </>
   );
 }

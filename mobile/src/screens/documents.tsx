@@ -25,7 +25,9 @@ import { Muted } from '@/components/cpk';
 import { useDocGates } from '@/components/doc-gates';
 import { toast } from '@/components/toast';
 import { rpc, useCarrier } from '@/lib/carrier';
-import { DeepScroll, DeepTarget, docDeep, openDeepLink } from '@/lib/deep';
+import { DeepScroll, DeepTarget, docDeep, openDeepLink, useDeepLink } from '@/lib/deep';
+
+import { IdCardSheet } from './dash/id-card-sheet';
 import { hydrate, keepLocal, peekLocal } from '@/lib/rcache';
 import { FadeIn, Skel, SkelCard } from '@/components/skeleton';
 import {
@@ -400,6 +402,13 @@ export default function Documents() {
   const [open, setOpen] = useState<Open>(null);
   const [scan, setScan] = useState<Scan | null>(null);
   const reload = useCallback(() => setRound((n) => n + 1), []);
+  // bl_comp_0666: #documents/id-cards (bell / email) opens the insurance ID-card sheet straight away
+  const [idCards, setIdCards] = useState(false);
+  useDeepLink('documents', (id) => {
+    if (id !== 'id-cards') return false;
+    setIdCards(true);
+    return true;
+  });
 
   useEffect(() => {
     let on = true;
@@ -504,6 +513,7 @@ export default function Documents() {
         onReplace={(r, f) => changeDoc(r, f)}
       />
 
+      {idCards ? <IdCardSheet onClose={() => setIdCards(false)} onDone={reload} /> : null}
       <DeepTarget tab="documents" ids={['checklist']}>
       <CpCard tour="docs-list">
         <CardHead title="What LoadBoot needs from you" sub={data.ok && !needAttention ? 'All required documents are in ✓' : needAttention ? needAttention + ' required item' + (needAttention > 1 ? 's' : '') + ' need' + (needAttention > 1 ? '' : 's') + ' attention' : 'Some documents still needed'} />

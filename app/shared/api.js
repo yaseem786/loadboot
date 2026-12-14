@@ -587,6 +587,10 @@ export const ccDispatcherSalaryStatus = (id, status) => rpc('cc_dispatcher_salar
 export const ccCarrierPrefs = (carrier) => rpc('cc_carrier_prefs', { p_carrier: carrier });
 // bl_comp_0664: what FMCSA holds on file for the carrier's liability insurance, from the daily check.
 export const ccCarrierInsuranceFiling = (carrier) => rpc('cc_carrier_insurance_filing', { p_carrier: carrier });
+// bl_comp_0666 — insurance ID cards as VIN proof (Carrier 360 → VIN proof)
+export const ccVinProofList = (carrier) => rpc('cc_vin_proof_list', { p_carrier: carrier });
+export const ccVinProofAdd = (carrier, document, vins, note) => rpc('cc_vin_proof_add', { p_carrier: carrier, p_document: document, p_vins: vins ?? null, p_note: note ?? null });
+export const ccVinProofAskAgain = (carrier, document, reason) => rpc('cc_vin_proof_ask_again', { p_carrier: carrier, p_document: document, p_reason: reason });
 // ---- Dispatcher Workspace (bl_disp_0288) — assignment-scoped server-side ----
 export const dispatcherWorkspaceFeed = () => rpc('dispatcher_workspace_feed', {});
 export const dispatcherSetAvailability = (truck, p) => rpc('dispatcher_set_availability', { p_truck: truck, p: p ?? {} });

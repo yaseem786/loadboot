@@ -24,6 +24,7 @@ import { humanizeError, toast } from '../../shared/errors.js';
 import { fmcsaRiskFlags } from '../../shared/fmcsa-flags.js';
 import { approveAgentCopy, agentCopyReceived, agentCopyList } from '../../shared/agent-copy.js';   // bl_comp_0503
 import { openCoiReview } from './coiReview.js';   // bl_comp_0665 — the one COI review drawer
+import { vinProofCard } from './vinProof.js';   // bl_comp_0666 — insurance ID cards → VINs on coverage
 // 29 Aug 2026 — equipment_detail and notes used to be flattened into two 150px grid cells.
 // Same renderer the carrier portal can import, so both sides read one version of the truth.
 import { equipmentDetailCard, carrierNotesCard } from '../../shared/ui/carrierDetail.js';
@@ -283,6 +284,7 @@ export function renderCarrier360(host, orgId) {
       hazmat_reg: 'PHMSA hazmat registration', hazmat_h: 'CDL hazmat endorsement',
       hazmat_coi: 'Hazmat insurance COI', rate_con: 'Rate confirmation',
       bol: 'Bill of lading', pod: 'Proof of delivery', other: 'Other',
+      insurance_id_card: 'Insurance ID card / VIN proof',
     };
     const byType = new Map();
     docs.forEach((x) => {
@@ -1928,6 +1930,7 @@ export function renderCarrier360(host, orgId) {
       el('div', { style: 'margin-top:16px' }, remCard),
       el('div', { style: 'margin-top:16px' }, prefsCard),
       el('div', { style: 'margin-top:16px' }, compCard),
+      el('div', { style: 'margin-top:16px' }, vinProofCard(orgId)),   // bl_comp_0666 — hides itself when there is nothing to show
       el('div', { style: 'margin-top:16px' }, (() => {
         const xc = card([el('h4', { class: 'cc-card-title' }, 'Extra documents \u2014 outside the checklist')]);
         const extras = (d.documents || []).filter((x8) => String(x8.type || '') === 'other' && String(x8.status || '') !== 'superseded');

@@ -48,7 +48,7 @@ export const extOf = (f: { name: string } | null) => (f && f.name.includes('.') 
 export const slotName = (t: string) => String((DOC_TYPES.find((d) => d[0] === t) || [null, ({ mcs150: 'MCS-150', boc3: 'BOC-3' } as Record<string, string>)[t] || t])[1]).replace(/^[^A-Za-z]+/, '');
 export const article = (s: string) => (/^[aeiou]/i.test(s) ? 'an ' : 'a ') + s;
 /** loadList()'s label(t) — the kind's name as the list shows it */
-export const docLabel = (t: string) => (DOC_CHOICES.find((d) => d[0] === t) || [t, t])[1];
+export const docLabel = (t: string) => (DOC_CHOICES.find((d) => d[0] === t) || [t, ({ insurance_id_card: 'Insurance ID card / vehicle schedule' } as Record<string, string>)[t] || t])[1];
 
 // ---------------------------------------------------------------- the certificate holder (:8270)
 
@@ -168,8 +168,9 @@ export const bytesOf = async (f: Picked) => (Platform.OS === 'web' && f.file ? f
 
 /** lbAiPrecheck (:8307). Full check for insurance / authority / w9 / noa; "what is this file?" for the other checked slots;
  *  null for slots never looked at. A check that could not run is RECORDED as 'unchecked' (bl_doc_0539). */
-export async function aiPrecheck(f: Picked, t: string, legalName: string | null): Promise<Verdict> {
-  const full = ['insurance', 'authority', 'w9', 'noa'].includes(t);
+export async function aiPrecheck(f: Picked, t: string, legalName: string | null, powerUnits?: number | null): Promise<Verdict> {
+  // bl_comp_0666: insurance_id_card gets the full read (VINs, policy no., insurer) — the ID-card sheet calls this
+  const full = ['insurance', 'insurance_id_card', 'authority', 'w9', 'noa'].includes(t);
   if (!full && ['other', 'rate_con', 'bol', 'pod', 'agreement'].includes(t)) return null;
   const t0 = Date.now();
   const failed = (st: string): Verdict => (full ? { verdict: 'unchecked', ai_failed: true, ai_status: st, ai_ms: Date.now() - t0, doc_label: String(t).toUpperCase(), issues: [], fields: {}, summary: 'The instant AI check could not run (' + st + ') — our compliance team will review this document manually.' } : null);
@@ -190,7 +191,7 @@ export async function aiPrecheck(f: Picked, t: string, legalName: string | null)
         method: 'POST',
         signal: ctrl.signal,
         headers: { 'Content-Type': 'application/json', apikey: ENV.supabaseKey, Authorization: 'Bearer ' + session.access_token },
-        body: JSON.stringify({ doc_type: full ? t : 'other', slot: t, detect_only: !full, mime, data_b64: b64, context: { legal_name: legalName } }),
+        body: JSON.stringify({ doc_type: full ? t : 'other', slot: t, detect_only: !full, mime, data_b64: b64, context: { legal_name: legalName, ...(powerUnits != null ? { power_units: powerUnits } : {}) } }),
       });
     } catch {
       return failed(ctrl.signal.aborted ? 'timeout' : 'network');
