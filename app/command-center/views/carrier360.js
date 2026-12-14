@@ -23,6 +23,7 @@ import { carrier360, fmcsaVerify, carrierScorecard, carrierPaymentProfile, verif
 import { humanizeError, toast } from '../../shared/errors.js';
 import { fmcsaRiskFlags } from '../../shared/fmcsa-flags.js';
 import { approveAgentCopy, agentCopyReceived, agentCopyList } from '../../shared/agent-copy.js';   // bl_comp_0503
+import { openCoiReview } from './coiReview.js';   // bl_comp_0665 — the one COI review drawer
 // 29 Aug 2026 — equipment_detail and notes used to be flattened into two 150px grid cells.
 // Same renderer the carrier portal can import, so both sides read one version of the truth.
 import { equipmentDetailCard, carrierNotesCard } from '../../shared/ui/carrierDetail.js';
@@ -1058,7 +1059,9 @@ export function renderCarrier360(host, orgId) {
           }
           b0.disabled = false;
         } }, [icon('doc',15),' View']) : '';
-        const verifyBtn = can('compliance.verify') ? el('button', { class: 'cc-chip-btn', onClick: () => {
+        // bl_comp_0665: the COI is approved in ONE drawer (coverage + VINs + agent copy + decision, one save).
+        const verifyBtn = (can('compliance.verify') && r.key === 'insurance_coi') ? el('button', { class: 'cc-chip-btn', style: 'font-weight:800', onClick: () => openCoiReview({ orgId, onDone: () => { loadComp(); } }) }, '\ud83d\udee1 Review')
+          : can('compliance.verify') ? el('button', { class: 'cc-chip-btn', onClick: () => {
           const st = el('select', { class: 'cc-input' }, ['valid', 'pending', 'rejected', 'expired', 'waived'].map((x) => el('option', { value: x, selected: x === r.status ? 'selected' : null }, x)));
           const ex = el('input', { class: 'cc-input', type: 'date', value: r.expiry_date || '' });
           // This was a single-line <input>. Pasting a written reason into one makes the
