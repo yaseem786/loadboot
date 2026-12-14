@@ -1654,7 +1654,7 @@ function brokerCarriersPage() {
         h('div', { style: 'min-width:0' }, [
           h('div', { style: 'font-weight:800;font-size:1.15rem;color:#10223B' }, c.name || 'Carrier'),
           h('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;margin-top:5px' }, [
-            pill('\u2713 LOADBOOT VERIFIED', '#dcfce7', '#166534'),
+            c.verified === true ? pill('\u2713 LOADBOOT VERIFIED', '#dcfce7', '#166534') : null,
             ((c.compliance || []).length >= 3) ? h('button', { class: 'cn-pill', style: 'background:#ede9fe;color:#6d28d9;border:0;cursor:pointer', onClick: () => openCarrierPacketPreview(c) }, '\ud83d\udce6 Carrier packet \ud83d\udd12') : null,
             c.out_of_service ? pill('\u26d4 OUT OF SERVICE', '#fee2e2', '#991b1b') : null,
             c.available === false ? pill('\u23f8 NOT ACCEPTING LOADS', '#fef3c7', '#92400e') : null,
@@ -1683,7 +1683,7 @@ function brokerCarriersPage() {
     h('div', { class: 'cn-top' }, [h('div', { class: 'cn-idrow' }, [
       h('span', { class: 'cn-since' }, 'MEMBER SINCE ' + String(c.member_since || '\u2014').toUpperCase()),
       h('div', { style: 'display:flex;gap:6px;position:relative;z-index:1' }, [
-        pill('\u2713 VERIFIED', 'rgba(34,197,94,.18)', '#4ade80'),
+        c.verified === true ? pill('\u2713 VERIFIED', 'rgba(34,197,94,.18)', '#4ade80') : null,
         ((c.compliance || []).length >= 3) ? h('button', { class: 'cn-pill', style: 'background:rgba(139,92,246,.2);color:#c4b5fd;border:0;cursor:pointer', onClick: (e9) => { e9.stopPropagation(); openCarrierPacketPreview(c); } }, '\ud83d\udce6 Carrier packet \ud83d\udd12') : null,
         c.out_of_service ? pill('\u26d4 OOS', 'rgba(239,68,68,.2)', '#fca5a5') : null,
         c.available === false ? pill('\u23f8', 'rgba(245,158,11,.2)', '#fcd34d') : null,
