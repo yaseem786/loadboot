@@ -1647,6 +1647,13 @@ function brokerCarriersPage() {
     ]));
   };
 
+  // bl_cmp_0665: accounts that cannot post yet see carriers without name or contact, and say what to finish.
+  const lockedCta = (c) => h('div', { style: 'flex:1;min-width:0;background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;border-radius:10px;padding:8px 10px;font-size:.8rem;line-height:1.35' }, [
+    h('b', null, '\ud83d\udd12 Posting locked. '),
+    c.post_block_reason || 'Finish verifying your account to post loads and see carrier names.',
+    bgoHook ? h('a', { href: '#', style: 'margin-left:6px;font-weight:700;color:#9a3412', onClick: (e9) => { e9.preventDefault(); bgoHook('onboarding'); } }, 'Finish verification \u2192') : null,
+  ].filter(Boolean));
+
   const openProfile = (c) => {
     openModal('Carrier profile', [h('div', null, [
       h('div', { style: 'display:flex;gap:14px;align-items:center;margin-bottom:4px' }, [
@@ -1655,7 +1662,7 @@ function brokerCarriersPage() {
           h('div', { style: 'font-weight:800;font-size:1.15rem;color:#10223B' }, c.name || 'Carrier'),
           h('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;margin-top:5px' }, [
             c.verified === true ? pill('\u2713 LOADBOOT VERIFIED', '#dcfce7', '#166534') : null,
-            ((c.compliance || []).length >= 3) ? h('button', { class: 'cn-pill', style: 'background:#ede9fe;color:#6d28d9;border:0;cursor:pointer', onClick: () => openCarrierPacketPreview(c) }, '\ud83d\udce6 Carrier packet \ud83d\udd12') : null,
+            (!c.masked && (c.compliance || []).length >= 3) ? h('button', { class: 'cn-pill', style: 'background:#ede9fe;color:#6d28d9;border:0;cursor:pointer', onClick: () => openCarrierPacketPreview(c) }, '\ud83d\udce6 Carrier packet \ud83d\udd12') : null,
             c.out_of_service ? pill('\u26d4 OUT OF SERVICE', '#fee2e2', '#991b1b') : null,
             c.available === false ? pill('\u23f8 NOT ACCEPTING LOADS', '#fef3c7', '#92400e') : null,
             pill('MEMBER SINCE ' + String(c.member_since || '\u2014').toUpperCase(), '#f1f5f9', '#334155'),
@@ -1672,7 +1679,7 @@ function brokerCarriersPage() {
       h('div', { style: 'display:flex;gap:8px;margin-top:14px' }, [
         h('button', { class: 'cn-ghost', onClick: () => openReviews(c) }, '\u2b50 Reviews'),
         c.dot ? h('button', { class: 'cn-ghost', onClick: () => openFmcsa(c) }, '\ud83d\udee1 Live FMCSA profile') : null,
-        (c.at_capacity
+        (c.masked ? lockedCta(c) : c.at_capacity
           ? h('button', { class: 'cn-cta', disabled: 'disabled', style: 'opacity:.55;cursor:not-allowed;background:#64748b', title: 'All of this carrier\u2019s trucks are on active loads' }, '\ud83d\ude9a All trucks booked')
           : h('button', { class: 'cn-cta', onClick: () => { directCarrier = { id: c.id, name: c.name }; if (bgoHook) { bgoHook('dashboard'); if (window.__lbOpenPost) window.__lbOpenPost(); } } }, '\ud83c\udfaf Post a load to this carrier')),
       ].filter(Boolean)),
@@ -1684,7 +1691,7 @@ function brokerCarriersPage() {
       h('span', { class: 'cn-since' }, 'MEMBER SINCE ' + String(c.member_since || '\u2014').toUpperCase()),
       h('div', { style: 'display:flex;gap:6px;position:relative;z-index:1' }, [
         c.verified === true ? pill('\u2713 VERIFIED', 'rgba(34,197,94,.18)', '#4ade80') : null,
-        ((c.compliance || []).length >= 3) ? h('button', { class: 'cn-pill', style: 'background:rgba(139,92,246,.2);color:#c4b5fd;border:0;cursor:pointer', onClick: (e9) => { e9.stopPropagation(); openCarrierPacketPreview(c); } }, '\ud83d\udce6 Carrier packet \ud83d\udd12') : null,
+        (!c.masked && (c.compliance || []).length >= 3) ? h('button', { class: 'cn-pill', style: 'background:rgba(139,92,246,.2);color:#c4b5fd;border:0;cursor:pointer', onClick: (e9) => { e9.stopPropagation(); openCarrierPacketPreview(c); } }, '\ud83d\udce6 Carrier packet \ud83d\udd12') : null,
         c.out_of_service ? pill('\u26d4 OOS', 'rgba(239,68,68,.2)', '#fca5a5') : null,
         c.available === false ? pill('\u23f8', 'rgba(245,158,11,.2)', '#fcd34d') : null,
       ].filter(Boolean)),
@@ -1701,7 +1708,7 @@ function brokerCarriersPage() {
     ].filter(Boolean)),
     h('div', { class: 'cn-foot' }, [
       h('button', { class: 'cn-ghost', onClick: () => openProfile(c) }, 'View full profile'),
-      (c.at_capacity
+      (c.masked ? lockedCta(c) : c.at_capacity
           ? h('button', { class: 'cn-cta', disabled: 'disabled', style: 'opacity:.55;cursor:not-allowed;background:#64748b', title: 'All of this carrier\u2019s trucks are on active loads' }, '\ud83d\ude9a All trucks booked')
           : h('button', { class: 'cn-cta', onClick: () => { directCarrier = { id: c.id, name: c.name }; if (bgoHook) { bgoHook('dashboard'); if (window.__lbOpenPost) window.__lbOpenPost(); } } }, '\ud83c\udfaf Post a load to this carrier')),
     ]),
@@ -1761,6 +1768,7 @@ function brokerCarriersPage() {
     const hs = all.map(c => Number(c.health)).filter(x => !isNaN(x) && x > 0);
     mount(stripHost, [
       h('div', { class: 's' }, [h('b', null, String(all.length)), h('span', null, 'Verified carriers')]),
+      (all.length && all[0].masked) ? h('div', { style: 'flex-basis:100%;font-size:.82rem;color:#9a3412;background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;padding:8px 10px' }, '\ud83d\udd12 Carrier names and contact details unlock once your account can post loads. ' + (all[0].post_block_reason || '')) : null,
       h('div', { class: 's' }, [h('b', null, String(tTrucks)), h('span', null, 'Trucks in network')]),
       h('div', { class: 's' }, [h('b', null, String(tDel)), h('span', null, 'Loads delivered')]),
       hs.length ? h('div', { class: 's' }, [h('b', null, String(Math.round(hs.reduce((a, b) => a + b, 0) / hs.length))), h('span', null, 'Avg health score')]) : null,
@@ -3422,8 +3430,8 @@ async function brokerDash(user, ov) {
         h('div', { style: 'min-width:0;flex:1' }, [
           h('div', { style: 'font-weight:800;font-size:1.1rem;color:#10223B' }, c.name || 'Carrier'),
           h('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;margin-top:4px' }, [
-            chip9('\u2713 LOADBOOT VERIFIED', '#dcfce7', '#166534'),
-            ((c.compliance || []).length >= 3) ? h('button', { style: 'display:inline-flex;align-items:center;gap:4px;padding:4px 11px;border-radius:999px;font-size:.7rem;font-weight:700;background:#ede9fe;color:#6d28d9;border:0;cursor:pointer', onClick: () => openCarrierPacketPreview(c) }, '\ud83d\udce6 Carrier packet \ud83d\udd12') : null,
+            c.verified === true ? chip9('\u2713 LOADBOOT VERIFIED', '#dcfce7', '#166534') : null,
+            (!c.masked && (c.compliance || []).length >= 3) ? h('button', { style: 'display:inline-flex;align-items:center;gap:4px;padding:4px 11px;border-radius:999px;font-size:.7rem;font-weight:700;background:#ede9fe;color:#6d28d9;border:0;cursor:pointer', onClick: () => openCarrierPacketPreview(c) }, '\ud83d\udce6 Carrier packet \ud83d\udd12') : null,
             c.out_of_service ? chip9('\u26d4 OUT OF SERVICE', '#fee2e2', '#991b1b') : null,
             c.available === false ? chip9('\u23f8 NOT ACCEPTING', '#fef3c7', '#92400e') : null,
             chip9('since ' + (c.member_since || '\u2014')),
