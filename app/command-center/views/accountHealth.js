@@ -53,7 +53,7 @@ export function renderAccountHealth(host) {
     const q = (r && r.queue) || []; const cs = (r && r.carriers) || [];
     const n = (t) => q.filter((x) => t.includes(x.type)).length;
     mount(kpis, [
-      statCard({ icon: 'alert', label: 'Decide now', value: String(n(['critical_hold', 'dispute', 'exclusion', 'plan_of_action', 'approve_step'])), sub: q.filter((x) => x.overdue).length + ' overdue', accent: 'red' }),
+      statCard({ icon: 'alert', label: 'Decide now', value: String(n(['critical_hold', 'dispute', 'exclusion', 'plan_of_action', 'approve_step', 'identity'])), sub: q.filter((x) => x.overdue).length + ' overdue', accent: 'red' }),
       statCard({ icon: 'clock', label: 'Steps starting / ending', value: String(n(['step_starting', 'cure_ending'])), sub: 'cancel or lift if needed', accent: 'amber' }),
       statCard({ icon: 'users', label: 'Carriers rated', value: String(cs.length), sub: cs.filter((c) => c.band !== 'healthy').length + ' not healthy', accent: 'blue' }),
       statCard({ icon: 'check', label: 'Suggestions', value: String(n(['suggest'])), sub: 'engine only — a person decides', accent: 'green' }),

@@ -119,7 +119,7 @@ def health_policy_page(ctx=None):
         'A hold is not a punishment. It is a safety stop that lifts the moment the cause is fixed, usually within 2 business days of the fix.',
         _promise([
             ('&#128196;', 'Compliance hold', 'Authority not active, insurance cancelled or expired, or a required document expired. Upload the new document and the hold lifts once it is verified.'),
-            ('&#128274;', 'Verification hold', 'Your FMCSA contact details or bank details changed, or the same phone, email or bank appears on another MC. We confirm it is really you, then it lifts.'),
+            ('&#128274;', 'Verification hold', 'Your FMCSA phone, email or address changed, a new bank account was added, or the same bank (or FMCSA phone or email) appears on another carrier account. We confirm it is really you, on the contact details we had before the change, usually within 1 business day. No points; loads already booked continue.'),
             ('&#9888;', 'FMCSA safety rating', 'Conditional: no high-value or hazmat loads. Unsatisfactory: compliance hold until the rating changes.'),
         ]), 'soft')
 

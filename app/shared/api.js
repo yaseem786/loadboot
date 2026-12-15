@@ -243,6 +243,8 @@ export const healthRequestExclusion = (trip, reason, note, attachments, metric) 
 export const healthDecide = (kind, id, decision, reason) => rpc('cc_health_decide', { p_kind: kind, p_id: id, p_decision: decision, p_reason: reason });
 export const healthAction = (org, level, reason, scope) => rpc('cc_health_action', { p_org: org, p_level: level, p_reason: reason, p_scope: scope ?? null });
 export const healthActionLift = (action, reason) => rpc('cc_health_action_lift', { p_action: action, p_reason: reason });
+// bl_health_0713 identity watch: staff confirm (verified) or keep the hold (fraud) on one identity check
+export const healthIdentityDecide = (event, decision, method, note) => rpc('cc_health_identity_decide', { p_event: event, p_decision: decision, p_method: method, p_note: note });
 export const healthQueue = (org) => rpc('cc_health_queue', { p_org: org ?? null });
 export const healthPolicyRows = () => rpc('cc_health_policy_rows', {});
 export const documentFile = (id) => rpc('cc_document_file', { p_document: id });

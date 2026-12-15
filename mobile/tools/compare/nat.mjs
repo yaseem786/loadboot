@@ -47,7 +47,7 @@ if (mode === 'match' || mode === 'matchd' || mode === 'det') {
 }
 if (mode === 'drv' || mode === 'bootdrv' || mode === 'bootsusp') Object.assign(RPC, DRV);
 if (mode === 'sett') Object.assign(RPC, SETT);
-if (mode === 'rate' || mode === 'poa' || mode === 'appeal' || mode === 'brokers') Object.assign(RPC, RATE);
+if (mode === 'rate' || mode === 'poa' || mode === 'appeal' || mode === 'brokers' || mode === 'fmcsa') Object.assign(RPC, RATE);
 if (mode === 'rein') Object.assign(RPC, REIN);
 if (mode === 'mkt') Object.assign(RPC, MKT);
 if (mode === 'sup') Object.assign(RPC, SUP);
@@ -578,6 +578,17 @@ if (/^confirm/.test(mode)) {
   await page.getByText('Trust profile', { exact: true }).last().scrollIntoViewIfNeeded(); await page.waitForTimeout(500);
   await page.mouse.move(180, 400); await page.mouse.wheel(0, 330); await page.waitForTimeout(900);
   await page.screenshot({ path: out('brokers' + (process.env.NOTOPEN ? '-notopen' : '')) });
+} else if (mode === 'fmcsa') {
+  // Health engine Phase 7 (bl_health_0713; web twin: steps42.mjs): "Your FMCSA record" panel; IDH=1 = the verification hold banner
+  await page.getByLabel('Menu').click(); await page.waitForTimeout(700);
+  await page.getByText('Account Health', { exact: true }).last().click(); await page.waitForTimeout(2500);
+  await page.waitForTimeout(6000);
+  const x = page.getByText('Stuck on something?', { exact: false }); if (await x.count()) { await page.mouse.click(652, 540); await page.waitForTimeout(600); }
+  if (process.env.IDH) { await page.mouse.move(180, 400); await page.mouse.wheel(0, 420); await page.waitForTimeout(900); await page.screenshot({ path: out('idhold') }); }
+  const f = page.getByText('Your FMCSA record', { exact: true }).last();
+  await f.scrollIntoViewIfNeeded(); await f.click(); await page.waitForTimeout(800);
+  await f.scrollIntoViewIfNeeded(); await page.mouse.move(180, 400); await page.mouse.wheel(0, 260); await page.waitForTimeout(900);
+  await page.screenshot({ path: out('fmcsa') });
 } else if (mode === 'appeal') {
   // Account Health appeals (bl_health_0711; web twin: steps39.mjs, run with HB=risk): Dispute this → the dispute form,
   // Cancel, then a red metric's "Not my fault? Ask to exclude a load" → the exclusion form.

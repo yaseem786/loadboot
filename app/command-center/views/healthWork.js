@@ -5,7 +5,7 @@
 // Every action goes through the cc_health_* RPCs (they check the permission, write the audit row and email the carrier).
 import { el, mount } from '../../shared/ui/dom.js';
 import { openDrawer, askReason, fmtDateTime } from '../../shared/ui/components.js';
-import { healthDecide, healthAction, healthActionLift, healthIssue, healthPolicyRows } from '../../shared/api.js';
+import { healthDecide, healthAction, healthActionLift, healthIssue, healthPolicyRows, healthIdentityDecide } from '../../shared/api.js';
 import { humanizeError, toast } from '../../shared/errors.js';
 import { can } from '../../shared/permissions.js';
 import { carrierHref } from '../../shared/ui/entityLink.js';
@@ -21,6 +21,8 @@ const TYPE = {
   step_starting: ['Step starting', '#b45309', '#fef3c7'],
   cure_ending: ['Cure period', '#047857', '#d1fae5'],
   hold: ['Hold', '#991b1b', '#fee2e2'],
+  identity: ['Identity check', '#9a3412', '#ffedd5'],
+  identity_review: ['Identity review', '#475569', '#f1f5f9'],
   suggest: ['Suggestion', '#475569', '#f1f5f9'],
 };
 const pill = (t, c, bg) => el('span', { class: 'cc-pill', style: 'background:' + bg + ';color:' + c + ';font-weight:800' }, t);
@@ -63,6 +65,8 @@ export function queueRow(q, onDone, opts = {}) {
       run(b, () => healthActionLift(q.ref, why), label + ' — done', onDone);
     } }, label));
   }
+  if (act && (q.type === 'identity' || q.type === 'identity_review'))
+    btns.push(el('button', { class: 'lb-btn lb-btn-sm lb-btn-primary', onClick: () => openIdentityDecide(q, onDone) }, 'Decide…'));
   if (opts.carrier || q.type === 'plan_of_action' || q.type === 'suggest')
     btns.push(el('a', { class: 'lb-btn lb-btn-sm lb-btn-ghost', href: carrierHref(q.org_id) }, q.type === 'plan_of_action' ? 'Review in Carrier 360 ›' : 'Carrier 360 ›'));
   return el('div', { style: 'padding:10px 0;border-bottom:1px solid #eef2f7' }, [
@@ -79,6 +83,49 @@ export function queueRow(q, onDone, opts = {}) {
     q.type === 'exclusion' && q.note && q.note !== 'null' && q.note !== '[]' ? el('div', { class: 'cc-sub', style: 'margin-top:2px' }, '📎 ' + (() => { try { return JSON.parse(q.note).map((a) => a.file_name).join(' · '); } catch (_) { return 'attachments'; } })() + ' (in Documents)') : null,
     btns.length ? el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;margin-top:7px' }, btns) : null,
   ].filter(Boolean));
+}
+
+const ID_METHOD = {
+  called_old_number: 'Called the phone number from BEFORE the change',
+  emailed_old_address: 'Emailed the address from BEFORE the change',
+  documents: 'Documents (bank letter, voided check, ID)',
+  video_call: 'Video call with the owner',
+  other: 'Other (say what in the note)',
+};
+
+/** Identity check (bl_health_0713): verified = it is the carrier, the hold lifts once no other check is open;
+ *  fraud = the hold stays and staff issue the Critical "Fraud & identity" item next. Never confirm on the NEW details. */
+export function openIdentityDecide(q, onDone) {
+  const dec = el('select', { class: 'cc-input' }, [
+    el('option', { value: 'verified' }, 'Verified — it is really this carrier (lift the hold)'),
+    el('option', { value: 'fraud' }, 'Not the carrier / fraud — keep the hold'),
+  ]);
+  const how = el('select', { class: 'cc-input' }, Object.keys(ID_METHOD).map((k) => el('option', { value: k }, ID_METHOD[k])));
+  const note = el('textarea', { class: 'cc-input', rows: '3', placeholder: 'What you checked and who confirmed it (at least 15 characters). Internal — the carrier does not read this.' });
+  const what = el('div', { style: 'background:#fff7ed;border:1px solid #fed7aa;border-radius:12px;padding:10px 12px;font-size:.84rem;color:#7c2d12;line-height:1.5' }, [
+    el('b', null, q.title || 'Identity check'), q.detail ? el('div', { style: 'margin-top:3px' }, q.detail) : null,
+    el('div', { style: 'margin-top:6px' }, 'Confirm on the details from BEFORE the change (the old FMCSA phone or email, the verified bank), never on the new ones — a hijacker controls the new ones.'),
+  ].filter(Boolean));
+  const err = el('div', { class: 'cc-sub', style: 'color:#dc2626;min-height:18px' });
+  const go = el('button', { class: 'lb-btn lb-btn-primary', onClick: async (ev) => {
+    const b = ev.currentTarget; const n = note.value.trim();
+    if (n.length < 15) { err.textContent = 'Write what you checked (at least 15 characters).'; return; }
+    b.disabled = true; b.textContent = 'Working…';
+    try {
+      const res = await healthIdentityDecide(q.ref, dec.value, how.value, n);
+      dw.close();
+      toast(dec.value === 'fraud' ? 'Hold kept. Next: issue the Critical "Fraud & identity" item from Carrier 360 → Issue item.'
+        : (res && res.hold_lifted ? 'Verified — hold lifted, carrier emailed' : 'Verified — ' + (res && res.still_open ? res.still_open + ' other check(s) still open' : 'no hold was running')), 'success');
+      onDone && onDone();
+    } catch (e) { err.textContent = humanizeError(e); b.disabled = false; b.textContent = 'Save decision'; }
+  } }, 'Save decision');
+  const dw = openDrawer('Identity check', el('div', { class: 'cc-form' }, [
+    what,
+    el('label', { class: 'cc-sub', style: 'font-weight:700;margin-top:12px;display:block' }, 'Decision'), dec,
+    el('label', { class: 'cc-sub', style: 'font-weight:700;margin-top:10px;display:block' }, 'How you checked'), how,
+    el('label', { class: 'cc-sub', style: 'font-weight:700;margin-top:10px;display:block' }, 'Note (internal)'), note, err,
+    el('div', { style: 'display:flex;gap:8px;margin-top:10px;flex-wrap:wrap' }, [go, el('button', { class: 'lb-btn', onClick: () => dw.close() }, 'Cancel')]),
+  ]), { size: 'sm', subtitle: (q.carrier ? q.carrier + ' · ' : '') + 'Carrier Health Policy · audit-logged' });
 }
 
 const STEP = {

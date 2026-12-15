@@ -3511,8 +3511,13 @@ async function appView(user) {
         '⏰ ' + nd.what + ' — ' + fmtD(nd.date) + (ndDays != null ? (ndDays > 0 ? ' (' + ndDays + ' day' + (ndDays === 1 ? '' : 's') + ' left)' : ' (today)') : '')) : null,
       ...holds.map(x => h('div', { style: 'margin-top:8px;padding:9px 12px;border-radius:10px;background:rgba(239,68,68,.09);border:1px solid rgba(239,68,68,.3);font-size:.86rem' }, [
         h('b', null, '⛔ ' + (x.title || 'Hold')), x.detail ? h('span', null, ' — ' + x.detail) : null,
-        h('div', { class: 'cp-row-s', style: 'margin-top:3px' }, 'A hold costs no points. It lifts as soon as this is fixed.'),
-        h('button', { class: 'cp-btn cp-btn-sm', style: 'margin-top:6px', onClick: () => go(/verif/i.test(x.key || x.title || '') ? 'profile' : 'documents') }, /verif/i.test(x.key || x.title || '') ? 'Open profile' : 'Fix documents'),
+        // bl_health_0713: a verification hold is an identity check - nothing to upload; we contact the carrier on the OLD details
+        h('div', { class: 'cp-row-s', style: 'margin-top:3px' }, (x.kind === 'verification' || /verif/i.test(x.key || x.title || ''))
+          ? 'A safety check, not a penalty: no points. We call or email you on the details we had before the change \u2014 answer it and the hold lifts, usually within 1 business day. Did not make this change? Contact us now.'
+          : 'A hold costs no points. It lifts as soon as this is fixed.'),
+        (x.kind === 'verification' || /verif/i.test(x.key || x.title || ''))
+          ? h('button', { class: 'cp-btn cp-btn-sm', style: 'margin-top:6px', onClick: () => go('support') }, 'Contact support')
+          : h('button', { class: 'cp-btn cp-btn-sm', style: 'margin-top:6px', onClick: () => go('documents') }, 'Fix documents'),
       ].filter(Boolean))),
     ].filter(Boolean));
     // 2. rating hero - horizontal bar with the 100 and 200 marks (piecewise so the red and amber zones are readable)
@@ -3617,6 +3622,24 @@ async function appView(user) {
       }),
       sub('Missing or expired documents put a compliance hold on booking. A hold costs no points and lifts as soon as the document is verified.', 'margin-top:6px'),
     ], docBad + docSoon > 0);
+    // 7b. the public FMCSA record LoadBoot reads (bl_health_0713, Phase 7 identity watch)
+    const fm = ah.fmcsa || null;
+    const fmRows = fm ? [
+      ['Legal name', (fm.legal_name || '—') + (fm.dba_name ? ' (DBA ' + fm.dba_name + ')' : '')],
+      ['USDOT · MC', (fm.dot || '—') + ' · ' + (fm.mc ? 'MC ' + String(fm.mc).replace(/^MC/i, '') : '—')],
+      ['Authority', String(fm.authority || fm.registration || '—').replace(/_/g, ' ')],
+      ['Safety rating', fm.safety_rating && fm.safety_rating !== 'none' ? String(fm.safety_rating) : 'Not rated'],
+      fm.out_of_service ? ['Out of service', 'Yes — FMCSA shows an out-of-service order'] : null,
+      fm.registered_since ? ['Registered since', fmtD(fm.registered_since)] : null,
+      fm.power_units != null || fm.drivers != null ? ['Trucks · drivers', (fm.power_units != null ? fm.power_units : '—') + ' · ' + (fm.drivers != null ? fm.drivers : '—')] : null,
+      ['Phone on FMCSA', fm.phone || 'Not on our last check'],
+      ['Email on FMCSA', fm.email || 'Not on our last check'],
+      ['Address on FMCSA', fm.address || '—'],
+    ].filter(Boolean) : [];
+    const fmcsaCard = fm ? panel('Your FMCSA record', fm.out_of_service ? pill('Out of service', RED) : fm.checked_at ? pill('Checked ' + fmtD(fm.checked_at), LINK, 'rgba(8,131,247,.12)') : null, [
+      ...fmRows.map((r, i) => h('div', { style: 'padding:9px 0;' + (i ? 'border-top:1px solid var(--lbc-x-line,rgba(148,163,184,.18))' : '') }, [h('div', { class: 'cp-row-t' }, r[0]), sub(String(r[1]), 'word-break:break-word')])),
+      sub(fm.note || '', 'margin-top:6px;line-height:1.5'),
+    ], !!fm.out_of_service) : null;
     // 10. history
     const hist = Array.isArray(ah.history) ? ah.history : []; const evs = Array.isArray(ah.events) ? ah.events : [];
     const histCard = panel('History', null, [
@@ -3703,7 +3726,7 @@ async function appView(user) {
         h('div', null, [h('div', { class: 'cp-row-t' }, [starsRow(r.stars, 13), h('span', { style: 'margin-left:8px' }, r.comment || '')]), h('div', { class: 'cp-row-s' }, 'by ' + (r.by || '') + ' · ' + String(r.at || '').slice(0, 10))]),
       ]))),
     ]) : null;
-    mount(content, h('div', null, [previewCard, statusCard, heroCard, actionsCard, ladderCard, complianceCard, perfCard, docsCard, ratingCard, reviewsCard, trustCard, networkCard, histCard, policyCard].filter(Boolean)));
+    mount(content, h('div', null, [previewCard, statusCard, heroCard, actionsCard, ladderCard, complianceCard, perfCard, docsCard, fmcsaCard, ratingCard, reviewsCard, trustCard, networkCard, histCard, policyCard].filter(Boolean)));
   }
   /* ----- Settings (inDrive pattern): appearance, notifications, availability ----- */
   function loadSettings() {

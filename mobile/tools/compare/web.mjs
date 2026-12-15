@@ -216,13 +216,20 @@ const AH_RISK = process.env.HB === 'risk';
 RATE.cc_my_account_health = {
   org_id: 'cc000000-0000-0000-0000-000000000001', live: false, policy_version: 1, policy_status: 'published', effective_from: '2027-01-20', notice_from: '2026-12-21',
   rating: AH_RISK ? 120 : 270, band: AH_RISK ? 'at_risk' : 'healthy', level: AH_RISK ? 'cure' : 'warning',
-  band_text: AH_RISK ? 'Act now. Submit a plan of action or fix the items below, or booking limits will start.' : 'Your account is in good standing. No risk to your booking.',
-  headline: 'Weakest metric: On-time pickup.',
+  band_text: process.env.IDH ? 'New bookings are on hold until the item below is cleared. A hold costs no points.' : AH_RISK ? 'Act now. Submit a plan of action or fix the items below, or booking limits will start.' : 'Your account is in good standing. No risk to your booking.',
+  headline: process.env.IDH ? 'Verification hold: The phone number on your FMCSA record changed. We confirm the change was made by you. It lifts once we confirm the change with you.' : 'Weakest metric: On-time pickup.',
   scale: { max: 1000, at_risk: 100, healthy: 200 },
   math: AH_RISK ? { start: 300, bonus: 45, clean_loads: 9, deducted: 225, critical: false } : { start: 300, bonus: 45, clean_loads: 9, deducted: 75, critical: false },
   forecast: { date: '2027-03-15T10:00:00Z', rating: AH_RISK ? 195 : 295, reason: 'POD uploaded late ages out' },
   next_deadline: { date: new Date(Date.now() + 5 * 864e5).toISOString(), what: 'Dispute window closes: Keep communication professional' },
-  badges: [], holds: [], restriction: null,
+  badges: [], restriction: null,
+  // IDH=1: a verification hold from the identity watch (bl_health_0713)
+  holds: process.env.IDH ? [{ kind: 'verification', policy_key: 'hold_verification', title: 'Verification hold', detail: 'The phone number on your FMCSA record changed. We confirm the change was made by you', since: new Date().toISOString() }] : [],
+  // bl_health_0713: the public FMCSA record panel (shape from staging cc_my_account_health 15 Dec 2026)
+  fmcsa: { legal_name: 'TRUCKING ENTERPRISE INC', dba_name: null, dot: '1817085', mc: '692396', authority: 'active', registration: 'active', safety_rating: 'none',
+    out_of_service: false, registered_since: '2008-10-02', power_units: 9, drivers: 10, phone: '(469) 555-0142', email: 'ops@truckingenterprise.com',
+    address: '2100 N Stemmons Fwy, Dallas, TX, 75207', mcs150_date: '2026-03-10', checked_at: '2026-12-15T06:15:00Z', source: 'FMCSA public record (data.transportation.gov)',
+    note: 'This is what FMCSA shows about your company. If something is wrong, update it with FMCSA (MCS-150). When your FMCSA phone, email or address changes, LoadBoot confirms the change with you before new bookings, to protect your account from identity theft.' },
   items: [
     ...(AH_RISK ? [{ id: 'v-high', kind: 'violation', title: 'Show up for every load you book', severity: 'high', points: 150, status: 'open', category: 'load_integrity', policy_key: 'no_show', trip_id: '7f3c2a10-0000-0000-0000-000000000000', created_at: '2026-12-12T15:00:00Z', expires_at: '2027-06-10T15:00:00Z', dispute_deadline: new Date(Date.now() + 4 * 864e5).toISOString(), can_dispute: true, points_paused: false, note: 'Truck did not arrive at the pickup; no call or message before the appointment.', education: 'If you cannot make a load, cancel it in the app at least 24 hours before pickup - that is free.', actions: [{ action: 'dispute', label: 'Dispute this', route: 'reinstate', violation_id: 'v-high' }, { action: 'poa', label: 'Plan of action', route: 'reinstate', violation_id: 'v-high' }] }] : []),
     { id: 'v-med', kind: 'violation', title: 'Keep communication professional', severity: 'medium', points: 75, status: 'open', category: 'professional_conduct', policy_key: 'abusive_communication', created_at: '2026-12-15T10:00:00Z', expires_at: '2027-06-13T10:00:00Z', dispute_deadline: new Date(Date.now() + 5 * 864e5).toISOString(), can_dispute: true, points_paused: false, note: 'Shouting and insults on a call with the shipper’s dock (load LB-2291).', education: 'Disagree in writing, calmly; LoadBoot staff will help settle it.', actions: [{ action: 'dispute', label: 'Dispute this', route: 'reinstate', violation_id: 'v-med' }].concat(AH_RISK ? [{ action: 'poa', label: 'Plan of action', route: 'reinstate', violation_id: 'v-med' }] : []) },

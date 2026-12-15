@@ -149,6 +149,21 @@ function Page({ round, pulling, onPull }: { round: number; pulling: boolean; onP
   const ST: Record<string, [string, string, string]> = { green: ['On target', ok, okBg], amber: ['Below target', gold, amBg], red: ['Below the floor', danger, rdBg] };
   const graded = metrics.filter((q) => ST[q.state]);
   const docBad = docs.filter((q) => q.status !== 'valid').length;
+  const fm: any = ah.fmcsa || null;
+  const fmRows: [string, string][] = fm
+    ? ([
+        ['Legal name', (fm.legal_name || '—') + (fm.dba_name ? ' (DBA ' + fm.dba_name + ')' : '')],
+        ['USDOT · MC', (fm.dot || '—') + ' · ' + (fm.mc ? 'MC ' + String(fm.mc).replace(/^MC/i, '') : '—')],
+        ['Authority', String(fm.authority || fm.registration || '—').replace(/_/g, ' ')],
+        ['Safety rating', fm.safety_rating && fm.safety_rating !== 'none' ? String(fm.safety_rating) : 'Not rated'],
+        fm.out_of_service ? ['Out of service', 'Yes — FMCSA shows an out-of-service order'] : null,
+        fm.registered_since ? ['Registered since', fmtD(fm.registered_since)] : null,
+        fm.power_units != null || fm.drivers != null ? ['Trucks · drivers', (fm.power_units != null ? fm.power_units : '—') + ' · ' + (fm.drivers != null ? fm.drivers : '—')] : null,
+        ['Phone on FMCSA', fm.phone || 'Not on our last check'],
+        ['Email on FMCSA', fm.email || 'Not on our last check'],
+        ['Address on FMCSA', fm.address || '—'],
+      ].filter(Boolean) as [string, string][])
+    : [];
   const docSoon = docs.filter((q) => q.status === 'valid' && q.days_left != null && q.days_left <= 30).length;
   const isOpen = (k: string, dflt: boolean) => (open[k] === undefined ? dflt : open[k]);
   const toggle = (k: string, dflt: boolean) => setOpen((o) => ({ ...o, [k]: !(o[k] === undefined ? dflt : o[k]) }));
@@ -207,12 +222,13 @@ function Page({ round, pulling, onPull }: { round: number; pulling: boolean; onP
             </View>
           ) : null}
           {holds.map((q, i) => {
-            const verif = /verif/i.test(q.key || q.title || '');
+            const verif = q.kind === 'verification' || /verif/i.test(q.key || q.title || '');
             return (
               <View key={i} style={{ marginTop: 8, paddingVertical: 9, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1, borderColor: 'rgba(239,68,68,0.3)', backgroundColor: 'rgba(239,68,68,0.09)' }}>
                 <Text style={{ fontFamily: w[800], fontSize: 13, lineHeight: 19, color: a.rt }}>{'⛔ ' + (q.title || 'Hold') + (q.detail ? ' — ' + q.detail : '')}</Text>
-                <ARs style={{ marginTop: 3 }}>A hold costs no points. It lifts as soon as this is fixed.</ARs>
-                <ABtn title={verif ? 'Open profile' : 'Fix documents'} onPress={() => go(verif ? 'profile' : 'documents')} style={{ marginTop: 8 }} />
+                {/* bl_health_0713: a verification hold is an identity check - nothing to upload; we contact the carrier on the OLD details */}
+                <ARs style={{ marginTop: 3 }}>{verif ? 'A safety check, not a penalty: no points. We call or email you on the details we had before the change — answer it and the hold lifts, usually within 1 business day. Did not make this change? Contact us now.' : 'A hold costs no points. It lifts as soon as this is fixed.'}</ARs>
+                <ABtn title={verif ? 'Contact support' : 'Fix documents'} onPress={() => go(verif ? 'support' : 'documents')} style={{ marginTop: 8 }} />
               </View>
             );
           })}
@@ -370,6 +386,19 @@ function Page({ round, pulling, onPull }: { round: number; pulling: boolean; onP
           })}
           <ARs style={{ marginTop: 6 }}>Missing or expired documents put a compliance hold on booking. A hold costs no points and lifts as soon as the document is verified.</ARs>
         </Panel>
+
+        {/* 7b. the public FMCSA record LoadBoot reads (bl_health_0713, Phase 7 identity watch) — same rows as the web */}
+        {fm ? (
+          <Panel title="Your FMCSA record" right={fm.out_of_service ? <Pill label="Out of service" c={danger} bg={rdBg} /> : fm.checked_at ? <Pill label={'Checked ' + fmtD(fm.checked_at)} c={link} bg="rgba(8,131,247,0.12)" /> : undefined} open={isOpen('fm', !!fm.out_of_service)} onToggle={() => toggle('fm', !!fm.out_of_service)} rule={rule}>
+            {fmRows.map((r, i) => (
+              <View key={r[0]} style={{ paddingVertical: 9, borderTopWidth: i ? 1 : 0, borderTopColor: rule }}>
+                <Text style={{ fontFamily: w[700], fontSize: 14, lineHeight: 20, color: a.rt }}>{r[0]}</Text>
+                <ARs style={{ marginTop: 0 }}>{r[1]}</ARs>
+              </View>
+            ))}
+            {fm.note ? <ARs style={{ marginTop: 6, lineHeight: 19 }}>{fm.note}</ARs> : null}
+          </Panel>
+        ) : null}
 
         {/* rating summary */}
         {mr ? (

@@ -1,6 +1,7 @@
 # Carrier Account Health engine — progress and handoff
 
-Plan: `reports/Carrier account health engine.md` (+ Roman Urdu copy). Branch: `claude/happy-goodall-i6jax4`.
+Plan: `reports/Carrier account health engine.md` (+ Roman Urdu copy). Branch: `claude/nice-hamilton-loz35e` since Phase 7
+(it carries all of `claude/happy-goodall-i6jax4`, which stopped at Phase 5 / b65d3241).
 
 **Owner rule (15 Dec 2026, evening):** build ALL phases first on staging + this branch. Prod database, web and native go live
 together at the end, in one release. Every commit carries `[no-deploy]`. Do not ask for prod phase by phase. If a session
@@ -21,12 +22,15 @@ row exists but `active=false` until the carrier agreement has a non-circumventio
 | 4 | `migrations/bl_health_0704_my_account_health.sql` | `cc_my_account_health(p_org)` — carrier page in one call (own org; staff may pass p_org). Body md5 743269cb… on staging | applied 15 Dec |
 | 5 | `migrations/bl_health_0711_ladder_and_appeals.sql` | Phase 4: `cc_health_issue` / `_dispute` / `_request_exclusion` / `_decide` / `_action` / `_action_lift` / `_queue` / `_policy_rows`, `cc_issue_violation` wrapper, expiry sweep → hold (no points), `health_actions_tick` cron, 11 catalog emails | applied 15 Dec |
 | 6 | `migrations/bl_health_0712_gate_and_broker_facts.sql` | Phase 5: `app_private.health_gate` / `_assert` (LB022) inside every booking/assignment door + `match_eligibility`; `carrier_broker_facts`; broker/agent directories, eligible list and `cc_trust_profile` show facts (no score); `cc_prebook_check` reads the gate (+ "8,000 lbs" weight fix); suspension stays until lifted; POA accepted lifts the suspension (never before day 7; `health_poa_accepted`, tick); old `cc_health_adjust` / `cc_health_reset_factor` revoked | applied 15 Dec (as 0712 + 0712b + 0712c) |
+| 7 | `migrations/bl_health_0713_identity_watch.sql` | Phase 7: identity watch → verification hold. `carrier_identity_baseline`, `identity_watch_events`; triggers on `carrier_safety.fmcsa_snapshot` (census email/phone/address change, shared FMCSA phone/email = review only) and `org_payment_profiles` (bank change pending = hold, resolves itself when staff verify/reject the bank; shared own bank = hold); `cc_health_identity_decide` (staff: verified lifts / fraud keeps); `cc_health_queue` identity rows; `cc_my_account_health` gains `fmcsa` panel + hold band text; census refresh keeps contact + every 7 days (was 30); catalog `health.verification_hold` / `_cleared`; review-only scan of today's shared banks | applied 15 Dec (as 0713 + 0713b + 0713c + 0713d) |
 
 **Do NOT apply on prod:** `bl_health_0712b_prebook_weight` / `bl_health_0712c_agent_directory_old_rpcs` (staging-only names, no
 files - both are sections of the 0712 file). Also `migrations/bl_health_0711b_permission_key.sql` — staging-only anchor patches (applied there as
 `bl_health_0711b_permission_key` + `bl_health_0711c_issue_copy`) for two bugs found after 0711 went on staging
 (`carriers.manage` does not exist → `carriers.approve`; email eyebrow "High item - 150 points" → "High item · −150
 points"). Both fixes are already IN the 0711 file, so prod gets them from #5.
+Same for `bl_health_0713b_bank_note`, `bl_health_0713c_hold_band_text`, `bl_health_0713d_verif_headline` (staging-only names;
+all three are already in the 0713 file - prod applies only #7).
 
 Each file is written to run as-is on prod (anchor patches check their anchor first; staging and prod bodies of the patched
 functions were identical on 15 Dec). After applying on prod: anon SECURITY DEFINER list must still be the same 36 NAMES.
@@ -99,6 +103,29 @@ functions were identical on 15 Dec). After applying on prod: anon SECURITY DEFIN
   `healthResetFactor` in `api.js` are harmless (the last two now get "permission denied").
   Terms §13: **draft only** in `claude/TERMS-13-HEALTH-DRAFT.md` (owner + lawyer; `terms_module.py` untouched).
 
+- **Phase 7** (15 Dec, file 7) — identity watch. Detectors: (1) FMCSA census (az4n-8mr2) refresh now keeps phone / cell /
+  email / mailing address / officer and runs every 7 days; `carrier_identity_baseline` = last contact seen FROM THAT SOURCE only
+  (SAFER/QCMobile snapshots ignored, so a format difference is never a "change"); first snapshot sets the baseline, a later
+  email/phone/physical-address change → event + **verification hold** (gate already blocks it, 0 points, in-transit loads go on).
+  (2) bank change: while a new own bank is pending (bl_pay_0672 keeps brokers on `bank_live`) bookings are held too; staff verify
+  or reject the bank → event resolves itself + hold lifts. (3) shared identifier: new own bank already on another real carrier →
+  hold; same FMCSA phone/email on another carrier → **review only** (dispatch services / family fleets share contacts
+  legitimately) - setting `identity_watch.shared_contact` = 'hold' turns it on. Demo/store-review orgs never watched. Existing data
+  at release is not held (review-only scan of shared banks; prod had 0 on 15 Dec). Staff: CC work queue rows **Identity check** /
+  **Identity review** → "Decide…" drawer (verified / fraud, how checked: old number / old email / documents / video / other,
+  internal note) = `cc_health_identity_decide`; fraud keeps the hold → issue the Critical "Fraud & identity" item next.
+  Carrier: hold banner "A safety check, not a penalty… we contact you on the details we had before the change" + Contact
+  support (web + native; was "Open profile"); band text under ANY hold = "New bookings are on hold…" (was "No risk to your
+  booking" under a compliance hold too); new folding panel **Your FMCSA record** (web + native). Policy page hold line rewritten.
+  Test on staging (rolled back): baseline → same contact other format = no event → phone change = hold, gate blocks, queue row,
+  1 email → short note refused → verified = lifted + cleared email; bank ..4567→..7766 = hold → reject = resolved "not accepted",
+  lifted; verify path (bank_live moves) = resolved "verified", lifted; shared bank on OWNER DRIVER TEST = hold, fraud keeps it;
+  shared FMCSA email = review row, no hold. Anon list 35 staging (unchanged). Previews: `STEPS=./steps42.mjs node web.mjs rate
+  <off|on> '#health'` (`IDH=1` = the hold), `node nat.mjs fmcsa <off|on>` (`IDH=1`); CC drawer via a scratch page that serves
+  `app/` and stubs `/shared/api.js` + `/shared/permissions.js`.
+  Not done in Phase 7: the report's "Cannot ... receive new payouts to the new bank" is already bl_pay_0672 (live on prod).
+  LoadBoot's own signup phone/email are not compared (only FMCSA + bank).
+
 ## Next
 
 - **At release (before publishing v1):** set version 1 `status='published'`, `notice_from`=release day,
@@ -106,8 +133,10 @@ functions were identical on 15 Dec). After applying on prod: anon SECURITY DEFIN
   "takes effect on the date shown in your portal" — put the real date there too.
 - **Owner + lawyer:** Terms §13 draft (`claude/TERMS-13-HEALTH-DRAFT.md`) and the Phase 5 lawyer review (report decision 11)
   before the release goes live.
-- **Phase 6** — Top Carrier / Protected perks only once really built.
-- **Phase 7** — FMCSA contact-change / bank-change / shared-identifier checks → verification hold.
+- **Phase 6** — Top Carrier / Protected perks only once really built (the report: badge + first offer on LoadBoot-direct
+  loads; faster pay later; "direct premium lanes" do not exist yet). Needs an owner decision on what is really built first.
+- **At release, Phase 7:** verification holds start the day 0713 is applied (a security hold, not a penalty - it does not wait
+  for `effective_from`). Staff must work the CC queue's Identity rows within 1 business day from that day.
 
 ## Release se pehle theek karna — old engine still showing (owner, 15 Dec 2026)
 
@@ -164,3 +193,9 @@ release. Tick them off here as they are done.
   in a cloud session (delete before committing); native preview needs `npm ci` in `mobile/` first.
 - `account_violations.kind` must be one of policy/safety/document/service/conduct/legal (NOT NULL).
 - Staging test users: carrier-owner@lb.test uid 33ff093f-… org cc000000-…01; owner-driver@lb.test uid a9d120b8-… org 37409446-…
+- `cc_verify_payment_profile` refuses a SQL test ("A current signed-in session is required") even with jwt claims set - test
+  the bank-verify path by writing what it writes (`verified = true, bank_live = bank_snapshot(op) || '{"verified":true}'`).
+- Staging staff test user with `carriers.approve`: `aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1` (set both `request.jwt.claims` and
+  `request.jwt.claim.sub` inside the DO block). End a test DO block with `raise exception 'RESULT %', r` = results + rollback.
+- An anchor patch that only makes sense together with another (e.g. adding a `case` and its `end`) must be ONE replace -
+  `lb_patch` executes after each replace, so half a change fails as invalid SQL.
