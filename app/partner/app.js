@@ -1443,10 +1443,17 @@ function verifyGateCard(ov) {
 // bl_cmp_0665 UI: accounts that cannot post yet see carriers masked. Say plainly what unlocks the details.
 function maskedDetailsNote(c) {
   if (!c || !c.masked) return null;
-  return h('div', { style: 'background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;border-radius:12px;padding:10px 12px;margin:0 0 12px;font-size:.84rem;line-height:1.4' }, [
-    h('b', null, '\ud83d\udd12 Company name, MC and USDOT show once your account onboarding is complete. '),
-    'Still to do: ' + (c.post_block_reason || 'finish verifying your account.'),
-  ]);
+  const goOnboarding = (e) => {
+    e.preventDefault();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));   // close this profile first
+    if (bgoHook) setTimeout(() => bgoHook('onboarding'), 0);
+  };
+  return h('div', { style: 'background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;border-radius:12px;padding:12px;margin:0 0 12px;font-size:.86rem;line-height:1.45' }, [
+    h('b', { style: 'display:block' }, '\ud83d\udd12 You can\u2019t post until your onboarding is complete.'),
+    h('div', null, 'Please complete your onboarding. Then you can post loads to this carrier and see their full details.'),
+    c.post_block_reason ? h('div', { style: 'margin-top:4px' }, 'Next step: ' + c.post_block_reason) : null,
+    bgoHook ? h('button', { class: 'cp-btn cp-btn-sm', style: 'margin-top:8px', onClick: goOnboarding }, 'Complete onboarding \u2192') : null,
+  ].filter(Boolean));
 }
 
 function openCarrierPacketPreview(c) {
@@ -1778,7 +1785,7 @@ function brokerCarriersPage() {
     const hs = all.map(c => Number(c.health)).filter(x => !isNaN(x) && x > 0);
     mount(stripHost, [
       h('div', { class: 's' }, [h('b', null, String(all.length)), h('span', null, 'Verified carriers')]),
-      (all.length && all[0].masked) ? h('div', { style: 'flex-basis:100%;font-size:.82rem;color:#9a3412;background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;padding:8px 10px' }, '\ud83d\udd12 Company name, MC and USDOT show once your account onboarding is complete. Still to do: ' + (all[0].post_block_reason || '')) : null,
+      (all.length && all[0].masked) ? h('div', { style: 'flex-basis:100%;font-size:.82rem;color:#9a3412;background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;padding:8px 10px' }, '\ud83d\udd12 Carrier names and contact details unlock once your account can post loads. ' + (all[0].post_block_reason || '')) : null,
       h('div', { class: 's' }, [h('b', null, String(tTrucks)), h('span', null, 'Trucks in network')]),
       h('div', { class: 's' }, [h('b', null, String(tDel)), h('span', null, 'Loads delivered')]),
       hs.length ? h('div', { class: 's' }, [h('b', null, String(Math.round(hs.reduce((a, b) => a + b, 0) / hs.length))), h('span', null, 'Avg health score')]) : null,
