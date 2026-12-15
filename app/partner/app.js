@@ -1445,12 +1445,11 @@ function maskedDetailsNote(c) {
   if (!c || !c.masked) return null;
   const goOnboarding = (e) => {
     e.preventDefault();
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));   // close this profile first
-    if (bgoHook) setTimeout(() => bgoHook('onboarding'), 0);
+    if (bgoHook) bgoHook('onboarding');
   };
   return h('div', { style: 'background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;border-radius:12px;padding:12px;margin:0 0 12px;font-size:.86rem;line-height:1.45' }, [
     h('b', { style: 'display:block' }, '\ud83d\udd12 You can\u2019t post until your onboarding is complete.'),
-    h('div', null, 'Please complete your onboarding. Then you can post loads to this carrier and see their full details.'),
+    h('div', null, 'Please complete your onboarding. Then you can post loads to any carrier here and see their full details.'),
     c.post_block_reason ? h('div', { style: 'margin-top:4px' }, 'Next step: ' + c.post_block_reason) : null,
     bgoHook ? h('button', { class: 'cp-btn cp-btn-sm', style: 'margin-top:8px', onClick: goOnboarding }, 'Complete onboarding \u2192') : null,
   ].filter(Boolean));
@@ -1544,6 +1543,7 @@ function brokerCarriersPage() {
   const q = h('input', { placeholder: 'Search carriers by name, DOT, MC, equipment, lane or home base\u2026' });
   const loc = h('input', { placeholder: 'Pickup / delivery state or city\u2026' });
   const stripHost = h('div', { class: 'cn-strip' });
+  const noticeHost = h('div');   // bl_cmp_0665: one onboarding banner at the top of the page for accounts that can't post yet
   const barHost = h('div', { class: 'cn-bar' });
   let all = [], fEq = 'All', fFlag = null, sortBy = 'rating', logoBase = null;
   (async () => { try { const sc = await import('../shared/supabaseClient.js'); const sb = await sc.getClient(); const r = sb.storage.from('org-logos').getPublicUrl('x'); logoBase = r && r.data && r.data.publicUrl ? r.data.publicUrl.replace(/\/x$/, '/') : null; } catch (_) {} })();
@@ -1672,7 +1672,6 @@ function brokerCarriersPage() {
 
   const openProfile = (c) => {
     openModal('Carrier profile', [h('div', null, [
-      maskedDetailsNote(c),
       h('div', { style: 'display:flex;gap:14px;align-items:center;margin-bottom:4px' }, [
         avaEl(c, true),
         h('div', { style: 'min-width:0' }, [
@@ -1783,9 +1782,9 @@ function brokerCarriersPage() {
     const tTrucks = all.reduce((a, c) => a + ((c.trucks || 0) || c.power_units || 0), 0);
     const tDel = all.reduce((a, c) => a + (c.delivered || 0), 0);
     const hs = all.map(c => Number(c.health)).filter(x => !isNaN(x) && x > 0);
+    mount(noticeHost, (all.length && all[0].masked) ? maskedDetailsNote(all[0]) : []);
     mount(stripHost, [
       h('div', { class: 's' }, [h('b', null, String(all.length)), h('span', null, 'Verified carriers')]),
-      (all.length && all[0].masked) ? h('div', { style: 'flex-basis:100%;font-size:.82rem;color:#9a3412;background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;padding:8px 10px' }, '\ud83d\udd12 Carrier names and contact details unlock once your account can post loads. ' + (all[0].post_block_reason || '')) : null,
       h('div', { class: 's' }, [h('b', null, String(tTrucks)), h('span', null, 'Trucks in network')]),
       h('div', { class: 's' }, [h('b', null, String(tDel)), h('span', null, 'Loads delivered')]),
       hs.length ? h('div', { class: 's' }, [h('b', null, String(Math.round(hs.reduce((a, b) => a + b, 0) / hs.length))), h('span', null, 'Avg health score')]) : null,
@@ -1793,6 +1792,7 @@ function brokerCarriersPage() {
     drawBar(); applyAll();
   })();
   mount(wrap, [
+    noticeHost,
     h('div', { class: 'cn-hero' }, [
       h('h2', null, 'LoadBoot Carrier Network'),
       h('div', { class: 'sub' }, 'Every carrier below passed full vetting \u2014 FMCSA authority, insurance, W-9, signed agreement \u2014 and is monitored live by our health engine. Reviews are trip-verified: only brokers who actually booked with a carrier can rate it. Post a load to send direct offers; the first to accept wins.'),
@@ -3442,7 +3442,6 @@ async function brokerDash(user, ov) {
     const logo = (c.logo_path && logoBase) ? (logoBase + c.logo_path) : null;
     const revHost = h('div');
     openModal('Carrier profile \u2014 assign with confidence', [h('div', null, [
-      maskedDetailsNote(c),
       h('div', { style: 'display:flex;gap:12px;align-items:center;margin-bottom:6px;flex-wrap:wrap' }, [
         h('div', { style: 'width:64px;height:64px;border-radius:16px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:1.2rem;color:#fff;background:linear-gradient(135deg,#0883F7,#10223B);overflow:hidden;flex:0 0 auto' }, logo ? h('img', { src: logo, style: 'width:100%;height:100%;object-fit:cover' }) : initials(c.name)),
         h('div', { style: 'min-width:0;flex:1' }, [
