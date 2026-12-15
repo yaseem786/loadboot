@@ -18,6 +18,7 @@ row exists but `active=false` until the carrier agreement has a non-circumventio
 | 1 | `migrations/bl_health_0701_phase0_quick_fixes.sql` | NULL-cancel not counted, deduction keys, 3-rating rule in `cc_my_rating`, rateable `to_rate` | applied 15 Dec |
 | 2 | `migrations/bl_health_0702_policy_and_data_model.sql` | policy v1 (22 rows), ledger columns, new tables, cancel stamp trigger, adjustments retired | applied 15 Dec |
 | 3 | `migrations/bl_health_0703_engine_shadow.sql` | engine, refresh triggers, daily/weekly cron, `cc_health_engine` (staff) | applied 15 Dec |
+| 4 | `migrations/bl_health_0704_my_account_health.sql` | `cc_my_account_health(p_org)` — carrier page in one call (own org; staff may pass p_org). Body md5 743269cb… on staging | applied 15 Dec |
 
 Each file is written to run as-is on prod (anchor patches check their anchor first; staging and prod bodies of the patched
 functions were identical on 15 Dec). After applying on prod: anon SECURITY DEFINER list must still be the same 36 NAMES.
