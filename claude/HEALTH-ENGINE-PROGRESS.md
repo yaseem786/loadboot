@@ -33,22 +33,36 @@ functions were identical on 15 Dec). After applying on prod: anon SECURITY DEFIN
   Staging check: TRUCKING ENTERPRISE (cc000000-…01) = 345 (300 + 9 clean × 5); tracking 18%, on-time pickup 78%,
   delivery 75% would be red once locked. Ledger test (rolled back): High −150, disputed High still −150, first dispute
   on Low pauses, Critical → 0.
+- **Phase 3** (commits 3cf273df, 365a1c58, 47f7075c) — `cc_my_account_health()` (file 4). Carrier tab renamed
+  **Account Health** (web `app/carrier/app.js` loadHealth, native `mobile/src/screens/ratings.tsx`, nav in
+  `mobile/src/lib/carrier.tsx`, tour tips both sides). Page: preview notice (until `live`), status banner, 0-1000 bar,
+  Action needed (server-sent buttons: Dispute / Plan of action / View loads / Upload POD / Update profile), ladder,
+  folding panels (policy compliance, performance, documents, history, policy & definitions) + the old rating / reviews /
+  trust / approved-broker cards. Gone: 0-100 gauge, tiles, breakdown, strikes, "How your score works", the on-time
+  number from `cc_my_rating` (it contradicted the new metric). Preview: `mobile/tools/compare` mode `rate`
+  (`HB=risk` = at-risk case) web `STEPS=./steps13.mjs node web.mjs rate on '#health'`, native `node nat.mjs rate on`
+  (needs expo web on 8081 + the trip-map stub, restore the real file after).
+  Website: new `carrier-health-policy.html` (`health_policy_module.py`, legal-page family; footer, sitemap.html, legal
+  links, llms.txt). Rewritten, not duplicated: `build_site.py` "Standards with due process" section, the "starts at 100 /
+  surface first for offers" card, the broker FAQ, the matching FAQ (text + JSON-LD). `python3 build_site.py` = BUILD OK.
 
 ## Next
 
-- **Phase 3** — `public.cc_my_account_health()` (carrier, one call), new page web (`app/carrier/app.js` loadHealth) + native
-  (`mobile/src/screens/ratings.tsx`), tab renamed "Account Health"; `carrier-health-policy.html` (pattern: other
-  `*-policy.html`, `build_site.py` list ~L10043) generated from `health_policy`; rewrite old site copy
-  (`build_site.py` ~L8108 section "Standards with due process" — rewrite, do not add a new one; ~L8217, ~L8417, ~L8538,
-  ~L8731, ~L8877, ~L9142-9144, ~L9338; `terms_module.py` ~L170, ~L183; `legal_module.py` ~L316; `app/shared/faq.js`,
-  `app/carrier/tour-content.js` + `mobile/src/lib/tour-content.ts`). Publishing = set version 1 `status='published'`,
-  `notice_from`, `effective_from` (30 days later) — do that only at release.
-- **Phase 4** — `cc_health_issue` (policy row picks severity/points, repeat step-up, dispute deadline, expires_at),
+- **At release (before publishing v1):** set version 1 `status='published'`, `notice_from`=release day,
+  `effective_from`=+30 days; send the notice email (catalog key, `account_critical`); the policy page hero says
+  "takes effect on the date shown in your portal" — put the real date there too.
+- **Phase 4** (NEXT) — `cc_health_issue` (policy row picks severity/points, repeat step-up, dispute deadline, expires_at),
   `cc_issue_violation` becomes a wrapper; `cc_health_dispute`, `cc_health_request_exclusion`, `cc_health_decide`,
   `cc_health_queue`; ladder actions with staff approval; catalog emails (keys in report §Notifications, `email_kit`,
   `account_critical`); CC `/account-health` queue.
 - **Phase 5** — `app_private.health_gate(org, load)` inside `cc_request_book_load` + assignment functions +
   `cc_partner_eligible_carriers`; broker RPCs show facts not the score. Lawyer review before live.
+  The policy page already PROMISES (Phase 5 must make it true): brokers see "open to book" + delivered-load facts, never
+  the item list. Today `cc_partner_eligible_carriers` returns `'health', cc_account_health(...)->>'score'` (old 0-100) —
+  replace with facts. `cc_my_trust_profile` / `cc_my_approved_partners` still show trust_score/100 and on_time_pct (a
+  different formula than the new metric) on the carrier's page under "What brokers see" — align them here.
+  Terms §13 (`terms_module.py`, "We may suspend or terminate accounts for material breach…") should incorporate the
+  Carrier Health Policy by reference — contract change: lawyer + owner decide, do not edit alone.
 - **Phase 6** — Top Carrier / Protected perks only once really built.
 - **Phase 7** — FMCSA contact-change / bank-change / shared-identifier checks → verification hold.
 
@@ -60,3 +74,10 @@ functions were identical on 15 Dec). After applying on prod: anon SECURITY DEFIN
 - `cc_run_compliance_expiry_sweep` writes ledger rows for expired documents; under the new policy expired documents are a
   HOLD, not points — change it in Phase 4.
 - No CC preview harness exists (`mobile/tools/compare` is carrier-portal only).
+- The Dispute / Plan of action buttons on the new page write `lb:poa:ctx` (web sessionStorage) / `poa_ctx` (native
+  keepLocal) with `action` + `violation_id` and open the reinstate screen; that screen does not yet send a dispute —
+  Phase 4 wires `cc_health_dispute` there. Reinstate copy still says "Your health score dropped" (web app.js ~L3212,
+  native reinstate.tsx ~L146) — rewrite in Phase 4.
+- The dashboard's compliance check (`app.js` ~L5230) still reads the old `cc_account_health`; it keeps working.
+- `account_violations.kind` must be one of policy/safety/document/service/conduct/legal (NOT NULL).
+- Staging test users: carrier-owner@lb.test uid 33ff093f-… org cc000000-…01; owner-driver@lb.test uid a9d120b8-… org 37409446-…
