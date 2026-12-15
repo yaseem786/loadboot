@@ -184,6 +184,8 @@ export const setMyServices = (arr) => rpc('cc_set_my_services', { p_services: ar
 export const myServices = () => rpc('cc_my_services');
 // cxh — Amazon-style account health (live, itemized; violations ledger staff-issued)
 export const accountHealth = (org) => rpc('cc_account_health', { p_org: org ?? null });
+// bl_health_0703: the new 0-1000 engine (staff; shadow until the policy is published)
+export const healthEngine = (org) => rpc('cc_health_engine', { p_org: org });
 // Mutual rating engine — trip-verified ratings (carrier↔broker/shipper).
 export const rateCounterparty = (trip, stars, comment) => rpc('cc_rate_counterparty', { p_trip: trip, p_stars: stars, p_comment: comment ?? null });
 export const myRating = () => rpc('cc_my_rating');

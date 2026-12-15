@@ -19,7 +19,7 @@ import { icon } from '../../shared/ui/icons.js';
 import { showError } from '../../shared/loading.js';
 import { sectionHead, statCard, statusPill, card, money, fmtDate, fmtDateTime, openDrawer, askReason, askConfirm } from '../../shared/ui/components.js';
 import { signedDocumentUrl } from '../../shared/storage.js';
-import { carrier360, fmcsaVerify, carrierScorecard, carrierPaymentProfile, verifyPaymentProfile, ccFactoringVerify, ccFactoringRemitVerify, getCarrierCompliance, setCompliance, decideOnboarding, issueViolation, documentFile, accountHealth, accessorialQueue, reviewAccessorial, getTrip, carrierW9, carrierAgreementSignature, setBrokerVisibility, getBrokerVisibility, pauseCarrier, requestPoa, carrierReinstatements, reviewReinstatement, carrierPoaDemands, healthAdjust, healthResetFactor, reviewDocument, tripAccessorials, claimBundle, ccOnboardingRemind, ccOnboardingReminderStatus, ccFleetTruckRemind, ccFleetTruckReminderStatus, ccCarrierBackoffice, ccCarrierPrefs, ccCarrierInsuranceFiling, ccCarrierFleet360, reminderCarrier, reminderSendCarrier } from '../../shared/api.js';
+import { carrier360, fmcsaVerify, carrierScorecard, carrierPaymentProfile, verifyPaymentProfile, ccFactoringVerify, ccFactoringRemitVerify, getCarrierCompliance, setCompliance, decideOnboarding, issueViolation, documentFile, accountHealth, healthEngine, accessorialQueue, reviewAccessorial, getTrip, carrierW9, carrierAgreementSignature, setBrokerVisibility, getBrokerVisibility, pauseCarrier, requestPoa, carrierReinstatements, reviewReinstatement, carrierPoaDemands, healthAdjust, healthResetFactor, reviewDocument, tripAccessorials, claimBundle, ccOnboardingRemind, ccOnboardingReminderStatus, ccFleetTruckRemind, ccFleetTruckReminderStatus, ccCarrierBackoffice, ccCarrierPrefs, ccCarrierInsuranceFiling, ccCarrierFleet360, reminderCarrier, reminderSendCarrier } from '../../shared/api.js';
 import { humanizeError, toast } from '../../shared/errors.js';
 import { fmcsaRiskFlags } from '../../shared/fmcsa-flags.js';
 import { approveAgentCopy, agentCopyReceived, agentCopyList } from '../../shared/agent-copy.js';   // bl_comp_0503
@@ -1290,6 +1290,59 @@ export function renderCarrier360(host, orgId) {
     }
     loadComp();
 
+    // ---- NEW ACCOUNT HEALTH ENGINE (bl_health_0703) — 0-1000 rating, 5 metrics, holds, ledger ----
+    // Shadow until the Carrier Health Policy is published: carriers do not see it and nothing is gated by it yet.
+    const newEngineCard = card([el('div', { class: 'cc-card-head' }, [el('h4', { class: 'cc-card-title' }, 'Account Health Rating (new engine)')]), el('div', { class: 'cc-sub' }, 'Loading…')]);
+    (async () => {
+      let he = null; try { he = await healthEngine(orgId); } catch (e) { mount(newEngineCard, el('div', { class: 'cc-sub' }, humanizeError(e))); return; }
+      if (!he) { newEngineCard.remove(); return; }
+      const BCOL = { healthy: '#16a34a', at_risk: '#f59e0b', critical: '#dc2626' };
+      const SCOL = { green: '#16a34a', amber: '#f59e0b', red: '#dc2626', not_graded: '#64748b' };
+      const bc = BCOL[he.band] || '#64748b';
+      const mx = (he.scale && he.scale.max) || 1000;
+      const pct = Math.max(0, Math.min(100, (Number(he.rating) || 0) / mx * 100));
+      const mark = (v) => el('span', { style: 'position:absolute;top:-3px;bottom:-3px;width:2px;background:#0f172a;left:' + (v / mx * 100) + '%' });
+      const m = he.math || {};
+      const metrics = he.metrics || {};
+      const MORDER = ['fall_off', 'on_time_pickup', 'on_time_delivery', 'tracking', 'defect_rate'];
+      const items = Array.isArray(he.items) ? he.items : [];
+      const holds = Array.isArray(he.holds) ? he.holds : [];
+      mount(newEngineCard, el('div', null, [
+        el('div', { class: 'cc-card-head', style: 'display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap' }, [
+          el('h4', { class: 'cc-card-title' }, 'Account Health Rating (new engine)'),
+          el('span', { class: 'cc-pill', style: 'background:' + (he.shadow ? '#eef2ff;color:#3730a3' : '#dcfce7;color:#166534') }, he.shadow ? 'SHADOW — carrier does not see this yet' : 'LIVE'),
+        ]),
+        el('div', { style: 'display:flex;align-items:baseline;gap:10px;margin-top:6px;flex-wrap:wrap' }, [
+          el('b', { style: 'font-size:1.9rem;color:' + bc }, String(he.rating)),
+          el('span', { class: 'cc-sub' }, '/ ' + mx),
+          el('span', { class: 'cc-pill', style: 'background:' + bc + '22;color:' + bc + ';font-weight:800' }, String(he.band || '').replace('_', ' ').toUpperCase()),
+          el('span', { class: 'cc-pill' }, 'Ladder: ' + String(he.level || '').replace('_', ' ')),
+          ...(he.badges || []).map((b) => el('span', { class: 'cc-pill', style: 'background:#fef3c7;color:#92400e' }, b === 'top_carrier' ? 'Top Carrier' : 'Protected')),
+        ]),
+        el('div', { style: 'position:relative;height:10px;border-radius:99px;margin:12px 0 4px;background:linear-gradient(90deg,#dc2626 0 10%,#f59e0b 10% 20%,#16a34a 20% 100%)' }, [
+          mark((he.scale && he.scale.at_risk) || 100), mark((he.scale && he.scale.healthy) || 200),
+          el('span', { style: 'position:absolute;top:-5px;width:12px;height:20px;border-radius:4px;background:#fff;border:2px solid #0f172a;left:calc(' + pct + '% - 6px)' }),
+        ]),
+        el('div', { class: 'cc-sub' }, 'Start ' + (m.start ?? 300) + ' + ' + (m.bonus || 0) + ' (' + (m.clean_loads || 0) + ' clean loads × 5) − ' + (m.deducted || 0) + ' (items)' + (m.critical ? ' → 0 (open Critical item)' : '') + ' = ' + he.rating),
+        he.forecast ? el('div', { class: 'cc-sub', style: 'margin-top:2px' }, 'Forecast: ' + he.forecast.rating + ' on ' + String(he.forecast.date || '').slice(0, 10) + ' (' + he.forecast.reason + ')') : null,
+        holds.length ? el('div', { style: 'margin-top:10px;padding:8px 10px;border-radius:10px;background:#fef2f2;border:1px solid #fecaca' }, holds.map((hd) => el('div', { class: 'cc-sub', style: 'color:#991b1b' }, '⛔ ' + hd.title + (hd.detail ? ' — ' + hd.detail : '')))) : null,
+        el('div', { style: 'margin-top:12px;font-weight:700' }, 'Performance (last ' + ((he.window && he.window.loads) || 0) + ' loads; graded from 5)'),
+        el('div', null, MORDER.map((k) => {
+          const x = metrics[k] || {}; const lk = (he.metrics_locked || {})[k];
+          return el('div', { style: 'display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid #eef2f7' }, [
+            el('span', null, x.label || k),
+            el('span', { class: 'cc-sub' }, (x.value == null ? '—' : x.value + '%') + ' (' + (x.numerator || 0) + '/' + (x.denominator || 0) + ') · target ' + (x.dir === 'max' ? '≤' : '≥') + x.target + '% · floor ' + x.floor + '%' + (lk ? ' · locked ' + lk.state : '')),
+            el('span', { class: 'cc-pill', style: 'background:' + SCOL[x.state] + '22;color:' + SCOL[x.state] + ';font-weight:800' }, String(x.state || '').replace('_', ' ')),
+          ]);
+        })),
+        el('div', { style: 'margin-top:12px;font-weight:700' }, 'Items on the ledger (' + items.length + ')'),
+        items.length ? el('div', null, items.map((it) => el('div', { style: 'padding:6px 0;border-bottom:1px solid #eef2f7' }, [
+          el('div', null, [el('b', null, String(it.severity || '').toUpperCase() + ' · '), it.title, it.points != null ? ' · −' + it.points : ' · rating 0', it.points_paused ? ' (paused: first dispute)' : '']),
+          el('div', { class: 'cc-sub' }, [it.status, it.expires_at ? 'ages out ' + String(it.expires_at).slice(0, 10) : null, it.note].filter(Boolean).join(' · ')),
+        ]))) : el('div', { class: 'cc-sub' }, 'No live items.'),
+      ].filter(Boolean)));
+    })();
+
     // ---- LIVE HEALTH ENGINE (same cc_account_health the carrier sees) — grouped breakdown ----
     const engineCard = card([el('div', { class: 'cc-card-head' }, [el('h4', { class: 'cc-card-title' }, 'Health engine \u2014 live score')]), el('div', { class: 'cc-sub' }, 'Loading\u2026')]);
     (async () => {
@@ -2022,6 +2075,7 @@ export function renderCarrier360(host, orgId) {
         drawX();
         return xc;
       })()),
+      el('div', { style: 'margin-top:16px' }, newEngineCard),
       el('div', { style: 'margin-top:16px' }, engineCard),
       el('div', { style: 'margin-top:16px' }, healthCard),
       el('div', { class: 'cc-grid-2', style: 'margin-top:16px' }, [appCard, fmcsaXCard]),
