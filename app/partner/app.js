@@ -1445,7 +1445,8 @@ function maskedDetailsNote(c) {
   if (!c || !c.masked) return null;
   const goOnboarding = (e) => {
     e.preventDefault();
-    if (bgoHook) bgoHook('onboarding');
+    // Same place 'Post a load to this carrier' opens: the dashboard's posting step, which shows the step still left (MC, agreement, ...).
+    if (window.__lbOpenPost) window.__lbOpenPost(); else if (bgoHook) bgoHook('onboarding');
   };
   return h('div', { style: 'background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;border-radius:12px;padding:12px;margin:0 0 12px;font-size:.86rem;line-height:1.45' }, [
     h('b', { style: 'display:block' }, '\ud83d\udd12 You can\u2019t post until your onboarding is complete.'),
