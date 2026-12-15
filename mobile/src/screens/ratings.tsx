@@ -133,6 +133,11 @@ function Page({ round, pulling, onPull }: { round: number; pulling: boolean; onP
   const metrics: any[] = Array.isArray(ah.metrics) ? ah.metrics : [];
   const holds: any[] = Array.isArray(ah.holds) ? ah.holds : [];
   const ladder: any[] = Array.isArray(ah.ladder) ? ah.ladder : [];
+  const rw: Record<string, any> | null = ah.rewards || null;
+  const tc: Record<string, any> = (rw && rw.top_carrier) || {};
+  const pr: Record<string, any> = (rw && rw.protected) || {};
+  const rwState = (earned: boolean, paused: boolean) =>
+    earned ? (paused ? <Pill label="Paused" c={gold} bg={amBg} /> : <Pill label="Earned" c={ok} bg={okBg} />) : <Pill label="In progress" c={link} bg="rgba(96,165,250,0.14)" />;
   const docs: any[] = Array.isArray(ah.documents) ? ah.documents : [];
   const policy: any[] = Array.isArray(ah.policy) ? ah.policy : [];
   const hist: any[] = Array.isArray(ah.history) ? ah.history : [];
@@ -211,7 +216,7 @@ function Page({ round, pulling, onPull }: { round: number; pulling: boolean; onP
             <Text style={{ fontFamily: w[800], fontSize: 26, lineHeight: 32, color: band[1] }}>{band[0]}</Text>
             {ah.level && ah.level !== 'healthy' ? <Pill label={'Ladder: ' + String(ah.level === 'critical_hold' ? 'critical hold' : ah.level).replace(/_/g, ' ')} c={lvc[0]} bg={lvc[1]} /> : null}
             {(Array.isArray(ah.badges) ? ah.badges : []).map((b: any, i: number) => (
-              <Pill key={i} label={'★ ' + (b.label || b)} c={ok} bg={okBg} />
+              <Pill key={i} label={b === 'protected' ? '🛡 LoadBoot Protected' : '★ Top Carrier'} c={ok} bg={okBg} />
             ))}
           </View>
           <Text style={{ marginTop: 6, fontFamily: w[700], fontSize: 15, lineHeight: 21, color: a.rt }}>{ah.band_text || ''}</Text>
@@ -311,6 +316,37 @@ function Page({ round, pulling, onPull }: { round: number; pulling: boolean; onP
               })}
             </View>
             {ah.level === 'critical_hold' ? <ARs style={{ marginTop: 8, fontFamily: w[700], color: danger }}>A zero-tolerance report puts the account on hold straight away, with 72 hours to respond. A person decides; if the report is not upheld, everything is restored.</ARs> : null}
+          </ACard>
+        ) : null}
+
+        {/* 8. rewards (Phase 6, bl_health_0715) - same words as the web's rewardsCard */}
+        {rw ? (
+          <ACard icon="medal" title="Rewards" sub="Keep the account clean and these come to you">
+            {rw.live ? null : <ARs style={{ marginBottom: 6 }}>Preview: rewards start on the day the policy takes effect. The progress below is already real.</ARs>}
+            <RewardBox rule={rule} title="★ Top Carrier" state={rwState(tc.earned, tc.paused)}>
+              <ARs style={{ marginTop: 4 }}>{'Every metric on target, ' + (tc.loads_needed || 10) + ' delivered loads in 90 days, Healthy, nothing open. Checked every time your account updates.'}</ARs>
+              <Prog label="Metrics on target" have={tc.targets_met || 0} need={tc.targets_total || 5} ok={ok} amber={gold} ink={a.rt} />
+              <Prog label="Delivered loads (last 90 days)" have={tc.loads_90d || 0} need={tc.loads_needed || 10} ok={ok} amber={gold} ink={a.rt} />
+              <Check good={!!tc.band_ok} text="Healthy band" ok={ok} amber={gold} ink={a.rt} />
+              <Check good={!tc.open_items} text={tc.open_items ? tc.open_items + ' open item' + (tc.open_items === 1 ? '' : 's') : 'No open items'} ok={ok} amber={gold} ink={a.rt} />
+              {tc.paused ? <ARs style={{ marginTop: 6, fontFamily: w[700], color: gold }}>Paused while booking limits are on.</ARs> : null}
+              <Perks list={tc.perks} ink={a.rt} />
+            </RewardBox>
+            <RewardBox rule={rule} title="🛡 LoadBoot Protected" state={rwState(pr.earned, false)}>
+              <ARs style={{ marginTop: 4 }}>{'Rating ' + (pr.rating_needed || 400) + '+ for ' + (pr.days_window || 90) + ' days (at most ' + (pr.max_days_below || 10) + ' days below), no open High or Critical items.'}</ARs>
+              <Prog label={'Days at ' + (pr.rating_needed || 400) + '+ (last ' + (pr.days_window || 90) + ' days)'} have={pr.days_at_or_above || 0} need={pr.days_needed || 80} ok={ok} amber={gold} ink={a.rt} />
+              <Check good={(pr.rating_now || 0) >= (pr.rating_needed || 400)} text={'Rating now ' + (pr.rating_now ?? '—') + ' (needs ' + (pr.rating_needed || 400) + ')'} ok={ok} amber={gold} ink={a.rt} />
+              <Check good={!pr.open_high_items} text={pr.open_high_items ? pr.open_high_items + ' open High/Critical item' + (pr.open_high_items === 1 ? '' : 's') : 'No open High or Critical items'} ok={ok} amber={gold} ink={a.rt} />
+              {pr.call && pr.call.open ? (
+                <View style={{ marginTop: 9, paddingVertical: 9, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1, borderColor: 'rgba(96,165,250,0.35)', backgroundColor: 'rgba(96,165,250,0.12)' }}>
+                  <Text style={{ fontFamily: w[700], fontSize: 13, lineHeight: 19, color: a.rt }}>
+                    {'📞 We ' + (pr.call.reached ? 'spoke' : 'tried to call you') + ' on ' + fmtD(pr.call.called_at) + '. Your ' + (pr.call_hours || 72) + '-hour window ends ' + new Date(pr.call.window_ends).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + '.'}
+                  </Text>
+                </View>
+              ) : null}
+              <Perks list={pr.perks} ink={a.rt} />
+              <ARs style={{ marginTop: 6 }}>{'Not covered: ' + (pr.not_covered || []).join('; ') + '.'}</ARs>
+            </RewardBox>
           </ACard>
         ) : null}
 
@@ -441,6 +477,7 @@ function Page({ round, pulling, onPull }: { round: number; pulling: boolean; onP
           <ACard icon="shield" title="Trust profile" sub="What brokers & shippers see about you">
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
               <APill tone={tp.verified ? 'green' : 'gray'} label={tp.verified ? '✓ ' + tp.verified_label : 'Not yet verified'} />
+              {tp.top_carrier ? <Pill label="★ Top Carrier" c={gold} bg={amBg} /> : null}
               {rated ? <Text style={{ fontSize: 19, letterSpacing: 3, color: gold }}>{stars(tpRating)}</Text> : null}
               {rated ? (
                 <Text style={{ fontFamily: w[800], fontSize: 13.5, color: a.ink }}>{tpRating.toFixed(1) + ' / 5 · ' + (tp.ratings_count || 0) + ' rating' + (tp.ratings_count === 1 ? '' : 's')}</Text>
@@ -548,6 +585,57 @@ function Panel({ title, right, open, onToggle, rule, children }: { title: string
       </Pressable>
       {open ? <View style={{ marginTop: 10, borderTopWidth: 0, borderTopColor: rule }}>{children}</View> : null}
     </ACard>
+  );
+}
+
+/** one reward (Top Carrier / Protected): title + state pill, then its progress */
+function RewardBox({ rule, title, state, children }: { rule: string; title: string; state: ReactNode; children: ReactNode }) {
+  const a = useAx();
+  return (
+    <View style={{ marginTop: 10, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: rule }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <Text style={{ flex: 1, fontFamily: w[800], fontSize: 15, lineHeight: 21, color: a.rt }}>{title}</Text>
+        {state}
+      </View>
+      {children}
+    </View>
+  );
+}
+
+/** a thin progress bar: "label ... have of need" (green with a tick once met) */
+function Prog({ label, have, need, ok, amber, ink }: { label: string; have: number; need: number; ok: string; amber: string; ink: string }) {
+  const met = have >= need;
+  const pct = need > 0 ? Math.max(0, Math.min(100, (have / need) * 100)) : 0;
+  return (
+    <View style={{ marginTop: 9 }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
+        <Text style={{ flex: 1, fontFamily: w[600], fontSize: 13, color: ink }}>{label}</Text>
+        <Text style={{ fontFamily: w[800], fontSize: 13, color: met ? ok : ink }}>{(met ? '✓ ' : '') + have + ' of ' + need}</Text>
+      </View>
+      <View style={{ height: 7, borderRadius: 99, backgroundColor: 'rgba(148,163,184,0.22)', marginTop: 4, overflow: 'hidden' }}>
+        <View style={{ height: '100%', width: `${pct}%`, borderRadius: 99, backgroundColor: met ? ok : amber }} />
+      </View>
+    </View>
+  );
+}
+
+function Check({ good, text, ok, amber, ink }: { good: boolean; text: string; ok: string; amber: string; ink: string }) {
+  return (
+    <Text style={{ marginTop: 7, fontFamily: w[600], fontSize: 13, color: ink }}>
+      <Text style={{ fontFamily: w[800], color: good ? ok : amber }}>{good ? '✓ ' : '• '}</Text>
+      {text}
+    </Text>
+  );
+}
+
+function Perks({ list, ink }: { list?: string[]; ink: string }) {
+  return (
+    <View style={{ marginTop: 10, paddingVertical: 9, paddingHorizontal: 11, borderRadius: 10, borderWidth: 1, borderColor: 'rgba(34,197,94,0.25)', backgroundColor: 'rgba(34,197,94,0.08)' }}>
+      <Text style={{ fontFamily: w[800], fontSize: 12, color: ink }}>What you get</Text>
+      {(list || []).map((t, i) => (
+        <Text key={i} style={{ marginTop: 3, fontFamily: w[600], fontSize: 12.5, lineHeight: 18, color: ink }}>{'★ ' + t}</Text>
+      ))}
+    </View>
   );
 }
 

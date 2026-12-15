@@ -205,8 +205,8 @@ const RATE = {
     ] },
   cc_my_rating: process.env.RATED ? { avg: 5.0, count: 4, rating_state: 'rated', ratings_needed: 0, reviews: [{ at: '2026-07-10T01:20:06Z', by: 'broker', stars: 5, comment: 'good' }], to_rate: 4, org_kind: 'carrier', histogram: { 5: 4 }, on_time_pct: 100, trips_completed: 9 }
     : { avg: null, count: 1, rating_state: 'new', ratings_needed: 2, reviews: [{ at: '2026-07-10T01:20:06Z', by: 'broker', stars: 1, comment: 'late to pickup' }], to_rate: 1, org_kind: 'carrier', histogram: { 1: 1 }, on_time_pct: 100, trips_completed: 9 },
-  cc_my_trust_profile: process.env.RATED ? { exists: true, ref: '604F97', kind: 'carrier', rating: 5, rating_state: 'rated', verified: false, verified_label: 'Unverified', score_max: 100, trust_score: null, open_to_book: !process.env.NOTOPEN, on_time_basis: 'last 8 delivered loads', deliveries: 11, on_time_pct: 75, docs_required: 10, docs_verified: 9, ratings_count: 4, tenure_months: 5, ratings_needed: 0 }
-    : { exists: true, ref: '604F97', kind: 'carrier', rating: null, rating_state: 'new', verified: false, verified_label: 'Unverified', score_max: 100, trust_score: null, open_to_book: !process.env.NOTOPEN, on_time_basis: 'last 8 delivered loads', deliveries: 11, on_time_pct: 75, docs_required: 10, docs_verified: 9, ratings_count: 1, tenure_months: 5, ratings_needed: 2 },
+  cc_my_trust_profile: process.env.RATED ? { exists: true, ref: '604F97', kind: 'carrier', rating: 5, rating_state: 'rated', verified: false, verified_label: 'Unverified', score_max: 100, trust_score: null, open_to_book: !process.env.NOTOPEN, top_carrier: !!process.env.RW, on_time_basis: 'last 8 delivered loads', deliveries: 11, on_time_pct: 75, docs_required: 10, docs_verified: 9, ratings_count: 4, tenure_months: 5, ratings_needed: 0 }
+    : { exists: true, ref: '604F97', kind: 'carrier', rating: null, rating_state: 'new', verified: false, verified_label: 'Unverified', score_max: 100, trust_score: null, open_to_book: !process.env.NOTOPEN, top_carrier: !!process.env.RW, on_time_basis: 'last 8 delivered loads', deliveries: 11, on_time_pct: 75, docs_required: 10, docs_verified: 9, ratings_count: 1, tenure_months: 5, ratings_needed: 2 },
   cc_my_approved_partners: { kind: 'carrier', partners: [{ ref: '6E8766', kind: 'broker', deals: 3, rating: 5, rating_state: 'rated', verified: false, trust_score: 56 }] },
   cc_pocket_my_strikes: { strikes: [{ severity: 'violation', points: 5, at: '2026-11-20T10:00:00Z', expires: '2027-02-18T10:00:00Z', note: 'Late to appointment pickup without notice (load LB-2291).', resolved: false }],
     adjustments: [{ points: 3, factor: 'communication', at: '2026-11-25T10:00:00Z', expires: '2027-01-25T10:00:00Z', reason: 'Goodwill credit after the dispatcher confirmed the GPS outage.', fix: 'Keep tracking on for the next 5 loads.' }] },
@@ -222,7 +222,22 @@ RATE.cc_my_account_health = {
   math: AH_RISK ? { start: 300, bonus: 45, clean_loads: 9, deducted: 225, critical: false } : { start: 300, bonus: 45, clean_loads: 9, deducted: 75, critical: false },
   forecast: { date: '2027-03-15T10:00:00Z', rating: AH_RISK ? 195 : 295, reason: 'POD uploaded late ages out' },
   next_deadline: { date: new Date(Date.now() + 5 * 864e5).toISOString(), what: 'Dispute window closes: Keep communication professional' },
-  badges: [], restriction: null,
+  badges: process.env.RW ? ['top_carrier', 'protected'] : [], restriction: null,
+  // bl_health_0715: rewards progress (shape from staging cc_my_account_health 15 Dec 2026). RW=1 = both earned + a Protected call window
+  rewards: process.env.RW
+    ? { live: false,
+        top_carrier: { earned: true, paused: false, targets_met: 5, targets_graded: 5, targets_total: 5, loads_90d: 14, loads_needed: 10, loads_to_go: 0, band_ok: true, open_items: 0,
+          perks: ['Top Carrier badge next to your name wherever brokers see your facts'] },
+        protected: { earned: true, rating_needed: 400, rating_now: 465, days_window: 90, days_at_or_above: 88, days_needed: 80, days_below: 2, max_days_below: 10, open_high_items: 0, call_hours: 72,
+          call: { open: true, reached: true, called_at: new Date(Date.now() - 6 * 36e5).toISOString(), window_ends: new Date(Date.now() + 66 * 36e5).toISOString() },
+          perks: ['A call from a person at LoadBoot before any booking limit, suspension or deactivation', '72 hours after that call to work it out with us first'],
+          not_covered: ['Holds (compliance, verification) - they lift as soon as the cause is fixed', 'Zero-tolerance (Critical) items'] } }
+    : { live: false,
+        top_carrier: { earned: false, paused: false, targets_met: 2, targets_graded: 5, targets_total: 5, loads_90d: 3, loads_needed: 10, loads_to_go: 7, band_ok: true, open_items: 1,
+          perks: ['Top Carrier badge next to your name wherever brokers see your facts'] },
+        protected: { earned: false, rating_needed: 400, rating_now: 270, days_window: 90, days_at_or_above: 0, days_needed: 80, days_below: 3, max_days_below: 10, open_high_items: 0, call_hours: 72, call: null,
+          perks: ['A call from a person at LoadBoot before any booking limit, suspension or deactivation', '72 hours after that call to work it out with us first'],
+          not_covered: ['Holds (compliance, verification) - they lift as soon as the cause is fixed', 'Zero-tolerance (Critical) items'] } },
   // IDH=1: a verification hold from the identity watch (bl_health_0713)
   holds: process.env.IDH ? [{ kind: 'verification', policy_key: 'hold_verification', title: 'Verification hold', detail: 'The phone number on your FMCSA record changed. We confirm the change was made by you', since: new Date().toISOString() }] : [],
   // bl_health_0713: the public FMCSA record panel (shape from staging cc_my_account_health 15 Dec 2026)

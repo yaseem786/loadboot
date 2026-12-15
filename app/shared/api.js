@@ -245,6 +245,8 @@ export const healthAction = (org, level, reason, scope) => rpc('cc_health_action
 export const healthActionLift = (action, reason) => rpc('cc_health_action_lift', { p_action: action, p_reason: reason });
 // bl_health_0713 identity watch: staff confirm (verified) or keep the hold (fraud) on one identity check
 export const healthIdentityDecide = (event, decision, method, note) => rpc('cc_health_identity_decide', { p_event: event, p_decision: decision, p_method: method, p_note: note });
+// bl_health_0715 - LoadBoot Protected: staff log the call; restriction/suspension/deactivation wait 72 hours after it
+export const healthProtectedCall = (org, reached, note) => rpc('cc_health_protected_call', { p_org: org, p_reached: reached, p_note: note });
 export const healthQueue = (org) => rpc('cc_health_queue', { p_org: org ?? null });
 export const healthPolicyRows = () => rpc('cc_health_policy_rows', {});
 export const documentFile = (id) => rpc('cc_document_file', { p_document: id });

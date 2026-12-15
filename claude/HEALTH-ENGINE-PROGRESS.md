@@ -1,6 +1,6 @@
 # Carrier Account Health engine — progress and handoff
 
-Plan: `reports/Carrier account health engine.md` (+ Roman Urdu copy). Branch: `claude/nice-hamilton-loz35e` since Phase 7
+Plan: `reports/Carrier account health engine.md` (+ Roman Urdu copy). Branch: `claude/trusting-albattani-u9gd0h` since Phase 6 (carries all of `claude/nice-hamilton-loz35e`, which stopped at 7b / 7bf406f4); `claude/nice-hamilton-loz35e` since Phase 7
 (it carries all of `claude/happy-goodall-i6jax4`, which stopped at Phase 5 / b65d3241).
 
 **Owner rule (15 Dec 2026, evening):** build ALL phases first on staging + this branch. Prod database, web and native go live
@@ -23,7 +23,8 @@ row exists but `active=false` until the carrier agreement has a non-circumventio
 | 5 | `migrations/bl_health_0711_ladder_and_appeals.sql` | Phase 4: `cc_health_issue` / `_dispute` / `_request_exclusion` / `_decide` / `_action` / `_action_lift` / `_queue` / `_policy_rows`, `cc_issue_violation` wrapper, expiry sweep → hold (no points), `health_actions_tick` cron, 11 catalog emails | applied 15 Dec |
 | 6 | `migrations/bl_health_0712_gate_and_broker_facts.sql` | Phase 5: `app_private.health_gate` / `_assert` (LB022) inside every booking/assignment door + `match_eligibility`; `carrier_broker_facts`; broker/agent directories, eligible list and `cc_trust_profile` show facts (no score); `cc_prebook_check` reads the gate (+ "8,000 lbs" weight fix); suspension stays until lifted; POA accepted lifts the suspension (never before day 7; `health_poa_accepted`, tick); old `cc_health_adjust` / `cc_health_reset_factor` revoked | applied 15 Dec (as 0712 + 0712b + 0712c) |
 | 7 | `migrations/bl_health_0713_identity_watch.sql` | Phase 7: identity watch → verification hold. `carrier_identity_baseline`, `identity_watch_events`; triggers on `carrier_safety.fmcsa_snapshot` (census email/phone/address change, shared FMCSA phone/email = review only) and `org_payment_profiles` (bank change pending = hold, resolves itself when staff verify/reject the bank; shared own bank = hold); `cc_health_identity_decide` (staff: verified lifts / fraud keeps); `cc_health_queue` identity rows; `cc_my_account_health` gains `fmcsa` panel + hold band text; census refresh keeps contact + every 7 days (was 30); catalog `health.verification_hold` / `_cleared`; review-only scan of today's shared banks | applied 15 Dec (as 0713 + 0713b + 0713c + 0713d) |
-| 8 | `migrations/bl_health_0714_pay_change_one_or_two_methods.sql` | Owner rule (15 Dec): bank OR factoring change holds booking ONLY when it is the carrier's single pay method. Both on file + one changes = no hold, CC queue row "... - no hold (other pay method still verified)". New `health_identity_hold`, `health_paywatch(org)` (re-checks live both ways: if the other method also goes pending, the first event starts holding too); kind `factoring_change` (remit edit pending, release requested, new NOA after an earlier verified one); bank trigger also fires on the factoring columns; settings `factoring_change:'hold'`, `pay_change_holds_only_if_single_method:true`. What brokers see is NOT changed (see Next) | applied 15 Dec (as 0714 + 0714b) |
+| 8 | `migrations/bl_health_0714_pay_change_one_or_two_methods.sql` | Owner rule (15 Dec): bank OR factoring change holds booking ONLY when it is the carrier's single pay method. Both on file + one changes = no hold, CC queue row "... - no hold (other pay method still verified)". New `health_identity_hold`, `health_paywatch(org)` (re-checks live both ways: if the other method also goes pending, the first event starts holding too); kind `factoring_change` (remit edit pending, release requested, new NOA after an earlier verified one); bank trigger also fires on the factoring columns; settings `factoring_change:'hold'`, `pay_change_holds_only_if_single_method:true`. What brokers see is NOT changed (owner decided 15 Dec: keep it so) | applied 15 Dec (as 0714 + 0714b) |
+| 9 | `migrations/bl_health_0715_rewards_top_carrier_protected.sql` | Phase 6 (owner: "Badge + Protected"): `carrier_broker_facts.top_carrier` (live policy + open to book + not restricted) → partner/agent directories, eligible list, `cc_trust_profile`; `health_protected_calls` + `cc_health_protected_call` (staff log the call, carrier emailed the 72h window); `cc_health_action` refuses restricted/suspended/deactivated for a Protected carrier until a call (≤30 days old) is ≥72h old (upheld Critical skips it); queue rows `protected_call` / `protected_window`; `cc_my_account_health.rewards` (`health_rewards`); earned/lost trigger on `carrier_health_current.badges` (only when live, max 1 email per badge per 7 days, `health_reward_events`); 5 catalog keys `health.protected_call`, `health.top_carrier_earned/_lost`, `health.protected_earned/_lost`; settings `rewards.protected.call_hours/call_valid_days`, `rewards.top_carrier.broker_badge` | applied 15 Dec |
 
 **Do NOT apply on prod:** `bl_health_0712b_prebook_weight` / `bl_health_0712c_agent_directory_old_rpcs` (staging-only names, no
 files - both are sections of the 0712 file). Also `migrations/bl_health_0711b_permission_key.sql` — staging-only anchor patches (applied there as
@@ -136,6 +137,21 @@ functions were identical on 15 Dec). After applying on prod: anon SECURITY DEFIN
   resolved; D factor only + remit edit = hold, D2 verified = lifted; E bank only + bank change = hold, E2 reject = resolved,
   lifted. Anon list 35 staging (unchanged).
 
+- **Phase 6 — rewards (0715, owner 15 Dec: "Badge + Protected").** Top Carrier badge reaches brokers through
+  `carrier_broker_facts` (partner directory card + list + profile modal, booking-request facts line, carrier's own "What brokers
+  see" card web + native); paused while Restricted; only once the policy is live. LoadBoot Protected = staff call + 72 hours
+  before restricted/suspended/deactivated, enforced in `cc_health_action`; CC queue row "Protected · call first" with a
+  **Log call…** drawer (`healthWork.js` `openProtectedCall`), then "Protected · 72h window" with its end time. Carrier page
+  (web `rewardsCard`, native `RewardBox/Prog/Check/Perks` in `ratings.tsx`): Rewards card after the ladder - progress bars
+  (metrics on target, loads in 90 days, days at 400+), checks, "What you get", Protected call window, not covered; badge pills
+  now say "★ Top Carrier" / "🛡 LoadBoot Protected" (were raw keys). Policy page: new **Rewards** section + nav + FAQ; brokers
+  line and FAQ mention the badge; Restricted row says the badge pauses. Protected does NOT check an emergency contact (the
+  report's criterion): staff call the number on file. Test on staging (rolled back): no call → refused; call logged →
+  refused until window ends; window over → approved; non-Protected → call refused; queue rows switch call→window; live
+  policy: badge in facts, earned email once, lost/earned flicker within 7 days silent. Anon list 35 staging (unchanged).
+  Previews: `STEPS=./steps43.mjs node web.mjs rate off '#health'` (`RW=1` = both earned + call window), `node nat.mjs rewards off`
+  (`RW=1`); CC via the scratch page (stub `/shared/api.js` + `/shared/permissions.js`).
+
 ## Next
 
 - **At release (before publishing v1):** set version 1 `status='published'`, `notice_from`=release day,
@@ -143,14 +159,10 @@ functions were identical on 15 Dec). After applying on prod: anon SECURITY DEFIN
   "takes effect on the date shown in your portal" — put the real date there too.
 - **Owner + lawyer:** Terms §13 draft (`claude/TERMS-13-HEALTH-DRAFT.md`) and the Phase 5 lawyer review (report decision 11)
   before the release goes live.
-- **Phase 6** — Top Carrier / Protected perks only once really built (the report: badge + first offer on LoadBoot-direct
-  loads; faster pay later; "direct premium lanes" do not exist yet). Needs an owner decision on what is really built first.
-- **Owner decision open (0714):** the owner asked that, during a change, brokers be shown the OTHER method as the
-  alternative. Not built on purpose: today brokers keep seeing the last VERIFIED details of the changed method (bl_pay_0671/0672),
-  and factored brokers always see the factor. Sending a direct broker to the factor (invoice never assigned) or a factored broker
-  to the carrier's bank while an NOA is in force (UCC 9-406: the broker can be made to pay twice) is a money/legal risk. If he
-  still wants it: per-load "pay to" swap in `pay_instructions` only for loads booked during the change, plus a lawyer/factor
-  check. Ask him before building.
+- **Decided 15 Dec (0714):** brokers are NOT shown the other pay method during a change - they keep seeing the last VERIFIED
+  details (owner chose the recommended option; UCC 9-406 double-payment risk). Nothing to build.
+- **Later perks (not built, not advertised):** first offer on LoadBoot-direct loads, faster pay, "direct premium lanes".
+  Owner chose Badge + Protected only (15 Dec). Add a perk to `health_rewards().perks` + the policy page only once it is built.
 - **At release, Phase 7:** verification holds start the day 0713 is applied (a security hold, not a penalty - it does not wait
   for `effective_from`). Staff must work the CC queue's Identity rows within 1 business day from that day.
 

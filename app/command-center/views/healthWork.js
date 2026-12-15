@@ -5,7 +5,7 @@
 // Every action goes through the cc_health_* RPCs (they check the permission, write the audit row and email the carrier).
 import { el, mount } from '../../shared/ui/dom.js';
 import { openDrawer, askReason, fmtDateTime } from '../../shared/ui/components.js';
-import { healthDecide, healthAction, healthActionLift, healthIssue, healthPolicyRows, healthIdentityDecide } from '../../shared/api.js';
+import { healthDecide, healthAction, healthActionLift, healthIssue, healthPolicyRows, healthIdentityDecide, healthProtectedCall } from '../../shared/api.js';
 import { humanizeError, toast } from '../../shared/errors.js';
 import { can } from '../../shared/permissions.js';
 import { carrierHref } from '../../shared/ui/entityLink.js';
@@ -24,6 +24,8 @@ const TYPE = {
   identity: ['Identity check', '#9a3412', '#ffedd5'],
   identity_review: ['Identity review', '#475569', '#f1f5f9'],
   suggest: ['Suggestion', '#475569', '#f1f5f9'],
+  protected_call: ['Protected · call first', '#1d4ed8', '#dbeafe'],
+  protected_window: ['Protected · 72h window', '#1d4ed8', '#dbeafe'],
 };
 const pill = (t, c, bg) => el('span', { class: 'cc-pill', style: 'background:' + bg + ';color:' + c + ';font-weight:800' }, t);
 
@@ -65,6 +67,8 @@ export function queueRow(q, onDone, opts = {}) {
       run(b, () => healthActionLift(q.ref, why), label + ' — done', onDone);
     } }, label));
   }
+  if (act && q.type === 'protected_call')
+    btns.push(el('button', { class: 'lb-btn lb-btn-sm lb-btn-primary', onClick: () => openProtectedCall(q, onDone) }, 'Log call…'));
   if (act && (q.type === 'identity' || q.type === 'identity_review'))
     btns.push(el('button', { class: 'lb-btn lb-btn-sm lb-btn-primary', onClick: () => openIdentityDecide(q, onDone) }, 'Decide…'));
   if (opts.carrier || q.type === 'plan_of_action' || q.type === 'suggest')
@@ -76,7 +80,7 @@ export function queueRow(q, onDone, opts = {}) {
       el('b', null, q.title || ''),
       opts.carrier ? el('span', { class: 'cc-sub' }, '· ' + (q.carrier || '')) : null,
       q.load ? el('span', { class: 'cc-sub' }, '· ' + q.load) : null,
-      q.due_at ? el('span', { class: 'cc-sub', style: 'margin-left:auto' }, (q.type === 'step_starting' ? 'starts ' : q.type === 'cure_ending' ? 'ends ' : 'due ') + fmtDateTime(q.due_at)) : null,
+      q.due_at ? el('span', { class: 'cc-sub', style: 'margin-left:auto' }, (q.type === 'step_starting' ? 'starts ' : (q.type === 'cure_ending' || q.type === 'protected_window') ? 'ends ' : 'due ') + fmtDateTime(q.due_at)) : null,
     ].filter(Boolean)),
     q.detail ? el('div', { style: 'font-size:.84rem;color:#334155;white-space:pre-wrap;margin-top:4px' }, String(q.detail).slice(0, 600)) : null,
     q.note && q.type !== 'exclusion' ? el('div', { class: 'cc-sub', style: 'margin-top:2px' }, 'Item note: ' + q.note) : null,
@@ -95,6 +99,38 @@ const ID_METHOD = {
 
 /** Identity check (bl_health_0713): verified = it is the carrier, the hold lifts once no other check is open;
  *  fraud = the hold stays and staff issue the Critical "Fraud & identity" item next. Never confirm on the NEW details. */
+/** bl_health_0715 — LoadBoot Protected: log the call before any restriction / suspension / deactivation.
+ *  The carrier is emailed the 72-hour window; cc_health_action refuses those steps until the window has ended. */
+export function openProtectedCall(q, onDone) {
+  const reached = el('select', { class: 'cc-input' }, [
+    el('option', { value: 'yes' }, 'Reached them — we spoke'),
+    el('option', { value: 'no' }, 'Could not reach them — left a message'),
+  ]);
+  const note = el('textarea', { class: 'cc-input', rows: '4', placeholder: 'What needs attention, in plain words. The carrier reads this in the email (at least 15 characters).' });
+  const what = el('div', { style: 'background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:10px 12px;font-size:.84rem;color:#1e3a8a;line-height:1.5' }, [
+    el('b', null, 'LoadBoot Protected'),
+    el('div', { style: 'margin-top:3px' }, 'This carrier earned Protected (rating 400+ for 90 days). Call the number on file before any booking limit. Saving starts a 72-hour window: the carrier is emailed, and restriction, suspension or deactivation can be approved only after it ends. Holds and zero-tolerance items are not covered.'),
+  ]);
+  const err = el('div', { class: 'cc-sub', style: 'color:#dc2626;min-height:18px' });
+  const go = el('button', { class: 'lb-btn lb-btn-primary', onClick: async (ev) => {
+    const b = ev.currentTarget; const n = note.value.trim();
+    if (n.length < 15) { err.textContent = 'Write what needs attention (at least 15 characters).'; return; }
+    b.disabled = true; b.textContent = 'Working…';
+    try {
+      const res = await healthProtectedCall(q.org_id, reached.value === 'yes', n);
+      dw.close();
+      toast('Call logged — window ends ' + fmtDateTime(res && res.window_ends) + ' · carrier emailed', 'success');
+      onDone && onDone();
+    } catch (e) { err.textContent = humanizeError(e); b.disabled = false; b.textContent = 'Log call'; }
+  } }, 'Log call');
+  const dw = openDrawer('Protected call', el('div', { class: 'cc-form' }, [
+    what,
+    el('label', { class: 'cc-sub', style: 'font-weight:700;margin-top:12px;display:block' }, 'Did you reach them?'), reached,
+    el('label', { class: 'cc-sub', style: 'font-weight:700;margin-top:10px;display:block' }, 'What needs attention (the carrier reads this)'), note, err,
+    el('div', { style: 'display:flex;gap:8px;margin-top:10px;flex-wrap:wrap' }, [go, el('button', { class: 'lb-btn', onClick: () => dw.close() }, 'Cancel')]),
+  ]), { size: 'sm', subtitle: (q.carrier ? q.carrier + ' · ' : '') + 'Carrier Health Policy · audit-logged' });
+}
+
 export function openIdentityDecide(q, onDone) {
   const dec = el('select', { class: 'cc-input' }, [
     el('option', { value: 'verified' }, 'Verified — it is really this carrier (lift the hold)'),
@@ -130,7 +166,7 @@ export function openIdentityDecide(q, onDone) {
 
 const STEP = {
   cure: ['Start a cure period', 'No limits. The carrier gets 10 loads or 60 days to bring the metric back to target. Starts now.'],
-  restricted: ['Restrict booking', 'No high-value, hazmat or premium direct loads; at most 2 active loads. Starts after 7 days notice.'],
+  restricted: ['Restrict booking', 'No high-value, hazmat or premium direct loads; at most 2 active loads. Starts after 7 days notice. A LoadBoot Protected carrier must be called first (queue → Log call) and given 72 hours.'],
   suspended: ['Suspend booking', 'No new bookings for at least 7 days and until a plan of action is accepted (accepting it lifts the suspension by itself, never before day 7). Loads in transit finish and are paid. Starts after 72 hours notice.'],
   deactivated: ['Deactivate the account', 'Closed by a person. 30 days notice for performance; immediate after an upheld zero-tolerance item. The carrier can appeal for 90 days.'],
 };

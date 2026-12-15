@@ -68,7 +68,7 @@ def health_policy_page(ctx=None):
         '<b>Version 1.</b> Published 15 December 2026. It takes effect on the date shown in your carrier portal, '
         'at least <b>30 days</b> after you are told by email and in the app. Until then your Account Health page is a preview and nothing counts.')
     b += _nav([('rating', 'The rating'), ('table', 'Policy table'), ('metrics', 'Performance'), ('holds', 'Holds'),
-               ('ladder', 'The ladder'), ('rights', 'Your rights'), ('outside', 'What never counts'), ('faq', 'FAQ')])
+               ('ladder', 'The ladder'), ('rewards', 'Rewards'), ('rights', 'Your rights'), ('outside', 'What never counts'), ('faq', 'FAQ')])
 
     # ---- 1. the rating
     b += _sec('rating', 'How it works', 'One rating, from 0 to 1000',
@@ -132,13 +132,29 @@ def health_policy_page(ctx=None):
             ['<b>Heads-up</b>', 'A metric within 5 points of its floor, or rating 200&ndash;249', 'A message in the app. No limits.', '&mdash;'],
             ['<b>Warning</b>', 'A new item, a metric below its floor, or rating under 200', 'No limits. 7 days to dispute the item. Under 200 we ask for a plan of action.', 'At once, with the reason'],
             ['<b>Cure period</b>', 'Still below the floor, or At risk', 'Your next 10 loads or 60 days to get the metric back to target.', 'At once'],
-            ['<b>Restricted</b>', 'Cure period failed; 30 days At risk with no accepted plan of action; or 2 open High items', 'No high-value, hazmat or premium direct loads; at most 2 active loads.', '7 days before it starts'],
+            ['<b>Restricted</b>', 'Cure period failed; 30 days At risk with no accepted plan of action; or 2 open High items', 'No high-value, hazmat or premium direct loads; at most 2 active loads. The Top Carrier badge is paused.', '7 days before it starts'],
             ['<b>Suspended</b>', 'Rating under 100 from items; or a restriction broken again within 180 days', 'No new bookings for at least 7 days and until a plan of action is accepted. Loads already in transit finish and are paid.', '72 hours before it starts'],
             ['<b>Deactivated</b>', 'A second suspension within 180 days not cured; or a confirmed Critical item', 'Account closed, always by a person.', '30 days for performance; at once after a confirmed Critical item'],
         ]) +
         '<div class="pv-note"><b>Zero-tolerance reports.</b> A report of a Critical item puts the account on hold straight away, because the '
         'risk to people and freight is too high to wait. You have 72 hours to respond, and a person decides within 2 business days. '
         'If the report is not upheld, the hold is lifted and the item is removed.</div>')
+
+    # ---- 5b. rewards (Phase 6, bl_health_0715) - only perks that are really built are listed here
+    b += _sec('rewards', 'Rewards', 'Two rewards for a clean account',
+        'A clean account earns something you can lose. Both rewards are checked automatically every time your account updates, '
+        'and your Account Health page shows how close you are. We list only what is really built &mdash; nothing here is a promise of more freight or faster pay.',
+        _table(['Reward', 'How you earn it', 'What you get', 'When it pauses or ends'], [
+            ['<b>&#9733; Top Carrier</b>', 'All five performance metrics on target, at least <b>10</b> delivered loads in the last 90 days, a Healthy rating and no open items.',
+             'A <b>Top Carrier</b> badge next to your name wherever brokers see your facts &mdash; the carrier directory, the eligible-carrier list and your trust profile.',
+             'Paused while booking limits are on. It comes back by itself once the targets are met again.'],
+            ['<b>&#128737; LoadBoot Protected</b>', 'Rating <b>400</b> or more for 90 days (no more than 10 days below), and no open High or Critical items.',
+             'Before any restriction, suspension or deactivation, a person at LoadBoot <b>calls you</b>, and you get <b>72 hours</b> to work it out with us. Nothing changes on your account in those 72 hours.',
+             'Ends when the rating stays under 400 for more than 10 of the last 90 days, or a High or Critical item opens. You can earn it again.'],
+        ]) +
+        '<div class="pv-note"><b>Not covered by Protected.</b> Holds (compliance and verification) are safety stops, not penalties: they start at once and '
+        'lift as soon as the cause is fixed. A zero-tolerance (Critical) report also starts at once, as described above. '
+        'We email you when you earn or lose a reward; you can turn those emails off in your notification settings.</div>', 'soft')
 
     # ---- 6. rights
     b += _sec('rights', 'Due process', 'Your rights under this policy', '',
@@ -148,7 +164,7 @@ def health_policy_page(ctx=None):
             ('&#128260;', 'Appeal for 90 days', 'After a deactivation you can appeal for 90 days. A person reviews it and answers in writing.'),
             ('&#128200;', 'See your own record', 'Your rating, every item, every metric and your full history are on your Account Health page.'),
             ('&#128452;', 'Records kept 3 years', 'Items and decisions are kept for 3 years, then deleted &mdash; 5 years only where an account was removed for fraud, as the <a href="delete-account.html#kept">account deletion page</a> explains. Aged-out items stop counting long before that.'),
-            ('&#128737;', 'Brokers see facts, not your file', 'Brokers see whether your account is open to book and your delivered-load facts. They never see your item list or the notes behind it.'),
+            ('&#128737;', 'Brokers see facts, not your file', 'Brokers see whether your account is open to book, your delivered-load facts and, once you earn it, the Top Carrier badge. They never see your rating, your item list or the notes behind it.'),
         ]), 'soft')
 
     # ---- 7. what never counts
@@ -175,7 +191,9 @@ def health_policy_page(ctx=None):
         ('Can LoadBoot suspend me without warning?',
          'Restriction comes with 7 days&rsquo; notice and suspension with 72 hours&rsquo;, and a person approves both. The only immediate hold is a report of a Critical item, and you get 72 hours to respond.'),
         ('Do brokers see my rating?',
-         'Brokers see facts: whether your account is open to book and your delivered-load record. They never see your item list or the notes behind it.'),
+         'Brokers see facts: whether your account is open to book, your delivered-load record and the Top Carrier badge if you have earned it. They never see your rating, your item list or the notes behind it.'),
+        ('What do Top Carrier and LoadBoot Protected give me?',
+         'Top Carrier puts a badge next to your name wherever brokers see your facts. LoadBoot Protected means a person calls you, and you get 72 hours to work it out with us, before any restriction, suspension or deactivation. Holds and zero-tolerance reports are not covered.'),
     ], 'faq')
     b += faq_html
     return b, schema

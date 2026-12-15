@@ -47,7 +47,7 @@ if (mode === 'match' || mode === 'matchd' || mode === 'det') {
 }
 if (mode === 'drv' || mode === 'bootdrv' || mode === 'bootsusp') Object.assign(RPC, DRV);
 if (mode === 'sett') Object.assign(RPC, SETT);
-if (mode === 'rate' || mode === 'poa' || mode === 'appeal' || mode === 'brokers' || mode === 'fmcsa') Object.assign(RPC, RATE);
+if (mode === 'rate' || mode === 'poa' || mode === 'appeal' || mode === 'brokers' || mode === 'fmcsa' || mode === 'rewards') Object.assign(RPC, RATE);
 if (mode === 'rein') Object.assign(RPC, REIN);
 if (mode === 'mkt') Object.assign(RPC, MKT);
 if (mode === 'sup') Object.assign(RPC, SUP);
@@ -569,6 +569,21 @@ if (/^confirm/.test(mode)) {
   await page.screenshot({ path: out('rate-top') });
   await page.getByText('History', { exact: true }).last().click(); await page.waitForTimeout(500);
   await tall('rate-0', 7000);
+} else if (mode === 'rewards') {
+  // Health engine Phase 6 (web twin: steps43.mjs; RW=1 = both earned + a Protected call window): the Rewards card, banner, Trust profile
+  const tag = process.env.RW ? 'earned' : 'progress';
+  await page.getByLabel('Menu').click(); await page.waitForTimeout(700);
+  await page.getByText('Account Health', { exact: true }).last().click(); await page.waitForTimeout(8000);
+  const x = page.getByText('Stuck on something?', { exact: false }); if (await x.count()) { await page.mouse.click(652, 540); await page.waitForTimeout(600); }
+  await page.screenshot({ path: out('rw-' + tag + '-banner') });
+  await page.getByText('Rewards', { exact: true }).last().scrollIntoViewIfNeeded(); await page.waitForTimeout(500);
+  await page.mouse.move(180, 400); await page.mouse.wheel(0, 300); await page.waitForTimeout(900);
+  await page.screenshot({ path: out('rw-' + tag + '-1') });
+  await page.mouse.wheel(0, 640); await page.waitForTimeout(900);
+  await page.screenshot({ path: out('rw-' + tag + '-2') });
+  await page.getByText('Trust profile', { exact: true }).last().scrollIntoViewIfNeeded(); await page.waitForTimeout(500);
+  await page.mouse.wheel(0, 330); await page.waitForTimeout(900);
+  await page.screenshot({ path: out('rw-' + tag + '-trust') });
 } else if (mode === 'brokers') {
   // Health engine Phase 5 (web twin: steps41.mjs): Account Health → the Trust profile card (Open to book, no Trust /100)
   await page.getByLabel('Menu').click(); await page.waitForTimeout(700);

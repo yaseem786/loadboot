@@ -1674,6 +1674,7 @@ function brokerCarriersPage() {
           h('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;margin-top:5px' }, [
             pill('\u2713 LOADBOOT VERIFIED', '#dcfce7', '#166534'),
             ((c.compliance || []).length >= 3) ? h('button', { class: 'cn-pill', style: 'background:#ede9fe;color:#6d28d9;border:0;cursor:pointer', onClick: () => openCarrierPacketPreview(c) }, '\ud83d\udce6 Carrier packet \ud83d\udd12') : null,
+            c.facts && c.facts.top_carrier ? pill('\u2605 TOP CARRIER', '#fef3c7', '#92400e') : null, // bl_health_0715
             c.out_of_service ? pill('\u26d4 OUT OF SERVICE', '#fee2e2', '#991b1b') : null,
             c.available === false ? pill('\u23f8 NOT ACCEPTING LOADS', '#fef3c7', '#92400e') : null,
             pill('MEMBER SINCE ' + String(c.member_since || '\u2014').toUpperCase(), '#f1f5f9', '#334155'),
@@ -1703,6 +1704,7 @@ function brokerCarriersPage() {
       h('div', { style: 'display:flex;gap:6px;position:relative;z-index:1' }, [
         pill('\u2713 VERIFIED', 'rgba(34,197,94,.18)', '#4ade80'),
         ((c.compliance || []).length >= 3) ? h('button', { class: 'cn-pill', style: 'background:rgba(139,92,246,.2);color:#c4b5fd;border:0;cursor:pointer', onClick: (e9) => { e9.stopPropagation(); openCarrierPacketPreview(c); } }, '\ud83d\udce6 Carrier packet \ud83d\udd12') : null,
+        c.facts && c.facts.top_carrier ? pill('\u2605 TOP', 'rgba(245,158,11,.22)', '#fcd34d') : null,
         c.out_of_service ? pill('\u26d4 OOS', 'rgba(239,68,68,.2)', '#fca5a5') : null,
         c.available === false ? pill('\u23f8', 'rgba(245,158,11,.2)', '#fcd34d') : null,
       ].filter(Boolean)),
@@ -3295,6 +3297,7 @@ async function brokerDash(user, ov) {
                       h('div', { style: 'font-weight:800;color:#10223B' }, rq9.carrier || 'Carrier'),
                       h('div', { class: 'cp-sub' }, [
                         t9.trust_score != null ? '\u2b50 Trust ' + t9.trust_score + '/100' : null,
+                        t9.top_carrier ? '\u2605 Top Carrier' : null,
                         t9.open_to_book === true ? '\u2713 Open to book' : (t9.open_to_book === false ? 'Not open to book right now' : null),
                         t9.docs_verified != null ? t9.docs_verified + '/' + t9.docs_required + ' docs verified' : null,
                         t9.on_time_pct != null ? t9.on_time_pct + '% on-time' : null,
@@ -3449,6 +3452,7 @@ async function brokerDash(user, ov) {
           h('div', { style: 'font-weight:800;font-size:1.1rem;color:#10223B' }, c.name || 'Carrier'),
           h('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;margin-top:4px' }, [
             chip9('\u2713 LOADBOOT VERIFIED', '#dcfce7', '#166534'),
+            c.facts && c.facts.top_carrier ? chip9('\u2605 TOP CARRIER', '#fef3c7', '#92400e') : null, // bl_health_0715
             ((c.compliance || []).length >= 3) ? h('button', { style: 'display:inline-flex;align-items:center;gap:4px;padding:4px 11px;border-radius:999px;font-size:.7rem;font-weight:700;background:#ede9fe;color:#6d28d9;border:0;cursor:pointer', onClick: () => openCarrierPacketPreview(c) }, '\ud83d\udce6 Carrier packet \ud83d\udd12') : null,
             c.out_of_service ? chip9('\u26d4 OUT OF SERVICE', '#fee2e2', '#991b1b') : null,
             c.available === false ? chip9('\u23f8 NOT ACCEPTING', '#fef3c7', '#92400e') : null,
@@ -3707,7 +3711,7 @@ async function brokerDash(user, ov) {
           h('div', { style: 'width:38px;height:38px;border-radius:11px;flex:0 0 auto;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:.85rem;color:#fff;background:linear-gradient(135deg,#0883F7,#10223B);overflow:hidden' }, logo ? h('img', { src: logo, style: 'width:100%;height:100%;object-fit:cover' }) : initials(c.name)),
           h('div', { style: 'min-width:0;flex:1' }, [
             h('div', { style: 'font-weight:800;font-size:.86rem;color:#10223B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis' }, (on ? '\u2611 ' : '\u2610 ') + (c.name || 'Carrier')),
-            h('div', { style: 'font-size:.7rem;color:#64748b' }, [(c.ratings_count || 0) > 0 ? (starsTxt(c.stars) + ' ' + c.stars) : '\u2728 new', c.facts && c.facts.open_to_book === false ? 'not open to book' : null, c.on_time_pct != null ? c.on_time_pct + '% on-time' : null, c.delivered ? c.delivered + ' delivered' : null].filter(Boolean).join(' \u00b7 ')),
+            h('div', { style: 'font-size:.7rem;color:#64748b' }, [(c.ratings_count || 0) > 0 ? (starsTxt(c.stars) + ' ' + c.stars) : '\u2728 new', c.facts && c.facts.top_carrier ? '\u2605 Top Carrier' : null, c.facts && c.facts.open_to_book === false ? 'not open to book' : null, c.on_time_pct != null ? c.on_time_pct + '% on-time' : null, c.delivered ? c.delivered + ' delivered' : null].filter(Boolean).join(' \u00b7 ')),
           ]),
         ]),
         (() => {

@@ -3503,7 +3503,7 @@ async function appView(user) {
       h('div', { style: 'display:flex;align-items:center;gap:10px;flex-wrap:wrap' }, [
         h('div', { style: 'font-size:1.7rem;font-weight:800;color:' + band.c }, band.w),
         ah.level && ah.level !== 'healthy' ? pill('Ladder: ' + String(ah.level === 'critical_hold' ? 'critical hold' : ah.level).replace(/_/g, ' '), lvc[0], lvc[1]) : null,
-        ...((Array.isArray(ah.badges) ? ah.badges : []).map(b => pill('★ ' + (b.label || b), OK, 'rgba(34,197,94,.12)'))),
+        ...((Array.isArray(ah.badges) ? ah.badges : []).map(b => pill(b === 'protected' ? '🛡 LoadBoot Protected' : '★ Top Carrier', OK, 'rgba(34,197,94,.12)'))),
       ].filter(Boolean)),
       h('div', { class: 'cp-row-t', style: 'margin-top:6px;font-size:1.02rem' }, ah.band_text || ''),
       ah.headline ? sub(ah.headline, 'margin-top:4px') : null,
@@ -3570,6 +3570,50 @@ async function appView(user) {
       })),
       ah.level === 'critical_hold' ? sub('A zero-tolerance report puts the account on hold straight away, with 72 hours to respond. A person decides; if the report is not upheld, everything is restored.', 'margin-top:8px;font-weight:700;color:' + RED) : null,
     ].filter(Boolean)) : null;
+    // 8. rewards (Phase 6, bl_health_0715): Top Carrier + LoadBoot Protected — only perks that are really built
+    const rw = ah.rewards || null;
+    const rewardsCard = rw ? (() => {
+      const bar = (label, have, need, okWhen) => {
+        const p = Math.max(0, Math.min(100, need > 0 ? (Number(have) || 0) / need * 100 : 0));
+        const ok = okWhen != null ? okWhen : (Number(have) || 0) >= need;
+        return h('div', { style: 'margin-top:9px' }, [
+          h('div', { style: 'display:flex;justify-content:space-between;gap:8px;font-size:.84rem' }, [h('span', null, label), h('b', { style: 'color:' + (ok ? OK : 'inherit') }, (ok ? '✓ ' : '') + have + ' of ' + need)]),
+          h('div', { style: 'height:7px;border-radius:99px;background:rgba(148,163,184,.22);margin-top:4px;overflow:hidden' }, h('div', { style: 'height:100%;width:' + p + '%;border-radius:99px;background:' + (ok ? OK : AMB) })),
+        ]);
+      };
+      const check = (ok, txt) => h('div', { style: 'font-size:.84rem;margin-top:7px' }, [h('b', { style: 'color:' + (ok ? OK : AMB) }, ok ? '✓ ' : '• '), txt]);
+      const perks = (list) => h('div', { style: 'margin-top:10px;padding:9px 11px;border-radius:10px;background:rgba(34,197,94,.08);border:1px solid rgba(34,197,94,.25)' },
+        [h('b', { style: 'font-size:.8rem' }, 'What you get')].concat((list || []).map(t => sub('★ ' + t, 'margin-top:3px'))));
+      const tc = rw.top_carrier || {}; const pr = rw.protected || {}; const call = pr.call || null;
+      const state = (earned, paused) => earned ? (paused ? pill('Paused', AMB, 'rgba(245,158,11,.14)') : pill('Earned', OK, 'rgba(34,197,94,.14)')) : pill('In progress', LINK, 'rgba(96,165,250,.14)');
+      const box = (kids) => h('div', { style: 'flex:1 1 260px;min-width:0;padding:12px;border-radius:12px;border:1px solid rgba(148,163,184,.25)' }, kids);
+      return h('div', { class: 'cp-card' }, [
+        cardHead('Rewards', 'Keep the account clean and these come to you'),
+        rw.live ? null : sub('Preview: rewards start on the day the policy takes effect. The progress below is already real.', 'margin-bottom:6px'),
+        h('div', { style: 'display:flex;gap:12px;flex-wrap:wrap' }, [
+          box([
+            h('div', { style: 'display:flex;justify-content:space-between;align-items:center;gap:8px' }, [h('b', { style: 'font-size:1rem' }, '★ Top Carrier'), state(tc.earned, tc.paused)]),
+            sub('Every metric on target, ' + (tc.loads_needed || 10) + ' delivered loads in 90 days, Healthy, nothing open. Checked every time your account updates.', 'margin-top:4px'),
+            bar('Metrics on target', tc.targets_met || 0, tc.targets_total || 5),
+            bar('Delivered loads (last 90 days)', tc.loads_90d || 0, tc.loads_needed || 10),
+            check(tc.band_ok, 'Healthy band'), check(!tc.open_items, tc.open_items ? tc.open_items + ' open item' + (tc.open_items === 1 ? '' : 's') : 'No open items'),
+            tc.paused ? sub('Paused while booking limits are on.', 'margin-top:6px;color:' + AMB + ';font-weight:700') : null,
+            perks(tc.perks),
+          ].filter(Boolean)),
+          box([
+            h('div', { style: 'display:flex;justify-content:space-between;align-items:center;gap:8px' }, [h('b', { style: 'font-size:1rem' }, '🛡 LoadBoot Protected'), state(pr.earned, false)]),
+            sub('Rating ' + (pr.rating_needed || 400) + '+ for ' + (pr.days_window || 90) + ' days (at most ' + (pr.max_days_below || 10) + ' days below), no open High or Critical items.', 'margin-top:4px'),
+            bar('Days at ' + (pr.rating_needed || 400) + '+ (last ' + (pr.days_window || 90) + ' days)', pr.days_at_or_above || 0, pr.days_needed || 80),
+            check((pr.rating_now || 0) >= (pr.rating_needed || 400), 'Rating now ' + (pr.rating_now ?? '—') + ' (needs ' + (pr.rating_needed || 400) + ')'),
+            check(!pr.open_high_items, pr.open_high_items ? pr.open_high_items + ' open High/Critical item' + (pr.open_high_items === 1 ? '' : 's') : 'No open High or Critical items'),
+            call && call.open ? h('div', { style: 'margin-top:9px;padding:9px 12px;border-radius:10px;background:rgba(96,165,250,.12);border:1px solid rgba(96,165,250,.35);font-weight:700;font-size:.86rem' },
+              '📞 We ' + (call.reached ? 'spoke' : 'tried to call you') + ' on ' + fmtD(call.called_at) + '. Your ' + (pr.call_hours || 72) + '-hour window ends ' + new Date(call.window_ends).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + '.') : null,
+            perks(pr.perks),
+            sub('Not covered: ' + (pr.not_covered || []).join('; ') + '.', 'margin-top:6px'),
+          ].filter(Boolean)),
+        ]),
+      ].filter(Boolean));
+    })() : null;
     // collapsible panel helper (phones and desktop)
     const panel = (title, right, body, open) => {
       const wrap = h('div', { style: 'display:' + (open ? 'block' : 'none') + ';margin-top:10px' }, body);
@@ -3669,6 +3713,7 @@ async function appView(user) {
       mount(trustCard, [cardHead('Trust profile', 'What brokers & shippers see about you'),
         h('div', { style: 'display:flex;align-items:center;gap:14px;flex-wrap:wrap' }, [
           h('span', { class: 'cp-pill', style: 'background:' + vtone.bg + ';color:' + vtone.c + ';font-weight:800' }, tp.verified ? '\u2713 ' + tp.verified_label : 'Not yet verified'),
+          tp.top_carrier ? h('span', { class: 'cp-pill', style: 'background:rgba(245,158,11,.16);color:var(--lbc-x-gold,#f59e0b);font-weight:800' }, '\u2605 Top Carrier') : null,
           _rated ? h('div', { style: 'font-size:1.35rem;color:var(--lbc-x-gold,#f59e0b);letter-spacing:3px' }, stars) : null,
           _rated
             ? h('b', null, rating.toFixed(1) + ' / 5 \u00b7 ' + (tp.ratings_count || 0) + ' rating' + ((tp.ratings_count === 1) ? '' : 's'))
@@ -3726,7 +3771,7 @@ async function appView(user) {
         h('div', null, [h('div', { class: 'cp-row-t' }, [starsRow(r.stars, 13), h('span', { style: 'margin-left:8px' }, r.comment || '')]), h('div', { class: 'cp-row-s' }, 'by ' + (r.by || '') + ' · ' + String(r.at || '').slice(0, 10))]),
       ]))),
     ]) : null;
-    mount(content, h('div', null, [previewCard, statusCard, heroCard, actionsCard, ladderCard, complianceCard, perfCard, docsCard, fmcsaCard, ratingCard, reviewsCard, trustCard, networkCard, histCard, policyCard].filter(Boolean)));
+    mount(content, h('div', null, [previewCard, statusCard, heroCard, actionsCard, ladderCard, rewardsCard, complianceCard, perfCard, docsCard, fmcsaCard, ratingCard, reviewsCard, trustCard, networkCard, histCard, policyCard].filter(Boolean)));
   }
   /* ----- Settings (inDrive pattern): appearance, notifications, availability ----- */
   function loadSettings() {
