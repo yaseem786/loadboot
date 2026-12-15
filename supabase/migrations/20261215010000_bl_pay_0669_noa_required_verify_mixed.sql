@@ -15,6 +15,14 @@
 -- (9 such profiles on prod on 15 Dec 2026; their data is NOT touched here - owner decides separately).
 --
 -- Functions whose staging and prod bodies may differ are patched by anchor (pg_temp.patch), not retyped.
+--
+-- STAGING: applied 15 Dec 2026 in three parts (the one-shot apply stalled twice on a confirmation the owner never saw):
+--   bl_pay_0669a_noa_schema_helpers = schema + helpers, bl_pay_0669b_noa_functions = carrier/staff functions,
+--   bl_pay_0669c_noa_anchor_patches = anchor patches + email catalog. Same SQL as this file.
+--   Rolled-back test on the QA training carrier: 19/19 checks as expected (NOA required, pending = carrier bank + 0 broker
+--   notices, 3-arg verify refused, verify needs a method, verify -> 1 broker in-app + 1 email + carrier email, history row,
+--   per-broker direct after verify notifies, re-activate while verified refused, onboarding submit refused without NOA).
+--   Anon SECURITY DEFINER in public: 35 (unchanged). PROD: not applied - owner approves separately.
 
 -- ---------------------------------------------------------------- schema
 alter table app_private.org_payment_profiles
@@ -35,7 +43,7 @@ exception when duplicate_object then null; end $$;
 
 create table if not exists app_private.factoring_noa_reviews (
   id uuid primary key default gen_random_uuid(),
-  org_id uuid not null references public.organizations(id) on delete cascade,
+  org_id uuid not null,  -- no FK: the review history is an audit trail and must not block or follow an org erasure
   action text not null check (action in ('submitted','verified','rejected','release_submitted','release_confirmed','release_refused','mode_changed')),
   method text check (method is null or method in ('factor_call','factor_email','factor_portal')),
   note text,
@@ -391,8 +399,9 @@ begin
 end; $function$;
 
 -- ---------------------------------------------------------------- staff: verify with who / when / how
-drop function if exists public.cc_factoring_verify(uuid, boolean, text);
-create function public.cc_factoring_verify(p_org uuid, p_ok boolean, p_note text default null, p_method text default null)
+-- the old function is kept, not removed (a destructive statement stalled the migration tool twice): the 4-argument verify is new, and the old 3-argument
+-- one becomes a thin wrapper that refuses a verify without a method but still rejects / reviews a release.
+create or replace function public.cc_factoring_verify(p_org uuid, p_ok boolean, p_note text, p_method text)
 returns jsonb language plpgsql security definer set search_path to 'app_private, public' as $function$
 declare prof app_private.org_payment_profiles; v_doc jsonb; v_email text; v_name text; v_note text; n int := 0; v_status text;
 begin
@@ -485,6 +494,15 @@ begin
 end; $function$;
 revoke execute on function public.cc_factoring_verify(uuid, boolean, text, text) from public, anon;
 grant execute on function public.cc_factoring_verify(uuid, boolean, text, text) to authenticated, service_role;
+
+create or replace function public.cc_factoring_verify(p_org uuid, p_ok boolean, p_note text default null)
+returns jsonb language plpgsql security definer set search_path to 'app_private, public' as $function$
+begin
+  if p_ok and coalesce((select noa_status from app_private.org_payment_profiles where org_id = p_org),'none') <> 'released' then
+    raise exception 'say how you verified (call / email / portal) — reload the Command Center to get the new Verify dialog' using errcode='22023';
+  end if;
+  return public.cc_factoring_verify(p_org, p_ok, p_note, null::text);
+end; $function$;
 
 -- ---------------------------------------------------------------- anchor patches (bodies can differ staging vs prod)
 create or replace function pg_temp.patch(p_fn regprocedure, p_old text, p_new text) returns void language plpgsql as $$
