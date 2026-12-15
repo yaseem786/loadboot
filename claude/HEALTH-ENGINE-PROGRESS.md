@@ -66,6 +66,42 @@ functions were identical on 15 Dec). After applying on prod: anon SECURITY DEFIN
 - **Phase 6** — Top Carrier / Protected perks only once really built.
 - **Phase 7** — FMCSA contact-change / bank-change / shared-identifier checks → verification hold.
 
+## Release se pehle theek karna — old engine still showing (owner, 15 Dec 2026)
+
+Owner: "en mn se kuch ghalt hai to wo bhe handoff mn daal do, wo bhe es new k hesab se thk karna hai". Each item below
+still runs on the OLD 0-100 engine or says something the new policy contradicts. All must follow the new engine before the
+release. Tick them off here as they are done.
+
+1. **Brokers see the old 0-100 score** — `cc_partner_eligible_carriers` returns `'health', cc_account_health(...)->>'score'`.
+   The policy page promises brokers see only "open to book" + delivered-load facts, never the item list. Phase 5:
+   replace with facts (+ the health gate). Also `cc_my_trust_profile` / `cc_my_approved_partners`: trust_score/100 and
+   an on_time_pct from a different formula, shown on the carrier page as "What brokers see" — align to the new metrics.
+2. **Terms §13** (`terms_module.py`, "We may suspend or terminate accounts for material breach, fraud, safety risk or
+   extended inactivity") — owner wants it updated for the new engine: add that standards, restrictions and suspensions
+   follow the published Carrier Health Policy (notice, dispute, appeal). It is the contract: draft the change, show the
+   owner a preview, lawyer review before it goes live (same review as Phase 5). Update the Terms "last updated" date.
+3. **Dispute button only opens the reinstate screen** — Phase 4: `cc_health_dispute` from the reinstate screen (web
+   `app.js` ~L3108-3212, native `reinstate.tsx`; they already receive `action` + `violation_id`); the first dispute on a
+   Low/Medium item pauses its points; rewrite "Your health score dropped" (web ~L3212, native ~L146).
+4. **Account page "Health" tile shows the old score** — web `app/carrier/account-view.js` L60/L79, native
+   `mobile/src/screens/account.tsx` L454 + `mobile/src/lib/account.ts` L19/L38 read `cc_account_health().score`.
+   Switch to `cc_my_account_health` (rating /1000 + band word) and link to the Account Health tab.
+5. **Native Load Board** `mobile/src/screens/loads.tsx` L46 warms `cc_account_health` — check what it is used for;
+   move to the new engine / gate.
+6. **Dashboard compliance check** `app/carrier/app.js` ~L5235 reads old `deductions` for "mandatory compliance" — use
+   the new `holds` (hold_compliance) instead.
+7. **CC Carrier 360** (`app/command-center/views/carrier360.js`): the old "LIVE HEALTH ENGINE" card (~L1346, still
+   `cc_account_health`) and its Adjust / Reset buttons (`healthAdjust` ~L1522, `healthResetFactor` ~L1545) — inserts
+   into `health_adjustments` now raise. Phase 4: remove the old card + buttons; staff act only through
+   `cc_health_issue` / `cc_health_decide` on the new card.
+8. **CC booking requests** `bookingRequests.js` L30 → `cc_prebook_check` shows the old tier — Phase 5: show the new
+   gate's answer.
+9. **CC `/account-health` board** (`accountHealth.js`, `cc_account_health_board`) lists old scores — Phase 4 rebuilds it
+   as the work queue.
+10. **`cc_run_compliance_expiry_sweep`** writes points for expired documents — new policy: hold, no points (Phase 4).
+11. **Old `cc_account_health` / `cc_my_rating.on_time_pct`** — once 1-10 are done nothing should read them; drop or
+    leave as staff-only, and record it here.
+
 ## Gotchas found
 
 - `trips.status` has both `cancelled` and `canceled`; the engine treats both.
