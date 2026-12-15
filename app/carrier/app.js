@@ -7821,6 +7821,39 @@ function tripStepper(status) {
     return wrap;
   }
 
+  // The factor's NOA letter (PDF) — one upload for onboarding's Factoring step and Finance → Factoring (bl_pay_0669).
+  // Native twin: mobile/src/components/noa-upload.tsx. onDone(path) runs after the documents row is saved.
+  function lbNoaPick(done, onDone) {
+    const fIn9 = h('input', { type: 'file', accept: '.pdf', style: 'font-size:.85rem' });
+    const st9 = h('span', { class: 'cp-row-s' }, '');
+    const up9 = h('button', { type: 'button', class: 'cp-btn cp-btn-sm ghost' }, 'Upload NOA');
+    const onFile9 = (t9) => { up9.textContent = '✓ Uploaded'; up9.disabled = true; fIn9.disabled = true; st9.style.color = 'var(--lbc-x-ok,#4ade80)'; st9.textContent = t9 || '✓ NOA letter on file — LoadBoot verifies it with your factor'; };
+    up9.onclick = async () => {
+      const f9 = fIn9.files && fIn9.files[0]; if (!f9) { st9.textContent = 'Choose the factor’s NOA PDF first.'; st9.style.color = 'var(--lbc-x-danger,#f87171)'; return; }
+      up9.disabled = true; up9.textContent = '🤖 Checking…';
+      const pv9 = await lbCheckUpload(f9, 'noa');
+      if (pv9 === false) { up9.disabled = false; up9.textContent = 'Upload NOA'; st9.style.color = 'var(--lbc-x-ink3,#94a3b8)'; st9.textContent = 'Nothing submitted — attach the corrected NOA when ready.'; return; }
+      up9.textContent = 'Uploading…';
+      try { const m9 = await uploadDocument(f9, 'noa'); await carrierUploadDocument({ type: 'noa', fileName: m9.fileName, filePath: m9.path, aiVerdict: pv9 }); onFile9('✓ NOA letter attached — LoadBoot verifies it with your factor'); onDone(m9.path); }
+      catch (e9) { up9.disabled = false; up9.textContent = 'Upload NOA'; st9.style.color = 'var(--lbc-x-danger,#f87171)'; st9.textContent = (e9 && e9.message) || 'Upload failed.'; }
+    };
+    if (done) onFile9();
+    const el9 = h('div', { style: 'margin-top:10px', 'data-ob': 'noa' }, [
+      h('div', { class: 'cp-row-t' }, [icon('docs', 15), ' The NOA letter itself * (PDF from your factoring company)']),
+      h('div', { class: 'cp-row-s', style: 'margin:3px 0 6px' }, 'Required. Your factor emails you this letter when you sign with them. LoadBoot checks it with your factor before any broker is told.'),
+      h('div', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' }, [fIn9, up9]), st9,
+    ]);
+    el9.lbOnFile = onFile9;
+    return el9;
+  }
+  // "all" = every broker pays the factor, "mixed" = some factor, some direct (bl_pay_0669); native twin: ModePick in finance.tsx
+  function lbFactorModePick(cur, onPick) {
+    const MODES9 = [['all', 'Every broker pays my factor', 'A broker you set to “direct” pays your own bank'], ['mixed', 'Some brokers factor, some pay me', 'New brokers pay you direct until you choose — we ask on their first load']];
+    return h('div', { role: 'radiogroup', style: 'display:grid;gap:8px' }, MODES9.map(([k9, t9, s9]) => h('button', { type: 'button', role: 'radio', 'aria-checked': cur === k9 ? 'true' : 'false', style: 'text-align:left;display:flex;gap:10px;align-items:center;border-radius:14px;padding:10px 12px;cursor:pointer;color:inherit;font:inherit;' + (cur === k9 ? 'border:2px solid #0883F7;background:rgba(8,131,247,.10)' : 'border:1px solid var(--lbc-x-line,rgba(255,255,255,.12));background:transparent'), onClick: () => onPick(k9) }, [
+      h('span', { style: 'flex:none;width:20px;height:20px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;' + (cur === k9 ? 'background:#0883F7;color:#fff' : 'border:1.5px solid #cbd5e1') }, cur === k9 ? icon('check', 12) : ''),
+      h('span', { style: 'flex:1;min-width:0' }, [h('b', { style: 'display:block;font-size:.9rem' }, t9), h('span', { class: 'cp-row-s' }, s9)]),
+    ])));
+  }
   async function loadFinance() {
     showSkeleton(content, 'cards');
     let rows; try { rows = await pocketInvoices(100); } catch (e) { mount(content, h('div', { class: 'cp-card' }, [h('div', { class: 'cp-muted' }, 'Could not load your finance data — check your connection.'), h('button', { class: 'cp-btn cp-btn-sm', style: 'margin-top:8px', onClick: () => loadFinance() }, 'Retry')])); return; }
@@ -7842,29 +7875,54 @@ function tripStepper(status) {
       (async () => {
         let pp9 = null; try { pp9 = await myPaymentProfile(); } catch (_) {}
         const st9 = (pp9 && pp9.noa_status) || 'none';
-        const on9 = !!(pp9 && pp9.factoring_noa);
-        const chip9 = { pending: ['var(--lbc-x-gold,#fbbf24)', 'NOA under LoadBoot review — brokers already see the factor\u2019s details with a “verification pending” note'], verified: ['var(--lbc-x-ok,#4ade80)', 'NOA verified — every broker payment panel shows your FACTOR\u2019s remit-to, never your bank'], rejected: ['var(--lbc-x-danger,#f87171)', 'NOA rejected — fix and resubmit'], released: ['var(--lbc-x-ink3,#94a3b8)', 'Factoring released — brokers pay your own bank again'], none: ['var(--lbc-x-ink3,#94a3b8)', 'Not using factoring — brokers pay your bank on file directly'] }[st9] || ['var(--lbc-x-ink3,#94a3b8)', ''];
-        const f9 = { factoring_company: (pp9 && pp9.factoring_company) || '', account_title: '', bank_name: '', account_number: '', routing_number: '', remittance_email: '', payment_method: 'ACH', advance_pct: '', fee_pct: '', terms_days_broker: '30' };
+        // bl_pay_0669: "on" = filed and not released / rejected; brokers are told only once LoadBoot verifies the NOA
+        const on9 = !!(pp9 && pp9.factoring_noa) && ['pending', 'verified'].indexOf(st9) >= 0;
+        const mode9 = (pp9 && pp9.factoring_mode) || 'all'; const ownBank9 = !!(pp9 && pp9.has_own_bank);
+        const coName9 = (pp9 && pp9.factoring_company) || 'your factor';
+        const chip9 = { pending: ['var(--lbc-x-gold,#fbbf24)', 'LoadBoot is checking your NOA with ' + coName9 + '. Until it is verified, brokers are told nothing and keep paying your own bank.'], verified: ['var(--lbc-x-ok,#4ade80)', (mode9 === 'mixed' ? 'NOA verified — brokers you set to “factor” see your FACTOR’s remit-to; the rest pay your own bank.' : 'NOA verified — every broker’s pay panel shows your FACTOR’s remit-to, except brokers you set to “direct”.') + (pp9 && pp9.noa_verified_at ? ' Verified ' + new Date(pp9.noa_verified_at).toLocaleDateString() + '.' : '')], rejected: ['var(--lbc-x-danger,#f87171)', 'NOA rejected — fix it and file again below'], released: ['var(--lbc-x-ink3,#94a3b8)', 'Factoring released — brokers pay your own bank again'], none: ['var(--lbc-x-ink3,#94a3b8)', 'Not using factoring — brokers pay your bank on file directly'] }[st9] || ['var(--lbc-x-ink3,#94a3b8)', ''];
+        const f9 = { factoring_company: (pp9 && pp9.factoring_company) || '', account_title: '', bank_name: '', account_number: '', routing_number: '', remittance_email: '', payment_method: 'ACH', advance_pct: '', fee_pct: '', terms_days_broker: '30', mode: mode9, noa_on: false, noa_path: null };
         const inp9 = (k9, lbl9, ph9) => { const i9 = h('input', { class: 'cp-in', placeholder: ph9 || '', value: f9[k9] || '' }); i9.oninput = () => { f9[k9] = i9.value; }; return h('div', { style: 'flex:1;min-width:190px' }, [h('label', { class: 'cp-lbl' }, lbl9), i9]); };
         const msg9 = h('div', { style: 'margin-top:6px;min-height:1em;color:var(--lbc-x-danger,#f87171);font-weight:700;font-size:.82rem' });
+        const actBtn9 = h('button', { class: 'cp-btn', style: 'margin-top:10px' }, ib('check', 'Send for review — file the NOA'));
+        const bankNote9 = h('div');
+        const syncAct9 = () => { const nb9 = f9.mode === 'mixed' && !ownBank9; actBtn9.disabled = !f9.noa_on || nb9;
+          mount(bankNote9, nb9 ? h('div', { style: 'margin-top:8px;background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.35);border-radius:11px;padding:9px 12px;color:var(--lbc-x-gold,#fcd9a2);line-height:1.5;font-size:.86rem' }, 'Add your own bank account first (Account → Bank) — brokers you set to “direct” pay there.') : []); };
+        const modeHost9 = h('div');
+        const drawMode9 = () => { mount(modeHost9, lbFactorModePick(f9.mode, (m9) => { f9.mode = m9; drawMode9(); syncAct9(); })); };
+        const noaEl9 = lbNoaPick(false, (path9) => { f9.noa_on = true; f9.noa_path = path9; syncAct9(); });
+        if (!on9) carrierListDocuments().then((ds9) => { if ((ds9 || []).some((d9) => d9.type === 'noa' && ['pending', 'approved'].indexOf(String(d9.status || '')) >= 0)) { f9.noa_on = true; noaEl9.lbOnFile(); syncAct9(); } }, () => {});
+        actBtn9.onclick = async () => { msg9.textContent = '';
+          if (!f9.noa_on) { msg9.textContent = 'Upload your factoring company’s NOA letter first — LoadBoot checks it with your factor before any broker is told.'; return; }
+          actBtn9.disabled = true;
+          try { await carrierFactoringSet({ action: 'activate', mode: f9.mode, factoring_company: f9.factoring_company, noa_doc: f9.noa_path || null, remit: { account_title: f9.account_title, bank_name: f9.bank_name, account_number: f9.account_number, routing_number: f9.routing_number, remittance_email: f9.remittance_email, payment_method: f9.payment_method, advance_pct: f9.advance_pct || null, fee_pct: f9.fee_pct || null, terms_days_broker: f9.terms_days_broker || '30' } }); lbToast('Sent for review — LoadBoot checks the NOA with ' + (String(f9.factoring_company || '').trim() || 'your factor') + '. No broker is told anything until it is verified.', 'ok', 'NOA sent for review'); reload9(); }
+          catch (e9) { actBtn9.disabled = false; msg9.textContent = (e9 && e9.message) || 'Failed.'; } };
+        drawMode9(); syncAct9();
         const form9 = h('div', { style: on9 ? 'display:none' : '' }, [
-          h('div', { class: 'cp-row-s', style: 'line-height:1.7;margin:8px 0' }, 'Use a factoring company? Declare it here ONCE — it applies to ALL your loads (a Notice of Assignment legally covers every invoice — that\u2019s why there is no per-trip choice). Brokers then automatically see your factor\u2019s remit-to details instead of your bank, with the NOA warning. First upload the factor\u2019s NOA letter under Documents → Factoring NOA.'),
-          h('div', { style: 'display:flex;gap:10px;flex-wrap:wrap' }, [
+          h('div', { class: 'cp-row-s', style: 'line-height:1.7;margin:8px 0' }, 'Use a factoring company? File it here once, with the factor’s NOA letter. LoadBoot checks the NOA with your factor — no broker is told anything until it is verified. After that, brokers who pay your factor see its remit-to on every load, with the NOA warning.'),
+          h('div', { style: 'font-weight:800;margin-bottom:6px' }, 'How do brokers pay?'), modeHost9, bankNote9,
+          h('div', { style: 'display:flex;gap:10px;flex-wrap:wrap;margin-top:10px' }, [
             inp9('factoring_company', 'Factoring company *', 'e.g. OTR Capital'),
             inp9('account_title', 'Remit-to payee name *', 'exactly as the factor wrote it'),
-            inp9('bank_name', 'Factor\u2019s bank *', ''),
-            inp9('account_number', 'Factor account #', ''),
+            inp9('bank_name', 'Factor’s bank *', ''),
+            inp9('account_number', 'Factor account # *', 'the full number, not the last 4'),
             inp9('routing_number', 'Factor routing (ACH)', ''),
             inp9('remittance_email', 'Factor remittance email', 'payments@factor.com'),
             inp9('advance_pct', 'Advance % they pay you', 'e.g. 95'),
             inp9('fee_pct', 'Factor fee %', 'e.g. 3'),
             inp9('terms_days_broker', 'Days the broker gets to pay the factor', '30'),
           ]),
-          h('button', { class: 'cp-btn', style: 'margin-top:10px', onClick: async (ev9) => { const b9 = ev9.currentTarget; b9.disabled = true;
-            try { await carrierFactoringSet({ action: 'activate', factoring_company: f9.factoring_company, remit: { account_title: f9.account_title, bank_name: f9.bank_name, account_number: f9.account_number, routing_number: f9.routing_number, remittance_email: f9.remittance_email, payment_method: f9.payment_method, advance_pct: f9.advance_pct || null, fee_pct: f9.fee_pct || null, terms_days_broker: f9.terms_days_broker || '30' } }); lbToast('Factoring submitted — LoadBoot verifies the NOA, brokers with open loads are being notified.', 'ok', 'NOA filed'); reload9(); }
-            catch (e9) { b9.disabled = false; msg9.textContent = (e9 && e9.message) || 'Failed.'; } } }, ib('check', 'Activate factoring — file the NOA')),
+          noaEl9, actBtn9,
           msg9,
         ]);
+        // how brokers pay, once filed: action 'mode' keeps every broker already worked with as it is today
+        const modeRow9 = on9 ? h('div', { style: 'margin-top:12px;padding-top:10px;border-top:1px solid var(--lbc-x-line,rgba(255,255,255,.08))' }, [
+          h('div', { style: 'font-weight:800;margin-bottom:6px' }, 'How do brokers pay?'),
+          lbFactorModePick(mode9, async (m9) => { if (m9 === mode9) return;
+            if (m9 === 'mixed' && !ownBank9) { lbToast('Add your own bank account first (Account → Bank) — brokers you set to “direct” pay there.', 'urgent', 'Own bank needed'); return; }
+            try { await carrierFactoringSet({ action: 'mode', mode: m9 }); lbToast(m9 === 'mixed' ? 'Brokers you already work with keep how they pay today. A new broker pays you direct until you choose.' : 'Every broker now pays your factor, except brokers you set to “direct”. Brokers you already work with keep how they pay today.', 'ok', 'Saved'); reload9(); }
+            catch (e9) { lbToast((e9 && e9.message) || 'Failed.', 'urgent', 'How brokers pay'); } }),
+          !ownBank9 ? h('div', { class: 'cp-row-s', style: 'margin-top:6px' }, '“Some brokers factor” needs your own bank on file (Account → Bank).') : null,
+        ].filter(Boolean)) : null;
         // bl_fin_0299 (29 Aug 2026): factoring ON but the factor's ACH details missing (NOA letters often carry
         // only a P.O. box) — let the carrier complete them here without re-filing the NOA. Staff verify before
         // the first settlement (remit_verified flag).
@@ -7912,21 +7970,24 @@ function tripStepper(status) {
           (async () => {
             let bl9; try { bl9 = await carrierFactoringBrokers(); } catch (_) { mount(w9, h('span')); return; }
             const bs9 = (bl9 && bl9.brokers) || [];
-            if (!bs9.length) { mount(w9, h('div', { class: 'cp-row-s' }, 'No brokers hauled for yet — as soon as you book a load, the broker appears here with a factor/direct switch.')); return; }
+            if (!bs9.length) { mount(w9, h('div', { class: 'cp-row-s' }, 'No brokers hauled for yet — as soon as you book a load, the broker appears here with a factor / direct choice.')); return; }
+            const setB9 = async (b9, direct9, x9) => { if (x9) x9.disabled = true;
+              try { const r9 = await carrierFactoringBrokerSet(b9.org_id, direct9); lbToast((b9.name || 'Broker') + ' → ' + (direct9 ? 'pays you DIRECT' : 'pays ' + ((bl9 && bl9.factoring_company) || 'your factor')) + (r9 && r9.broker_notified ? ' — the broker was notified.' : st9 === 'pending' ? ' — the broker is told once LoadBoot verifies your NOA.' : '.'), 'ok', 'Saved'); reload9(); }
+              catch (e9) { if (x9) x9.disabled = false; lbToast((e9 && e9.message) || 'Failed.', 'urgent', 'Switch'); } };
             mount(w9, h('div', null, [
-              h('div', { style: 'font-weight:800;margin-bottom:4px' }, 'Per-broker control'),
-              h('div', { class: 'cp-row-s', style: 'line-height:1.6;margin-bottom:8px' }, 'Choose which brokers pay your FACTOR and which pay YOU directly. Use “direct” only if your factoring contract is non-exclusive AND that broker never got an NOA from your factor — otherwise keep them on factor.'),
+              h('div', { style: 'font-weight:800;margin-bottom:4px' }, 'Your brokers'),
+              h('div', { class: 'cp-row-s', style: 'line-height:1.6;margin-bottom:8px' }, 'Choose which brokers pay your FACTOR and which pay YOU directly. Use “direct” only if your factoring contract allows it AND that broker never got an NOA from your factor — otherwise keep them on factor.'),
               ...bs9.map((b9) => {
-                const isDirect9 = b9.mode === 'direct';
-                const btn9 = h('button', { class: 'cp-btn ghost cp-btn-sm', style: 'font-size:.74rem', onClick: async (ev9) => { const x9 = ev9.currentTarget; x9.disabled = true;
-                  try { await carrierFactoringBrokerSet(b9.org_id, !isDirect9); lbToast((b9.name || 'Broker') + ' → ' + (!isDirect9 ? 'DIRECT to your bank' : 'via ' + ((bl9 && bl9.factoring_company) || 'factor')) + ' — the broker was notified.', 'ok', 'Switched'); reload9(); }
-                  catch (e9) { x9.disabled = false; lbToast((e9 && e9.message) || 'Failed.', 'urgent', 'Switch'); } } }, ib('refresh', isDirect9 ? 'Switch to factor' : 'Switch to direct'));
+                const m9 = String(b9.mode || 'factor');
+                const pill9 = m9 === 'direct' ? ['background:rgba(34,197,94,.15);color:var(--lbc-x-ok,#4ade80)', 'pays you directly'] : m9 === 'ask' ? ['background:rgba(245,158,11,.16);color:var(--lbc-x-gold,#fbbf24)', 'not chosen yet — pays you direct until you choose'] : ['background:rgba(139,92,246,.18);color:var(--lbc-x-violet,#c4b5fd)', 'pays your factor'];
+                const acts9 = m9 === 'ask'
+                  ? [h('button', { class: 'cp-btn cp-btn-sm', style: 'font-size:.74rem', onClick: (ev9) => setB9(b9, false, ev9.currentTarget) }, ib('bank', 'Factor')), h('button', { class: 'cp-btn ghost cp-btn-sm', style: 'font-size:.74rem', onClick: (ev9) => setB9(b9, true, ev9.currentTarget) }, ib('wallet', 'Direct'))]
+                  : [h('button', { class: 'cp-btn ghost cp-btn-sm', style: 'font-size:.74rem', onClick: (ev9) => setB9(b9, m9 !== 'direct', ev9.currentTarget) }, ib('refresh', m9 === 'direct' ? 'Switch to factor' : 'Switch to direct'))];
                 return h('div', { style: 'display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--lbc-x-line,rgba(255,255,255,.07));flex-wrap:wrap' }, [
                   h('div', null, [h('b', { style: 'font-size:.86rem' }, b9.name || 'Broker'), h('div', { class: 'cp-row-s' }, (b9.trips || 0) + ' trips')]),
-                  h('div', { style: 'display:flex;align-items:center;gap:8px' }, [
-                    h('span', { class: 'cp-pill fin-nocap', style: 'font-weight:800;' + (isDirect9 ? 'background:rgba(34,197,94,.15);color:var(--lbc-x-ok,#4ade80)' : 'background:rgba(139,92,246,.18);color:var(--lbc-x-violet,#c4b5fd)') }, ib('bank', isDirect9 ? 'pays you directly' : 'pays your factor', 13)),
-                    btn9,
-                  ]),
+                  h('div', { style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap' }, [
+                    h('span', { class: 'cp-pill fin-nocap', style: 'font-weight:800;' + pill9[0] }, ib('bank', pill9[1], 13)),
+                  ].concat(acts9)),
                 ]);
               }),
             ]));
@@ -7938,7 +7999,7 @@ function tripStepper(status) {
             h('span', { class: 'cp-pill', style: 'font-weight:800;color:' + chip9[0] }, (on9 ? ((pp9 && pp9.factoring_company) || 'Factoring') + ' · ' : '') + st9.toUpperCase()),
           ]),
           h('div', { class: 'cp-row-s', style: 'margin-top:6px;line-height:1.65' }, chip9[1]),
-          form9, remitRow9, brokerList9, releaseRow9,
+          form9, modeRow9, remitRow9, brokerList9, releaseRow9,
         ].filter(Boolean)));
       })();
       return host9;
@@ -7949,12 +8010,12 @@ function tripStepper(status) {
     const brokersPayCard9 = h('div', { class: 'cp-card' }, [brokersHead9(), h('div', { class: 'cp-muted' }, 'Loading…')]);
     (async () => {
       let pp9 = null; try { pp9 = await myPaymentProfile(); } catch (_) {}
-      const st9 = (pp9 && pp9.noa_status) || 'none', on9 = !!(pp9 && pp9.factoring_noa), fr9 = (pp9 && pp9.factor_remit) || {};
+      const st9 = (pp9 && pp9.noa_status) || 'none', on9 = !!(pp9 && pp9.factoring_noa) && ['pending', 'verified'].indexOf(st9) >= 0, fr9 = (pp9 && pp9.factor_remit) || {};
       const tone9 = st9 === 'verified' ? ['rgba(139,92,246,.18)', 'var(--lbc-x-violet,#c4b5fd)'] : st9 === 'pending' ? ['rgba(245,158,11,.16)', 'var(--lbc-x-gold,#fbbf24)'] : st9 === 'rejected' ? ['rgba(239,68,68,.14)', 'var(--lbc-x-danger,#f87171)'] : ['rgba(34,197,94,.14)', 'var(--lbc-x-ok,#4ade80)'];
-      const line9 = { pending: 'NOA under LoadBoot review — brokers already see your factor’s details, marked “verification pending”', verified: 'NOA verified — every broker pays your factor, never your bank', rejected: 'NOA rejected — fix it and resubmit', released: 'Factoring released — brokers pay your own bank again', none: 'Not using factoring — brokers pay your bank on file directly' };
+      const line9 = { pending: 'LoadBoot is checking your NOA with your factor — brokers are told nothing and pay your own bank until it is verified', verified: 'NOA verified — brokers set to “factor” pay your factor, never your bank', rejected: 'NOA rejected — fix it and file again', released: 'Factoring released — brokers pay your own bank again', none: 'Not using factoring — brokers pay your bank on file directly' };
       mount(brokersPayCard9, [
         brokersHead9(h('span', { class: 'cp-pill', style: 'font-weight:800;flex:none;background:' + tone9[0] + ';color:' + tone9[1] }, on9 ? st9.charAt(0).toUpperCase() + st9.slice(1) : 'Direct')),
-        h('div', { class: 'cp-row-t' }, on9 ? ((pp9 && pp9.factoring_company) || 'Your factor') : 'Your bank on file'),
+        h('div', { class: 'cp-row-t' }, on9 ? ((pp9 && pp9.factoring_company) || 'Your factor') + (pp9 && pp9.factoring_mode === 'mixed' ? ' · some brokers direct' : '') : 'Your bank on file'),
         h('div', { class: 'cp-row-s', style: 'line-height:1.6' }, line9[st9] || line9.none),
         (on9 && !fr9.has_ach) ? h('div', { style: 'margin-top:8px;background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.35);border-radius:11px;padding:9px 12px;color:var(--lbc-x-gold,#fcd9a2);line-height:1.5;font-size:.86rem' }, 'Action needed: your factor’s ACH details are missing, so settlements cannot be paid electronically.') : null,
         h('div', { class: 'fin-acts' }, h('button', { class: 'cp-btn cp-btn-sm ghost', onClick: () => { finClose9 = openModal('Factoring — how brokers pay you', [factoringBody9()]); } }, ib(on9 ? 'cog' : 'handshake', on9 ? 'Manage factoring' : 'Set up factoring'))),
@@ -8121,8 +8182,9 @@ function tripStepper(status) {
       const dirMap9 = {}; ((fb9 && fb9.brokers) || []).forEach((b9) => { dirMap9[b9.name] = b9.mode; });
       const routeChip9 = (x9) => {
         if (x9.kind === 'platform_fee' || x9.direction === 'outgoing') return null;
-        const factOn9 = !!(fb9 && fb9.factoring_on);
-        const direct9 = !factOn9 || dirMap9[x9.counterparty] === 'direct';
+        // bl_pay_0669: the factor is paid only once the NOA is verified, and only by a broker set to "factor"
+        const factOn9 = !!(fb9 && fb9.factoring_on && fb9.noa_status === 'verified');
+        const direct9 = !factOn9 || dirMap9[x9.counterparty] !== 'factor';
         return direct9
           ? h('span', { class: 'cp-pill', style: 'background:rgba(34,197,94,.13);color:var(--lbc-x-ok,#4ade80)' }, ib('bank', 'lands in your bank', 13))
           : h('span', { class: 'cp-pill', style: 'background:rgba(139,92,246,.18);color:var(--lbc-x-violet,#c4b5fd)' }, ib('bank', 'goes to ' + ((fb9 && fb9.factoring_company) || 'your factor') + ' (NOA)', 13));
@@ -9816,26 +9878,9 @@ function tripStepper(status) {
             fl('Advance % they pay you', 'fr_advance', 'e.g. 95', 'text', null, { inputmode: 'decimal' }),
             fl('Factor fee %', 'fr_fee', 'e.g. 3', 'text', null, { inputmode: 'decimal' }),
             fl('Days the broker gets to pay the factor', 'fr_days', '30', 'text', null, { inputmode: 'numeric' }),
-            (() => {
-              const fIn9 = h('input', { type: 'file', accept: '.pdf', style: 'font-size:.85rem' });
-              const st9 = h('span', { class: 'cp-row-s' }, f.noa_uploaded ? '✓ NOA letter attached' : '');
-              const up9 = h('button', { class: 'cp-btn cp-btn-sm ghost', onClick: async (ev9) => { const b9 = ev9.currentTarget;
-                const f9 = fIn9.files && fIn9.files[0]; if (!f9) { st9.textContent = 'Choose the factor’s NOA PDF first.'; st9.style.color = 'var(--lbc-x-danger,#f87171)'; return; }
-                b9.disabled = true; b9.textContent = '🤖 Checking…';
-                const pv9 = await lbCheckUpload(f9, 'noa');
-                if (pv9 === false) { b9.disabled = false; b9.textContent = 'Upload NOA'; st9.style.color = 'var(--lbc-x-ink3,#94a3b8)'; st9.textContent = 'Nothing submitted — attach the corrected NOA when ready.'; return; }
-                b9.textContent = 'Uploading…';
-                try { const m9 = await uploadDocument(f9, 'noa'); await carrierUploadDocument({ type: 'noa', fileName: m9.fileName, filePath: m9.path, aiVerdict: pv9 }); f.noa_uploaded = true; f.noa_path = m9.path; st9.style.color = 'var(--lbc-x-ok,#4ade80)'; st9.textContent = '✓ NOA letter attached — LoadBoot verifies it against your remit-to'; b9.textContent = '✓ Uploaded'; }
-                catch (e9) { b9.disabled = false; b9.textContent = 'Upload NOA'; st9.style.color = 'var(--lbc-x-danger,#f87171)'; st9.textContent = (e9 && e9.message) || 'Upload failed.'; }
-              } }, 'Upload NOA');
-              const onFile9 = () => { up9.textContent = '✓ Uploaded'; up9.disabled = true; st9.style.color = 'var(--lbc-x-ok,#4ade80)'; st9.textContent = '✓ NOA letter on file'; };
-              if (f.noa_uploaded) onFile9(); else noaReady.then(() => { if (f.noa_uploaded && !up9.disabled) onFile9(); });
-              return h('div', { style: 'margin-top:10px', 'data-ob': 'noa' }, [
-                h('div', { class: 'cp-row-t' }, [icon('docs',15),' The NOA letter itself * (PDF from your factoring company)']),
-                h('div', { class: 'cp-row-s', style: 'margin:3px 0 6px' }, 'Required. Your factor emails you this letter when you sign with them. LoadBoot checks it with your factor before any broker is told.'),
-                h('div', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' }, [fIn9, up9]), st9,
-              ]);
-            })(),
+            (() => { const el9 = lbNoaPick(!!f.noa_uploaded, (path9) => { f.noa_uploaded = true; f.noa_path = path9; });
+              if (!f.noa_uploaded) noaReady.then(() => { if (f.noa_uploaded) el9.lbOnFile(); });
+              return el9; })(),
             h('div', { style: 'margin-top:10px;background:rgba(34,197,94,.08);border:1px solid rgba(34,197,94,.3);border-radius:11px;padding:10px 13px' }, [
               h('div', { style: 'font-weight:800;color:var(--lbc-x-ok,#4ade80)' }, [icon('shield', 15), ' Don’t worry — nothing gets locked']),
               h('div', { class: 'cp-row-s', style: 'margin-top:3px;line-height:1.65' }, (fs === 'mixed' ? 'Your own bank below is required: brokers you set to “direct” pay there. ' : 'Add your own bank below too (recommended): quick-pay brokers and fee settlements use it. ') + 'Until LoadBoot verifies your NOA, brokers keep paying your own bank and are told nothing. Later you can switch ANY broker between factor and direct (Finance → Factoring), and if you ever leave your factor, one release letter flips everything back. You stay in control.'),

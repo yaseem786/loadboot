@@ -14,11 +14,11 @@ import { ScrollView, Text, View, type ScrollViewInstance } from 'react-native';
 
 import { CpBtn, CpCard, Icon, RowS, RowT } from '@/components/cp';
 import { Field, FormSec } from '@/components/cpx';
-import { useDocGates } from '@/components/doc-gates';
+import { NoaPick } from '@/components/noa-upload';
 import { toast } from '@/components/toast';
 import { US_CITIES } from '@/data/us-places';
 import { rpc, useCarrier } from '@/lib/carrier';
-import { fmcsaScreen, fmcsaVerify, pickDoc, saveDocument, uploadDocument, type FmcsaScreen } from '@/lib/documents';
+import { fmcsaScreen, fmcsaVerify, type FmcsaScreen } from '@/lib/documents';
 import { DeepScroll } from '@/lib/deep';
 import { carryForward, EQUIP, FACTORS, fmcsaPatch, hasNoa, isFactoring, ONB_JUMP, ONB_SUBMITTED, onboardingPct, prefsOf, profOf, HAUL, haulRadius, missOf, resumeStep, saveBank, savePrefs, saveProfile, STEPS, syncMatching, type Prefs, type Prof } from '@/lib/onboarding';
 import { rpcCached } from '@/lib/rcache';
@@ -470,53 +470,10 @@ function Step2({ f, setF, auto }: StepP) {
   );
 }
 
-/** the factor's NOA letter (PDF), sent through the same gates as every other upload */
+/** the factor's NOA letter — the shared upload (components/noa-upload.tsx), with the wizard's red "required" mark */
 function NoaUpload({ f, setF }: { f: Prof; setF: (p: Partial<Prof>) => void }) {
-  const { p, x } = useCp();
-  const gates = useDocGates(f.company || null);
   const bad = useBad('noa');
-  const [busy, setBusy] = useState('');
-  const [line, setLine] = useState<{ t: string; c: string }>(f.noa_uploaded ? { t: '✓ NOA letter attached', c: x('ok', '#4ade80') } : { t: '', c: '' });
-  const pick = async () => {
-    let file;
-    try {
-      file = await pickDoc(['pdf']);
-    } catch (e) {
-      return toast(errOf(e, 'Could not open the file.'), 'urgent');
-    }
-    if (!file) return setLine({ t: 'Choose the factor’s NOA PDF first.', c: x('danger', '#f87171') });
-    setBusy('Checking…');
-    const g = await gates.check(file, 'noa', false);
-    if (g === false) {
-      setBusy('');
-      return setLine({ t: 'Nothing submitted — attach the corrected NOA when ready.', c: x('ink3', '#94a3b8') });
-    }
-    setBusy('Uploading…');
-    try {
-      const m = await uploadDocument(file, 'noa');
-      await saveDocument('noa', m.fileName, m.path, g.verdict);
-      setF({ noa_uploaded: true, noa_path: m.path });
-      setLine({ t: '✓ NOA letter attached — LoadBoot verifies it against your remit-to', c: x('ok', '#4ade80') });
-    } catch (e) {
-      setLine({ t: errOf(e, 'Upload failed.'), c: x('danger', '#f87171') });
-    }
-    setBusy('');
-  };
-  return (
-    <View>
-      <View style={{ flexDirection: 'row', gap: 6, alignItems: 'flex-start' }}>
-        <View style={{ marginTop: 3 }}>
-          <Icon name="docs" size={15} color={p.ink} />
-        </View>
-        <RowT style={{ flex: 1, ...(bad ? { color: x('danger', '#f87171') } : null) }}>The NOA letter itself * (PDF from your factoring company)</RowT>
-      </View>
-      <RowS style={{ marginTop: 3, marginBottom: 6 }}>Required. Your factor emails you this letter when you sign with them. LoadBoot checks it with your factor before any broker is told.</RowS>
-      <CpBtn size="sm" ghost icon={f.noa_uploaded ? 'check' : busy ? undefined : 'upload'} title={f.noa_uploaded ? 'Uploaded' : busy || 'Upload NOA'} busy={!!busy} disabled={!!f.noa_uploaded} onPress={pick} />
-      {line.t ? <RowS style={{ color: line.c, marginTop: 6 }}>{line.t}</RowS> : null}
-      <BadMark k="noa" text="Upload the NOA letter to continue" />
-      {gates.ui}
-    </View>
-  );
+  return <NoaPick company={f.company || null} done={!!f.noa_uploaded} bad={bad} onDone={(path) => setF({ noa_uploaded: true, noa_path: path })} after={<BadMark k="noa" text="Upload the NOA letter to continue" />} />;
 }
 
 // step 4 — Dispatch preferences: ./onboarding/prefs-step.tsx

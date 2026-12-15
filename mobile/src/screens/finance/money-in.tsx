@@ -126,7 +126,8 @@ export function PayFlight({ reload }: { reload: () => void }) {
   // 🏦 vs 🏛 — where each payment lands: the factor (NOA) or your own bank, broker by broker
   const route = (r: Row) => {
     if (r.kind === 'platform_fee' || r.direction === 'outgoing') return null;
-    const direct = !(fb && fb.factoring_on) || dirMap[r.counterparty] === 'direct';
+    // bl_pay_0669: the factor is paid only once the NOA is verified, and only by a broker set to "factor"
+    const direct = !(fb && fb.factoring_on && fb.noa_status === 'verified') || dirMap[r.counterparty] !== 'factor';
     return direct ? (
       <Tag icon="bank" plain bg="rgba(34,197,94,0.13)" fg={ok}>lands in your bank</Tag>
     ) : (
