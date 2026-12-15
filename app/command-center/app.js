@@ -45,6 +45,8 @@ import { renderFinance } from './views/finance.js';
 import { renderFeeApprovals } from './views/feeApprovals.js';
 import { renderDeletionRequests } from './views/deletionRequests.js';
 import { ccAccountDeletions } from '../shared/api.js';
+import { renderAccountRequests } from './views/accountRequests.js';   // bl_acct_0700
+import { ccAccountRequestsDesk } from '../shared/api.js';
 import { renderInvestors } from './views/investors.js';  // bl_inv_0401 investor capital desk
 import { renderFinanceAnalytics } from './views/financeAnalytics.js';
 import { renderSystemHealth } from './views/systemHealth.js';
@@ -246,6 +248,15 @@ async function boot() {
     setInterval(refreshDeletions, 5 * 60 * 1000);
     window.addEventListener('lb:deletions-changed', refreshDeletions);
   }
+  // bl_acct_0700 — Account requests badge: open pause / close requests.
+  if (['carriers.approve', 'carriers.manage', 'dispatch.manage', 'documents.review'].some((p) => can(p))) {
+    const refreshAccountRequests = () => ccAccountRequestsDesk('open')
+      .then((r) => { try { shell.setBadge('/account-requests', Number((r && r.summary && r.summary.open) || 0)); } catch (_) {} })
+      .catch(() => {});
+    refreshAccountRequests();
+    setInterval(refreshAccountRequests, 5 * 60 * 1000);
+    window.addEventListener('lb:account-requests-changed', refreshAccountRequests);
+  }
   mountOfflineBanner();
   root.setAttribute('aria-busy', 'false');
 
@@ -413,6 +424,7 @@ async function boot() {
     '/carriers': tabbed('carriers', 'directory'),
     '/eld-connections': tabbed('carriers', 'eld'),   // bl_eld_0638
     '/loads': tabbed('loads', 'board'),
+    '/account-requests': () => { setActive('/account-requests'); guard(['carriers.approve', 'carriers.manage', 'dispatch.manage', 'documents.review'], () => renderAccountRequests(content))(); },   // bl_acct_0700
     '/deletions': () => { setActive('/deletions'); guard(['carriers.approve', 'finance.approve'], () => renderDeletionRequests(content))(); },   // bl_priv_0437
     '/documents': () => { setActive('/documents'); guard(['documents.view', 'documents.review'], () => renderDocuments(content))(); },
     '/booking-requests': () => { setActive('/loads'); guard(['loads.assign', 'loads.publish', 'carriers.view'], () => renderBookingRequests(content))(); },
