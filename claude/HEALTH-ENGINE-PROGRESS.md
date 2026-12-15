@@ -157,10 +157,11 @@ functions were identical on 15 Dec). After applying on prod: anon SECURITY DEFIN
 
 ## Release — 15 Dec 2026 (night), owner's yes ("acha ... main or native pe le k ay sub changes")
 
-- Prod `rwscphuhpjoudvljvmdk`: files #1-#11 applied in order (see the result line below), then
+- Prod `rwscphuhpjoudvljvmdk`: files #1-#11 applied in order 15 Dec 2026 ~22:00-22:15 UTC (all success; anon SECDEF = the same 36 NAMES;
+  crons lb-health-refresh-daily / lb-health-lock-weekly / lb-health-actions-tick), then
   `migrations/bl_health_0718_policy_v1_published.sql` (#12): policy v1 `published`, `notice_from` 2026-12-15,
   `effective_from` 2027-01-14; catalog key `health.policy_notice` (T, carrier, account_critical, no unsub, SMS on).
-  0718 also goes on staging so the two stay the same.
+  0718 applied on prod and staging the same night. Prod: 217 real active/paused carrier orgs to notify.
 - `terms_module.py`: `HEALTH_NOTICE = '15 December 2026'`, `HEALTH_EFFECTIVE = '14 January 2027'`; policy page hero names
   14 January 2027. `python3 build_site.py` = BUILD OK.
 - Notice email: body = `email_kit` (preview `health-policy-notice-preview.html`, not committed), sent once per real carrier org
