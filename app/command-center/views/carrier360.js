@@ -837,25 +837,70 @@ export function renderCarrier360(host, orgId) {
         pp.remittance_email ? kv('Remittance email', pp.remittance_email) : '',
         pp.bank_phone ? kv('Bank phone', pp.bank_phone) : '',
         pp.tax_id ? kv('Tax ID / EIN', pp.tax_id) : '',
-        pp.factoring_company ? kv('Factoring', pp.factoring_company + (pp.factoring_noa ? ' · NOA on file' : '')) : '',
-        (pp.factor_details && (pp.factor_details.account_title || pp.factor_details.bank_name)) ? (() => {
-          const fd = pp.factor_details;
-          const noaLbl = pp.noa_status === 'verified' ? '✓ NOA verified' : pp.noa_status === 'rejected' ? '✕ NOA rejected' : (pp.noa_doc || pp.factoring_noa) ? 'NOA uploaded — pending review' : 'NOA not on file';
+        (pp.factoring_company || (pp.factor_details && (pp.factor_details.account_title || pp.factor_details.bank_name))) ? (() => {
+          // bl_pay_0669: brokers are told nothing until staff verify. A verify needs the NOA letter on file and HOW it was
+          // checked (call / email / portal); every decision lands in the history below (cc_carrier_payment_profile).
+          const fd = pp.factor_details || {};
+          const ns = pp.noa_status || 'none';
+          const METHOD = { factor_call: 'Called the factor', factor_email: 'Email from the factor', factor_portal: 'Factor’s portal' };
+          const ACT = { submitted: 'Filed by carrier', verified: 'Verified', rejected: 'Rejected', release_submitted: 'Release filed', release_confirmed: 'Release confirmed', release_refused: 'Release refused', mode_changed: 'Mode changed' };
+          const noaLbl = ns === 'verified' ? '✓ NOA verified' : ns === 'rejected' ? '✕ NOA rejected' : ns === 'released' ? 'Release filed — confirm it' : ns === 'pending' ? 'NOA to verify' : 'Not using factoring';
+          const pill = ns === 'verified' ? 'green' : ns === 'rejected' ? 'red' : 'amber';
+          const fb = Array.isArray(pp.factored_brokers) ? pp.factored_brokers.length : 0, db = Array.isArray(pp.direct_brokers) ? pp.direct_brokers.length : 0;
+          const modeTxt = pp.factoring_mode === 'mixed' ? 'Some factor, some direct — ' + fb + ' factor · ' + db + ' direct (new brokers: direct until the carrier chooses)' : 'Every broker pays the factor' + (db ? ' — except ' + db + ' set to direct' : '');
+          const doc = pp.noa_document || null;
+          const docRow = doc ? el('div', { style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.6);border:1px solid rgba(139,92,246,.25)' }, [
+              icon('doc', 15), el('span', { style: 'flex:1;min-width:0;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap' }, doc.file_name || 'NOA letter'),
+              el('span', { class: 'cc-sub' }, (doc.uploaded_at ? fmtDate(doc.uploaded_at) : '') + (doc.status ? ' · ' + doc.status : '')),
+              el('button', { class: 'lb-btn lb-btn-sm lb-btn-secondary', onClick: () => openDocPreview(doc) }, 'Open NOA') ])
+            : el('div', { style: 'margin-top:8px;padding:8px 10px;border-radius:10px;background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.3);color:#b91c1c;font-weight:700' }, 'No NOA letter on file — it cannot be verified until the carrier uploads it.');
+          const openVerify = () => {
+            let method = null;
+            const note = el('textarea', { class: 'lb-input', rows: 3, placeholder: 'Who you spoke to / what they confirmed (optional)', style: 'width:100%' });
+            const go = el('button', { class: 'lb-btn', style: 'background:#7c3aed;border-color:#7c3aed', disabled: true }, [icon('check', 15), ' Verify — notify the brokers']);
+            const err = el('div', { style: 'color:#b91c1c;font-weight:700;margin-top:6px' });
+            const opts = el('div', { role: 'radiogroup', style: 'display:grid;gap:6px;margin-top:6px' });
+            const drawOpts = () => mount(opts, Object.keys(METHOD).map((k) => el('label', { style: 'display:flex;gap:8px;align-items:center;padding:8px 10px;border-radius:10px;cursor:pointer;border:' + (method === k ? '2px solid #7c3aed;background:rgba(139,92,246,.08)' : '1px solid #e2e8f0') }, [
+              el('input', { type: 'radio', name: 'noa-method', checked: method === k ? true : null, onChange: () => { method = k; go.disabled = false; drawOpts(); } }), el('span', { style: 'font-weight:700' }, METHOD[k]) ])));
+            drawOpts();
+            const dlg = openDrawer('Verify factoring NOA — ' + (pp.factoring_company || 'factor'), el('div', null, [
+              el('div', { class: 'cc-sub', style: 'line-height:1.55' }, 'Check with the FACTOR, not the carrier: the carrier is their client, the NOA letter is theirs, and the remit-to below matches. Use the factor’s phone / email from their own website, not from the letter.'),
+              el('div', { style: 'margin-top:8px' }, [kv('Remit-to', [fd.account_title, fd.bank_name].filter(Boolean).join(' · ')), kv('Account / routing', (fd.account_number ? '····' + String(fd.account_number).slice(-4) : '—') + ' / ' + (fd.routing_number || '—')), kv('How brokers pay', modeTxt)]),
+              docRow.cloneNode(true),
+              el('div', { style: 'font-weight:800;margin-top:12px' }, 'How did you verify it?'), opts,
+              el('div', { style: 'font-weight:800;margin-top:12px;margin-bottom:4px' }, 'Note'), note,
+              el('div', { class: 'cc-sub', style: 'margin-top:8px' }, 'On verify: every broker with an open or unpaid load that pays the factor gets the NOA notice (in-app + email), and the carrier is emailed.'),
+              err, el('div', { style: 'display:flex;gap:8px;margin-top:12px' }, [go]),
+            ]), { size: 'sm' });
+            go.onclick = async () => { if (!method) return; go.disabled = true; err.textContent = '';
+              try { const r = await ccFactoringVerify(orgId, true, note.value.trim() || null, method); dlg.close(); toast('NOA verified — ' + ((r && r.brokers_notified) || 0) + ' broker(s) notified.'); load(); }
+              catch (e) { go.disabled = false; err.textContent = humanizeError(e); } };
+          };
+          const hist = Array.isArray(pp.noa_history) ? pp.noa_history.slice(0, 8) : [];
           return el('div', { style: 'margin-top:10px;border:1px solid rgba(139,92,246,.35);background:rgba(139,92,246,.07);border-radius:12px;padding:12px 14px' }, [
             el('div', { style: 'display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px' }, [
-              el('div', { style: 'font-weight:800;color:#7c3aed' }, [icon('bank',15),' Factoring — remit-to ' + (fd.account_title || 'factor')]),
-              el('span', { class: 'cc-pill cc-pill-' + (pp.noa_status==='verified'?'green':pp.noa_status==='rejected'?'red':'amber') }, noaLbl) ]),
+              el('div', { style: 'font-weight:800;color:#7c3aed' }, [icon('bank',15),' Factoring — ' + (pp.factoring_company || 'factor')]),
+              el('span', { class: 'cc-pill cc-pill-' + pill }, noaLbl) ]),
+            fd.account_title ? kv('Remit-to payee', fd.account_title) : '',
             fd.bank_name ? kv('Factor bank', fd.bank_name) : '',
             fd.account_number ? kv('Account #', fd.account_number) : '',
             fd.routing_number ? kv('Routing (ACH)', fd.routing_number) : '',
             fd.remittance_email ? kv('Remittance email', fd.remittance_email) : '',
             fd.terms_days_broker ? kv('Broker terms', fd.terms_days_broker + ' days') : '',
             (fd.advance_pct || fd.fee_pct) ? kv('Advance / fee', (fd.advance_pct?fd.advance_pct+'% advance':'') + (fd.fee_pct?' · '+fd.fee_pct+'% fee':'')) : '',
-            el('div', { class: 'cc-sub', style: 'margin-top:6px;line-height:1.5' }, 'When factoring is active + NOA verified, broker pay panels route to THIS remit-to — never the carrier bank.'),
+            kv('How brokers pay', modeTxt),
+            pp.noa_verified_at && ns === 'verified' ? kv('Verified', fmtDateTime(pp.noa_verified_at) + (pp.noa_verify_method ? ' · ' + (METHOD[pp.noa_verify_method] || pp.noa_verify_method) : '')) : '',
+            docRow,
+            el('div', { class: 'cc-sub', style: 'margin-top:6px;line-height:1.5' }, ns === 'pending' ? 'Pending: brokers are told NOTHING and pay the carrier’s own bank until you verify.' : 'Verified: brokers set to “factor” see THIS remit-to on their pay panel — never the carrier bank.'),
             can('finance.approve') ? el('div', { style: 'display:flex;gap:8px;margin-top:10px;flex-wrap:wrap' }, [
-              pp.noa_status !== 'verified' ? el('button', { class: 'lb-btn lb-btn-sm', style: 'background:#7c3aed;border-color:#7c3aed', onClick: async (ev) => { const b = ev.currentTarget; if (!await askConfirm('Verify factoring NOA', { body: 'Verify this factoring NOA? Brokers will be routed to the factor remit-to (not the carrier bank) on every payment.' })) return; b.disabled = true; try { await ccFactoringVerify(orgId, true, null); toast('Factoring verified — broker payments now route to the factor.'); load(); } catch (e) { b.disabled = false; toast(humanizeError(e)); } } }, [icon('check',15),' Verify factoring / NOA']) : null,
-              pp.noa_status !== 'rejected' ? el('button', { class: 'lb-btn lb-btn-sm lb-btn-secondary', style: 'color:#b91c1c', onClick: async (ev) => { const why = prompt('Reject factoring NOA — reason (carrier sees this + gets an email):'); if (!why || !why.trim()) return; const b = ev.currentTarget; b.disabled = true; try { await ccFactoringVerify(orgId, false, why.trim()); load(); } catch (e) { b.disabled = false; toast(humanizeError(e)); } } }, [icon('x',15),' Reject NOA']) : null,
+              ns === 'pending' ? el('button', { class: 'lb-btn lb-btn-sm', style: 'background:#7c3aed;border-color:#7c3aed', disabled: doc ? null : true, title: doc ? null : 'No NOA letter on file', onClick: openVerify }, [icon('check',15),' Verify NOA…']) : null,
+              ns === 'pending' ? el('button', { class: 'lb-btn lb-btn-sm lb-btn-secondary', style: 'color:#b91c1c', onClick: async (ev) => { const b = ev.currentTarget; const why = await askReason('Reject factoring NOA — reason (the carrier sees this + gets an email):'); if (!why) return; b.disabled = true; try { await ccFactoringVerify(orgId, false, why, null); load(); } catch (e) { b.disabled = false; toast(humanizeError(e)); } } }, [icon('x',15),' Reject NOA']) : null,
+              ns === 'released' ? el('button', { class: 'lb-btn lb-btn-sm', onClick: async (ev) => { const b = ev.currentTarget; if (!await askConfirm('Confirm factor release', { body: 'The factor’s release letter checks out? Brokers go back to paying the carrier’s own bank.' })) return; b.disabled = true; try { await ccFactoringVerify(orgId, true, null, null); toast('Release confirmed.'); load(); } catch (e) { b.disabled = false; toast(humanizeError(e)); } } }, [icon('check',15),' Confirm release']) : null,
+              ns === 'released' ? el('button', { class: 'lb-btn lb-btn-sm lb-btn-secondary', style: 'color:#b91c1c', onClick: async (ev) => { const b = ev.currentTarget; const why = await askReason('Refuse the release — reason:'); if (!why) return; b.disabled = true; try { await ccFactoringVerify(orgId, false, why, null); load(); } catch (e) { b.disabled = false; toast(humanizeError(e)); } } }, [icon('x',15),' Refuse release']) : null,
             ].filter(Boolean)) : null,
+            hist.length ? el('div', { style: 'margin-top:12px' }, [el('div', { style: 'font-weight:800;margin-bottom:4px' }, 'History'),
+              ...hist.map((x) => el('div', { class: 'cc-sub', style: 'padding:4px 0;border-top:1px solid rgba(139,92,246,.18);line-height:1.45' }, [
+                el('b', null, ACT[x.action] || x.action), ' · ' + fmtDateTime(x.at) + (x.by ? ' · ' + x.by : '') + (x.method ? ' · ' + (METHOD[x.method] || x.method) : '') + (x.brokers_notified != null ? ' · ' + x.brokers_notified + ' broker(s) notified' : '') + (x.note ? ' — ' + x.note : '') ]))]) : null,
           ].filter(Boolean));
         })() : '',
         kv('Updated', fmtDateTime(pp.updated_at)),
