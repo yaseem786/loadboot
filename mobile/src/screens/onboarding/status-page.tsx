@@ -74,7 +74,7 @@ export function StatusPage({ f, dpf, comp, toStep, home }: { f: Prof; dpf: Prefs
   const parts: [string, string][] = [
     ['Company & authority', [f.company, f.mc ? 'MC ' + f.mc : '', f.dot ? 'DOT ' + f.dot : ''].filter(Boolean).join(' · ')],
     ['Operation & equipment', [f.home_base, f.equipment_types.join(', ')].filter(Boolean).join(' · ')],
-    ['Factoring & payment', fs === 'yes' ? 'Factoring' + (f.factoring_company ? ' · ' + f.factoring_company : '') : fs === 'interested' ? 'Direct pay · factoring recommendation asked' : 'Direct pay'],
+    ['Factoring & payment', fs === 'yes' ? 'Factoring' + (f.factoring_company ? ' · ' + f.factoring_company : '') : fs === 'mixed' ? 'Some brokers factor, some direct' + (f.factoring_company ? ' · ' + f.factoring_company : '') : fs === 'interested' ? 'Direct pay · factoring recommendation asked' : 'Direct pay'],
     ['Dispatch preferences', [dpf.min_rpm ? '$' + dpf.min_rpm + ' / mile' : '', dpf.preferred_lanes].filter(Boolean).join(' · ')],
   ];
   return (

@@ -1,6 +1,7 @@
 // Onboarding — the data side of loadOnboarding() in app/carrier/app.js (:9003): the wizard's answers, the server calls
 // each "Save & continue" makes, and the progress figure (lbOnboardingPct :8917, also on the dashboard hero).
 import { rpc } from '@/lib/carrier';
+import { listDocuments } from '@/lib/documents';
 
 export const EQUIP = ['Dry Van', 'Reefer', 'Flatbed', 'Step Deck', 'Hotshot', 'Power Only', 'Box Truck', 'Cargo Van', 'Sprinter Van', 'Conestoga', 'Tanker', 'Car Hauler'];
 export const STEPS = ['Company & authority', 'Operation & equipment', 'Factoring & payment', 'Dispatch preferences', 'Documents', 'Review & submit'];
@@ -113,8 +114,11 @@ export function missOf(st: number, f: Prof, dpf: Prefs, comp: any): string[] {
   }
   if (st === 2) {
     const need = (ks: (keyof Prof)[]) => ks.forEach((k) => { if (!s(f[k])) m.push(k); });
-    if (f.factoring_status === 'yes') need(['factoring_company', 'fr_title', 'fr_bank']);
-    else {
+    if (isFactoring(f.factoring_status)) {
+      need(['factoring_company', 'fr_title', 'fr_bank', 'fr_account']);
+      if (!f.noa_uploaded) m.push('noa');
+    }
+    if (!isFactoring(f.factoring_status) || f.factoring_status === 'mixed') {
       need(['bank_name', 'account_title', 'account_number', 'routing_number']);
       if (s(f.routing_number) && !/^\d{9}$/.test(s(f.routing_number).replace(/[\s-]/g, ''))) m.push('routing_number');
       if (!s(f.legal_owner_name)) m.push('legal_owner_name');
@@ -124,41 +128,78 @@ export function missOf(st: number, f: Prof, dpf: Prefs, comp: any): string[] {
     if (!dpf.min_rpm || isNaN(Number(dpf.min_rpm)) || Number(dpf.min_rpm) <= 0) m.push('min_rpm');
     if (!s(dpf.preferred_lanes).replace(/[,\s]/g, '')) m.push('preferred_lanes');
   }
-  if (st === 4)
+  if (st === 4) {
     for (const r of (comp && comp.requirements) || []) if (r.mandatory && r.doc_type && ['missing', 'expired', 'rejected'].includes(String(r.status || 'missing').toLowerCase())) m.push('doc:' + r.doc_type);
+    if (isFactoring(f.factoring_status) && !f.noa_uploaded) m.push('doc:noa');
+  }
   return m;
 }
 
+/** factoring chosen: 'yes' = every broker pays the factor, 'mixed' = some brokers factor, some pay direct (bl_pay_0669) */
+export const isFactoring = (fs: string) => fs === 'yes' || fs === 'mixed';
+/** the carrier's newest live NOA letter (the same rule as app_private.org_noa_document: pending or approved) */
+export async function hasNoa(): Promise<boolean> {
+  const d = await listDocuments().catch(() => [] as Awaited<ReturnType<typeof listDocuments>>);
+  return (d || []).some((x) => x.type === 'noa' && ['pending', 'approved'].includes(String(x.status || '')));
+}
+/** the NOA as a Documents-checklist row, for a carrier who chose factoring (it is not a compliance requirement on the server) */
+export function noaReq(docs: { type: string; status: string }[] | null) {
+  const d = (docs || []).find((x) => x.type === 'noa' && String(x.status || '') !== 'superseded');
+  const s = String((d && d.status) || '');
+  return { name: 'Factoring NOA (Notice of assignment)', doc_type: 'noa', mandatory: true, status: s === 'approved' ? 'valid' : s === 'pending' ? 'pending' : s === 'rejected' ? 'rejected' : 'missing' };
+}
+
 type Say = (msg: string, tone: string, title: string) => void;
-/** saveBankStep — factoring remit-to (carrier_factoring_set) and/or the payout bank (cc_set_my_payment_profile) */
+/**
+ * saveBankStep — the payout bank (cc_set_my_payment_profile), then the factoring filing (carrier_factoring_set).
+ * bl_pay_0669: factoring needs the NOA letter; "mixed" needs the carrier's own bank saved FIRST (direct brokers pay there);
+ * a refused factoring filing stops onboarding (it used to be a warning). Bank and remit-to are not read back into the
+ * wizard, so a step whose filing / bank is already on file and was left blank is not filed again.
+ * Web twin: saveBankStep() in loadOnboarding() (app/carrier/app.js).
+ */
 export async function saveBank(f: Prof, say: Say) {
-  const factoring = f.factoring_status === 'yes';
-  if (factoring && !f.factoring_company.trim()) throw new Error('Please enter your factoring company name.');
+  const fs = f.factoring_status;
+  const factoring = isFactoring(fs);
+  const mode = fs === 'mixed' ? 'mixed' : 'all';
+  const pay = await rpc<any>('cc_my_payment_profile').catch(() => null);
+  const filed = !!(pay && pay.exists !== false && pay.factoring_noa && ['pending', 'verified'].includes(String(pay.noa_status || '')));
+  const bankOnFile = !!(pay && pay.has_own_bank);
+  const typedRemit = !!(f.fr_title.trim() || f.fr_bank.trim() || f.fr_account.trim());
   const allBank = f.bank_name && f.account_title && f.account_number && f.routing_number;
   const someBank = f.bank_name || f.account_title || f.account_number || f.routing_number;
   if (factoring) {
-    if (!f.fr_title.trim() || !f.fr_bank.trim()) throw new Error('Add your factor’s remit-to payee name and bank — that is what every broker pays.');
-    try {
-      await rpc('carrier_factoring_set', { p: { action: 'activate', factoring_company: f.factoring_company, noa_doc: f.noa_path || null, remit: { account_title: f.fr_title, bank_name: f.fr_bank, account_number: f.fr_account || null, routing_number: f.fr_routing || null, remittance_email: f.fr_email || null, payment_method: 'ACH', advance_pct: f.fr_advance || null, fee_pct: f.fr_fee || null, terms_days_broker: f.fr_days || '30' } } });
-      say('Factoring filed — LoadBoot verifies your NOA (upload the letter at the Documents step, type: Notice of assignment). Brokers will pay your factor automatically.', 'action', 'NOA filed');
-    } catch (e) {
-      say(String((e && (e as Error).message) || '') || 'Factoring setup failed — you can redo it any time in Finance.', 'urgent', 'Factoring');
+    if (!f.factoring_company.trim() && !filed) throw new Error('Please enter your factoring company name.');
+    if (!filed || typedRemit) {
+      if (!f.fr_title.trim() || !f.fr_bank.trim()) throw new Error('Add your factor’s remit-to payee name and bank — that is what brokers pay once LoadBoot verifies your NOA.');
+      if (!f.fr_account.trim()) throw new Error('Add your factor’s full account number — brokers pay the factor directly and the bank rejects a partial number.');
     }
+    if (!f.noa_uploaded) throw new Error('Upload your factoring company’s NOA letter — LoadBoot checks it with your factor before any broker is told to pay them.');
   }
-  if (factoring && !allBank) {
-    if (someBank) say('Bank details were incomplete, so they were skipped — factored loads pay via your factor either way. Tip: adding a full bank account lets direct-pay / quick-pay brokers and fee settlement use it. You can add it any time (here or in Account).', 'action', 'Bank skipped — optional for you');
+  // the carrier's own bank: required unless every broker pays the factor
+  const needBank = !factoring || mode === 'mixed';
+  if (allBank || (needBank && !(bankOnFile && !someBank))) {
+    if (!factoring && !someBank) throw new Error('Add your bank account for payouts (or select factoring above).');
+    if (mode === 'mixed' && !someBank) throw new Error('Add your own bank account — brokers you set to “direct” pay there.');
+    if (!allBank) throw new Error('Please complete all bank fields.');
+    const aba = f.routing_number.replace(/[\s-]/g, ''); // a typed "110 000 000" or "110-000-000" is still 9 digits
+    if (!/^\d{9}$/.test(aba)) throw new Error('Routing number must be 9 digits (you typed ' + aba.replace(/\D/g, '').length + ').');
+    if (!f.legal_owner_name.trim()) throw new Error('Add the legal owner name — the person or entity the IRS has on file. On your W-9 that is Line 1, and it is usually the owner rather than the company. We ask now so your W-9 is not rejected later.');
+    try {
+      await rpc('cc_set_legal_owner', { p_name: f.legal_owner_name.trim() });
+    } catch {}
+    await rpc('cc_set_my_payment_profile', { p: { bank_name: f.bank_name.trim(), account_title: f.account_title.trim(), account_number: f.account_number.trim(), routing_number: aba, payment_method: 'ach' } });
+    say('Bank account added — one more document is now required: Bank Verification (voided check or bank letter). It has been added to your Documents checklist.', 'action', 'Bank verification required');
+  } else if (factoring && someBank) {
+    say('Bank details were incomplete, so they were skipped — with factoring on every load they are optional. Adding a full bank account lets quick-pay brokers and fee settlement use it. You can add it any time (here or in Account).', 'action', 'Bank skipped — optional for you');
+  }
+  if (!factoring) return;
+  // an error here stops onboarding: the carrier must see why the factoring was not filed
+  if (filed && !typedRemit) {
+    if (String(pay.factoring_mode || 'all') !== mode) await rpc('carrier_factoring_set', { p: { action: 'mode', mode } });
     return;
   }
-  if (!factoring && !someBank) throw new Error('Add your bank account for payouts (or select factoring above).');
-  if (!allBank) throw new Error('Please complete all bank fields.');
-  const aba = f.routing_number.replace(/[\s-]/g, ''); // a typed "110 000 000" or "110-000-000" is still 9 digits
-  if (!/^\d{9}$/.test(aba)) throw new Error('Routing number must be 9 digits (you typed ' + aba.replace(/\D/g, '').length + ').');
-  if (!f.legal_owner_name.trim()) throw new Error('Add the legal owner name — the person or entity the IRS has on file. On your W-9 that is Line 1, and it is usually the owner rather than the company. We ask now so your W-9 is not rejected later.');
-  try {
-    await rpc('cc_set_legal_owner', { p_name: f.legal_owner_name.trim() });
-  } catch {}
-  await rpc('cc_set_my_payment_profile', { p: { bank_name: f.bank_name.trim(), account_title: f.account_title.trim(), account_number: f.account_number.trim(), routing_number: aba, payment_method: 'ach' } });
-  say('Bank account added — one more document is now required: Bank Verification (voided check or bank letter). It has been added to your Documents checklist.', 'action', 'Bank verification required');
+  await rpc('carrier_factoring_set', { p: { action: 'activate', mode, factoring_company: f.factoring_company, noa_doc: f.noa_path || null, remit: { account_title: f.fr_title, bank_name: f.fr_bank, account_number: f.fr_account || null, routing_number: f.fr_routing || null, remittance_email: f.fr_email || null, payment_method: 'ACH', advance_pct: f.fr_advance || null, fee_pct: f.fr_fee || null, terms_days_broker: f.fr_days || '30' } } });
+  say('Factoring filed — LoadBoot now verifies your NOA with ' + (f.factoring_company.trim() || 'your factor') + '. No broker is told anything until it is verified; until then brokers pay your own bank.', 'action', 'NOA sent for review');
 }
 
 /** the onboarding Documents step's type list (docStep :9099) */

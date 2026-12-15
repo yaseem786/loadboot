@@ -12,7 +12,7 @@ import { toast } from '@/components/toast';
 import { rpc } from '@/lib/carrier';
 import { DeepTarget, docDeep } from '@/lib/deep';
 import { confirmAsk, docFmt, extOf, listDocuments, optionalHelp, pickDoc, saveDocument, replaceDocument, uploadDocument, type Doc, type Picked, type Req } from '@/lib/documents';
-import { onbDocTypes } from '@/lib/onboarding';
+import { noaReq, onbDocTypes } from '@/lib/onboarding';
 import { BadCtx, BadMark } from '@/screens/onboarding/kit';
 import { GuideCard } from '@/screens/documents';
 import { AgreementSheet } from '@/screens/documents/agreement';
@@ -55,7 +55,7 @@ function dtOf(r: Req) {
   return dt;
 }
 
-export function DocsStep({ hazmat, carrier, onComp }: { hazmat: boolean; carrier: string; onComp: () => void }) {
+export function DocsStep({ hazmat, carrier, noa, onComp, onNoa }: { hazmat: boolean; carrier: string; noa?: boolean; onComp: () => void; onNoa?: (on: boolean) => void }) {
   const { x, dark } = useCp();
   const gates = useDocGates(carrier || null);
   const types = onbDocTypes(hazmat);
@@ -63,7 +63,7 @@ export function DocsStep({ hazmat, carrier, onComp }: { hazmat: boolean; carrier
   // which button started the upload, and how far it is: that button says so, so nobody uploads the same file twice
   const [at, setAt] = useState<{ k: string; up: boolean }>({ k: '', up: false });
   const busyWord = at.up ? 'Uploading — please wait' : 'Checking your file…';
-  const [reqs, setReqs] = useState<Req[] | null>(null);
+  const [reqs0, setReqs] = useState<Req[] | null>(null);
   const [docs, setDocs] = useState<Doc[] | null>(null);
   const [round, setRound] = useState(0);
   const [guide, setGuide] = useState(''); // the rejected card whose "what it must show" list is open
@@ -76,7 +76,12 @@ export function DocsStep({ hazmat, carrier, onComp }: { hazmat: boolean; carrier
       (c) => on && setReqs(((c && c.requirements) || []).slice().sort((a: Req, b: Req) => (b.mandatory ? 1 : 0) - (a.mandatory ? 1 : 0))),
       () => {},
     );
-    listDocuments().then((d) => on && setDocs((d || []).filter((x) => String(x.status || '') !== 'superseded').sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')))), () => {});
+    listDocuments().then((d) => {
+      if (!on) return;
+      const live = (d || []).filter((x) => String(x.status || '') !== 'superseded').sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
+      setDocs(live);
+      if (noa && onNoa) onNoa(live.some((x) => x.type === 'noa' && ['pending', 'approved'].includes(String(x.status || ''))));
+    }, () => {});
     return () => {
       on = false;
     };
@@ -136,6 +141,13 @@ export function DocsStep({ hazmat, carrier, onComp }: { hazmat: boolean; carrier
 
   const link = x('link', '#3b9dff'), danger = x('danger', '#f87171');
   const badKeys = use(BadCtx).keys;
+  // factoring chosen: the NOA letter is a required row here (bl_pay_0669) — the server's checklist does not carry it
+  let reqs = reqs0;
+  if (reqs0 && noa && docs && !reqs0.some((r) => r.doc_type === 'noa')) {
+    const nr = noaReq(docs);
+    const at = reqs0.findIndex((r) => !r.mandatory);
+    reqs = at < 0 ? [...reqs0, nr] : [...reqs0.slice(0, at), nr, ...reqs0.slice(at)];
+  }
   const needRows = (reqs || []).filter((r) => r.mandatory);
   const needN = needRows.length;
   const doneN = needRows.filter((r) => ['valid', 'pending', 'in_review', 'review', 'submitted'].includes(String(r.status || '').toLowerCase())).length;

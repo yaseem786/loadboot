@@ -9444,6 +9444,12 @@ function tripStepper(status) {
     let prof = {}; try { prof = await pocketGetProfile(); } catch (_) { prof = {}; }
     const f = Object.assign({ company: '', contact_name: '', phone: '', mc: '', dot: '', home_base: '', radius_miles: '', equipment_types: [], truck_count: '', owner_drives: '', hazmat: false, weekend_ok: null, factoring_status: '', factoring_company: '', contact_method: '', whatsapp: '', bank_name: '', account_title: '', account_number: '', routing_number: '', fr_title: '', fr_bank: '', fr_account: '', fr_routing: '', fr_email: '', fr_advance: '', fr_fee: '', fr_days: '30' }, prof || {});
     if (!Array.isArray(f.equipment_types)) f.equipment_types = [];
+    // bl_pay_0669 (native twin: isFactoring / hasNoa in mobile/src/lib/onboarding.ts): 'yes' = every broker pays the factor,
+    // 'mixed' = some factor, some direct. Either needs the NOA letter; it is not read back with the profile, so a letter
+    // already on file counts as attached.
+    const isFac = (fs9) => fs9 === 'yes' || fs9 === 'mixed';
+    const hasNoa = async () => { try { return ((await carrierListDocuments()) || []).some((d) => d.type === 'noa' && ['pending', 'approved'].indexOf(String(d.status || '')) >= 0); } catch (_) { return false; } };
+    const noaReady = hasNoa().then((v) => { if (v) f.noa_uploaded = true; });
     let st = 0; let fmcsaRes = null;
     // Compliance drives part of the progress figure, so the wizard needs it too — and it
     // refreshes after the Documents step so approving a file moves the bar.
@@ -9513,26 +9519,42 @@ function tripStepper(status) {
         haul_types: dpf.haul_types || [] });
     }
     async function saveBankStep() {
-      const factoring = String(f.factoring_status || '') === 'yes';
-      if (factoring && !String(f.factoring_company || '').trim()) throw new Error('Please enter your factoring company name.');
+      // native twin: saveBank() in mobile/src/lib/onboarding.ts. Bank first (a "mixed" filing needs it), then the factoring
+      // filing; a refused filing stops onboarding. A filing / bank already on file and left blank here is not sent again.
+      const fs9 = String(f.factoring_status || ''); const factoring = isFac(fs9); const mode9 = fs9 === 'mixed' ? 'mixed' : 'all';
+      const t9 = (k) => String(f[k] || '').trim();
+      let pay9 = null; try { pay9 = await myPaymentProfile(); } catch (_) {}
+      const filed9 = !!(pay9 && pay9.exists !== false && pay9.factoring_noa && ['pending', 'verified'].indexOf(String(pay9.noa_status || '')) >= 0);
+      const bankOnFile9 = !!(pay9 && pay9.has_own_bank);
+      const typedRemit9 = !!(t9('fr_title') || t9('fr_bank') || t9('fr_account'));
       const allBank = f.bank_name && f.account_title && f.account_number && f.routing_number;
       const someBank = f.bank_name || f.account_title || f.account_number || f.routing_number;
       if (factoring) {
-        if (!String(f.fr_title || '').trim() || !String(f.fr_bank || '').trim()) throw new Error('Add your factor\u2019s remit-to payee name and bank \u2014 that is what every broker pays.');
-        try {
-          await carrierFactoringSet({ action: 'activate', factoring_company: f.factoring_company, noa_doc: f.noa_path || null, remit: { account_title: f.fr_title, bank_name: f.fr_bank, account_number: f.fr_account || null, routing_number: f.fr_routing || null, remittance_email: f.fr_email || null, payment_method: 'ACH', advance_pct: f.fr_advance || null, fee_pct: f.fr_fee || null, terms_days_broker: f.fr_days || '30' } });
-          lbToast('Factoring filed \u2014 LoadBoot verifies your NOA (upload the letter at the Documents step, type: Notice of assignment). Brokers will pay your factor automatically.', 'action', '🏦 NOA filed');
-        } catch (e9) { lbToast((e9 && e9.message) || 'Factoring setup failed \u2014 you can redo it any time in Finance.', 'urgent', 'Factoring'); }
+        if (!t9('factoring_company') && !filed9) throw new Error('Please enter your factoring company name.');
+        if (!filed9 || typedRemit9) {
+          if (!t9('fr_title') || !t9('fr_bank')) throw new Error('Add your factor’s remit-to payee name and bank — that is what brokers pay once LoadBoot verifies your NOA.');
+          if (!t9('fr_account')) throw new Error('Add your factor’s full account number — brokers pay the factor directly and the bank rejects a partial number.');
+        }
+        if (!f.noa_uploaded) throw new Error('Upload your factoring company’s NOA letter — LoadBoot checks it with your factor before any broker is told to pay them.');
       }
-      if (factoring && !allBank) { if (someBank) lbToast('Bank details were incomplete, so they were skipped \u2014 factored loads pay via your factor either way. Tip: adding a full bank account lets direct-pay / quick-pay brokers and fee settlement use it. You can add it any time (here or in Account).', 'action', 'Bank skipped \u2014 optional for you'); return; }
-      if (!factoring && !someBank) throw new Error('Add your bank account for payouts (or select factoring above).');
-      if (!allBank) throw new Error('Please complete all bank fields.');
-      const aba = String(f.routing_number).replace(/[\s-]/g, ''); // a typed "110 000 000" or "110-000-000" is still 9 digits
-      if (!/^\d{9}$/.test(aba)) throw new Error('Routing number must be 9 digits (you typed ' + aba.replace(/\D/g, '').length + ').');
-      if (!String(f.legal_owner_name || '').trim()) throw new Error('Add the legal owner name \u2014 the person or entity the IRS has on file. On your W-9 that is Line 1, and it is usually the owner rather than the company. We ask now so your W-9 is not rejected later.');
-      try { await setLegalOwner(String(f.legal_owner_name).trim()); } catch (_) {}
-      await setMyPaymentProfile({ bank_name: String(f.bank_name).trim(), account_title: String(f.account_title).trim(), account_number: String(f.account_number).trim(), routing_number: aba, payment_method: 'ach' });
-      lbToast('Bank account added \u2014 one more document is now required: Bank Verification (voided check or bank letter). It has been added to your Documents checklist.', 'action', 'Bank verification required');
+      const needBank9 = !factoring || mode9 === 'mixed';
+      if (allBank || (needBank9 && !(bankOnFile9 && !someBank))) {
+        if (!factoring && !someBank) throw new Error('Add your bank account for payouts (or select factoring above).');
+        if (mode9 === 'mixed' && !someBank) throw new Error('Add your own bank account — brokers you set to “direct” pay there.');
+        if (!allBank) throw new Error('Please complete all bank fields.');
+        const aba = String(f.routing_number).replace(/[\s-]/g, ''); // a typed "110 000 000" or "110-000-000" is still 9 digits
+        if (!/^\d{9}$/.test(aba)) throw new Error('Routing number must be 9 digits (you typed ' + aba.replace(/\D/g, '').length + ').');
+        if (!String(f.legal_owner_name || '').trim()) throw new Error('Add the legal owner name — the person or entity the IRS has on file. On your W-9 that is Line 1, and it is usually the owner rather than the company. We ask now so your W-9 is not rejected later.');
+        try { await setLegalOwner(String(f.legal_owner_name).trim()); } catch (_) {}
+        await setMyPaymentProfile({ bank_name: String(f.bank_name).trim(), account_title: String(f.account_title).trim(), account_number: String(f.account_number).trim(), routing_number: aba, payment_method: 'ach' });
+        lbToast('Bank account added — one more document is now required: Bank Verification (voided check or bank letter). It has been added to your Documents checklist.', 'action', 'Bank verification required');
+      } else if (factoring && someBank) {
+        lbToast('Bank details were incomplete, so they were skipped — with factoring on every load they are optional. Adding a full bank account lets quick-pay brokers and fee settlement use it. You can add it any time (here or in Account).', 'action', 'Bank skipped — optional for you');
+      }
+      if (!factoring) return;
+      if (filed9 && !typedRemit9) { if (String(pay9.factoring_mode || 'all') !== mode9) await carrierFactoringSet({ action: 'mode', mode: mode9 }); return; }
+      await carrierFactoringSet({ action: 'activate', mode: mode9, factoring_company: f.factoring_company, noa_doc: f.noa_path || null, remit: { account_title: f.fr_title, bank_name: f.fr_bank, account_number: f.fr_account || null, routing_number: f.fr_routing || null, remittance_email: f.fr_email || null, payment_method: 'ACH', advance_pct: f.fr_advance || null, fee_pct: f.fr_fee || null, terms_days_broker: f.fr_days || '30' } });
+      lbToast('Factoring filed — LoadBoot now verifies your NOA with ' + (t9('factoring_company') || 'your factor') + '. No broker is told anything until it is verified; until then brokers pay your own bank.', 'action', '🏦 NOA sent for review');
     }
     const host = h('div', { class: 'ob2' });
     // ---- Onboarding v2 (owner's ask, 10 Dec 2026): premium wizard, and ASK ONCE — every answer is written to each
@@ -9600,6 +9622,10 @@ function tripStepper(status) {
       const reqHost = h('div');
       const hazHost = h('div');
       const loadReqs = async () => { try { const [c, ds9] = await Promise.all([pocketCompliance(), carrierListDocuments().catch(() => [])]); const sent9 = (ds9 || []).filter((d) => String(d.status || '') !== 'superseded').sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || ''))); const rs = ((c && c.requirements) || []).slice().sort((a, b) => (b.mandatory ? 1 : 0) - (a.mandatory ? 1 : 0));   // bl_ob_0532b — required first, optional last
+        // bl_pay_0669: factoring chosen = the NOA letter is a required row (the server's checklist does not carry it)
+        if (isFac(String(f.factoring_status || '')) && !rs.some((r) => r.doc_type === 'noa')) { const nd9 = sent9.find((d) => d.type === 'noa'); const ns9 = String((nd9 && nd9.status) || ''); f.noa_uploaded = ns9 === 'pending' || ns9 === 'approved';
+          const at9 = rs.findIndex((r) => !r.mandatory); const nr9 = { name: 'Factoring NOA (Notice of assignment)', doc_type: 'noa', mandatory: true, status: ns9 === 'approved' ? 'valid' : ns9 === 'pending' ? 'pending' : ns9 === 'rejected' ? 'rejected' : 'missing' };
+          if (at9 < 0) rs.push(nr9); else rs.splice(at9, 0, nr9); }
         const optHelp = (r) => (/mcs-?150/i.test(String(r.requirement_key || r.doc_type || r.name || '')) ? 'Optional \u2014 your latest MCS-150 (biennial update). Not required to get loads.' : 'Optional \u2014 not required to get loads.');
         const need9 = rs.filter((r) => r.mandatory), done9 = need9.filter((r) => ['valid', 'pending', 'in_review', 'review', 'submitted'].indexOf(String(r.status || '').toLowerCase()) >= 0).length;
         mount(reqHost, h('div', { class: 'ob2-docs', 'data-lb': 'doc-checklist' }, [h('div', { class: 'ob2-docs-h' }, [h('span', { class: 'ob2-sec-ic' }, icon('clipboard', 17)), h('div', { style: 'flex:1;min-width:0' }, [h('div', { class: 'ob2-sec-t' }, 'Documents checklist'), h('div', { class: 'ob2-sub' }, 'Required ones first. Optional ones never hold up your approval.')]), need9.length ? h('span', { class: 'ob2-docs-n' + (done9 === need9.length ? ' ok' : '') }, done9 + ' of ' + need9.length) : null].filter(Boolean)), need9.length ? h('div', { class: 'ob2-docs-bar', role: 'progressbar', 'aria-label': 'Required documents sent', 'aria-valuemin': 0, 'aria-valuemax': need9.length, 'aria-valuenow': done9 }, h('i', { style: 'width:' + Math.round(100 * done9 / need9.length) + '%' })) : null, ...rs.map((r) => { const st = String(r.status || 'missing').toLowerCase(); const okd = st === 'valid'; const rev = st === 'pending' || st === 'in_review' || st === 'review' || st === 'submitted'; const bad = st === 'rejected' || st === 'expired'; const col = okd ? 'var(--lbc-x-ok,#34d399)' : rev ? 'var(--lbc-x-link,#3b9dff)' : (bad && r.mandatory) ? 'var(--lbc-x-danger,#f87171)' : r.mandatory ? 'var(--lbc-x-danger,#f87171)' : 'var(--lbc-x-ink3,#94a3b8)';
@@ -9668,7 +9694,10 @@ function tripStepper(status) {
         card('truck', 'Ready to submit', null, [], [h('p', { class: 'ob2-sub', style: 'margin:0 0 6px' }, 'Your truck and driver are added after this, from the Post button. A truck can be added once your insurance is approved, and posted when its VIN is on your certificate.'), readyHost]),
         card('building', 'Company & authority', 0, [['Company', f.company], ['Contact', [f.contact_name, f.phone].filter(Boolean).join(' · ')], ['MC / DOT', (f.mc || '—') + ' / ' + (f.dot || '—')]]),
         card('pin', 'Operation & equipment', 1, [['Home base', (f.home_base || '') + (f.home_base && f.radius_miles ? ' · ' + f.radius_miles + ' mi' : '')], ['How far', (dpf.haul_types || []).map((k) => ({ local: 'Local', regional: 'Regional', otr: 'OTR' })[k] || k).join(', ') || (f.radius_miles ? f.radius_miles + ' mi' : '')], ['Equipment', (f.equipment_types || []).join(', ')], ['Trucks', f.truck_count], ['Who drives', ({ owner: 'I drive', employed: 'My drivers', both: 'Both' })[f.owner_drives] || 'Not answered']]),
-        card('wallet', 'Factoring & payment', 2, [['Factoring', [fs === 'yes' ? 'Yes' : fs === 'no' ? 'No — direct pay' : fs === 'interested' ? 'Wants a recommendation' : '', f.factoring_company].filter(Boolean).join(' · ')], ['Payout', fs === 'yes' ? ('Via ' + (f.factoring_company || 'factor') + (f.fr_title ? ' — remit-to ' + f.fr_title : '') + (f.fr_days ? ' · broker pays in ' + f.fr_days + 'd' : '')) : (f.bank_name ? (f.bank_name + ' ····' + String(f.account_number || '').slice(-4)) : 'Not entered in this visit')]]),
+        card('wallet', 'Factoring & payment', 2, (() => { const bank9 = f.bank_name ? (f.bank_name + ' ····' + String(f.account_number || '').slice(-4)) : 'Not entered in this visit';
+          const via9 = 'Via ' + (f.factoring_company || 'factor') + (f.fr_title ? ' — remit-to ' + f.fr_title : '') + (f.fr_days ? ' · broker pays in ' + f.fr_days + 'd' : '');
+          return [['Factoring', [fs === 'yes' ? 'Yes — all loads' : fs === 'mixed' ? 'Some brokers factor, some direct' : fs === 'no' ? 'No — direct pay' : fs === 'interested' ? 'Wants a recommendation' : '', f.factoring_company].filter(Boolean).join(' · ')], ['Payout', fs === 'yes' ? via9 : fs === 'mixed' ? via9 + ' · direct brokers → ' + bank9 : bank9]]
+            .concat(isFac(fs) ? [['NOA letter', f.noa_uploaded ? 'Attached — LoadBoot verifies it with your factor' : 'Not attached yet — required']] : []); })()),
         card('nav', 'Dispatch preferences', 3, [['Rate floor', dpf.min_rpm ? '$' + dpf.min_rpm + ' / mile' : ''], ['Lanes', dpf.preferred_lanes], ['Max deadhead', dpf.max_deadhead_miles ? dpf.max_deadhead_miles + ' mi' : '']]),
       ]);
     }
@@ -9679,11 +9708,11 @@ function tripStepper(status) {
     const missOf = () => { const s9 = (v) => String(v == null ? '' : v).trim(); const m = [];
       if (st === 0) { if (!s9(f.mc) && !s9(f.dot)) m.push('mc', 'dot'); else if (!s9(f.company)) m.push('company'); if (!s9(f.contact_name)) m.push('contact_name'); }
       if (st === 1) { if (!s9(f.home_base)) m.push('home_base'); if (!s9(f.truck_count) || Number(f.truck_count) < 1) m.push('truck_count'); if (!(f.equipment_types && f.equipment_types.length)) m.push('equipment_types'); }
-      if (st === 2) { const fac = f.factoring_status === 'yes'; const bank = ['bank_name', 'account_title', 'account_number', 'routing_number'];
-        if (fac) ['factoring_company', 'fr_title', 'fr_bank'].forEach((k) => { if (!s9(f[k])) m.push(k); });
-        else { bank.forEach((k) => { if (!s9(f[k])) m.push(k); }); if (s9(f.routing_number) && !/^\d{9}$/.test(s9(f.routing_number).replace(/[\s-]/g, ''))) m.push('routing_number'); if (!s9(f.legal_owner_name)) m.push('legal_owner_name'); } }
+      if (st === 2) { const fac = isFac(f.factoring_status); const bank = ['bank_name', 'account_title', 'account_number', 'routing_number'];
+        if (fac) { ['factoring_company', 'fr_title', 'fr_bank', 'fr_account'].forEach((k) => { if (!s9(f[k])) m.push(k); }); if (!f.noa_uploaded) m.push('noa'); }
+        if (!fac || f.factoring_status === 'mixed') { bank.forEach((k) => { if (!s9(f[k])) m.push(k); }); if (s9(f.routing_number) && !/^\d{9}$/.test(s9(f.routing_number).replace(/[\s-]/g, ''))) m.push('routing_number'); if (!s9(f.legal_owner_name)) m.push('legal_owner_name'); } }
       if (st === 3) { if (!dpf.min_rpm || isNaN(Number(dpf.min_rpm)) || Number(dpf.min_rpm) <= 0) m.push('min_rpm'); if (!s9(dpf.preferred_lanes).replace(/[,\s]/g, '')) m.push('preferred_lanes'); }
-      if (st === 4) ((_obComp && _obComp.requirements) || []).forEach((r) => { if (r.mandatory && ['missing', 'expired', 'rejected'].indexOf(String(r.status || 'missing').toLowerCase()) >= 0 && r.doc_type) m.push('doc:' + r.doc_type); });
+      if (st === 4) { ((_obComp && _obComp.requirements) || []).forEach((r) => { if (r.mandatory && ['missing', 'expired', 'rejected'].indexOf(String(r.status || 'missing').toLowerCase()) >= 0 && r.doc_type) m.push('doc:' + r.doc_type); }); if (isFac(f.factoring_status) && !f.noa_uploaded) m.push('doc:noa'); }
       return m; };
     const badEl = (k) => host.querySelector(k.indexOf('doc:') === 0 ? '[data-lb="doc-' + k.slice(4) + '"]' : '[data-ob="' + k + '"]');
     const markBad = (scroll) => { let first = null;
@@ -9773,15 +9802,15 @@ function tripStepper(status) {
         const fs = String(f.factoring_status || '');
         body = h('div', null, [
           sec('wallet', 'How do you get paid?', 'We don’t manage your factoring — we only need to know where money flows, so your paperwork and your dispatch fee go the right way.', [
-            choices([['yes', 'bank', 'I use factoring', 'Brokers pay my factoring company'], ['no', 'wallet', 'No factoring — pay me direct', 'Brokers pay my own bank account'], ['interested', 'star', 'Recommend me a factoring partner', 'We send you 2–3 trusted options']], () => String(f.factoring_status || ''), (v) => { f.factoring_status = v; draw(); }),
+            choices([['yes', 'bank', 'I factor all my loads', 'Every broker pays my factoring company'], ['mixed', 'handshake', 'Some brokers factor, some pay me', 'You choose per broker — a new broker is asked on its first load'], ['no', 'wallet', 'No factoring — pay me direct', 'Brokers pay my own bank account'], ['interested', 'star', 'Recommend me a factoring partner', 'We send you 2–3 trusted options']], () => String(f.factoring_status || ''), (v) => { f.factoring_status = v; draw(); }),
             fs === 'interested' ? h('div', { class: 'cp-ann' }, [h('div', { class: 'cp-ann-t' }, 'We’ll connect you ✓'), h('div', { class: 'cp-ann-b' }, 'After you submit, our team reaches out with 2–3 recommended factoring partners — you sign with them directly. Until your factoring is live, add your bank below so settlements can reach you.')]) : null,
-            (fs === 'yes' || fs === 'interested') ? fl(fs === 'interested' ? 'Pick a recommended factoring partner' : 'Factoring company', 'factoring_company', fs === 'interested' ? 'Tap to see our recommended list' : 'Your factoring company’s name') : null]),
-          (fs === 'yes' ? h('div', { class: 'ob2-remit' }, [
+            (isFac(fs) || fs === 'interested') ? fl(fs === 'interested' ? 'Pick a recommended factoring partner' : 'Factoring company', 'factoring_company', fs === 'interested' ? 'Tap to see our recommended list' : 'Your factoring company’s name') : null]),
+          (isFac(fs) ? h('div', { class: 'ob2-remit' }, [
             h('div', { class: 'cp-row-t', style: 'margin-bottom:2px' }, [icon('bank',15),' Your factor’s REMIT-TO — exactly what brokers need to pay them']),
-            h('div', { class: 'cp-row-s', style: 'margin-bottom:8px;line-height:1.6' }, 'Copy these from your factoring company’s NOA / remittance sheet. Once verified, every broker automatically sees THESE details (never your bank) on the pay panel of every load, with the NOA warning.'),
+            h('div', { class: 'cp-row-s', style: 'margin-bottom:8px;line-height:1.6' }, 'Copy these from your factoring company’s NOA / remittance sheet. LoadBoot checks the NOA with your factor first — no broker is told anything until it is verified. After that, ' + (fs === 'mixed' ? 'brokers you set to “factor”' : 'every broker') + ' sees THESE details on the pay panel of each load, with the NOA warning.'),
             fl('Remit-to payee name *', 'fr_title', 'exactly as the factor wrote it'),
             fl('Factor’s bank *', 'fr_bank', ''),
-            fl('Factor account #', 'fr_account', '', 'text', null, { inputmode: 'numeric' }),
+            fl('Factor account # *', 'fr_account', 'the full number, not the last 4', 'text', null, { inputmode: 'numeric' }),
             fl('Factor routing (ACH)', 'fr_routing', '', 'text', null, { inputmode: 'numeric' }),
             fl('Factor remittance email', 'fr_email', 'payments@factor.com', 'email'),
             fl('Advance % they pay you', 'fr_advance', 'e.g. 95', 'text', null, { inputmode: 'decimal' }),
@@ -9799,18 +9828,20 @@ function tripStepper(status) {
                 try { const m9 = await uploadDocument(f9, 'noa'); await carrierUploadDocument({ type: 'noa', fileName: m9.fileName, filePath: m9.path, aiVerdict: pv9 }); f.noa_uploaded = true; f.noa_path = m9.path; st9.style.color = 'var(--lbc-x-ok,#4ade80)'; st9.textContent = '✓ NOA letter attached — LoadBoot verifies it against your remit-to'; b9.textContent = '✓ Uploaded'; }
                 catch (e9) { b9.disabled = false; b9.textContent = 'Upload NOA'; st9.style.color = 'var(--lbc-x-danger,#f87171)'; st9.textContent = (e9 && e9.message) || 'Upload failed.'; }
               } }, 'Upload NOA');
-              return h('div', { style: 'margin-top:10px' }, [
-                h('div', { class: 'cp-row-t' }, [icon('docs',15),' The NOA letter itself (PDF from your factoring company)']),
-                h('div', { class: 'cp-row-s', style: 'margin:3px 0 6px' }, 'Your factor emails you this letter when you sign with them — attach it here (or later under Documents).'),
+              const onFile9 = () => { up9.textContent = '✓ Uploaded'; up9.disabled = true; st9.style.color = 'var(--lbc-x-ok,#4ade80)'; st9.textContent = '✓ NOA letter on file'; };
+              if (f.noa_uploaded) onFile9(); else noaReady.then(() => { if (f.noa_uploaded && !up9.disabled) onFile9(); });
+              return h('div', { style: 'margin-top:10px', 'data-ob': 'noa' }, [
+                h('div', { class: 'cp-row-t' }, [icon('docs',15),' The NOA letter itself * (PDF from your factoring company)']),
+                h('div', { class: 'cp-row-s', style: 'margin:3px 0 6px' }, 'Required. Your factor emails you this letter when you sign with them. LoadBoot checks it with your factor before any broker is told.'),
                 h('div', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' }, [fIn9, up9]), st9,
               ]);
             })(),
             h('div', { style: 'margin-top:10px;background:rgba(34,197,94,.08);border:1px solid rgba(34,197,94,.3);border-radius:11px;padding:10px 13px' }, [
               h('div', { style: 'font-weight:800;color:var(--lbc-x-ok,#4ade80)' }, [icon('shield', 15), ' Don’t worry — nothing gets locked']),
-              h('div', { class: 'cp-row-s', style: 'margin-top:3px;line-height:1.65' }, 'Add your own bank below too (recommended): direct-pay / quick-pay brokers and fee settlements use it. Later you can switch ANY broker between factor and direct per-broker (Finance → Factoring), and if you ever leave your factor, one release letter flips everything back. You stay in control.'),
+              h('div', { class: 'cp-row-s', style: 'margin-top:3px;line-height:1.65' }, (fs === 'mixed' ? 'Your own bank below is required: brokers you set to “direct” pay there. ' : 'Add your own bank below too (recommended): quick-pay brokers and fee settlements use it. ') + 'Until LoadBoot verifies your NOA, brokers keep paying your own bank and are told nothing. Later you can switch ANY broker between factor and direct (Finance → Factoring), and if you ever leave your factor, one release letter flips everything back. You stay in control.'),
             ]),
           ]) : null),
-          sec('bank', fs === 'yes' ? 'Your own bank (recommended)' : 'Payout bank account', fs === 'yes' ? 'Optional with factoring — direct-pay and quick-pay brokers settle here.' : 'Encrypted & tokenized. Settlements are paid to this account.', [
+          sec('bank', fs === 'yes' ? 'Your own bank (recommended)' : fs === 'mixed' ? 'Your own bank *' : 'Payout bank account', fs === 'yes' ? 'Optional when every load is factored — quick-pay brokers settle here.' : fs === 'mixed' ? 'Required — brokers you set to “direct” pay this account.' : 'Encrypted & tokenized. Settlements are paid to this account.', [
             fl('Bank name', 'bank_name', 'e.g. Chase'),
             fl('Account holder / title', 'account_title', 'Exactly as on your W-9 / authority', 'text', 'Must match your LEGAL company name (sole proprietors: the owner’s name on the W-9) — a different title fails verification.'),
             fl('Account number', 'account_number', '', 'text', null, { inputmode: 'numeric', autocomplete: 'off' }),
@@ -9846,6 +9877,7 @@ function tripStepper(status) {
             if (_c) _obComp = _c;
             const _rs = (_c && _c.requirements) || [];
             const _bad = _rs.filter((r) => r.mandatory && ['missing', 'expired', 'rejected'].indexOf(String(r.status || 'missing').toLowerCase()) >= 0).map((r) => r.name);
+            if (isFac(String(f.factoring_status || ''))) { f.noa_uploaded = await hasNoa(); if (!f.noa_uploaded) _bad.push('Factoring NOA (Notice of assignment)'); }
             if (_bad.length) throw new Error('Required documents still missing: ' + _bad.join(' · ') + '. Upload each one (“In review” is enough) before continuing.');
           }
           carryForward();
@@ -9892,7 +9924,7 @@ function tripStepper(status) {
       const fs = String(f.factoring_status || '');
       const parts = [['building', 'Company & authority', [f.company, f.mc ? 'MC ' + f.mc : '', f.dot ? 'DOT ' + f.dot : ''].filter(Boolean).join(' · ')],
         ['pin', 'Operation & equipment', [f.home_base, (f.equipment_types || []).join(', ')].filter(Boolean).join(' · ')],
-        ['wallet', 'Factoring & payment', fs === 'yes' ? ('Factoring' + (f.factoring_company ? ' · ' + f.factoring_company : '')) : fs === 'interested' ? 'Direct pay · factoring recommendation asked' : 'Direct pay'],
+        ['wallet', 'Factoring & payment', fs === 'yes' ? ('Factoring' + (f.factoring_company ? ' · ' + f.factoring_company : '')) : fs === 'mixed' ? ('Some brokers factor, some direct' + (f.factoring_company ? ' · ' + f.factoring_company : '')) : fs === 'interested' ? 'Direct pay · factoring recommendation asked' : 'Direct pay'],
         ['nav', 'Dispatch preferences', [dpf.min_rpm ? '$' + dpf.min_rpm + ' / mile' : '', dpf.preferred_lanes].filter(Boolean).join(' · ')]];
       return [
         h('div', { class: 'ob2-hero' }, [
