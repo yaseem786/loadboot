@@ -1782,7 +1782,11 @@ function brokerCarriersPage() {
     const tTrucks = all.reduce((a, c) => a + ((c.trucks || 0) || c.power_units || 0), 0);
     const tDel = all.reduce((a, c) => a + (c.delivered || 0), 0);
     const hs = all.map(c => Number(c.health)).filter(x => !isNaN(x) && x > 0);
-    mount(noticeHost, (all.length && all[0].masked) ? maskedDetailsNote(all[0]) : []);
+    // Banner stays until the step that blocks details or posting is done. Masked accounts carry the reason; a broker who
+    // sees full details but still can't post gets it from the posting gate. Reloaded on every visit, so it goes once done.
+    let gate = (all.length && all[0].masked) ? all[0] : null;
+    if (!gate) { try { const t9 = await partnerTrustStatus(); if (t9 && t9.has_org && t9.kind === 'broker' && t9.can_post === false) gate = { masked: true, post_block_reason: t9.reason }; } catch (_) {} }
+    mount(noticeHost, gate ? maskedDetailsNote(gate) : []);
     mount(stripHost, [
       h('div', { class: 's' }, [h('b', null, String(all.length)), h('span', null, 'Verified carriers')]),
       h('div', { class: 's' }, [h('b', null, String(tTrucks)), h('span', null, 'Trucks in network')]),
