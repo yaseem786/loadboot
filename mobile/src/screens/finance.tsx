@@ -401,7 +401,12 @@ function FactoringBody({ reload }: { reload: () => void }) {
       {on ? (
         <View style={{ marginTop: 10 }}>
           <RowS style={{ lineHeight: 20.6 }}>Leaving your factor? Upload their signed RELEASE LETTER under Documents → Factoring NOA, then tap below — until the release, brokers must keep paying the factor.</RowS>
-          <CpBtn ghost icon="logout" title="I left my factor — file the release" disabled={busy === 'release'} onPress={release} style={{ marginTop: 7, alignSelf: 'stretch' }} />
+          {pp && pp.release_requested_at ? (
+            // bl_pay_0672: a release on a verified NOA waits for LoadBoot to confirm it with the factor
+            <RowS style={{ marginTop: 7, fontFamily: w[700], color: x('gold', '#fbbf24') }}>Release sent — LoadBoot is confirming it with your factor. Brokers keep paying the factor until then; we tell you (and them) once it is confirmed.</RowS>
+          ) : (
+            <CpBtn ghost icon="logout" title="I left my factor — file the release" disabled={busy === 'release'} onPress={release} style={{ marginTop: 7, alignSelf: 'stretch' }} />
+          )}
           {msg ? <Text style={err}>{msg}</Text> : null}
         </View>
       ) : null}

@@ -9,7 +9,7 @@ import { abaValid, normName } from '@/lib/account';
 import { rpc } from '@/lib/carrier';
 import { useCp, w } from '@/theme/cp';
 
-export function PayoutSheet({ pay, company, onClose, onSaved }: { pay: any; company: string; onClose: () => void; onSaved: () => void }) {
+export function PayoutSheet({ pay, company, onClose, onSaved }: { pay: any; company: string; onClose: () => void; onSaved: (keepLast4?: string | null) => void }) {
   const { dark } = useCp();
   const [holder, setHolder] = useState<string>((pay && pay.account_title) || '');
   const [bank, setBank] = useState<string>((pay && pay.bank_name) || '');
@@ -27,8 +27,8 @@ export function PayoutSheet({ pay, company, onClose, onSaved }: { pay: any; comp
     if (!abaValid(routing)) return setMsg('Routing number is invalid — please re-check it.');
     setBusy(true);
     try {
-      await rpc('cc_set_my_payment_profile', { p: { bank_name: bank.trim(), account_title: h, account_number: acct.trim(), routing_number: routing.trim(), bank_address: baddr.trim(), bank_phone: phone.trim(), payment_method: 'ach' } });
-      onSaved();
+      const r = await rpc<any>('cc_set_my_payment_profile', { p: { bank_name: bank.trim(), account_title: h, account_number: acct.trim(), routing_number: routing.trim(), bank_address: baddr.trim(), bank_phone: phone.trim(), payment_method: 'ach' } });
+      onSaved(r && r.brokers_keep_last4);
     } catch (e) {
       setBusy(false);
       setMsg((e as Error).message || 'Could not save.');

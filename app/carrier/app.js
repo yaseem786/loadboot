@@ -7987,6 +7987,8 @@ function tripStepper(status) {
         })() : null;
         const releaseRow9 = on9 ? h('div', { style: 'margin-top:10px' }, [
           h('div', { class: 'cp-row-s', style: 'line-height:1.65' }, 'Leaving your factor? Upload their signed RELEASE LETTER under Documents → Factoring NOA, then tap below — until the release, brokers must keep paying the factor.'),
+          // bl_pay_0672: a release on a verified NOA waits for LoadBoot to confirm it with the factor
+          pp9 && pp9.release_requested_at ? h('div', { class: 'cp-row-s', style: 'margin-top:7px;font-weight:700;color:var(--lbc-x-gold,#fbbf24)' }, 'Release sent — LoadBoot is confirming it with your factor. Brokers keep paying the factor until then; we tell you (and them) once it is confirmed.') :
           h('button', { class: 'cp-btn ghost', style: 'margin-top:7px', onClick: async (ev9) => { const b9 = ev9.currentTarget; b9.disabled = true;
             try { await carrierFactoringSet({ action: 'release', release_doc: 'documents:noa-release' }); lbToast('Release filed — after LoadBoot verifies it, brokers pay your own bank again.', 'ok', 'Release filed'); reload9(); }
             catch (e9) { b9.disabled = false; msg9.textContent = (e9 && e9.message) || 'Failed.'; } } }, ib('logout', 'I left my factor — file the release')),

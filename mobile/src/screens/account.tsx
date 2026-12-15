@@ -697,9 +697,10 @@ function Page({ d, ov, go, email, meta, signOut, reload, pulling, setPulling, da
           pay={pay}
           company={name}
           onClose={() => setPayOpen(false)}
-          onSaved={() => {
+          onSaved={(keep) => {
             setPayOpen(false);
-            toast('Payout details saved — pending verification', 'success');
+            // bl_pay_0672: a changed account waits for LoadBoot; brokers keep the verified one
+            toast(keep ? 'Saved — brokers keep paying your verified account ····' + keep + ' until LoadBoot checks the new one (we may call you on the number we already have).' : 'Payout details saved — pending verification', 'success');
             reload();
           }}
         />
