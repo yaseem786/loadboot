@@ -155,6 +155,20 @@ functions were identical on 15 Dec). After applying on prod: anon SECURITY DEFIN
   Previews: `STEPS=./steps43.mjs node web.mjs rate off '#health'` (`RW=1` = both earned + call window), `node nat.mjs rewards off`
   (`RW=1`); CC via the scratch page (stub `/shared/api.js` + `/shared/permissions.js`).
 
+## Release — 15 Dec 2026 (night), owner's yes ("acha ... main or native pe le k ay sub changes")
+
+- Prod `rwscphuhpjoudvljvmdk`: files #1-#11 applied in order (see the result line below), then
+  `migrations/bl_health_0718_policy_v1_published.sql` (#12): policy v1 `published`, `notice_from` 2026-12-15,
+  `effective_from` 2027-01-14; catalog key `health.policy_notice` (T, carrier, account_critical, no unsub, SMS on).
+  0718 also goes on staging so the two stay the same.
+- `terms_module.py`: `HEALTH_NOTICE = '15 December 2026'`, `HEALTH_EFFECTIVE = '14 January 2027'`; policy page hero names
+  14 January 2027. `python3 build_site.py` = BUILD OK.
+- Notice email: body = `email_kit` (preview `health-policy-notice-preview.html`, not committed), sent once per real carrier org
+  (active/paused, not demo, not closed) through `app_private.health_notify(org,'health.policy_notice',...)`, idem
+  `health.policy_notice:v1:<org>`. Send it only AFTER the Netlify deploy is live (the email links to
+  carrier-health-policy.html and the Account Health tab). `cc_email_can_send` checked for every address first.
+- Identity watch (0713) is live from today: staff work CC → Account Health → Work queue Identity rows within 1 business day.
+
 ## Next
 
 - **At release (before publishing v1):** set version 1 `status='published'`, `notice_from`=release day,

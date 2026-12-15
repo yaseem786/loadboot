@@ -19,8 +19,8 @@ from privacy_module import PV_CSS, _sec, _table
 # Clause 18 promises notice BEFORE a material change takes effect, so the new Clause 13 paragraph says
 # when it starts, and "Last updated" moves to HEALTH_NOTICE. While both are empty (branch / preview) the
 # stamp keeps the old date and the paragraph shows "takes effect 30 days after we notify you".
-HEALTH_NOTICE = ''
-HEALTH_EFFECTIVE = ''
+HEALTH_NOTICE = '15 December 2026'
+HEALTH_EFFECTIVE = '14 January 2027'
 
 TM_CSS = '''<style>
 .tm-clause{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:22px 24px;margin-bottom:14px;scroll-margin-top:80px}

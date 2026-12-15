@@ -7,7 +7,7 @@
 # Values checked against staging on 15 Dec 2026: start 300, +5 per clean delivered load (180 days), Low 25 / Medium 75 /
 # High 150, Critical -> 0, age-out 90/180/180/365, bands 200/100, metrics over the last 20 loads within 180 days graded
 # from 5, dispute 7 days, decisions within 14 days, appeal 90 days, records 3 years, dues not part of health.
-# The effective date is set when v1 is published (30 days' notice). Until then the page says so.
+# v1 published 15 Dec 2026 (notice_from), effective 14 Jan 2027 (effective_from) - keep in step with terms_module HEALTH_*.
 
 from privacy_module import PV_CSS, _sec, _table, _promise
 from legal_module import _hero, _nav, _faq_block, _legal_footer_links
@@ -66,8 +66,8 @@ def health_policy_page(ctx=None):
         'each with a written reason you can see and dispute. Points come back when an item is overturned, fixed or ages out. '
         'Clean loads add to it. Nothing here is a fine, and nothing here touches your pay.',
         ['Starts at <b>300</b>', '<b>200+</b> is Healthy', '<b>7</b> days to dispute any item', '<b>No</b> fines, ever'],
-        '<b>Version 1.</b> Published 15 December 2026. It takes effect on the date shown in your carrier portal, '
-        'at least <b>30 days</b> after you are told by email and in the app. Until then your Account Health page is a preview and nothing counts.')
+        '<b>Version 1.</b> Published 15 December 2026. It takes effect on <b>14 January 2027</b>, '
+        '<b>30 days</b> after carriers were told by email and in the app. Until then your Account Health page is a preview and nothing counts.')
     b += _nav([('rating', 'The rating'), ('table', 'Policy table'), ('metrics', 'Performance'), ('holds', 'Holds'),
                ('ladder', 'The ladder'), ('rewards', 'Rewards'), ('rights', 'Your rights'), ('outside', 'What never counts'), ('faq', 'FAQ')])
 
