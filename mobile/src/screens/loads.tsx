@@ -13,6 +13,7 @@ import { toast } from '@/components/toast';
 import { AvailabilityCard } from '@/screens/dash/availability';
 import { BrokerPacketSheet, DispActions, DispBadge, DispBlock, DispCountdown, dispSeen, StopsSheet } from '@/screens/loads-extra';
 import { onPosted, openPostingForm, openQuickPost } from '@/screens/post-truck';
+import { factorAsk } from '@/lib/factor-ask';
 import { rpc, useCarrier } from '@/lib/carrier';
 import { DeepScroll } from '@/lib/deep';
 import { hydrate, peekRpc, rpcCached } from '@/lib/rcache';
@@ -578,7 +579,7 @@ function MatchRow({ m }: { m: any }) {
       {st === 'done' ? <Pill label="requested" tone="amber" /> : m.still_available ? (
         <CpBtn size="sm" disabled={st === 'busy'} title={st === 'busy' ? '…' : 'Request'} onPress={async () => {
           setSt('busy');
-          try { await rpc('cc_request_book_load', { p_load: m.load_id, p_note: null }); setSt('done'); } catch (e) { setSt(''); say('', (e as Error)?.message || 'Could not request.'); }
+          try { await factorAsk({ load: m.load_id }); await rpc('cc_request_book_load', { p_load: m.load_id, p_note: null }); setSt('done'); } catch (e) { setSt(''); say('', (e as Error)?.message || 'Could not request.'); }
         }} />
       ) : <Pill label="gone" tone="gray" />}
     </Row>
@@ -723,6 +724,7 @@ function OfferBox({ o, dp, onDetail, onDecline, onAccepted }: { o: any; dp: Reco
         <Pressable accessibilityRole="button" disabled={busy} onPress={async () => {
           setBusy(true);
           try {
+            await factorAsk({ offer: o.id });
             await rpc('cc_offer_respond', { p_offer: o.id, p_action: 'accept', p_reason: null, p_counter: null, p_message: null });
             say('Request accepted ✓', 'Load booked — it is now in My Loads. Your pickup countdown has started.');
             onAccepted();
@@ -948,7 +950,7 @@ function BookSheet({ l, dp, onClose, onSent }: { l: Load; dp: Record<string, any
       <View style={{ flexDirection: 'row', gap: 10 }}>
         <CpBtn fill={['#0883F7', '#0967d2']} disabled={busy} title={busy ? 'Sending request…' : '🎯 Send booking request'} style={{ flex: 1 }} onPress={async () => {
           setBusy(true);
-          try { await rpc('cc_request_book_load', { p_load: l.id, p_note: null }); onSent(); }
+          try { await factorAsk({ load: l.id }); await rpc('cc_request_book_load', { p_load: l.id, p_note: null }); onSent(); }
           catch (e) { setBusy(false); setErr((e as Error)?.message || 'Could not send your request.'); }
         }} />
         <CpBtn ghost title="Cancel" onPress={onClose} />
@@ -976,7 +978,7 @@ function CounterSheet({ l, onClose, onSent }: { l: Load; onClose: () => void; on
         const amt = Number(rate);
         if (!amt || amt <= 0) return setErr('Enter your proposed rate.');
         setBusy(true);
-        try { await rpc('cc_request_book_load', { p_load: l.id, p_note: 'Rate counter: $' + amt.toLocaleString('en-US') + ' all-in' + (note.trim() ? ' — ' + note.trim() : '') }); onSent(); }
+        try { await factorAsk({ load: l.id }); await rpc('cc_request_book_load', { p_load: l.id, p_note: 'Rate counter: $' + amt.toLocaleString('en-US') + ' all-in' + (note.trim() ? ' — ' + note.trim() : '') }); onSent(); }
         catch (e) { setBusy(false); setErr((e as Error)?.message || 'Could not send.'); }
       }} />
     </Sheet>

@@ -304,7 +304,8 @@ export const carrierPaymentProfile = (org) => rpc('cc_carrier_payment_profile', 
 export const carrierFactoringSet = (p) => rpc('carrier_factoring_set', { p });
 // bl_fin_0299 — complete/update the FACTOR's remit-to (ACH) after the NOA is verified; keeps NOA status, flags for staff
 export const carrierFactoringRemitUpdate = (p) => rpc('carrier_factoring_remit_update', { p });
-export const ccFactoringVerify = (org, ok, note) => rpc('cc_factoring_verify', { p_org: org, p_ok: ok, p_note: note ?? null });
+// bl_pay_0669: a verify needs HOW it was checked (factor_call / factor_email / factor_portal); a reject or a release review may leave it null
+export const ccFactoringVerify = (org, ok, note, method) => rpc('cc_factoring_verify', { p_org: org, p_ok: ok, p_note: note ?? null, p_method: method ?? null });
 export const ccOnboardingRemind = (org, doc) => rpc('cc_onboarding_remind', { p_org: org, p_doc: doc ?? null });
 export const ccOnboardingReminderStatus = (org) => rpc('cc_onboarding_reminder_status', { p_org: org });
 export const ccFleetTruckRemind = (org) => rpc('cc_fleet_truck_remind', { p_org: org });
@@ -312,6 +313,8 @@ export const ccFleetTruckReminderStatus = (org) => rpc('cc_fleet_truck_reminder_
 export const carrierFactoringPacket = (trip) => rpc('carrier_factoring_packet', { p_trip: trip });
 export const carrierFactoringBrokers = () => rpc('carrier_factoring_brokers');
 export const carrierFactoringBrokerSet = (broker, direct) => rpc('carrier_factoring_broker_set', { p_broker: broker, p_direct: direct });
+// bl_pay_0670: "some brokers factor, some direct" — must the carrier choose for this load's / offer's broker before booking?
+export const carrierFactoringAsk = (o = {}) => rpc('carrier_factoring_ask', { p_load: o.load ?? null, p_offer: o.offer ?? null });
 export const payTripMarkSent = (trip, receiptPath, receiptName, paymentRef) => rpc('pay_trip_mark_sent', { p_trip: trip, p_receipt_path: receiptPath, p_receipt_name: receiptName, p_payment_ref: paymentRef ?? null, p_method: 'bank_transfer' });
 export const payRequestReminder = (kind, ref) => rpc('pay_request_reminder', { p_kind: kind, p_ref: ref });
 export const carrierEldSetup = (provider, rotate, apiToken, orgName) => rpc('carrier_eld_setup', { p_provider: provider ?? 'generic', p_rotate: !!rotate, p_api_token: apiToken ?? null, p_org_name: orgName ?? null });

@@ -25,7 +25,7 @@ import {
   isFlagEnabled, myReferral, claimReferral, claimPendingReferral, agentReferralOptIn, agentSetIntent, myReferralEarnings, referralRequestPayout, myPayoutRequests, agentChainStatus, agentReferralActivity, agentCarrierDirectory, partnerPostLoad, offerSend, partnerUpdatePickup, partnerCarrierReviews, agentFeed, agentOnboardingStatus, agentSaveOnboarding, agentPayoutCenter, agentRequestPayout, agentConfirmPayoutReceived, agentSendInvite, agentMsgSend, agentMsgList, agentClaimUpline, dispatcherApply, dispatcherMyStatus, dispatcherReapply, dispatcherSubmitId,
   setMyPaymentProfile, myPaymentProfile, carrierViewPoster, accountHealth, myTrustProfile, myApprovedPartners, setMyServices, myServices, dispatchSheet, myRateConfirmation, acknowledgeRC, deliveryDocPack, prebookCheck, myOnboardingPacket, onboardingSubmitItem, carrierRequestAccessorial, tripAccessorials,
   carrierExpenses, carrierDeleteExpense,
-  pocketNotifications, pocketMarkNotificationRead, carrierFactoringSet, carrierFactoringRemitUpdate, carrierFactoringPacket, carrierFactoringBrokers, carrierFactoringBrokerSet,
+  pocketNotifications, pocketMarkNotificationRead, carrierFactoringSet, carrierFactoringRemitUpdate, carrierFactoringPacket, carrierFactoringBrokers, carrierFactoringBrokerSet, carrierFactoringAsk,
   carrierEldSetup, carrierAccountingExport, carrierFuelImport, carrierFleetOptimization, qboAuthUrl, qboStatus,
   submitReinstatement, myReinstatements, poaThread, myStrikes, claimEscalate, pocketUploadTripDoc, pocketCancelTrip, cancelPreview, tripPickupStatus,
   carrierDashboard, myNotifications, markMyNotification, carrierLoadDetail, carrierDispatcherLoadDecide, carrierDispatcherPostSeen,
@@ -492,8 +492,36 @@ async function withShipperTerms(run) {
     return run();
   }
 }
-const requestBookLoad = (load, note) => withShipperTerms(() => _requestBookLoad(load, note));
-const offerRespond = (id, action, o) => action === 'accept' ? withShipperTerms(() => _offerRespond(id, action, o)) : _offerRespond(id, action, o);
+// bl_pay_0670 (native twin: mobile/src/lib/factor-ask.tsx): a carrier on "some brokers factor, some direct" chooses how a
+// NEW broker pays before the first load with it. Not choosing is safe (that broker pays the carrier's own bank), so a
+// failed check books anyway; closing the popup stops the booking.
+async function withFactorAsk(ref, run) {
+  let a = null; try { a = await carrierFactoringAsk(ref); } catch (_) { a = null; }
+  if (!a || !a.ask) return run();
+  const pick = await new Promise((resolve) => {
+    let picked = null;
+    const msg = h('div', { style: 'color:var(--lbc-x-danger,#f87171);font-size:.85rem;margin-top:6px' });
+    const choose = async (direct, btn) => { btn.disabled = true; msg.textContent = '';
+      try { await carrierFactoringBrokerSet(a.broker_org, direct); picked = direct ? 'direct' : 'factor'; close(); }
+      catch (e) { btn.disabled = false; msg.textContent = (e && e.message) || 'Could not save.'; } };
+    const fac = h('button', { class: 'cp-btn', style: 'flex:1;margin:0' }, [icon('bank', 15), ' Pay my factor']);
+    const dir = h('button', { class: 'cp-btn ghost', style: 'flex:1;margin:0' }, [icon('wallet', 15), ' Pay me direct']);
+    fac.onclick = () => choose(false, fac); dir.onclick = () => choose(true, dir);
+    const later = h('button', { type: 'button', class: 'cp-link', style: 'margin-top:10px' }, 'Decide later — pay me direct for now');
+    later.onclick = () => { picked = 'later'; close(); };
+    const close = openModal('How does ' + a.broker_name + ' pay you?', [
+      h('p', { class: 'cp-row-s', style: 'line-height:1.6;margin:0 0 10px' }, 'This is your first load with ' + a.broker_name + '. You factor some brokers and not others — choose where this broker sends your money. You can change it any time in Finance → Factoring.'),
+      h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, [fac, dir]),
+      h('div', { class: 'cp-row-s', style: 'margin-top:8px;line-height:1.55' }, (a.factoring_company || 'Your factor') + (a.noa_status === 'verified' ? ': the broker is notified and pays the factor from this load on.' : ': the broker is told only once LoadBoot verifies your NOA — until then it pays your own bank.')),
+      msg, later,
+    ], { size: 'sm', onClose: () => resolve(picked) });
+  });
+  if (!pick) throw new Error('Booking stopped — choose how ' + a.broker_name + ' pays you, then book again.');
+  if (pick !== 'later') lbToast(a.broker_name + (pick === 'direct' ? ' pays you direct.' : ' pays ' + (a.factoring_company || 'your factor') + '.'), 'ok', 'Saved');
+  return run();
+}
+const requestBookLoad = (load, note) => withFactorAsk({ load }, () => withShipperTerms(() => _requestBookLoad(load, note)));
+const offerRespond = (id, action, o) => action === 'accept' ? withFactorAsk({ offer: id }, () => withShipperTerms(() => _offerRespond(id, action, o))) : _offerRespond(id, action, o);
 const havMi = (a, b, c, d) => { const R = 3959, t = Math.PI / 180, dLat = (c - a) * t, dLng = (d - b) * t;
   const x = Math.sin(dLat / 2) ** 2 + Math.cos(a * t) * Math.cos(c * t) * Math.sin(dLng / 2) ** 2;
   return R * 2 * Math.asin(Math.min(1, Math.sqrt(x))); };

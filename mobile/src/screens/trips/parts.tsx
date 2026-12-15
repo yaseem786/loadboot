@@ -11,6 +11,7 @@ import { CpBtn, Grad, Icon, money, Pill, RowS, RowT, StatusPill } from '@/compon
 import { Field, Row, Select, Sheet } from '@/components/cpx';
 import { alertToast, toast } from '@/components/toast';
 import { TourTarget } from '@/components/tour';
+import { factorAsk } from '@/lib/factor-ask';
 import { rpc } from '@/lib/carrier';
 import { toggleLiveChat } from '@/lib/live-chat';
 import {
@@ -484,6 +485,7 @@ export function ReloadsPanel({ t }: { t: Trip }) {
               onPress={async () => {
                 setAsked((s) => ({ ...s, [l.id]: 'busy' }));
                 try {
+                  await factorAsk({ load: l.id });
                   await rpc('cc_request_book_load', { p_load: l.id, p_note: null });
                   setAsked((s) => ({ ...s, [l.id]: 'done' }));
                 } catch (e) {
