@@ -551,20 +551,20 @@ if (/^confirm/.test(mode)) {
   await page.getByPlaceholder('DEST ST').fill('ga'); await page.getByText('Reefer', { exact: true }).first().click(); await page.waitForTimeout(1500);
   await page.screenshot({ path: out('mkt-2-tile') });
 } else if (mode === 'rate') {
-  // Ratings (web twin: steps13.mjs): through the drawer, the page, one breakdown area opened
+  // Account Health (web twin: steps13.mjs): through the drawer, the page, History opened
   const tall = async (n, h) => { await page.setViewportSize({ width: 360, height: h }); await page.waitForTimeout(1200); await page.screenshot({ path: out(n) }); await page.setViewportSize({ width: 360, height: 780 }); await page.waitForTimeout(500); };
   await page.getByLabel('Menu').click(); await page.waitForTimeout(700);
-  await page.getByText('Ratings', { exact: true }).last().click(); await page.waitForTimeout(2500);
+  await page.getByText('Account Health', { exact: true }).last().click(); await page.waitForTimeout(2500);
   await page.screenshot({ path: out('rate-top') });
-  await page.getByText('Communication & tracking', { exact: true }).click(); await page.waitForTimeout(500);
-  await tall('rate-0', 4600);
+  await page.getByText('History', { exact: true }).last().click(); await page.waitForTimeout(500);
+  await tall('rate-0', 7000);
 } else if (mode === 'rein' || mode === 'poa') {
-  // Reinstatement (web twin: steps14.mjs). rein: a paused account straight to #reinstate; poa: Ratings → "Submit plan of action"
+  // Reinstatement (web twin: steps14.mjs). rein: a paused account straight to #reinstate; poa: Account Health → "Plan of action" (HB=risk)
   const tall = async (n, h) => { await page.setViewportSize({ width: 360, height: h }); await page.waitForTimeout(1200); await page.screenshot({ path: out(n) }); await page.setViewportSize({ width: 360, height: 780 }); await page.waitForTimeout(500); };
   if (mode === 'poa') {
     await page.getByLabel('Menu').click(); await page.waitForTimeout(700);
-    await page.getByText('Ratings', { exact: true }).last().click(); await page.waitForTimeout(2500);
-    await page.getByText('Submit plan of action →', { exact: true }).click(); await page.waitForTimeout(2500);
+    await page.getByText('Account Health', { exact: true }).last().click(); await page.waitForTimeout(2500); // run with HB=risk
+    await page.getByText('Plan of action', { exact: true }).first().click(); await page.waitForTimeout(2500);
     await tall('poa-0', 2600);
   } else {
     await page.getByText('Request reinstatement →', { exact: true }).first().click(); await page.waitForTimeout(2500); // the dashboard's paused card

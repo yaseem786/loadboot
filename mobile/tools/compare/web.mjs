@@ -211,6 +211,62 @@ const RATE = {
   cc_pocket_my_strikes: { strikes: [{ severity: 'violation', points: 5, at: '2026-11-20T10:00:00Z', expires: '2027-02-18T10:00:00Z', note: 'Late to appointment pickup without notice (load LB-2291).', resolved: false }],
     adjustments: [{ points: 3, factor: 'communication', at: '2026-11-25T10:00:00Z', expires: '2027-01-25T10:00:00Z', reason: 'Goodwill credit after the dispatcher confirmed the GPS outage.', fix: 'Keep tracking on for the next 5 loads.' }] },
 };
+// ---- Account Health (bl_health_0704): cc_my_account_health, shape copied from staging 15 Dec 2026. HB=risk shows the at-risk case ----
+const AH_RISK = process.env.HB === 'risk';
+RATE.cc_my_account_health = {
+  org_id: 'cc000000-0000-0000-0000-000000000001', live: false, policy_version: 1, policy_status: 'published', effective_from: '2027-01-20', notice_from: '2026-12-21',
+  rating: AH_RISK ? 120 : 270, band: AH_RISK ? 'at_risk' : 'healthy', level: AH_RISK ? 'cure' : 'warning',
+  band_text: AH_RISK ? 'Act now. Submit a plan of action or fix the items below, or booking limits will start.' : 'Your account is in good standing. No risk to your booking.',
+  headline: 'Weakest metric: On-time pickup.',
+  scale: { max: 1000, at_risk: 100, healthy: 200 },
+  math: AH_RISK ? { start: 300, bonus: 45, clean_loads: 9, deducted: 225, critical: false } : { start: 300, bonus: 45, clean_loads: 9, deducted: 75, critical: false },
+  forecast: { date: '2027-03-15T10:00:00Z', rating: AH_RISK ? 195 : 295, reason: 'POD uploaded late ages out' },
+  next_deadline: { date: new Date(Date.now() + 5 * 864e5).toISOString(), what: 'Dispute window closes: Keep communication professional' },
+  badges: [], holds: [], restriction: null,
+  items: [
+    ...(AH_RISK ? [{ id: 'v-high', kind: 'violation', title: 'Show up for every load you book', severity: 'high', points: 150, status: 'open', category: 'load_integrity', policy_key: 'no_show', trip_id: '7f3c2a10-0000-0000-0000-000000000000', created_at: '2026-12-12T15:00:00Z', expires_at: '2027-06-10T15:00:00Z', dispute_deadline: new Date(Date.now() + 4 * 864e5).toISOString(), can_dispute: true, points_paused: false, note: 'Truck did not arrive at the pickup; no call or message before the appointment.', education: 'If you cannot make a load, cancel it in the app at least 24 hours before pickup - that is free.', actions: [{ action: 'dispute', label: 'Dispute this', route: 'reinstate', violation_id: 'v-high' }, { action: 'poa', label: 'Plan of action', route: 'reinstate', violation_id: 'v-high' }] }] : []),
+    { id: 'v-med', kind: 'violation', title: 'Keep communication professional', severity: 'medium', points: 75, status: 'open', category: 'professional_conduct', policy_key: 'abusive_communication', created_at: '2026-12-15T10:00:00Z', expires_at: '2027-06-13T10:00:00Z', dispute_deadline: new Date(Date.now() + 5 * 864e5).toISOString(), can_dispute: true, points_paused: false, note: 'Shouting and insults on a call with the shipper’s dock (load LB-2291).', education: 'Disagree in writing, calmly; LoadBoot staff will help settle it.', actions: [{ action: 'dispute', label: 'Dispute this', route: 'reinstate', violation_id: 'v-med' }].concat(AH_RISK ? [{ action: 'poa', label: 'Plan of action', route: 'reinstate', violation_id: 'v-med' }] : []) },
+  ],
+  metrics: [
+    { key: 'on_time_pickup', label: 'On-time pickup', dir: 'min', value: 77.8, target: 95, floor: 85, state: 'red', numerator: 7, denominator: 9, explain: 'Appointment pickups where you checked in on time (15 min grace). First-come loads are not graded.' },
+    { key: 'on_time_delivery', label: 'On-time delivery', dir: 'min', value: 75, target: 95, floor: 85, state: 'red', numerator: 6, denominator: 8, explain: 'Appointment deliveries completed on time (15 min grace).' },
+    { key: 'tracking', label: 'Tracking', dir: 'min', value: 88.9, target: 90, floor: 50, state: 'amber', numerator: 8, denominator: 9, explain: 'Loads where live tracking started at least 2 hours before the pickup appointment and stayed on to delivery.' },
+    { key: 'fall_off', label: 'Fall-off rate', dir: 'max', value: 0, target: 5, floor: 10, state: 'green', numerator: 0, denominator: 9, explain: 'Loads you cancelled after booking, plus no-shows, out of your last loads. Free: cancelling within 15 minutes of booking, or 24 hours or more before pickup.' },
+    { key: 'defect_rate', label: 'Defect rate', dir: 'max', value: 0, target: 5, floor: 10, state: 'green', numerator: 0, denominator: 9, explain: 'Delivered loads with a staff-verified claim, or a 1-2 star rating with a reason from at least 2 different customers.' },
+  ],
+  window_loads: 9, min_loads: 5, window_size: 20,
+  advisory: { stars: { avg: null, count: 1, needed: 2 }, pod_24h: { state: 'no_data' }, response_30m: { state: 'no_data' } },
+  ladder: [
+    { key: 'healthy', label: 'Healthy', text: 'Nothing limited.' },
+    { key: 'heads_up', label: 'Heads-up', text: 'A metric is near its floor or the rating is under 250. No limits.' },
+    { key: 'warning', label: 'Warning', text: 'A new item, a metric below its floor, or a rating under 200. 7 days to dispute.' },
+    { key: 'cure', label: 'Cure period', text: 'Next 10 loads or 60 days to get the metric back to target.' },
+    { key: 'restricted', label: 'Restricted', text: 'No high-value, hazmat or premium direct loads; at most 2 active loads. 7 days notice.' },
+    { key: 'suspended', label: 'Suspended', text: 'No new bookings for at least 7 days and until a plan of action is accepted. Loads in transit finish and are paid.' },
+    { key: 'deactivated', label: 'Deactivated', text: 'Account closed, always by a person. 30 days notice for performance; you can appeal for 90 days.' },
+  ],
+  documents: [
+    { key: 'mc_authority', name: 'MC/DOT Operating Authority', status: 'valid', expiry: null, days_left: null },
+    { key: 'insurance_coi', name: 'Certificate of Insurance (Auto Liability $1M)', status: 'valid', expiry: '2027-01-09', days_left: 25 },
+    { key: 'cargo_insurance', name: 'Cargo Insurance', status: 'valid', expiry: '2027-08-01', days_left: 229 },
+    { key: 'w9', name: 'W-9 Tax Form', status: 'valid', expiry: null, days_left: null },
+    { key: 'dispatch_agreement', name: 'Dispatch Service Agreement', status: 'valid', expiry: null, days_left: null },
+  ],
+  reviews: [], history: [{ as_of: '2026-12-13', rating: 345, band: 'healthy' }, { as_of: '2026-12-14', rating: 345, band: 'healthy' }, { as_of: '2026-12-15', rating: AH_RISK ? 120 : 270, band: AH_RISK ? 'at_risk' : 'healthy' }],
+  events: [{ at: '2026-12-15T10:00:00Z', title: 'Keep communication professional', severity: 'medium', status: 'open', reason: null }],
+  policy: [
+    { key: 'double_brokering', category: 'fraud_identity', title: 'No double brokering', description: 'Re-brokering, co-brokering or handing a load to another carrier without the broker’s written consent.', examples: 'Accepting a load and giving it to another MC.', severity: 'critical' },
+    { key: 'cargo_theft', category: 'cargo_security', title: 'No cargo theft', description: 'Taking, diverting or selling freight.', severity: 'critical' },
+    { key: 'violence_threats', category: 'safety_conduct', title: 'No violence or threats', description: 'Threats or violence toward anyone on a load.', severity: 'critical' },
+    { key: 'no_show', category: 'load_integrity', title: 'Show up for every load you book', description: 'No-show with no notice: the truck never arrives.', severity: 'high' },
+    { key: 'cargo_claim_high', category: 'cargo_claims', title: 'Deliver freight undamaged', description: 'A staff-verified cargo claim of $2,500 or more.', severity: 'high' },
+    { key: 'abusive_communication', category: 'professional_conduct', title: 'Keep communication professional', description: 'Abusive, threatening or harassing messages or calls.', severity: 'medium' },
+    { key: 'performance_target_missed', category: 'performance', title: 'Meet the performance targets', description: 'A metric below its floor at the weekly check.', severity: 'medium' },
+    { key: 'pod_late', category: 'documents', title: 'Upload the POD on time', description: 'Proof of delivery not uploaded within 48 hours.', severity: 'low' },
+  ],
+  points: { low: 25, medium: 75, high: 150 }, age_out_days: { low: 90, medium: 180, high: 180, critical: 365 }, bands: { at_risk: 100, healthy: 200 }, start: 300, clean_load_bonus: 5,
+  computed_at: '2026-12-15T19:00:00Z',
+};
 // ---- Reinstatement (mode "rein", steps14.mjs): paused for insurance, one earlier health answer + its thread ----
 const REIN = {
   cc_pocket_overview: { carrier: 'TRUCKING ENTERPRISE INC', account_status: 'paused', pause_scope: 'booking', pause_reason: 'Insurance expired — COI no longer valid', poa_required: null, appeal_open: null, compliance_ok: false, onboarding_stage: 'approved', trips_active: 0 },

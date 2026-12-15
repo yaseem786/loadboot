@@ -33,7 +33,7 @@ export type NavItem = [id: string, label: string, icon: string];
 
 // NAV in app.js :2568
 const OWNER_NAV: NavItem[] = [
-  ['dashboard', 'Dashboard', 'dash'], ['health', 'Ratings', 'shield'], ['loads', 'Load Board', 'loads'], ['trips', 'My Loads', 'trips'],
+  ['dashboard', 'Dashboard', 'dash'], ['health', 'Account Health', 'shield'], ['loads', 'Load Board', 'loads'], ['trips', 'My Loads', 'trips'],
   ['dispatcher', 'Dispatcher', 'handshake'], ['profile', 'My Profile', 'idcard'], ['fleet', 'Fleet', 'truck'], ['finance', 'Finance', 'finance'], ['documents', 'Documents', 'docs'],
   ['rates', 'Market Rates', 'tag'],
   ['notifications', 'Alerts', 'bell'],

@@ -1,24 +1,24 @@
-// Ratings — the native copy of loadHealth() in app/carrier/app.js: the four tiles, the
-// Account health gauge, "Submit plan of action" (at-risk / critical only), strikes and staff adjustments, "What to fix
-// today", the Performance breakdown (tap an area to open its metrics), the rating card, reviews, Trust profile, Approved
-// brokers and "How your score works". Same order, same words, same server calls (cc_account_health, cc_my_rating,
-// cc_my_trust_profile, cc_my_approved_partners, cc_pocket_my_strikes). The status tier card went in Phase 0 (bl_health_0701).
-// Different from the web on purpose (owner: premium, aligned): the Settings/Account card look (one navy icon tile per
-// card), line icons instead of the web's emoji (📋 ⚡ 🛡), four equal metric tiles, the gauge centred above its text.
-import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
-import Svg, { Circle } from 'react-native-svg';
+// Account Health — the native copy of loadHealth() in app/carrier/app.js (bl_health_0704). One server call,
+// cc_my_account_health, builds the page: preview notice (until the published policy is in effect), status banner, the
+// 0-1000 rating bar, Action needed (buttons sent by the server), the ladder, then folding panels - policy compliance,
+// performance (five metrics, weakest first), compliance & documents - and the rating card, reviews, Trust profile,
+// Approved brokers, History and Policy & definitions. Same order, same words as the web. cc_my_rating,
+// cc_my_trust_profile and cc_my_approved_partners still feed their own cards. The old 0-100 score, its gauge, the
+// tiles, the breakdown, strikes and "How your score works" went with the old engine.
+// Different from the web on purpose (owner: premium, aligned): the Settings/Account card look and line icons.
+import { useEffect, useState, type ReactNode } from 'react';
+import { Linking, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 
 import { Grad } from '@/components/cp';
-import { Glyph, GlyphTile } from '@/components/glyph';
+import { Glyph } from '@/components/glyph';
 import { FadeIn, SkelCard } from '@/components/skeleton';
 import { useCarrier } from '@/lib/carrier';
 import { allCached, hydrate, keepLocal, peekRpc, rpcCached, warm } from '@/lib/rcache';
 import { ABtn, ACard, APill, ARs, useAx } from '@/screens/account/kit';
-import { tones, useCp, w } from '@/theme/cp';
+import { useCp, w } from '@/theme/cp';
 
-const HEALTH: [string, Record<string, unknown>] = ['cc_account_health', { p_org: null }];
-const READS: [string, Record<string, unknown>?][] = [HEALTH, ['cc_my_rating'], ['cc_my_trust_profile'], ['cc_my_approved_partners'], ['cc_pocket_my_strikes']];
+const HEALTH: [string, Record<string, unknown>] = ['cc_my_account_health', { p_org: null }];
+const READS: [string, Record<string, unknown>?][] = [HEALTH, ['cc_my_rating'], ['cc_my_trust_profile'], ['cc_my_approved_partners']];
 
 export default function Ratings() {
   const [ready, setReady] = useState(() => allCached(READS));
@@ -29,7 +29,7 @@ export default function Ratings() {
   const load = async (quiet: boolean) => {
     await hydrate();
     if (quiet && allCached(READS)) setReady(true); // kept answers: draw at once, refresh quietly
-    // the page stands on cc_account_health (the web shows only an error card + Retry when it fails); the rest is per card
+    // the page stands on cc_my_account_health (the web shows only an error card + Retry when it fails); the rest is per card
     const [h] = await Promise.all([rpcCached(HEALTH[0], HEALTH[1]).then(() => '', (e) => (e && e.message) || 'Could not load account health.'), warm(READS)]);
     setErr(peekRpc(HEALTH[0], HEALTH[1]) === undefined ? h : '');
     setReady(true);
@@ -80,71 +80,84 @@ export default function Ratings() {
   );
 }
 
-// Fix button goes where the problem is fixed. The server sends each deduction's key (bl_health_0701);
-// the label regex is only a fallback for items without one (staff adjustments). Same table as the web.
-const FIX: Record<string, [string, string]> = {
-  ontime: ['trips', 'View trips'], pickup: ['trips', 'View trips'], cancels: ['trips', 'View trips'],
-  tracking: ['trips', 'View trips'], exceptions: ['trips', 'View trips'], mandatory: ['documents', 'Fix documents'],
-  expiry: ['documents', 'Fix documents'], violations: ['reinstate', 'Respond / appeal'], fees: ['finance', 'Open finance'],
+const dOf = (s?: string) => (s ? new Date(String(s).length === 10 ? s + 'T12:00:00' : s) : null);
+const fmtD = (s?: string) => {
+  const d = dOf(s);
+  return d ? d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '';
 };
-const fixDest = (q: { key?: string; label?: string }): [string, string] => {
-  if (q && q.key && FIX[q.key]) return FIX[q.key];
-  const t = ((q && q.label) || '').toLowerCase();
-  if (/warning|violation|strike|adjust/.test(t)) return ['reinstate', 'Respond / appeal'];
-  if (/dues|fee|invoice|payment|settle|bank|payout/.test(t)) return ['finance', 'Open finance'];
-  if (/doc|insur|authorit|complian|coi|w-?9|agreement|bond|expir/.test(t)) return ['documents', 'Fix documents'];
-  if (/on-?time|deliver|pickup|cancel|track|exception|trip/.test(t)) return ['trips', 'View trips'];
-  return ['reinstate', 'Respond / appeal'];
-};
-const GMETA: Record<string, { ic: string; blurb: string }> = {
-  reliability: { ic: 'truck', blurb: 'On-time delivery (15), on-time pickup (10), cancellations (10)' },
-  communication: { ic: 'bell', blurb: 'Tracking coverage and open trip exceptions' },
-  compliance: { ic: 'doc', blurb: 'Documents, authority and insurance' },
-  conduct: { ic: 'shield', blurb: 'Warnings issued by LoadBoot staff' },
-  financial: { ic: 'wallet', blurb: 'Platform dues paid on time' },
+const daysTo = (s?: string) => {
+  const d = dOf(s);
+  return d ? Math.ceil((d.getTime() - Date.now()) / 864e5) : null;
 };
 const stars = (n: number) => {
   const f = Math.max(0, Math.min(5, Math.round(Number(n) || 0)));
   return '★'.repeat(f) + '☆'.repeat(5 - f);
 };
-const day = (iso?: string) => (iso ? new Date(iso).toLocaleDateString() : '');
+// the 0-1000 bar is drawn piecewise (0-100 red 20%, 100-200 amber 20%, 200-1000 green 60%) so the two lines that matter are readable
+const pos = (v: number) => (v <= 100 ? (v / 100) * 20 : v <= 200 ? 20 + ((v - 100) / 100) * 20 : 40 + (Math.min(800, v - 200) / 800) * 60);
+const CAT: Record<string, string> = { fraud_identity: 'Fraud & identity', cargo_security: 'Cargo security', safety_conduct: 'Safety & threats', load_integrity: 'Load integrity', cargo_claims: 'Cargo claims', professional_conduct: 'Professional conduct', performance: 'Performance targets', documents: 'Paperwork & profile' };
+const POLICY_URL = 'https://loadboot.com/carrier-health-policy.html';
 
 function Page({ round, pulling, onPull }: { round: number; pulling: boolean; onPull: () => void }) {
   const a = useAx();
   const { x, dark } = useCp();
   const { go } = useCarrier();
-  const TONE = tones(x);
   const ok = x('ok', '#34d399');
   const gold = x('gold', '#fbbf24');
   const danger = x('danger', '#f87171');
   const link = x('link', '#3b9dff');
   const warn = x('warn', '#fb923c');
+  const okBg = 'rgba(34,197,94,0.12)';
+  const amBg = 'rgba(245,158,11,0.13)';
+  const rdBg = 'rgba(239,68,68,0.13)';
 
   const pick = () => ({
     ah: (peekRpc(HEALTH[0], HEALTH[1]) || {}) as Record<string, any>,
     mr: (peekRpc('cc_my_rating') ?? null) as Record<string, any> | null,
     tp: (peekRpc('cc_my_trust_profile') ?? null) as Record<string, any> | null,
     np: (peekRpc('cc_my_approved_partners') ?? null) as Record<string, any> | null,
-    ms: (peekRpc('cc_pocket_my_strikes') ?? null) as Record<string, any> | null,
   });
   const [d, setD] = useState(pick);
   useEffect(() => setD(pick()), [round]);
-  const { ah, mr, tp, np, ms } = d;
-
-  const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
-  const [actionsY, setActionsY] = useState(0);
+  const { ah, mr, tp, np } = d;
   const [open, setOpen] = useState<Record<string, boolean>>({});
 
-  // Phase 0 (bl_health_0701): the Bronze/Silver/Gold/Platinum card is gone - computed only on the phone/browser,
-  // and its "rank you higher in broker matching" line was not true. Same on the web.
+  // ---- account health (cc_my_account_health: the server builds every number and every button)
+  const BT: Record<string, [string, string, string]> = { healthy: ['Healthy', ok, okBg], at_risk: ['At risk', gold, amBg], critical: ['Critical', danger, rdBg] };
+  const band = BT[ah.band] || BT.healthy;
+  const LVC: Record<string, [string, string]> = { healthy: [ok, okBg], heads_up: [gold, amBg], warning: [gold, amBg], cure: [gold, amBg] };
+  const lvc = LVC[ah.level] || [danger, rdBg];
+  const rating = Number(ah.rating || 0);
+  const SEV: Record<string, [string, string]> = { critical: ['Critical', danger], high: ['High', warn], medium: ['Medium', gold], low: ['Low', link] };
+  const items: any[] = Array.isArray(ah.items) ? ah.items : [];
+  const metrics: any[] = Array.isArray(ah.metrics) ? ah.metrics : [];
+  const holds: any[] = Array.isArray(ah.holds) ? ah.holds : [];
+  const ladder: any[] = Array.isArray(ah.ladder) ? ah.ladder : [];
+  const docs: any[] = Array.isArray(ah.documents) ? ah.documents : [];
+  const policy: any[] = Array.isArray(ah.policy) ? ah.policy : [];
+  const hist: any[] = Array.isArray(ah.history) ? ah.history : [];
+  const evs: any[] = Array.isArray(ah.events) ? ah.events : [];
+  const m = ah.math || {};
+  const fc = ah.forecast;
+  const nd = ah.next_deadline;
+  const ndDays = nd ? daysTo(nd.date) : null;
+  const curIdx = Math.max(0, ladder.findIndex((s) => s.key === (ah.level === 'critical_hold' ? 'suspended' : ah.level)));
+  const cats: string[] = [];
+  policy.forEach((p) => {
+    if (p.category !== 'hold' && !cats.includes(p.category)) cats.push(p.category);
+  });
+  const ST: Record<string, [string, string, string]> = { green: ['On target', ok, okBg], amber: ['Below target', gold, amBg], red: ['Below the floor', danger, rdBg] };
+  const graded = metrics.filter((q) => ST[q.state]);
+  const docBad = docs.filter((q) => q.status !== 'valid').length;
+  const docSoon = docs.filter((q) => q.status === 'valid' && q.days_left != null && q.days_left <= 30).length;
+  const isOpen = (k: string, dflt: boolean) => (open[k] === undefined ? dflt : open[k]);
+  const toggle = (k: string, dflt: boolean) => setOpen((o) => ({ ...o, [k]: !(o[k] === undefined ? dflt : o[k]) }));
 
-  // ---- account health
-  const score = Number(ah.score || 0);
-  const tone = TONE[ah.tier === 'healthy' ? 'success' : ah.tier === 'building' ? 'info' : ah.tier === 'at_risk' ? 'warning' : 'urgent'];
-  const ded: any[] = Array.isArray(ah.deductions) ? ah.deductions : [];
-  const lost = ded.reduce((s, q) => s + (Number(q.deducted) || 0), 0);
-  const grps: any[] = Array.isArray(ah.groups) ? ah.groups : [];
-  const tierName = String(ah.tier || 'unknown').replace(/_/g, ' ');
+  const runAction = (q: any, it: any) => {
+    // the web keeps this in sessionStorage 'lb:poa:ctx' for the reinstatement page; the native page reads it the same way
+    if (q.action === 'dispute' || q.action === 'poa') keepLocal('poa_ctx', { tier: ah.band, score: rating, action: q.action, violation_id: q.violation_id || null, factors: [{ label: (it && it.title) || 'Account health', lost: Number((it && it.points) || 0) }] });
+    go(q.route || 'reinstate');
+  };
 
   // ---- trust profile
   const rated = !!tp && tp.rating != null && tp.rating_state !== 'new';
@@ -152,210 +165,199 @@ function Page({ round, pulling, onPull }: { round: number; pulling: boolean; onP
   const docsOk = !!tp && tp.docs_required > 0 && tp.docs_verified === tp.docs_required;
   const need = (tp && tp.ratings_needed) || 3;
 
-  // ---- strikes / adjustments
-  const sts: any[] = (ms && ms.strikes) || [];
-  const adjs: any[] = (ms && ms.adjustments) || [];
-  const dleft = (iso: string) => {
-    const dd = Math.ceil((new Date(iso).getTime() - Date.now()) / 864e5);
-    return dd > 0 ? dd + ' days left' : 'expiring';
-  };
-
   // 3-rating rule (bl_health_0701): no average until 3 ratings, same as the trust profile brokers see.
   const avg = mr && mr.avg != null && mr.rating_state !== 'new' ? Number(mr.avg) : null;
   const mrNeed = mr ? (mr.ratings_needed != null ? Number(mr.ratings_needed) : Math.max(0, 3 - (mr.count || 0))) : 3;
   const ps: any[] = (np && np.partners) || [];
 
-  const poa = () => {
-    // the web keeps this in sessionStorage 'lb:poa:ctx' for the reinstatement page; the native page reads it the same way
-    keepLocal('poa_ctx', {
-      tier: ah.tier,
-      score,
-      factors: ded
-        .slice()
-        .sort((p, q) => (Number(q.deducted) || 0) - (Number(p.deducted) || 0))
-        .slice(0, 4)
-        .map((q) => ({ label: q.label || q.key || '', lost: Number(q.deducted) || 0 })),
-    });
-    go('reinstate');
-  };
-
   const rule = dark ? 'rgba(255,255,255,0.08)' : '#EAF0F7';
   const track = dark ? 'rgba(148,163,184,0.2)' : '#E2E8F0';
+  const markInk = dark ? '#E5EDF9' : '#0F172A';
+  const markRing = dark ? '#111C31' : '#FFFFFF';
 
   return (
     <View style={{ flex: 1 }}>
-      <ScrollView ref={scroller} refreshControl={<RefreshControl refreshing={pulling} onRefresh={onPull} />} contentContainerStyle={{ paddingTop: 3, paddingHorizontal: 14, paddingBottom: 110 }}>
-        {/* the four tiles */}
-        <View style={{ flexDirection: 'row', gap: 8, marginTop: 3 }}>
-          <Tile v={String(score)} l="Health score" c={tone.c} />
-          <Tile v={tierName === 'unknown' ? '—' : tierName} l="Standing" c={a.ink} cap />
-          <Tile v={'-' + lost} l="Points lost" c={lost ? gold : ok} />
-          <Tile v={String(ded.length)} l="Open issues" c={ded.length ? danger : ok} onPress={() => scroller.current?.scrollTo({ y: Math.max(0, actionsY - 8), animated: true })} />
-        </View>
+      <ScrollView refreshControl={<RefreshControl refreshing={pulling} onRefresh={onPull} />} contentContainerStyle={{ paddingTop: 3, paddingHorizontal: 14, paddingBottom: 110 }}>
+        {/* 0. preview notice - until the published policy is in effect */}
+        {ah.live ? null : (
+          <ACard icon="info" title={ah.effective_from ? 'New Account Health policy takes effect on ' + fmtD(ah.effective_from) : 'New Account Health policy — preview'} line="rgba(8,131,247,0.35)">
+            <ARs style={{ lineHeight: 19.5 }}>
+              {ah.effective_from
+                ? 'This is a preview of how LoadBoot will measure your account from that date. Until then nothing on this page counts against you, nothing is limited, and items shown here are for your information only.'
+                : 'This is a preview of the new way LoadBoot will measure accounts. Nothing counts against you yet. You will get at least 30 days’ notice, by email and here, before it starts.'}
+            </ARs>
+            <ABtn kind="ghost" title="Read the Carrier Health Policy →" onPress={() => Linking.openURL(POLICY_URL).catch(() => {})} style={{ marginTop: 10 }} />
+          </ACard>
+        )}
 
-        {/* Account health */}
-        <ACard icon="shield" title="Account health" sub="Live — recalculated every time you open this" accent={tone.c}>
-          <View style={{ alignItems: 'center', marginTop: 2 }}>
-            <Gauge score={score} color={tone.c} track={track} ink={a.sub} />
+        {/* 1. status banner */}
+        <ACard accent={band[1]}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <Text style={{ fontFamily: w[800], fontSize: 26, lineHeight: 32, color: band[1] }}>{band[0]}</Text>
+            {ah.level && ah.level !== 'healthy' ? <Pill label={'Ladder: ' + String(ah.level === 'critical_hold' ? 'critical hold' : ah.level).replace(/_/g, ' ')} c={lvc[0]} bg={lvc[1]} /> : null}
+            {(Array.isArray(ah.badges) ? ah.badges : []).map((b: any, i: number) => (
+              <Pill key={i} label={'★ ' + (b.label || b)} c={ok} bg={okBg} />
+            ))}
           </View>
-          <View style={{ flexDirection: 'row', justifyContent: 'center', marginTop: 12 }}>
-            <View style={{ borderRadius: 99, paddingVertical: 5, paddingHorizontal: 13, backgroundColor: tone.bg }}>
-              <Text style={{ fontFamily: w[800], fontSize: 13, letterSpacing: 0.4, color: tone.c }}>{tierName.toUpperCase()}</Text>
+          <Text style={{ marginTop: 6, fontFamily: w[700], fontSize: 15, lineHeight: 21, color: a.rt }}>{ah.band_text || ''}</Text>
+          {ah.headline ? <ARs style={{ marginTop: 4 }}>{ah.headline}</ARs> : null}
+          {nd ? (
+            <View style={{ marginTop: 10, paddingVertical: 9, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1, borderColor: 'rgba(245,158,11,0.3)', backgroundColor: 'rgba(245,158,11,0.10)' }}>
+              <Text style={{ fontFamily: w[700], fontSize: 13, lineHeight: 19, color: a.rt }}>{'⏰ ' + nd.what + ' — ' + fmtD(nd.date) + (ndDays != null ? (ndDays > 0 ? ' (' + ndDays + ' day' + (ndDays === 1 ? '' : 's') + ' left)' : ' (today)') : '')}</Text>
             </View>
-          </View>
-          <Text style={{ marginTop: 10, textAlign: 'center', fontFamily: w[700], fontSize: 14.5, lineHeight: 21, color: a.rt }}>
-            {ah.grace
-              ? 'You are in the new-carrier Building period — late deliveries, late pickups, cancellations and tracking do not count against you yet. Documents, staff warnings and platform dues already count.'
-              : ded.length
-                ? ded.length + ' item(s) need attention — fix them to get the points back.'
-                : 'Perfect standing — nothing is costing you points. Keep it up!'}
-          </Text>
-          <ARs style={{ marginTop: 8 }}>{ah.basis || 'Score = 100 minus itemized deductions in five areas: service reliability, communication & tracking, compliance & documents, conduct, and platform dues.'}</ARs>
+          ) : null}
+          {holds.map((q, i) => {
+            const verif = /verif/i.test(q.key || q.title || '');
+            return (
+              <View key={i} style={{ marginTop: 8, paddingVertical: 9, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1, borderColor: 'rgba(239,68,68,0.3)', backgroundColor: 'rgba(239,68,68,0.09)' }}>
+                <Text style={{ fontFamily: w[800], fontSize: 13, lineHeight: 19, color: a.rt }}>{'⛔ ' + (q.title || 'Hold') + (q.detail ? ' — ' + q.detail : '')}</Text>
+                <ARs style={{ marginTop: 3 }}>A hold costs no points. It lifts as soon as this is fixed.</ARs>
+                <ABtn title={verif ? 'Open profile' : 'Fix documents'} onPress={() => go(verif ? 'profile' : 'documents')} style={{ marginTop: 8 }} />
+              </View>
+            );
+          })}
         </ACard>
 
-        {/* plan of action (at-risk / critical) */}
-        {ah.tier === 'at_risk' || ah.tier === 'critical' ? (
-          <ACard icon="clipboard" title="Answer for this drop — submit a plan of action" line="rgba(217,119,6,0.4)">
-            <ARs>{'Your score is in the ' + (ah.tier === 'critical' ? 'critical' : 'at-risk') + ' zone. Per LoadBoot policy, tell us what caused it, what you fixed, and how you’ll prevent it — our team reviews it within 24 hours and it is kept on your record.'}</ARs>
-            <ABtn big title="Submit plan of action →" onPress={poa} style={{ marginTop: 12 }} />
-          </ACard>
-        ) : null}
+        {/* 2. rating hero */}
+        <ACard icon="shield" title="Account Health Rating" sub={'Out of 1000 · updated ' + (ah.computed_at ? new Date(ah.computed_at).toLocaleString() : 'now')}>
+          <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10 }}>
+            <Text style={{ fontFamily: w[800], fontSize: 19, color: band[1] }}>{band[0]}</Text>
+            <Text style={{ fontFamily: w[700], fontSize: 16, color: a.ink }}>{String(rating)}</Text>
+          </View>
+          <View style={{ marginTop: 14, height: 22, justifyContent: 'center' }}>
+            <View style={{ flexDirection: 'row', height: 12, borderRadius: 99, overflow: 'hidden' }}>
+              <View style={{ width: '20%', backgroundColor: 'rgba(239,68,68,0.55)' }} />
+              <View style={{ width: '20%', backgroundColor: 'rgba(245,158,11,0.55)' }} />
+              <View style={{ width: '60%', backgroundColor: 'rgba(34,197,94,0.55)' }} />
+            </View>
+            <View style={{ position: 'absolute', top: 0, left: `${pos(rating)}%`, marginLeft: -2, width: 4, height: 22, borderRadius: 3, backgroundColor: markInk, borderWidth: 1, borderColor: markRing }} />
+          </View>
+          <View style={{ height: 16, marginTop: 2 }}>
+            <Text style={{ position: 'absolute', left: 0, fontFamily: w[700], fontSize: 11, color: a.sub }}>0</Text>
+            <Text style={{ position: 'absolute', left: '20%', marginLeft: -10, fontFamily: w[700], fontSize: 11, color: a.sub }}>100</Text>
+            <Text style={{ position: 'absolute', left: '40%', marginLeft: -10, fontFamily: w[700], fontSize: 11, color: a.sub }}>200</Text>
+            <Text style={{ position: 'absolute', right: 0, fontFamily: w[700], fontSize: 11, color: a.sub }}>1000</Text>
+          </View>
+          <ARs style={{ marginTop: 8, lineHeight: 19 }}>
+            {'Start ' + (m.start ?? 300) + ' + ' + (m.bonus || 0) + ' for ' + (m.clean_loads || 0) + ' clean load' + (m.clean_loads === 1 ? '' : 's') + ' − ' + (m.deducted || 0) + ' from open items' + (m.critical ? ' · a Critical item sets the rating to 0' : '') + ' = ' + rating + '. 200 and above is Healthy, 100–199 At risk, below 100 Critical.'}
+          </ARs>
+          {fc && fc.date ? <ARs style={{ marginTop: 4, color: link }}>{'↗ ' + fc.rating + ' on ' + fmtD(fc.date) + ': ' + (fc.reason || 'an item ages out') + '.'}</ARs> : null}
+        </ACard>
 
-        {/* strikes + staff adjustments */}
-        {sts.length || adjs.length ? (
-          <ACard icon="bolt" title="What exactly is hitting your score" sub="Every strike and staff adjustment, item by item — with its exact points, expiry and the way out.">
-            {sts.map((v, i) => {
-              const sv = String(v.severity || 'warning');
-              const col = v.resolved ? ok : sv === 'critical' ? danger : sv === 'violation' ? warn : gold;
+        {/* 3. action needed - the server sends the buttons */}
+        <ACard icon="wrench" title="Action needed" sub={items.length ? items.length + ' open item' + (items.length === 1 ? '' : 's') + ' — most serious first' : 'Nothing open — you are all good'}>
+          {items.length ? (
+            items.map((it, i) => {
+              const sv = SEV[it.severity] || SEV.low;
+              const dl = it.dispute_deadline ? daysTo(it.dispute_deadline) : null;
               return (
-                <Line key={'s' + i} color={col} rule={rule}>
-                  <Text style={{ fontFamily: w[800], fontSize: 13, lineHeight: 19, color: col }}>{(v.resolved ? '✓ RESOLVED — ' : '') + sv.toUpperCase() + ' · −' + v.points + ' points'}</Text>
-                  <ARs style={{ fontSize: 11.5 }}>{day(v.at) + (v.resolved ? '' : ' · auto-expires ' + day(v.expires) + ' (' + dleft(v.expires) + ')')}</ARs>
-                  {v.note ? <ARs style={{ marginTop: 3 }}>{v.note}</ARs> : null}
-                  {v.resolved ? null : <ARs style={{ marginTop: 3, color: link }}>↳ Way out: fix the cited issue and keep clean — it auto-expires on the date above, or LoadBoot resolves it early once corrected.</ARs>}
-                </Line>
-              );
-            })}
-            {adjs.map((q, i) => {
-              const col = q.points > 0 ? ok : danger;
-              return (
-                <Line key={'a' + i} color={col} rule={rule}>
-                  <Text style={{ fontFamily: w[800], fontSize: 13, lineHeight: 19, color: col }}>{'STAFF ADJUSTMENT · ' + (q.points > 0 ? '+' : '') + q.points + ' points — ' + (q.factor || 'account')}</Text>
-                  <ARs style={{ fontSize: 11.5 }}>{day(q.at) + (q.expires ? ' · expires ' + day(q.expires) : '')}</ARs>
-                  {q.reason ? <ARs style={{ marginTop: 3 }}>{q.reason}</ARs> : null}
-                  {q.fix ? <ARs style={{ marginTop: 3, color: link }}>{'↳ How to fix: ' + q.fix}</ARs> : null}
-                </Line>
-              );
-            })}
-          </ACard>
-        ) : null}
-
-        {/* What to fix today */}
-        <ACard icon="wrench" title="What to fix today" sub={ded.length ? 'Do these and you get ' + lost + ' points back' : 'Nothing to fix — you are all good'} onLayout={setActionsY}>
-          {ded.length ? (
-            ded.map((q, i) => {
-              const dest = fixDest(q);
-              return (
-                <Line key={i} color={tone.c} rule={rule}>
-                  <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
-                    <Text style={{ flex: 1, fontFamily: w[700], fontSize: 14.4, lineHeight: 21, color: a.rt }}>{q.label}</Text>
-                    <Text style={{ fontFamily: w[800], fontSize: 15, lineHeight: 21, color: tone.c }}>{'-' + q.deducted}</Text>
+                <Line key={i} color={sv[1]} rule={rule}>
+                  <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
+                    <Text style={{ flex: 1, fontFamily: w[800], fontSize: 14.4, lineHeight: 20, color: a.rt }}>{it.title || 'Item'}</Text>
+                    <Pill label={sv[0] + ' · ' + (it.severity === 'critical' ? 'rating to 0' : it.points_paused ? 'points paused' : '−' + (it.points || 0))} c={sv[1]} bg={dark ? 'rgba(255,255,255,0.06)' : '#F1F5FB'} />
                   </View>
-                  {q.basis ? <ARs>{q.basis}</ARs> : null}
-                  {q.improve ? <ARs style={{ marginTop: 3, color: link }}>{'↳ ' + q.improve}</ARs> : null}
-                  <ABtn title={dest[1]} onPress={() => go(dest[0])} style={{ marginTop: 9 }} />
+                  <ARs style={{ marginTop: 3 }}>{[fmtD(it.created_at), it.trip_id ? 'Load ' + String(it.trip_id).slice(0, 8) : null, it.status === 'disputed' ? 'Disputed — under review' : null, it.expires_at ? 'ages out ' + fmtD(it.expires_at) : null].filter(Boolean).join(' · ')}</ARs>
+                  {it.note ? <ARs style={{ marginTop: 3 }}>{it.note}</ARs> : null}
+                  {it.education ? <ARs style={{ marginTop: 3, color: link }}>{'↳ ' + it.education}</ARs> : null}
+                  {dl != null && dl > 0 && it.can_dispute ? <ARs style={{ marginTop: 3, fontFamily: w[700] }}>{'You can dispute this for ' + dl + ' more day' + (dl === 1 ? '' : 's') + '.'}</ARs> : null}
+                  {(it.actions || []).length ? (
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 9 }}>
+                      {it.actions.map((q: any, j: number) => (
+                        <ABtn key={j} kind={q.action === 'dispute' ? 'sec' : 'primary'} title={q.label} onPress={() => runAction(q, it)} />
+                      ))}
+                    </View>
+                  ) : null}
                 </Line>
               );
             })
           ) : (
-            <ARs>No deductions. Every requirement is met — keep documents current and deliveries on time to stay here.</ARs>
+            <ARs>No open items. Keep documents current, show up for every load you book and keep tracking on, and it stays this way.</ARs>
           )}
         </ACard>
 
-        {/* Performance breakdown */}
-        {grps.length ? (
-          <ACard icon="chart" title="Performance breakdown" sub="Tap any area to see each metric — like it appears to our dispatch team">
-            <View style={{ flexDirection: 'row', marginTop: -4, marginBottom: 10 }}>
-              <APill tone="blue" label={(ah.window_days || 180) + '-day rolling window'} />
-            </View>
-            {ah.grace ? (
-              <View style={{ marginBottom: 12, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(8,131,247,0.25)', backgroundColor: 'rgba(8,131,247,0.10)' }}>
-                <Text style={{ fontFamily: w[600], fontSize: 13, lineHeight: 19, color: dark ? '#93C5FD' : '#1D5FA8' }}>Building period — you are new here. We watch these numbers but nothing counts against you until 5 delivered loads or 30 days. Use this time to learn the targets below.</Text>
-              </View>
-            ) : null}
-            <View style={{ gap: 10 }}>
-              {grps.map((gp) => {
-                const wt = Number(gp.weight) || 0;
-                const earned = Number(gp.earned) || 0;
-                const pw = wt ? Math.round((earned / wt) * 100) : 100;
-                const gc = pw >= 100 ? ok : pw >= 60 ? gold : danger;
-                const gbg = pw >= 100 ? 'rgba(34,197,94,0.12)' : pw >= 60 ? 'rgba(245,158,11,0.12)' : 'rgba(239,68,68,0.12)';
-                const meta = GMETA[gp.key] || { ic: 'chart', blurb: '' };
-                const items: any[] = Array.isArray(gp.items) ? gp.items : [];
-                const isOpen = !!open[gp.key];
+        {/* 4. ladder tracker */}
+        {ladder.length ? (
+          <ACard icon="chart" title="Where you are on the ladder" sub="Every step has a written notice and a way to appeal">
+            <View style={{ gap: 6 }}>
+              {ladder.map((s, i) => {
+                const here = i === curIdx;
                 return (
-                  <Pressable
-                    key={gp.key}
-                    accessibilityRole="button"
-                    accessibilityState={{ expanded: isOpen }}
-                    onPress={() => setOpen((o) => ({ ...o, [gp.key]: !o[gp.key] }))}
-                    style={({ pressed }) => ({ borderWidth: 1, borderColor: isOpen ? gc : rule, borderRadius: 16, padding: 14, opacity: pressed ? 0.92 : 1 })}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                      <GlyphTile name={meta.ic} dark={dark} size={36} />
-                      <View style={{ flex: 1 }}>
-                        <Text style={{ fontFamily: w[800], fontSize: 14.5, lineHeight: 20, color: a.rt }}>{gp.label || gp.key}</Text>
-                        <ARs style={{ marginTop: 0 }}>{meta.blurb}</ARs>
-                      </View>
-                      <View style={{ transform: [{ rotate: isOpen ? '-90deg' : '90deg' }] }}>
-                        <Glyph name="chevron" size={16} color={a.sub} sw={2.2} />
-                      </View>
+                  <View key={s.key} style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start', paddingVertical: 7, paddingHorizontal: 10, borderRadius: 10, borderWidth: 1, borderColor: here ? lvc[0] : 'transparent', backgroundColor: here ? lvc[1] : 'transparent' }}>
+                    <View style={{ width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: here ? lvc[0] : 'rgba(148,163,184,0.35)' }}>
+                      <Text style={{ fontFamily: w[800], fontSize: 11, color: '#fff' }}>{String(i + 1)}</Text>
                     </View>
-                    <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6, marginTop: 12 }}>
-                      <Text style={{ fontFamily: w[800], fontSize: 26, lineHeight: 30, color: gc }}>{String(earned)}</Text>
-                      <Text style={{ fontFamily: w[700], fontSize: 12.5, color: a.sub }}>{'/ ' + wt + ' pts'}</Text>
-                      <View style={{ marginLeft: 'auto', alignSelf: 'center', borderRadius: 99, paddingVertical: 3, paddingHorizontal: 10, backgroundColor: gbg }}>
-                        <Text style={{ fontFamily: w[800], fontSize: 11, color: gc }}>{pw >= 100 ? 'Excellent' : pw >= 60 ? 'Attention' : 'At risk'}</Text>
-                      </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ fontFamily: w[800], fontSize: 13.5, lineHeight: 19, color: a.rt }}>{s.label + (here ? '  ← you are here' : '')}</Text>
+                      <ARs style={{ marginTop: 0 }}>{s.text}</ARs>
                     </View>
-                    <View style={{ height: 7, borderRadius: 99, backgroundColor: track, overflow: 'hidden', marginTop: 9 }}>
-                      <View style={{ height: 7, borderRadius: 99, width: `${Math.max(3, Math.min(100, pw))}%`, backgroundColor: gc }} />
-                    </View>
-                    {isOpen ? (
-                      <View style={{ gap: 10, marginTop: 12 }}>
-                        {items.map((it, j) => {
-                          const dd = Number(it.deducted) || 0;
-                          const ic = dd > 0 ? danger : it.state === 'review' ? gold : ok;
-                          const [pl, pbg] = dd > 0 ? ['−' + dd + ' pts', 'rgba(239,68,68,0.14)'] : it.state === 'review' ? ['⏳ in review · no penalty', 'rgba(245,158,11,0.14)'] : ['✓ on target', 'rgba(34,197,94,0.14)'];
-                          return (
-                            <View key={j} style={{ borderWidth: 1, borderColor: rule, borderRadius: 12, paddingVertical: 11, paddingHorizontal: 13, backgroundColor: dark ? 'rgba(255,255,255,0.02)' : '#FAFCFF' }}>
-                              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                                <Text style={{ flex: 1, fontFamily: w[800], fontSize: 13.5, lineHeight: 19, color: a.rt }}>{it.label || ''}</Text>
-                                <View style={{ borderRadius: 99, paddingVertical: 3, paddingHorizontal: 9, backgroundColor: pbg }}>
-                                  <Text style={{ fontFamily: w[800], fontSize: 10.5, color: ic }}>{pl}</Text>
-                                </View>
-                              </View>
-                              <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10, marginTop: 8, flexWrap: 'wrap' }}>
-                                <Text style={{ fontFamily: w[800], fontSize: 21, lineHeight: 26, color: ic }}>{String(it.value ?? '—')}</Text>
-                                <Text style={{ fontFamily: w[700], fontSize: 12, color: a.sub }}>{'target ' + (it.target || '—')}</Text>
-                              </View>
-                              {it.basis ? <ARs style={{ marginTop: 6 }}>{it.basis}</ARs> : null}
-                              {it.improve ? <ARs style={{ marginTop: 5, color: link }}>{'↳ ' + it.improve}</ARs> : null}
-                            </View>
-                          );
-                        })}
-                        {Number(gp.expiring_soon) > 0 ? (
-                          <View style={{ borderWidth: 1, borderColor: 'rgba(245,158,11,0.35)', borderRadius: 12, paddingVertical: 10, paddingHorizontal: 13, backgroundColor: 'rgba(245,158,11,0.10)' }}>
-                            <Text style={{ fontFamily: w[700], fontSize: 12.8, lineHeight: 18.5, color: gold }}>{'⚠ ' + gp.expiring_soon + ' document(s) expiring within 30 days — replace them early so no points are lost.'}</Text>
-                          </View>
-                        ) : null}
-                      </View>
-                    ) : null}
-                  </Pressable>
+                  </View>
                 );
               })}
             </View>
+            {ah.level === 'critical_hold' ? <ARs style={{ marginTop: 8, fontFamily: w[700], color: danger }}>A zero-tolerance report puts the account on hold straight away, with 72 hours to respond. A person decides; if the report is not upheld, everything is restored.</ARs> : null}
           </ACard>
         ) : null}
+
+        {/* 5. policy compliance */}
+        <Panel title="Policy compliance" right={<Pill label={items.length ? items.length + ' open' : '✓ 0 open'} c={items.length ? gold : ok} bg={items.length ? amBg : okBg} />} open={isOpen('pc', items.length > 0)} onToggle={() => toggle('pc', items.length > 0)} rule={rule}>
+          {cats.map((cat, i) => {
+            const n = items.filter((it) => it.category === cat).length;
+            return (
+              <View key={cat} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9, borderTopWidth: i ? 1 : 0, borderTopColor: rule }}>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontFamily: w[700], fontSize: 14, lineHeight: 20, color: a.rt }}>{CAT[cat] || cat.replace(/_/g, ' ')}</Text>
+                  <ARs style={{ marginTop: 0 }}>{policy.filter((p) => p.category === cat).map((p) => p.title).join(' · ')}</ARs>
+                </View>
+                {n ? <Pill label={n + ' open'} c={gold} bg={amBg} /> : <Text style={{ fontFamily: w[800], fontSize: 15, color: ok }}>✓</Text>}
+              </View>
+            );
+          })}
+        </Panel>
+
+        {/* 6. performance - five metrics, weakest first */}
+        <Panel title="Performance" right={<Pill label={(ah.window_loads || 0) + ' of last ' + (ah.window_size || 20) + ' loads'} c={link} bg="rgba(8,131,247,0.12)" />} open={isOpen('pf', graded.some((q) => q.state !== 'green'))} onToggle={() => toggle('pf', graded.some((q) => q.state !== 'green'))} rule={rule}>
+          {(ah.window_loads || 0) < (ah.min_loads || 5) ? <ARs style={{ marginBottom: 8, fontFamily: w[700] }}>{'Metrics are graded once you have ' + (ah.min_loads || 5) + ' delivered loads in the last 180 days. Until then they are shown but never count.'}</ARs> : null}
+          <View style={{ gap: 10 }}>
+            {metrics.map((q) => {
+              const s = ST[q.state] || ['Not graded yet', a.sub, 'rgba(148,163,184,0.14)'];
+              const unit = q.dir === 'max' ? '≤ ' : '≥ ';
+              return (
+                <View key={q.key} style={{ borderWidth: 1, borderColor: rule, borderRadius: 12, paddingVertical: 11, paddingHorizontal: 13 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    <Text style={{ flex: 1, fontFamily: w[800], fontSize: 13.5, lineHeight: 19, color: a.rt }}>{q.label || q.key}</Text>
+                    <Pill label={s[0]} c={s[1]} bg={s[2]} />
+                  </View>
+                  <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8, marginTop: 6, flexWrap: 'wrap' }}>
+                    <Text style={{ fontFamily: w[800], fontSize: 21, lineHeight: 26, color: s[1] }}>{q.value != null ? q.value + '%' : '—'}</Text>
+                    <Text style={{ fontFamily: w[700], fontSize: 12, color: a.sub }}>{'target ' + unit + q.target + '% · floor ' + unit + q.floor + '%'}</Text>
+                  </View>
+                  {q.denominator ? <ARs style={{ marginTop: 3 }}>{q.numerator + ' of ' + q.denominator + ' graded loads'}</ARs> : null}
+                  <ARs style={{ marginTop: 4 }}>{q.explain || ''}</ARs>
+                  {q.state === 'red' || q.state === 'amber' ? <ABtn kind="sec" title="View loads" onPress={() => go('trips')} style={{ marginTop: 8, alignSelf: 'flex-start' }} /> : null}
+                </View>
+              );
+            })}
+          </View>
+          {graded.length ? <ARs style={{ marginTop: 8 }}>A metric below its floor at the weekly check (Monday) adds a Medium item until it recovers. Ask for a load to be excluded if the cause was outside your control (shipper delay, weather, a closed road).</ARs> : null}
+        </Panel>
+
+        {/* 7. compliance & documents */}
+        <Panel title="Compliance & documents" right={<Pill label={docBad ? docBad + ' to fix' : docSoon ? docSoon + ' expiring soon' : '✓ all current'} c={docBad ? danger : docSoon ? gold : ok} bg={docBad ? rdBg : docSoon ? amBg : okBg} />} open={isOpen('dc', docBad + docSoon > 0)} onToggle={() => toggle('dc', docBad + docSoon > 0)} rule={rule}>
+          {docs.map((q, i) => {
+            const bad = q.status !== 'valid';
+            const soon = !bad && q.days_left != null && q.days_left <= 30;
+            return (
+              <View key={q.key} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9, borderTopWidth: i ? 1 : 0, borderTopColor: rule }}>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontFamily: w[700], fontSize: 14, lineHeight: 20, color: a.rt }}>{q.name}</Text>
+                  <ARs style={{ marginTop: 0 }}>{bad ? (q.status === 'expired' ? 'Expired ' + fmtD(q.expiry) : q.status === 'missing' ? 'Missing' : String(q.status).replace(/_/g, ' ')) : q.expiry ? 'Valid · expires ' + fmtD(q.expiry) + (q.days_left != null ? ' (' + q.days_left + ' days)' : '') : 'Valid'}</ARs>
+                </View>
+                {bad || soon ? <ABtn title={bad ? 'Upload' : 'Replace early'} onPress={() => go('documents')} /> : <Text style={{ fontFamily: w[800], fontSize: 15, color: ok }}>✓</Text>}
+              </View>
+            );
+          })}
+          <ARs style={{ marginTop: 6 }}>Missing or expired documents put a compliance hold on booking. A hold costs no points and lifts as soon as the document is verified.</ARs>
+        </Panel>
 
         {/* rating summary */}
         {mr ? (
@@ -369,7 +371,6 @@ function Page({ round, pulling, onPull }: { round: number; pulling: boolean; onP
               <ARs>{(mr.count || 0) > 0 ? 'Your star average appears after ' + mrNeed + ' more rating' + (mrNeed === 1 ? '' : 's') + ' — one or two ratings never decide it.' : 'Ratings come from brokers and shippers after delivered trips. Your average appears after 3 ratings.'}</ARs>
             )}
             {avg != null ? <Bar label="Average rating" value={String(avg) + ' / 5'} pct={(avg / 5) * 100} color="#F97316" track={track} ink={a.ink} /> : null}
-            {mr.on_time_pct != null ? <Bar label="On-time delivery" value={mr.on_time_pct + '%'} pct={Number(mr.on_time_pct)} color="#16A34A" track={track} ink={a.ink} /> : null}
             <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
               <Tile v={String(mr.count || 0)} l="reviews" c={a.ink} flat />
               <Tile v={String(mr.trips_completed || 0)} l="trips" c={a.ink} flat />
@@ -444,32 +445,76 @@ function Page({ round, pulling, onPull }: { round: number; pulling: boolean; onP
           </ACard>
         ) : null}
 
-        {/* How your score works */}
-        <ACard icon="info" title="How your score works">
-          <ARs style={{ lineHeight: 19.5 }}>
-            Your account starts at 100. Points come off in five areas: service reliability (on-time delivery, on-time pickup, cancellations), communication & tracking, compliance & documents, conduct (warnings issued by LoadBoot staff) and platform dues. Performance counts over the last 180 days, and a cancellation only counts when you cancelled. Healthy is 90 or more, At risk 70 to 89, Critical below 70. Fix the items above and the points come back.
+        {/* 10. history */}
+        <Panel title="History" open={isOpen('hi', false)} onToggle={() => toggle('hi', false)} rule={rule}>
+          {hist.length > 1 ? (
+            <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 2, height: 56, marginBottom: 8 }}>
+              {hist.slice(-60).map((p, i) => (
+                <View key={i} style={{ flex: 1, minWidth: 2, borderTopLeftRadius: 2, borderTopRightRadius: 2, height: `${Math.max(4, Math.min(100, pos(Number(p.rating))))}%`, backgroundColor: (BT[p.band] || BT.healthy)[1] }} />
+              ))}
+            </View>
+          ) : null}
+          {evs.length ? (
+            evs.map((e, i) => (
+              <View key={i} style={{ paddingVertical: 9, borderTopWidth: i ? 1 : 0, borderTopColor: rule }}>
+                <Text style={{ fontFamily: w[700], fontSize: 14, lineHeight: 20, color: a.rt }}>{e.title || 'Item'}</Text>
+                <ARs style={{ marginTop: 0 }}>{fmtD(e.at) + ' · ' + ((SEV[e.severity] || [e.severity || ''])[0]) + ' · ' + String(e.status || '').replace(/_/g, ' ') + (e.reason ? ' — ' + e.reason : '')}</ARs>
+              </View>
+            ))
+          ) : (
+            <ARs>No items in the last 12 months.</ARs>
+          )}
+        </Panel>
+
+        {/* 11. policy & definitions */}
+        <Panel title="Policy & definitions" right={<Pill label={'v' + (ah.policy_version || 1)} c={link} bg="rgba(8,131,247,0.12)" />} open={isOpen('po', false)} onToggle={() => toggle('po', false)} rule={rule}>
+          <ARs style={{ lineHeight: 19.5, marginBottom: 8 }}>
+            {'Points by severity: Low −' + ((ah.points || {}).low || 25) + ', Medium −' + ((ah.points || {}).medium || 75) + ', High −' + ((ah.points || {}).high || 150) + ', Critical sets the rating to 0. Items age out after ' + ((ah.age_out_days || {}).low || 90) + ' days (Low), ' + ((ah.age_out_days || {}).medium || 180) + ' days (Medium and High) or ' + ((ah.age_out_days || {}).critical || 365) + ' days (Critical). You can dispute any item within 7 days; a first dispute on a Low or Medium item pauses its points until it is decided.'}
           </ARs>
-        </ACard>
+          {policy
+            .filter((p) => p.category !== 'hold')
+            .map((p, i) => {
+              const sv = SEV[p.severity] || SEV.low;
+              return (
+                <View key={p.key} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 9, borderTopWidth: i ? 1 : 0, borderTopColor: rule }}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontFamily: w[700], fontSize: 14, lineHeight: 20, color: a.rt }}>{p.title}</Text>
+                    {p.description ? <ARs style={{ marginTop: 0 }}>{p.description}</ARs> : null}
+                    {p.examples ? <ARs style={{ marginTop: 2, fontStyle: 'italic' }}>{'e.g. ' + p.examples}</ARs> : null}
+                  </View>
+                  <Pill label={sv[0]} c={sv[1]} bg={dark ? 'rgba(255,255,255,0.06)' : '#F1F5FB'} />
+                </View>
+              );
+            })}
+          <ABtn kind="ghost" title="Full Carrier Health Policy →" onPress={() => Linking.openURL(POLICY_URL).catch(() => {})} style={{ marginTop: 10 }} />
+        </Panel>
       </ScrollView>
     </View>
   );
 }
 
-/** the health ring: score of 100, drawn as an arc */
-function Gauge({ score, color, track, ink }: { score: number; color: string; track: string; ink: string }) {
-  const size = 140;
-  const sw = 15;
-  const r = (size - sw) / 2;
-  const c = 2 * Math.PI * r;
-  const s = Math.max(0, Math.min(100, score));
+/** a card whose body folds away under its header (panels 5-11; the web's collapsible cards) */
+function Panel({ title, right, open, onToggle, rule, children }: { title: string; right?: ReactNode; open: boolean; onToggle: () => void; rule: string; children: ReactNode }) {
+  const a = useAx();
   return (
-    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
-      <Svg width={size} height={size} style={{ position: 'absolute' }}>
-        <Circle cx={size / 2} cy={size / 2} r={r} stroke={track} strokeWidth={sw} fill="none" />
-        <Circle cx={size / 2} cy={size / 2} r={r} stroke={color} strokeWidth={sw} fill="none" strokeLinecap="round" strokeDasharray={`${(c * s) / 100} ${c}`} transform={`rotate(-90 ${size / 2} ${size / 2})`} />
-      </Svg>
-      <Text style={{ fontFamily: w[800], fontSize: 40, lineHeight: 44, color }}>{String(score)}</Text>
-      <Text style={{ fontFamily: w[600], fontSize: 12, color: ink }}>of 100</Text>
+    <ACard>
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={onToggle} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, opacity: pressed ? 0.85 : 1 })}>
+        <Text style={{ flex: 1, fontFamily: w[800], fontSize: 16, lineHeight: 22, color: a.rt }}>{title}</Text>
+        {right}
+        <View style={{ transform: [{ rotate: open ? '-90deg' : '90deg' }] }}>
+          <Glyph name="chevron" size={16} color={a.sub} sw={2.2} />
+        </View>
+      </Pressable>
+      {open ? <View style={{ marginTop: 10, borderTopWidth: 0, borderTopColor: rule }}>{children}</View> : null}
+    </ACard>
+  );
+}
+
+/** a small coloured pill (the kit's APill has no amber) */
+function Pill({ label, c, bg }: { label: string; c: string; bg: string }) {
+  return (
+    <View style={{ borderRadius: 99, paddingVertical: 3, paddingHorizontal: 10, backgroundColor: bg }}>
+      <Text style={{ fontFamily: w[800], fontSize: 11, color: c }}>{label}</Text>
     </View>
   );
 }

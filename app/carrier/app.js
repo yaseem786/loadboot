@@ -23,7 +23,7 @@ import {
   pocketGetPreferences, pocketSavePreferences,
   pocketAvailableLoads, pocketBookLoad, requestBookLoad as _requestBookLoad, carrierBestLoads, getDispatchPrefs, setDispatchPrefs, tripArrive, tripArriveGps, tripDepart, carrierOffers, offerRespond as _offerRespond, carrierShipperTerms, carrierShipperTermsSign,
   isFlagEnabled, myReferral, claimReferral, claimPendingReferral, agentReferralOptIn, agentSetIntent, myReferralEarnings, referralRequestPayout, myPayoutRequests, agentChainStatus, agentReferralActivity, agentCarrierDirectory, partnerPostLoad, offerSend, partnerUpdatePickup, partnerCarrierReviews, agentFeed, agentOnboardingStatus, agentSaveOnboarding, agentPayoutCenter, agentRequestPayout, agentConfirmPayoutReceived, agentSendInvite, agentMsgSend, agentMsgList, agentClaimUpline, dispatcherApply, dispatcherMyStatus, dispatcherReapply, dispatcherSubmitId,
-  setMyPaymentProfile, myPaymentProfile, carrierViewPoster, accountHealth, myTrustProfile, myApprovedPartners, setMyServices, myServices, dispatchSheet, myRateConfirmation, acknowledgeRC, deliveryDocPack, prebookCheck, myOnboardingPacket, onboardingSubmitItem, carrierRequestAccessorial, tripAccessorials,
+  setMyPaymentProfile, myPaymentProfile, carrierViewPoster, accountHealth, myAccountHealth, myTrustProfile, myApprovedPartners, setMyServices, myServices, dispatchSheet, myRateConfirmation, acknowledgeRC, deliveryDocPack, prebookCheck, myOnboardingPacket, onboardingSubmitItem, carrierRequestAccessorial, tripAccessorials,
   carrierExpenses, carrierDeleteExpense,
   pocketNotifications, pocketMarkNotificationRead, carrierFactoringSet, carrierFactoringRemitUpdate, carrierFactoringPacket, carrierFactoringBrokers, carrierFactoringBrokerSet, carrierFactoringAsk,
   carrierEldSetup, carrierAccountingExport, carrierFuelImport, carrierFleetOptimization, qboAuthUrl, qboStatus,
@@ -2685,7 +2685,7 @@ function notCarrier() {
 
 /* ---------- main app ---------- */
 let NAV = [
-  ['dashboard', 'Dashboard', 'dash'], ['health', 'Ratings', 'shield'], ['loads', 'Load Board', 'loads'], ['trips', 'My Loads', 'trips'],
+  ['dashboard', 'Dashboard', 'dash'], ['health', 'Account Health', 'shield'], ['loads', 'Load Board', 'loads'], ['trips', 'My Loads', 'trips'],
   ['dispatcher', 'Dispatcher', 'handshake'], ['profile', 'My Profile', 'idcard'], ['fleet', 'Fleet', 'truck'], ['finance', 'Finance', 'finance'], ['documents', 'Documents', 'docs'],
   ['rates', 'Market Rates', 'tag'],
   ['notifications', 'Alerts', 'bell'],
@@ -3378,128 +3378,173 @@ async function appView(user) {
   }
 
   async function loadHealth() {
-    mount(content, h('div', { class: 'cp-muted' }, 'Calculating your rating…'));
+    mount(content, h('div', { class: 'cp-muted' }, 'Loading your account health…'));
+    // Account Health (bl_health_0704): one server call builds the whole page - rating 0-1000, band, ladder, open items with the
+    // buttons the server allows, five metrics, required documents, history and the published policy table. Nothing here is
+    // computed in the browser. Until a policy version is published and in effect the page is a PREVIEW and nothing counts.
     let mr = null; try { mr = await myRating(); } catch (_) { mr = null; }
-    let ah; try { ah = await accountHealth(); } catch (e) { mount(content, h('div', { class: 'cp-card' }, [h('div', { class: 'cp-muted' }, (e && e.message) || 'Could not load account health.'), h('button', { class: 'cp-btn cp-btn-sm', style: 'margin-top:8px', onClick: () => loadHealth() }, 'Retry')])); return; }
-    // Phase 0 (bl_health_0701): the Bronze/Silver/Gold/Platinum card is gone. It was computed only in the
-    // browser and claimed higher tiers rank a carrier higher in broker matching - nothing on the server did.
-    ah = ah || {}; const score = Number(ah.score || 0);
-    const tone = toneOf(ah.tier === 'healthy' ? 'success' : ah.tier === 'building' ? 'info' : ah.tier === 'at_risk' ? 'warning' : 'urgent');
-    const ded = Array.isArray(ah.deductions) ? ah.deductions : [];
-    const lost = ded.reduce((a, x) => a + (Number(x.deducted) || 0), 0);
-    // Fix button goes where the problem is fixed. The server now sends each deduction's key (bl_health_0701);
-    // the label regex is only a fallback for items without one (staff adjustments).
-    const FIX9 = { ontime: ['trips', 'View trips'], pickup: ['trips', 'View trips'], cancels: ['trips', 'View trips'],
-      tracking: ['trips', 'View trips'], exceptions: ['trips', 'View trips'], mandatory: ['documents', 'Fix documents'],
-      expiry: ['documents', 'Fix documents'], violations: ['reinstate', 'Respond / appeal'], fees: ['finance', 'Open finance'] };
-    const fixDest = (x) => { if (x && FIX9[x.key]) return FIX9[x.key]; const t = ((x && x.label) || '').toLowerCase();
-      if (/warning|violation|strike|adjust/.test(t)) return ['reinstate', 'Respond / appeal'];
-      if (/dues|fee|invoice|payment|settle|bank|payout/.test(t)) return ['finance', 'Open finance'];
-      if (/doc|insur|authorit|complian|coi|w-?9|agreement|bond|expir/.test(t)) return ['documents', 'Fix documents'];
-      if (/on-?time|deliver|pickup|cancel|track|exception|trip/.test(t)) return ['trips', 'View trips'];
-      return ['reinstate', 'Respond / appeal']; };
-    const gauge = h('div', { style: 'width:150px;height:150px;border-radius:50%;background:conic-gradient(' + tone.c + ' ' + score + '%, var(--lbc-x-line,rgba(148,163,184,.22)) 0);display:flex;align-items:center;justify-content:center;flex:none' },
-      h('div', { style: 'width:116px;height:116px;border-radius:50%;background:var(--lbc-x-field,#111c31);display:flex;flex-direction:column;align-items:center;justify-content:center' }, [
-        h('div', { style: 'font-size:2.6rem;font-weight:800;line-height:1;color:' + tone.c }, String(score)),
-        h('div', { class: 'cp-row-s' }, 'of 100'),
-      ]));
-    const heroCard = h('div', { class: 'cp-card', style: 'border-top:4px solid ' + tone.c }, [
-      cardHead('Account health', 'Live — recalculated every time you open this'),
-      h('div', { style: 'display:flex;align-items:center;gap:20px;flex-wrap:wrap' }, [gauge,
-        h('div', { style: 'flex:1;min-width:220px' }, [
-          h('span', { class: 'cp-pill', style: 'background:' + tone.bg + ';color:' + tone.c + ';font-size:.95rem;font-weight:800' }, (ah.tier || 'unknown').replace(/_/g, ' ').toUpperCase()),
-          h('div', { class: 'cp-row-t', style: 'margin-top:10px;font-size:1.05rem' }, ah.grace ? 'You are in the new-carrier Building period — late deliveries, late pickups, cancellations and tracking do not count against you yet. Documents, staff warnings and platform dues already count.' : ded.length ? (ded.length + ' item(s) need attention — fix them to get the points back.') : 'Perfect standing — nothing is costing you points. Keep it up!'),
-          h('div', { class: 'cp-row-s', style: 'margin-top:6px' }, ah.basis || 'Score = 100 minus itemized deductions in five areas: service reliability, communication & tracking, compliance & documents, conduct, and platform dues.'),
-        ])]),
-    ]);
-    const tiles = h('div', { class: 'cp-kpis' }, [
-      statTile('Health score', String(score), 'shield', tone.name || (ah.tier === 'healthy' ? 'green' : ah.tier === 'at_risk' ? 'amber' : 'red')),
-      statTile('Standing', (ah.tier || '—').replace(/_/g, ' '), 'dash', 'blue'),
-      statTile('Points lost', '-' + lost, 'finance', lost ? 'amber' : 'green'),
-      statTile('Open issues', String(ded.length), 'docs', ded.length ? 'red' : 'green', () => { const el2 = document.getElementById('cp-health-actions'); if (el2) el2.scrollIntoView({ behavior: 'smooth' }); }),
-    ]);
-    const grpsArr = Array.isArray(ah.groups) ? ah.groups : [];
-    const GMETA = {
-      reliability:   { ic: 'trips',   blurb: 'On-time delivery (15), on-time pickup (10), cancellations (10)' },
-      communication: { ic: 'bell',    blurb: 'Tracking coverage and open trip exceptions' },
-      compliance:    { ic: 'docs',    blurb: 'Documents, authority and insurance' },
-      conduct:       { ic: 'shield',  blurb: 'Warnings issued by LoadBoot staff' },
-      financial:     { ic: 'finance', blurb: 'Platform dues paid on time' },
+    let ah; try { ah = await myAccountHealth(); } catch (e) { mount(content, h('div', { class: 'cp-card' }, [h('div', { class: 'cp-muted' }, (e && e.message) || 'Could not load account health.'), h('button', { class: 'cp-btn cp-btn-sm', style: 'margin-top:8px', onClick: () => loadHealth() }, 'Retry')])); return; }
+    ah = ah || {};
+    const OK = 'var(--lbc-x-ok,#22c55e)', AMB = 'var(--lbc-x-gold,#f59e0b)', RED = 'var(--lbc-x-danger,#ef4444)', LINK = 'var(--lbc-x-link,#60A5FA)';
+    const BT = { healthy: { w: 'Healthy', c: OK, bg: 'rgba(34,197,94,.12)' }, at_risk: { w: 'At risk', c: AMB, bg: 'rgba(245,158,11,.13)' }, critical: { w: 'Critical', c: RED, bg: 'rgba(239,68,68,.13)' } };
+    const band = BT[ah.band] || BT.healthy;
+    // the ladder step has its own colour - a Healthy rating can still be at Warning (a new item, a metric below its floor)
+    const LVC = { healthy: [OK, 'rgba(34,197,94,.12)'], heads_up: [AMB, 'rgba(245,158,11,.13)'], warning: [AMB, 'rgba(245,158,11,.13)'], cure: [AMB, 'rgba(245,158,11,.13)'] };
+    const lvc = LVC[ah.level] || [RED, 'rgba(239,68,68,.13)'];
+    const rating = Number(ah.rating || 0);
+    const dOf = (s) => (s ? new Date(String(s).length === 10 ? s + 'T12:00:00' : s) : null);
+    const fmtD = (s) => { const d = dOf(s); return d ? d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : ''; };
+    const daysTo = (s) => { const d = dOf(s); return d ? Math.ceil((d.getTime() - Date.now()) / 864e5) : null; };
+    const SEV = { critical: { w: 'Critical', c: RED }, high: { w: 'High', c: 'var(--lbc-x-warn,#fb923c)' }, medium: { w: 'Medium', c: AMB }, low: { w: 'Low', c: LINK } };
+    const pill = (txt, c, bg) => h('span', { class: 'cp-pill', style: 'background:' + (bg || 'rgba(148,163,184,.14)') + ';color:' + c + ';font-weight:800;flex:none' }, txt);
+    const sub = (txt, st) => h('div', { class: 'cp-row-s', style: st || '' }, txt);
+    const items = Array.isArray(ah.items) ? ah.items : [];
+    const metrics = Array.isArray(ah.metrics) ? ah.metrics : [];
+    const holds = Array.isArray(ah.holds) ? ah.holds : [];
+    const runAction = (a, it) => {
+      if (a.action === 'dispute' || a.action === 'poa') {
+        try { sessionStorage.setItem('lb:poa:ctx', JSON.stringify({ tier: ah.band, score: rating, action: a.action, violation_id: a.violation_id || null, factors: [{ label: (it && it.title) || 'Account health', lost: Number((it && it.points) || 0) }] })); } catch (_) {}
+      }
+      go(a.route || 'reinstate');
     };
-    const groupsCard = grpsArr.length ? h('div', { class: 'cp-card' }, [
-      h('div', { style: 'display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap' }, [
-        cardHead('Performance breakdown', 'Tap any area to see each metric — like it appears to our dispatch team'),
-        h('span', { class: 'cp-pill', style: 'background:rgba(8,131,247,.12);color:var(--lbc-x-link,#60A5FA);font-weight:800;flex:none' }, (ah.window_days || 180) + '-day rolling window'),
-      ]),
-      ah.grace ? h('div', { style: 'margin:2px 0 12px;padding:10px 14px;border-radius:12px;background:rgba(8,131,247,.10);border:1px solid rgba(8,131,247,.25);color:var(--lbc-x-link,#93c5fd);font-size:.85rem;font-weight:600' },
-        '\ud83d\udee1 Building period — you are new here. Late deliveries, late pickups, cancellations and tracking do not count until you have 5 delivered loads or 30 days on LoadBoot. Documents, staff warnings and platform dues count from day one.') : null,
-      h('div', { style: 'display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:12px' }, grpsArr.map(gp => {
-        const w = Number(gp.weight) || 0, earned = Number(gp.earned) || 0;
-        const pctW = w ? Math.round(earned / w * 100) : 100;
-        const gc = pctW >= 100 ? 'var(--lbc-x-ok,#22c55e)' : pctW >= 60 ? 'var(--lbc-x-gold,#f59e0b)' : 'var(--lbc-x-danger,#ef4444)';
-        const gbg = pctW >= 100 ? 'rgba(34,197,94,.12)' : pctW >= 60 ? 'rgba(245,158,11,.12)' : 'rgba(239,68,68,.12)';
-        const meta = GMETA[gp.key] || { ic: 'dash', blurb: '' };
-        const items = Array.isArray(gp.items) ? gp.items : [];
-        const detail = h('div', { style: 'display:none;flex-direction:column;gap:10px;margin-top:12px' }, [
-          ...items.map(it => {
-            const dd = Number(it.deducted) || 0;
-            const ic2 = dd > 0 ? 'var(--lbc-x-danger,#ef4444)' : it.state === 'review' ? 'var(--lbc-x-gold,#fbbf24)' : 'var(--lbc-x-ok,#22c55e)';
-            return h('div', { style: 'border:1px solid var(--lb-line,var(--lbc-x-line,#22314e));border-radius:12px;padding:11px 13px;background:var(--lbc-x-panel,rgba(255,255,255,.02))' }, [
-              h('div', { style: 'display:flex;justify-content:space-between;align-items:center;gap:8px' }, [
-                h('b', { style: 'font-size:.88rem' }, it.label || ''),
-                dd > 0 ? h('span', { class: 'cp-pill', style: 'background:rgba(239,68,68,.14);color:var(--lbc-x-danger,#f87171);font-weight:800;flex:none' }, '\u2212' + dd + ' pts')
-                       : it.state === 'review' ? h('span', { class: 'cp-pill', style: 'background:rgba(245,158,11,.14);color:var(--lbc-x-gold,#fbbf24);font-weight:800;flex:none' }, '\u23f3 in review \u00b7 no penalty')
-                       : h('span', { class: 'cp-pill', style: 'background:rgba(34,197,94,.14);color:var(--lbc-x-ok,#4ade80);font-weight:800;flex:none' }, '\u2713 on target'),
-              ]),
-              h('div', { style: 'display:flex;align-items:baseline;gap:10px;margin-top:8px;flex-wrap:wrap' }, [
-                h('span', { style: 'font-size:1.35rem;font-weight:800;color:' + ic2 }, String(it.value ?? '\u2014')),
-                h('span', { class: 'cp-row-s', style: 'font-weight:700' }, 'target ' + (it.target || '\u2014')),
-              ]),
-              h('div', { class: 'cp-row-s', style: 'margin-top:6px' }, it.basis || ''),
-              it.improve ? h('div', { class: 'cp-row-s', style: 'margin-top:5px;color:var(--lbc-x-link,#60A5FA)' }, '\u21b3 ' + it.improve) : null,
-            ].filter(Boolean));
-          }),
-          Number(gp.expiring_soon) > 0 ? h('div', { style: 'border:1px solid rgba(245,158,11,.35);border-radius:12px;padding:10px 13px;background:rgba(245,158,11,.10);color:var(--lbc-x-gold,#fbbf24);font-size:.83rem;font-weight:700' },
-            '\u26a0 ' + gp.expiring_soon + ' document(s) expiring within 30 days \u2014 replace them early so no points are lost.') : null,
-        ].filter(Boolean));
-        const chev = h('span', { style: 'font-size:.8rem;color:var(--lb-muted,#8ea2c3);transition:transform .15s;display:inline-block' }, '\u25be');
-        const gcard = h('div', { style: 'border:1px solid var(--lb-line,var(--lbc-x-line,#22314e));border-radius:14px;padding:14px 15px;cursor:pointer;transition:border-color .15s', onClick: () => {
-          const open = detail.style.display !== 'none';
-          detail.style.display = open ? 'none' : 'flex';
-          chev.style.transform = open ? '' : 'rotate(180deg)';
-          gcard.style.borderColor = open ? '' : gc;
-        } }, [
-          h('div', { style: 'display:flex;justify-content:space-between;align-items:center;gap:8px' }, [
-            h('div', { style: 'display:flex;align-items:center;gap:9px' }, [
-              h('span', { style: 'width:34px;height:34px;border-radius:10px;background:' + gbg + ';display:inline-flex;align-items:center;justify-content:center;color:' + gc + ';flex:none' }, icon(meta.ic, 18)),
-              h('div', null, [h('b', { style: 'font-size:.93rem;display:block' }, gp.label || gp.key), h('span', { class: 'cp-row-s' }, meta.blurb)]),
-            ]),
-            chev,
-          ]),
-          h('div', { style: 'display:flex;align-items:baseline;gap:6px;margin-top:12px' }, [
-            h('span', { style: 'font-size:1.7rem;font-weight:800;color:' + gc }, String(earned)),
-            h('span', { class: 'cp-row-s', style: 'font-weight:700' }, '/ ' + w + ' pts'),
-            h('span', { class: 'cp-pill', style: 'margin-left:auto;background:' + gbg + ';color:' + gc + ';font-weight:800;flex:none' }, pctW >= 100 ? 'Excellent' : pctW >= 60 ? 'Attention' : 'At risk'),
-          ]),
-          h('div', { style: 'height:7px;border-radius:99px;background:rgba(148,163,184,.18);overflow:hidden;margin-top:9px' },
-            h('div', { style: 'height:100%;width:' + Math.max(3, pctW) + '%;border-radius:99px;background:' + gc })),
-          detail,
-        ]);
-        return gcard;
-      })),
-    ].filter(Boolean)) : null;
-    const actions = h('div', { class: 'cp-card', id: 'cp-health-actions' }, [
-      cardHead('What to fix today', ded.length ? ('Do these and you get ' + lost + ' points back') : 'Nothing to fix \u2014 you are all good'),
-      ded.length ? h('div', { style: 'display:flex;flex-direction:column;gap:8px' }, ded.map(x => {
-        const dest = fixDest(x);
-        return h('div', { class: 'cp-row', style: 'border-left:4px solid ' + tone.c + ';padding-left:12px;border-radius:8px' }, [
-          h('div', null, [h('div', { class: 'cp-row-t' }, x.label), h('div', { class: 'cp-row-s' }, x.basis || ''), x.improve ? h('div', { class: 'cp-row-s', style: 'margin-top:3px;color:var(--lb-blue,#0883F7)' }, '\u21b3 ' + x.improve) : null].filter(Boolean)),
-          h('div', { style: 'display:flex;gap:12px;align-items:center' }, [h('b', { style: 'color:' + tone.c }, '-' + x.deducted), h('button', { class: 'cp-btn cp-btn-sm', onClick: () => go(dest[0]) }, dest[1])]),
-        ]);
-      })) : h('div', { class: 'cp-row-s' }, 'No deductions. Every requirement is met — keep documents current and deliveries on time to stay here.'),
+    // 0. preview notice - shown until the published policy is in effect
+    const previewCard = ah.live ? null : h('div', { class: 'cp-card', style: 'border:1px solid rgba(8,131,247,.35);background:rgba(8,131,247,.08)' }, [
+      h('div', { class: 'cp-row-t' }, ah.effective_from ? ('📢 New Account Health policy takes effect on ' + fmtD(ah.effective_from)) : '📢 New Account Health policy — preview'),
+      sub(ah.effective_from
+        ? 'This is a preview of how LoadBoot will measure your account from that date. Until then nothing on this page counts against you, nothing is limited, and items shown here are for your information only.'
+        : 'This is a preview of the new way LoadBoot will measure accounts. Nothing counts against you yet. You will get at least 30 days’ notice, by email and here, before it starts.', 'margin-top:4px;line-height:1.55'),
+      h('a', { href: '/carrier-health-policy.html', target: '_blank', rel: 'noopener', style: 'display:inline-block;margin-top:8px;font-weight:800;color:' + LINK }, 'Read the Carrier Health Policy →'),
     ]);
-    const explain = h('div', { class: 'cp-card' }, [cardHead('How your score works'),
-      h('div', { class: 'cp-row-s', style: 'line-height:1.6' }, 'Your account starts at 100. Points come off in five areas: service reliability (on-time delivery, on-time pickup, cancellations), communication & tracking, compliance & documents, conduct (warnings issued by LoadBoot staff) and platform dues. Performance counts over the last 180 days, and a cancellation only counts when you cancelled. Healthy is 90 or more, At risk 70 to 89, Critical below 70. Fix the items above and the points come back.')]);
+    // 1. status banner
+    const nd = ah.next_deadline; const ndDays = nd ? daysTo(nd.date) : null;
+    const statusCard = h('div', { class: 'cp-card', style: 'border-top:4px solid ' + band.c }, [
+      h('div', { style: 'display:flex;align-items:center;gap:10px;flex-wrap:wrap' }, [
+        h('div', { style: 'font-size:1.7rem;font-weight:800;color:' + band.c }, band.w),
+        ah.level && ah.level !== 'healthy' ? pill('Ladder: ' + String(ah.level === 'critical_hold' ? 'critical hold' : ah.level).replace(/_/g, ' '), lvc[0], lvc[1]) : null,
+        ...((Array.isArray(ah.badges) ? ah.badges : []).map(b => pill('★ ' + (b.label || b), OK, 'rgba(34,197,94,.12)'))),
+      ].filter(Boolean)),
+      h('div', { class: 'cp-row-t', style: 'margin-top:6px;font-size:1.02rem' }, ah.band_text || ''),
+      ah.headline ? sub(ah.headline, 'margin-top:4px') : null,
+      nd ? h('div', { style: 'margin-top:10px;padding:9px 12px;border-radius:10px;background:rgba(245,158,11,.10);border:1px solid rgba(245,158,11,.3);font-weight:700;font-size:.86rem' },
+        '⏰ ' + nd.what + ' — ' + fmtD(nd.date) + (ndDays != null ? (ndDays > 0 ? ' (' + ndDays + ' day' + (ndDays === 1 ? '' : 's') + ' left)' : ' (today)') : '')) : null,
+      ...holds.map(x => h('div', { style: 'margin-top:8px;padding:9px 12px;border-radius:10px;background:rgba(239,68,68,.09);border:1px solid rgba(239,68,68,.3);font-size:.86rem' }, [
+        h('b', null, '⛔ ' + (x.title || 'Hold')), x.detail ? h('span', null, ' — ' + x.detail) : null,
+        h('div', { class: 'cp-row-s', style: 'margin-top:3px' }, 'A hold costs no points. It lifts as soon as this is fixed.'),
+        h('button', { class: 'cp-btn cp-btn-sm', style: 'margin-top:6px', onClick: () => go(/verif/i.test(x.key || x.title || '') ? 'profile' : 'documents') }, /verif/i.test(x.key || x.title || '') ? 'Open profile' : 'Fix documents'),
+      ].filter(Boolean))),
+    ].filter(Boolean));
+    // 2. rating hero - horizontal bar with the 100 and 200 marks (piecewise so the red and amber zones are readable)
+    const pos = (v) => (v <= 100 ? v / 100 * 20 : v <= 200 ? 20 + (v - 100) / 100 * 20 : 40 + Math.min(800, v - 200) / 800 * 60);
+    const m = ah.math || {}; const fc = ah.forecast;
+    const heroCard = h('div', { class: 'cp-card' }, [
+      cardHead('Account Health Rating', 'Out of 1000 · updated ' + (ah.computed_at ? new Date(ah.computed_at).toLocaleString() : 'now')),
+      h('div', { style: 'display:flex;align-items:baseline;gap:10px' }, [h('span', { style: 'font-size:1.25rem;font-weight:800;color:' + band.c }, band.w), h('span', { style: 'font-size:1.05rem;font-weight:700' }, String(rating))]),
+      h('div', { style: 'position:relative;margin:14px 0 4px' }, [
+        h('div', { style: 'display:flex;height:12px;border-radius:99px;overflow:hidden' }, [
+          h('div', { style: 'width:20%;background:rgba(239,68,68,.55)' }), h('div', { style: 'width:20%;background:rgba(245,158,11,.55)' }), h('div', { style: 'width:60%;background:rgba(34,197,94,.55)' })]),
+        h('div', { style: 'position:absolute;top:-5px;left:calc(' + pos(rating) + '% - 2px);width:4px;height:22px;border-radius:3px;background:var(--lb-text,#e5edf9);box-shadow:0 0 0 2px var(--lbc-x-field,#111c31)' }),
+      ]),
+      h('div', { style: 'position:relative;height:16px;font-size:.72rem;color:var(--lb-muted,#8ea2c3);font-weight:700' }, [
+        h('span', { style: 'position:absolute;left:0' }, '0'), h('span', { style: 'position:absolute;left:20%;transform:translateX(-50%)' }, '100'),
+        h('span', { style: 'position:absolute;left:40%;transform:translateX(-50%)' }, '200'), h('span', { style: 'position:absolute;right:0' }, '1000')]),
+      sub('Start ' + (m.start ?? 300) + ' + ' + (m.bonus || 0) + ' for ' + (m.clean_loads || 0) + ' clean load' + (m.clean_loads === 1 ? '' : 's') + ' − ' + (m.deducted || 0) + ' from open items' + (m.critical ? ' · a Critical item sets the rating to 0' : '') + ' = ' + rating + '. 200 and above is Healthy, 100–199 At risk, below 100 Critical.', 'margin-top:8px;line-height:1.5'),
+      fc && fc.date ? sub('↗ ' + (fc.rating) + ' on ' + fmtD(fc.date) + ': ' + (fc.reason || 'an item ages out') + '.', 'margin-top:4px;color:' + LINK) : null,
+    ].filter(Boolean));
+    // 3. action needed - server sends the buttons
+    const actionsCard = h('div', { class: 'cp-card', id: 'cp-health-actions' }, [
+      cardHead('Action needed', items.length ? (items.length + ' open item' + (items.length === 1 ? '' : 's') + ' — most serious first') : 'Nothing open — you are all good'),
+      items.length ? h('div', { style: 'display:flex;flex-direction:column;gap:8px' }, items.map(it => {
+        const sv = SEV[it.severity] || SEV.low; const dl = it.dispute_deadline ? daysTo(it.dispute_deadline) : null;
+        return h('div', { style: 'border:1px solid var(--lb-line,var(--lbc-x-line,#22314e));border-left:4px solid ' + sv.c + ';border-radius:10px;padding:10px 12px' }, [
+          h('div', { style: 'display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center' }, [
+            h('b', { style: 'font-size:.92rem' }, it.title || 'Item'),
+            pill(sv.w + ' · ' + (it.severity === 'critical' ? 'rating to 0' : (it.points_paused ? 'points paused' : '−' + (it.points || 0))), sv.c),
+          ]),
+          sub([fmtD(it.created_at), it.trip_ref || (it.trip_id ? 'Load ' + String(it.trip_id).slice(0, 8) : null), it.status === 'disputed' ? 'Disputed — under review' : null, it.expires_at ? 'ages out ' + fmtD(it.expires_at) : null].filter(Boolean).join(' · '), 'margin-top:3px'),
+          it.note ? sub(it.note, 'margin-top:3px') : null,
+          it.education ? sub('↳ ' + it.education, 'margin-top:3px;color:' + LINK) : null,
+          dl != null && dl > 0 && it.can_dispute ? sub('You can dispute this for ' + dl + ' more day' + (dl === 1 ? '' : 's') + '.', 'margin-top:3px;font-weight:700') : null,
+          (it.actions || []).length ? h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;margin-top:8px' }, it.actions.map(a => h('button', { class: 'cp-btn cp-btn-sm' + (a.action === 'dispute' ? ' ghost' : ''), onClick: () => runAction(a, it) }, a.label))) : null,
+        ].filter(Boolean));
+      })) : sub('No open items. Keep documents current, show up for every load you book and keep tracking on, and it stays this way.'),
+    ]);
+    // 4. ladder tracker
+    const LAD = Array.isArray(ah.ladder) ? ah.ladder : [];
+    const lvlKey = ah.level === 'critical_hold' ? 'suspended' : ah.level;
+    const curIdx = Math.max(0, LAD.findIndex(s => s.key === lvlKey));
+    const ladderCard = LAD.length ? h('div', { class: 'cp-card' }, [
+      cardHead('Where you are on the ladder', 'Every step has a written notice and a way to appeal'),
+      h('div', { style: 'display:flex;flex-direction:column;gap:6px' }, LAD.map((s, i) => {
+        const here = i === curIdx;
+        return h('div', { style: 'display:flex;gap:10px;align-items:flex-start;padding:7px 10px;border-radius:10px;' + (here ? 'background:' + lvc[1] + ';border:1px solid ' + lvc[0] : 'border:1px solid transparent') }, [
+          h('span', { style: 'width:22px;height:22px;border-radius:50%;flex:none;display:inline-flex;align-items:center;justify-content:center;font-size:.72rem;font-weight:800;color:#fff;background:' + (here ? lvc[0] : 'rgba(148,163,184,.35)') }, String(i + 1)),
+          h('div', null, [h('b', { style: 'font-size:.88rem' }, s.label + (here ? '  ← you are here' : '')), sub(s.text)]),
+        ]);
+      })),
+      ah.level === 'critical_hold' ? sub('A zero-tolerance report puts the account on hold straight away, with 72 hours to respond. A person decides; if the report is not upheld, everything is restored.', 'margin-top:8px;font-weight:700;color:' + RED) : null,
+    ].filter(Boolean)) : null;
+    // collapsible panel helper (phones and desktop)
+    const panel = (title, right, body, open) => {
+      const wrap = h('div', { style: 'display:' + (open ? 'block' : 'none') + ';margin-top:10px' }, body);
+      const chev = h('span', { style: 'font-size:.8rem;color:var(--lb-muted,#8ea2c3);display:inline-block;transition:transform .15s;' + (open ? 'transform:rotate(180deg)' : '') }, '▾');
+      return h('div', { class: 'cp-card' }, [
+        h('div', { style: 'display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer', onClick: () => { const o = wrap.style.display !== 'none'; wrap.style.display = o ? 'none' : 'block'; chev.style.transform = o ? '' : 'rotate(180deg)'; } }, [
+          h('b', { style: 'font-size:1rem' }, title), h('div', { style: 'display:flex;gap:8px;align-items:center' }, [right, chev].filter(Boolean))]),
+        wrap]);
+    };
+    // 5. policy compliance - one row per category
+    const CAT = { fraud_identity: 'Fraud & identity', cargo_security: 'Cargo security', safety_conduct: 'Safety & threats', load_integrity: 'Load integrity', cargo_claims: 'Cargo claims', professional_conduct: 'Professional conduct', performance: 'Performance targets', documents: 'Paperwork & profile' };
+    const policyRows = Array.isArray(ah.policy) ? ah.policy : [];
+    const cats = []; policyRows.forEach(p => { if (p.category !== 'hold' && !cats.includes(p.category)) cats.push(p.category); });
+    const openN = items.length;
+    const complianceCard = panel('Policy compliance', pill(openN ? openN + ' open' : '✓ 0 open', openN ? AMB : OK), cats.map(cat => {
+      const n = items.filter(it => it.category === cat).length;
+      return h('div', { class: 'cp-row' }, [h('div', null, [h('div', { class: 'cp-row-t' }, CAT[cat] || cat.replace(/_/g, ' ')), sub(policyRows.filter(p => p.category === cat).map(p => p.title).join(' · '))]),
+        n ? pill(n + ' open', AMB, 'rgba(245,158,11,.13)') : h('span', { style: 'color:' + OK + ';font-weight:800' }, '✓')]);
+    }), openN > 0);
+    // 6. performance - five metrics, weakest first
+    const ST = { green: ['On target', OK, 'rgba(34,197,94,.12)'], amber: ['Below target', AMB, 'rgba(245,158,11,.13)'], red: ['Below the floor', RED, 'rgba(239,68,68,.13)'] };
+    const graded = metrics.filter(x => ST[x.state]);
+    const perfCard = panel('Performance', pill((ah.window_loads || 0) + ' of last ' + (ah.window_size || 20) + ' loads', LINK, 'rgba(8,131,247,.12)'), [
+      (ah.window_loads || 0) < (ah.min_loads || 5) ? sub('Metrics are graded once you have ' + (ah.min_loads || 5) + ' delivered loads in the last 180 days. Until then they are shown but never count.', 'margin-bottom:8px;font-weight:700') : null,
+      h('div', { style: 'display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px' }, metrics.map(x => {
+        const s = ST[x.state] || ['Not graded yet', 'var(--lb-muted,#8ea2c3)', 'rgba(148,163,184,.14)'];
+        const unit = x.dir === 'max' ? '≤ ' : '≥ ';
+        return h('div', { style: 'border:1px solid var(--lb-line,var(--lbc-x-line,#22314e));border-radius:12px;padding:11px 13px' }, [
+          h('div', { style: 'display:flex;justify-content:space-between;gap:8px;align-items:center' }, [h('b', { style: 'font-size:.88rem' }, x.label || x.key), pill(s[0], s[1], s[2])]),
+          h('div', { style: 'display:flex;align-items:baseline;gap:8px;margin-top:6px;flex-wrap:wrap' }, [
+            h('span', { style: 'font-size:1.35rem;font-weight:800;color:' + s[1] }, x.value != null ? x.value + '%' : '—'),
+            h('span', { class: 'cp-row-s', style: 'font-weight:700' }, 'target ' + unit + x.target + '% · floor ' + unit + x.floor + '%')]),
+          x.denominator ? sub(x.numerator + ' of ' + x.denominator + ' graded loads', 'margin-top:3px') : null,
+          sub(x.explain || '', 'margin-top:4px'),
+          x.state === 'red' || x.state === 'amber' ? h('button', { class: 'cp-btn cp-btn-sm ghost', style: 'margin-top:6px', onClick: () => go('trips') }, 'View loads') : null,
+        ].filter(Boolean));
+      })),
+      graded.length ? sub('A metric below its floor at the weekly check (Monday) adds a Medium item until it recovers. Ask for a load to be excluded if the cause was outside your control (shipper delay, weather, a closed road).', 'margin-top:8px') : null,
+    ].filter(Boolean), graded.some(x => x.state !== 'green'));
+    // 7. compliance & documents
+    const docs = Array.isArray(ah.documents) ? ah.documents : [];
+    const docBad = docs.filter(d => d.status !== 'valid').length, docSoon = docs.filter(d => d.status === 'valid' && d.days_left != null && d.days_left <= 30).length;
+    const docsCard = panel('Compliance & documents', pill(docBad ? docBad + ' to fix' : docSoon ? docSoon + ' expiring soon' : '✓ all current', docBad ? RED : docSoon ? AMB : OK), [
+      ...docs.map(d => {
+        const bad = d.status !== 'valid'; const soon = !bad && d.days_left != null && d.days_left <= 30;
+        return h('div', { class: 'cp-row' }, [h('div', null, [h('div', { class: 'cp-row-t' }, d.name), sub(bad ? (d.status === 'expired' ? 'Expired ' + fmtD(d.expiry) : d.status === 'missing' ? 'Missing' : String(d.status).replace(/_/g, ' ')) : d.expiry ? ('Valid · expires ' + fmtD(d.expiry) + (d.days_left != null ? ' (' + d.days_left + ' days)' : '')) : 'Valid')]),
+          bad || soon ? h('button', { class: 'cp-btn cp-btn-sm', onClick: () => go('documents') }, bad ? 'Upload' : 'Replace early') : h('span', { style: 'color:' + OK + ';font-weight:800' }, '✓')]);
+      }),
+      sub('Missing or expired documents put a compliance hold on booking. A hold costs no points and lifts as soon as the document is verified.', 'margin-top:6px'),
+    ], docBad + docSoon > 0);
+    // 10. history
+    const hist = Array.isArray(ah.history) ? ah.history : []; const evs = Array.isArray(ah.events) ? ah.events : [];
+    const histCard = panel('History', null, [
+      hist.length > 1 ? h('div', { style: 'display:flex;align-items:flex-end;gap:2px;height:56px;margin-bottom:8px' }, hist.slice(-60).map(p => h('div', { title: p.as_of + ': ' + p.rating, style: 'flex:1;min-width:2px;border-radius:2px 2px 0 0;height:' + Math.max(4, Math.min(100, pos(Number(p.rating)))) + '%;background:' + ((BT[p.band] || BT.healthy).c) }))) : null,
+      evs.length ? h('div', null, evs.map(e => h('div', { class: 'cp-row' }, [h('div', null, [h('div', { class: 'cp-row-t' }, e.title || 'Item'), sub(fmtD(e.at) + ' · ' + ((SEV[e.severity] || {}).w || e.severity || '') + ' · ' + String(e.status || '').replace(/_/g, ' ') + (e.reason ? ' — ' + e.reason : ''))])]))) : sub('No items in the last 12 months.'),
+    ].filter(Boolean), false);
+    // 11. policy & definitions
+    const policyCard = panel('Policy & definitions', pill('v' + (ah.policy_version || 1), LINK, 'rgba(8,131,247,.12)'), [
+      sub('Points by severity: Low −' + ((ah.points || {}).low || 25) + ', Medium −' + ((ah.points || {}).medium || 75) + ', High −' + ((ah.points || {}).high || 150) + ', Critical sets the rating to 0. Items age out after ' + (((ah.age_out_days || {}).low) || 90) + ' days (Low), ' + (((ah.age_out_days || {}).medium) || 180) + ' days (Medium and High) or ' + (((ah.age_out_days || {}).critical) || 365) + ' days (Critical). You can dispute any item within 7 days; a first dispute on a Low or Medium item pauses its points until it is decided.', 'line-height:1.55;margin-bottom:8px'),
+      ...policyRows.filter(p => p.category !== 'hold').map(p => { const sv = SEV[p.severity] || SEV.low; return h('div', { class: 'cp-row' }, [h('div', null, [h('div', { class: 'cp-row-t' }, p.title), sub(p.description || ''), p.examples ? sub('e.g. ' + p.examples, 'font-style:italic') : null].filter(Boolean)), pill(sv.w, sv.c)]); }),
+      h('a', { href: '/carrier-health-policy.html', target: '_blank', rel: 'noopener', style: 'display:inline-block;margin-top:10px;font-weight:800;color:' + LINK }, 'Full Carrier Health Policy →'),
+    ], false);
     const trustCard = h('div', { class: 'cp-card' }, [cardHead('Trust profile', 'What brokers & shippers see about you'), h('div', { class: 'cp-muted' }, 'Loading…')]);
     (async () => {
       let tp; try { tp = await myTrustProfile(); } catch (_) { trustCard.remove(); return; }
@@ -3563,7 +3608,6 @@ async function appView(user) {
         _avg != null ? h('div', { style: 'margin-top:4px' }, [starsRow(_avg, 20), h('b', { style: 'margin-left:8px;font-size:1.1rem' }, String(_avg))]) : h('div', { class: 'cp-row-s', style: 'margin-top:4px' }, (mr.count || 0) > 0 ? ('Your star average appears after ' + _need + ' more rating' + (_need === 1 ? '' : 's') + ' \u2014 one or two ratings never decide it.') : 'Ratings come from brokers and shippers after delivered trips. Your average appears after 3 ratings.'),
       ]),
       _avg != null ? _bar('Average rating', String(_avg) + ' / 5', _avg / 5 * 100, '#F97316') : null,
-      mr.on_time_pct != null ? _bar('On-time delivery', mr.on_time_pct + '%', Number(mr.on_time_pct), '#16a34a') : null,
       h('div', { class: 'cp-kpis', style: 'margin-top:10px' }, [
         h('div', { class: 'cp-kpi' }, [h('div', { class: 'cp-stat-v', style: 'font-weight:800;font-size:1.3rem' }, String(mr.count || 0)), h('div', { class: 'cp-row-s' }, 'reviews')]),
         h('div', { class: 'cp-kpi' }, [h('div', { class: 'cp-stat-v', style: 'font-weight:800;font-size:1.3rem' }, String(mr.trips_completed || 0)), h('div', { class: 'cp-row-s' }, 'trips')]),
@@ -3577,46 +3621,7 @@ async function appView(user) {
         h('div', null, [h('div', { class: 'cp-row-t' }, [starsRow(r.stars, 13), h('span', { style: 'margin-left:8px' }, r.comment || '')]), h('div', { class: 'cp-row-s' }, 'by ' + (r.by || '') + ' · ' + String(r.at || '').slice(0, 10))]),
       ]))),
     ]) : null;
-    const poaCard = (ah.tier === 'at_risk' || ah.tier === 'critical') ? h('div', { class: 'cp-card', style: 'border-color:rgba(217,119,6,.4)' }, [
-      h('div', { class: 'cp-row-t' }, '\ud83d\udccb Answer for this drop \u2014 submit a plan of action'),
-      h('div', { class: 'cp-row-s', style: 'margin-top:4px' }, 'Your score is in the ' + (ah.tier === 'critical' ? 'critical' : 'at-risk') + ' zone. Per LoadBoot policy, tell us what caused it, what you fixed, and how you\u2019ll prevent it \u2014 our team reviews it within 24 hours and it is kept on your record.'),
-      h('button', { class: 'cp-btn cp-btn-sm', style: 'margin-top:10px', onClick: () => {
-        try { sessionStorage.setItem('lb:poa:ctx', JSON.stringify({ tier: ah.tier, score: score, factors: ded.slice().sort((a, b) => (Number(b.deducted) || 0) - (Number(a.deducted) || 0)).slice(0, 4).map((x) => ({ label: x.label || x.key || '', lost: Number(x.deducted) || 0 })) })); } catch (_) {}
-        go('reinstate');
-      } }, 'Submit plan of action \u2192'),
-    ]) : null;
-    const strikesCard = h('div', { class: 'cp-card' }, [h('div', { class: 'cp-row-t' }, '\u26a1 What exactly is hitting your score'), h('div', { class: 'cp-row-s' }, 'Loading\u2026')]);
-    (async () => {
-      let ms = null; try { ms = await myStrikes(); } catch (_) { strikesCard.remove(); return; }
-      const sts = (ms && ms.strikes) || []; const adjs = (ms && ms.adjustments) || [];
-      if (!sts.length && !adjs.length) { strikesCard.remove(); return; }
-      const dleft = (iso) => { const dd = Math.ceil((new Date(iso).getTime() - Date.now()) / 864e5); return dd > 0 ? dd + ' days left' : 'expiring'; };
-      mount(strikesCard, [
-        h('div', { class: 'cp-row-t' }, '\u26a1 What exactly is hitting your score'),
-        h('div', { class: 'cp-row-s', style: 'margin-top:2px' }, 'Every strike and staff adjustment, item by item \u2014 with its exact points, expiry and the way out.'),
-        ...sts.map((v9) => {
-          const sv = String(v9.severity || 'warning');
-          const col = v9.resolved ? 'var(--lbc-x-ok,#4ade80)' : sv === 'critical' ? 'var(--lbc-x-danger,#f87171)' : sv === 'violation' ? 'var(--lbc-x-warn,#fb923c)' : 'var(--lbc-x-gold,#fbbf24)';
-          return h('div', { style: 'border:1px solid rgba(148,163,184,.2);border-left:4px solid ' + col + ';border-radius:10px;padding:9px 12px;margin-top:8px' }, [
-            h('div', { style: 'display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center' }, [
-              h('span', { style: 'font-weight:800;font-size:.85rem;color:' + col }, (v9.resolved ? '\u2713 RESOLVED \u2014 ' : '') + sv.toUpperCase() + ' \u00b7 \u2212' + v9.points + ' points'),
-              h('span', { class: 'cp-row-s', style: 'font-size:.75rem' }, new Date(v9.at).toLocaleDateString() + (v9.resolved ? '' : ' \u00b7 auto-expires ' + new Date(v9.expires).toLocaleDateString() + ' (' + dleft(v9.expires) + ')')),
-            ]),
-            h('div', { class: 'cp-row-s', style: 'margin-top:3px' }, v9.note || ''),
-            v9.resolved ? null : h('div', { class: 'cp-row-s', style: 'margin-top:3px;color:var(--lbc-x-link,#3b9dff)' }, '\u21b3 Way out: fix the cited issue and keep clean \u2014 it auto-expires on the date above, or LoadBoot resolves it early once corrected.'),
-          ].filter(Boolean));
-        }),
-        ...adjs.map((a9) => h('div', { style: 'border:1px solid rgba(148,163,184,.2);border-left:4px solid ' + (a9.points > 0 ? 'var(--lbc-x-ok,#4ade80)' : 'var(--lbc-x-danger,#f87171)') + ';border-radius:10px;padding:9px 12px;margin-top:8px' }, [
-          h('div', { style: 'display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center' }, [
-            h('span', { style: 'font-weight:800;font-size:.85rem;color:' + (a9.points > 0 ? 'var(--lbc-x-ok,#4ade80)' : 'var(--lbc-x-danger,#f87171)') }, 'STAFF ADJUSTMENT \u00b7 ' + (a9.points > 0 ? '+' : '') + a9.points + ' points \u2014 ' + (a9.factor || 'account')),
-            h('span', { class: 'cp-row-s', style: 'font-size:.75rem' }, new Date(a9.at).toLocaleDateString() + (a9.expires ? ' \u00b7 expires ' + new Date(a9.expires).toLocaleDateString() : '')),
-          ]),
-          h('div', { class: 'cp-row-s', style: 'margin-top:3px' }, a9.reason || ''),
-          a9.fix ? h('div', { class: 'cp-row-s', style: 'margin-top:3px;color:var(--lbc-x-link,#3b9dff)' }, '\u21b3 How to fix: ' + a9.fix) : null,
-        ].filter(Boolean))),
-      ].filter(Boolean));
-    })();
-    mount(content, h('div', null, [tiles, heroCard, poaCard, strikesCard, actions, groupsCard, ratingCard, reviewsCard, trustCard, networkCard, explain].filter(Boolean)));
+    mount(content, h('div', null, [previewCard, statusCard, heroCard, actionsCard, ladderCard, complianceCard, perfCard, docsCard, ratingCard, reviewsCard, trustCard, networkCard, histCard, policyCard].filter(Boolean)));
   }
   /* ----- Settings (inDrive pattern): appearance, notifications, availability ----- */
   function loadSettings() {

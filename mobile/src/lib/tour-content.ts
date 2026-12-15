@@ -265,7 +265,7 @@ const SCREENS: Record<string, TourScreen> = {
   fleet: { title: 'Fleet', tips: ['Invite a driver with a phone number; they get their own simple app.', 'You decide what each driver can see.', 'Keep truck details current so posted availability is accurate.'] },
   dispatcher: { title: 'Dispatcher', tips: ['Request a dispatcher when you would rather drive than negotiate.', 'Pause or change them any time from this screen.', 'The number shown is a LoadBoot line, never a personal one.'] },
   notifications: { title: 'Alerts', tips: ['Turn on push so booking requests reach you at the dock.', 'Unread alerts are marked; tap to clear.', 'Alerts also arrive by email.'] },
-  health: { title: 'Ratings', tips: ['Brokers see this score before they book you.', 'On-time taps and clean paperwork raise it.', 'Rate brokers back after each load.'] },
+  health: { title: 'Account Health', tips: ['Your rating out of 1000, your five metrics and every open item, with the button that fixes it.', 'Show up for every load you book, keep tracking on and keep documents current.', 'Disagree with an item? Dispute it within 7 days.'] },
   rates: { title: 'Market Rates', tips: ['Check the lane rate before you accept a load.', 'Rates update daily.', 'Use it to negotiate, not to guess.'] },
   safety: { title: 'Safety', tips: ['Emergency numbers are one tap away.', 'Report an incident with photos from your phone.', 'The office is notified instantly.'] },
   account: { title: 'Account', tips: ['Choose which four tabs sit in your bottom bar.', 'Dark mode is under Appearance.', 'Bank details for payouts live here.'] },
