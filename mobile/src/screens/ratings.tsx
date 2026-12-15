@@ -1,10 +1,10 @@
-// Ratings — the native copy of loadHealth() in app/carrier/app.js (:3252): LoadBoot Status tier, the four tiles, the
+// Ratings — the native copy of loadHealth() in app/carrier/app.js: the four tiles, the
 // Account health gauge, "Submit plan of action" (at-risk / critical only), strikes and staff adjustments, "What to fix
 // today", the Performance breakdown (tap an area to open its metrics), the rating card, reviews, Trust profile, Approved
 // brokers and "How your score works". Same order, same words, same server calls (cc_account_health, cc_my_rating,
-// cc_pocket_trips(200), cc_my_trust_profile, cc_my_approved_partners, cc_pocket_my_strikes).
+// cc_my_trust_profile, cc_my_approved_partners, cc_pocket_my_strikes). The status tier card went in Phase 0 (bl_health_0701).
 // Different from the web on purpose (owner: premium, aligned): the Settings/Account card look (one navy icon tile per
-// card), line icons instead of the web's emoji (🥉🥈🥇💎 📋 ⚡ 🛡), four equal metric tiles, the gauge centred above its text.
+// card), line icons instead of the web's emoji (📋 ⚡ 🛡), four equal metric tiles, the gauge centred above its text.
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
@@ -18,8 +18,7 @@ import { ABtn, ACard, APill, ARs, useAx } from '@/screens/account/kit';
 import { tones, useCp, w } from '@/theme/cp';
 
 const HEALTH: [string, Record<string, unknown>] = ['cc_account_health', { p_org: null }];
-const TRIPS: [string, Record<string, unknown>] = ['cc_pocket_trips', { p_limit: 200 }];
-const READS: [string, Record<string, unknown>?][] = [HEALTH, ['cc_my_rating'], TRIPS, ['cc_my_trust_profile'], ['cc_my_approved_partners'], ['cc_pocket_my_strikes']];
+const READS: [string, Record<string, unknown>?][] = [HEALTH, ['cc_my_rating'], ['cc_my_trust_profile'], ['cc_my_approved_partners'], ['cc_pocket_my_strikes']];
 
 export default function Ratings() {
   const [ready, setReady] = useState(() => allCached(READS));
@@ -81,20 +80,28 @@ export default function Ratings() {
   );
 }
 
-const fixDest = (label: string): [string, string] => {
-  const t = (label || '').toLowerCase();
+// Fix button goes where the problem is fixed. The server sends each deduction's key (bl_health_0701);
+// the label regex is only a fallback for items without one (staff adjustments). Same table as the web.
+const FIX: Record<string, [string, string]> = {
+  ontime: ['trips', 'View trips'], pickup: ['trips', 'View trips'], cancels: ['trips', 'View trips'],
+  tracking: ['trips', 'View trips'], exceptions: ['trips', 'View trips'], mandatory: ['documents', 'Fix documents'],
+  expiry: ['documents', 'Fix documents'], violations: ['reinstate', 'Respond / appeal'], fees: ['finance', 'Open finance'],
+};
+const fixDest = (q: { key?: string; label?: string }): [string, string] => {
+  if (q && q.key && FIX[q.key]) return FIX[q.key];
+  const t = ((q && q.label) || '').toLowerCase();
+  if (/warning|violation|strike|adjust/.test(t)) return ['reinstate', 'Respond / appeal'];
+  if (/dues|fee|invoice|payment|settle|bank|payout/.test(t)) return ['finance', 'Open finance'];
   if (/doc|insur|authorit|complian|coi|w-?9|agreement|bond|expir/.test(t)) return ['documents', 'Fix documents'];
-  if (/dispute|invoice|fee|payment|settle|bank|payout/.test(t)) return ['finance', 'Open finance'];
-  if (/on-?time|deliver|trip|dwell|late|pod/.test(t)) return ['trips', 'View trips'];
-  if (/prefer|match|engage|profile|rate/.test(t)) return ['account', 'Update account'];
-  return ['documents', 'Resolve'];
+  if (/on-?time|deliver|pickup|cancel|track|exception|trip/.test(t)) return ['trips', 'View trips'];
+  return ['reinstate', 'Respond / appeal'];
 };
 const GMETA: Record<string, { ic: string; blurb: string }> = {
-  reliability: { ic: 'truck', blurb: 'On-time deliveries (20) and cancellations (15)' },
-  communication: { ic: 'bell', blurb: 'Tracking, check-ins and responsiveness' },
+  reliability: { ic: 'truck', blurb: 'On-time delivery (15), on-time pickup (10), cancellations (10)' },
+  communication: { ic: 'bell', blurb: 'Tracking coverage and open trip exceptions' },
   compliance: { ic: 'doc', blurb: 'Documents, authority and insurance' },
   conduct: { ic: 'shield', blurb: 'Warnings issued by LoadBoot staff' },
-  financial: { ic: 'wallet', blurb: 'Dispatch fees and platform dues' },
+  financial: { ic: 'wallet', blurb: 'Platform dues paid on time' },
 };
 const stars = (n: number) => {
   const f = Math.max(0, Math.min(5, Math.round(Number(n) || 0)));
@@ -116,30 +123,20 @@ function Page({ round, pulling, onPull }: { round: number; pulling: boolean; onP
   const pick = () => ({
     ah: (peekRpc(HEALTH[0], HEALTH[1]) || {}) as Record<string, any>,
     mr: (peekRpc('cc_my_rating') ?? null) as Record<string, any> | null,
-    trips: (peekRpc(TRIPS[0], TRIPS[1]) || []) as any[],
     tp: (peekRpc('cc_my_trust_profile') ?? null) as Record<string, any> | null,
     np: (peekRpc('cc_my_approved_partners') ?? null) as Record<string, any> | null,
     ms: (peekRpc('cc_pocket_my_strikes') ?? null) as Record<string, any> | null,
   });
   const [d, setD] = useState(pick);
   useEffect(() => setD(pick()), [round]);
-  const { ah, mr, trips, tp, np, ms } = d;
+  const { ah, mr, tp, np, ms } = d;
 
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
   const [actionsY, setActionsY] = useState(0);
   const [open, setOpen] = useState<Record<string, boolean>>({});
 
-  // ---- LoadBoot Status tier (real delivered count + trust on-time %)
-  const done = (trips || []).filter((t) => t.status === 'delivered' || t.status === 'invoiced').length;
-  const ot = tp && tp.on_time_pct != null ? Number(tp.on_time_pct) : null;
-  const TIERS: [string, number, string][] = [['Bronze', 0, '#B45309'], ['Silver', 5, x('ink3', '#94a3b8')], ['Gold', 20, x('gold', '#f59e0b')], ['Platinum', 50, x('link', '#7cc0ff')]];
-  let ti = 0;
-  TIERS.forEach((t, i) => {
-    if (done >= t[1] && (i < 2 || ot == null || ot >= (i === 2 ? 90 : 95))) ti = i;
-  });
-  const cur = TIERS[ti];
-  const nxt = TIERS[ti + 1] || null;
-  const pct = nxt ? Math.min(100, Math.round((done / nxt[1]) * 100)) : 100;
+  // Phase 0 (bl_health_0701): the Bronze/Silver/Gold/Platinum card is gone - computed only on the phone/browser,
+  // and its "rank you higher in broker matching" line was not true. Same on the web.
 
   // ---- account health
   const score = Number(ah.score || 0);
@@ -163,7 +160,9 @@ function Page({ round, pulling, onPull }: { round: number; pulling: boolean; onP
     return dd > 0 ? dd + ' days left' : 'expiring';
   };
 
-  const avg = mr && mr.avg != null ? Number(mr.avg) : null;
+  // 3-rating rule (bl_health_0701): no average until 3 ratings, same as the trust profile brokers see.
+  const avg = mr && mr.avg != null && mr.rating_state !== 'new' ? Number(mr.avg) : null;
+  const mrNeed = mr ? (mr.ratings_needed != null ? Number(mr.ratings_needed) : Math.max(0, 3 - (mr.count || 0))) : 3;
   const ps: any[] = (np && np.partners) || [];
 
   const poa = () => {
@@ -186,28 +185,8 @@ function Page({ round, pulling, onPull }: { round: number; pulling: boolean; onP
   return (
     <View style={{ flex: 1 }}>
       <ScrollView ref={scroller} refreshControl={<RefreshControl refreshing={pulling} onRefresh={onPull} />} contentContainerStyle={{ paddingTop: 3, paddingHorizontal: 14, paddingBottom: 110 }}>
-        {/* LoadBoot Status */}
-        <ACard line={cur[2] + '55'}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <View style={{ width: 44, height: 44, borderRadius: 14, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', boxShadow: `0px 8px 18px -9px ${cur[2]}` }}>
-              <Grad colors={[cur[2], dark ? '#102140' : '#0A1830']} angle={155} />
-              <Glyph name="medal" size={23} color="#FFFFFF" accent="#FFFFFF" sw={1.8} fill={0.35} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={{ fontFamily: w[800], fontSize: 15.5, lineHeight: 21, color: a.ink }}>LoadBoot Status: {cur[0]}</Text>
-              <ARs>{done + ' delivered' + (ot != null ? ' · ' + ot + '% on-time' : '') + (nxt ? ' — ' + Math.max(0, nxt[1] - done) + ' more to ' + nxt[0] : ' — top tier')}</ARs>
-            </View>
-          </View>
-          {nxt ? (
-            <View style={{ height: 6, borderRadius: 99, backgroundColor: track, marginTop: 12, overflow: 'hidden' }}>
-              <View style={{ height: 6, borderRadius: 99, width: `${pct}%`, backgroundColor: cur[2] }} />
-            </View>
-          ) : null}
-          <ARs style={{ marginTop: 9 }}>Higher tiers rank you higher in broker matching and direct-offer targeting — built purely from your real delivered record.</ARs>
-        </ACard>
-
         {/* the four tiles */}
-        <View style={{ flexDirection: 'row', gap: 8, marginTop: 13 }}>
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: 3 }}>
           <Tile v={String(score)} l="Health score" c={tone.c} />
           <Tile v={tierName === 'unknown' ? '—' : tierName} l="Standing" c={a.ink} cap />
           <Tile v={'-' + lost} l="Points lost" c={lost ? gold : ok} />
@@ -226,12 +205,12 @@ function Page({ round, pulling, onPull }: { round: number; pulling: boolean; onP
           </View>
           <Text style={{ marginTop: 10, textAlign: 'center', fontFamily: w[700], fontSize: 14.5, lineHeight: 21, color: a.rt }}>
             {ah.grace
-              ? 'You are in the new-carrier Building period — we watch performance but nothing counts against you yet. Complete your documents to start strong.'
+              ? 'You are in the new-carrier Building period — late deliveries, late pickups, cancellations and tracking do not count against you yet. Documents, staff warnings and platform dues already count.'
               : ded.length
-                ? ded.length + ' item(s) need attention — fixing them raises your score and your load offers.'
-                : 'Perfect standing — you get first pick of the best-paying loads. Keep it up!'}
+                ? ded.length + ' item(s) need attention — fix them to get the points back.'
+                : 'Perfect standing — nothing is costing you points. Keep it up!'}
           </Text>
-          <ARs style={{ marginTop: 8 }}>{ah.basis || 'Score = 100 minus deductions for compliance gaps, late deliveries, disputes and missing documents.'}</ARs>
+          <ARs style={{ marginTop: 8 }}>{ah.basis || 'Score = 100 minus itemized deductions in five areas: service reliability, communication & tracking, compliance & documents, conduct, and platform dues.'}</ARs>
         </ACard>
 
         {/* plan of action (at-risk / critical) */}
@@ -275,7 +254,7 @@ function Page({ round, pulling, onPull }: { round: number; pulling: boolean; onP
         <ACard icon="wrench" title="What to fix today" sub={ded.length ? 'Do these and you get ' + lost + ' points back' : 'Nothing to fix — you are all good'} onLayout={setActionsY}>
           {ded.length ? (
             ded.map((q, i) => {
-              const dest = fixDest(q.label);
+              const dest = fixDest(q);
               return (
                 <Line key={i} color={tone.c} rule={rule}>
                   <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
@@ -380,17 +359,16 @@ function Page({ round, pulling, onPull }: { round: number; pulling: boolean; onP
 
         {/* rating summary */}
         {mr ? (
-          <ACard icon="star" title={avg == null ? 'No ratings yet' : avg >= 4.7 ? 'Excellent' : avg >= 4.2 ? 'Great' : avg >= 3.5 ? 'Good' : 'Needs work'}>
+          <ACard icon="star" title={avg == null ? ((mr.count || 0) > 0 ? 'New · not rated yet' : 'No ratings yet') : avg >= 4.7 ? 'Excellent' : avg >= 4.2 ? 'Great' : avg >= 3.5 ? 'Good' : 'Needs work'}>
             {avg != null ? (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <Text style={{ fontSize: 20, letterSpacing: 2, color: '#F97316' }}>{stars(avg)}</Text>
                 <Text style={{ fontFamily: w[800], fontSize: 17, color: a.ink }}>{String(avg)}</Text>
               </View>
             ) : (
-              <ARs>Ratings come from brokers and shippers after delivered trips.</ARs>
+              <ARs>{(mr.count || 0) > 0 ? 'Your star average appears after ' + mrNeed + ' more rating' + (mrNeed === 1 ? '' : 's') + ' — one or two ratings never decide it.' : 'Ratings come from brokers and shippers after delivered trips. Your average appears after 3 ratings.'}</ARs>
             )}
             {avg != null ? <Bar label="Average rating" value={String(avg) + ' / 5'} pct={(avg / 5) * 100} color="#F97316" track={track} ink={a.ink} /> : null}
-            <Bar label="Trips completed" value={String(mr.trips_completed || 0)} pct={Math.min(100, (mr.trips_completed || 0) * 4)} color="#0883F7" track={track} ink={a.ink} />
             {mr.on_time_pct != null ? <Bar label="On-time delivery" value={mr.on_time_pct + '%'} pct={Number(mr.on_time_pct)} color="#16A34A" track={track} ink={a.ink} /> : null}
             <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
               <Tile v={String(mr.count || 0)} l="reviews" c={a.ink} flat />
@@ -403,7 +381,7 @@ function Page({ round, pulling, onPull }: { round: number; pulling: boolean; onP
 
         {/* reviews */}
         {mr && mr.reviews && mr.reviews.length ? (
-          <ACard icon="chat" title={String(mr.count || mr.reviews.length) + ' reviews'} sub="From brokers & shippers on your delivered trips">
+          <ACard icon="chat" title={String(mr.count || mr.reviews.length) + ((mr.count || mr.reviews.length) === 1 ? ' review' : ' reviews')} sub="From brokers & shippers on your delivered trips">
             {mr.reviews.map((r: any, i: number) => (
               <View key={i} style={{ paddingVertical: 10, borderTopWidth: i ? 1 : 0, borderTopColor: rule }}>
                 <Text style={{ fontFamily: w[700], fontSize: 14, lineHeight: 20, color: a.rt }}>
@@ -437,7 +415,7 @@ function Page({ round, pulling, onPull }: { round: number; pulling: boolean; onP
               {tp.on_time_pct != null ? <Tile v={tp.on_time_pct + '%'} l="On-time" c={tp.on_time_pct >= 90 ? ok : gold} half /> : <Tile v={String(tp.deliveries || 0)} l="Deliveries" c={link} half />}
               <Tile v={(tp.tenure_months || 0) + ' mo'} l="Member" c={dark ? '#C4B5FD' : '#7C3AED'} half />
             </View>
-            <ARs style={{ marginTop: 10 }}>{tp.verified ? 'You carry a verified badge — brokers can trust and book you faster.' : 'Get verified by completing your documents (see actions above). Verified accounts win more, better-paying loads.'}</ARs>
+            <ARs style={{ marginTop: 10 }}>{tp.verified ? 'You carry a verified badge — brokers can trust and book you faster.' : 'Get verified by completing your documents (see actions above). Brokers see the verified badge on your profile.'}</ARs>
           </ACard>
         ) : null}
 
@@ -469,7 +447,7 @@ function Page({ round, pulling, onPull }: { round: number; pulling: boolean; onP
         {/* How your score works */}
         <ACard icon="info" title="How your score works">
           <ARs style={{ lineHeight: 19.5 }}>
-            Your account starts at 100. Points come off for expired or missing compliance documents, late deliveries, open disputes, and incomplete dispatch preferences. A higher score means our AI Pilot and dispatchers surface the best-paying loads to you first — the same way a top-rated seller gets more buyers. Fix the items above to climb back to Healthy.
+            Your account starts at 100. Points come off in five areas: service reliability (on-time delivery, on-time pickup, cancellations), communication & tracking, compliance & documents, conduct (warnings issued by LoadBoot staff) and platform dues. Performance counts over the last 180 days, and a cancellation only counts when you cancelled. Healthy is 90 or more, At risk 70 to 89, Critical below 70. Fix the items above and the points come back.
           </ARs>
         </ACard>
       </ScrollView>

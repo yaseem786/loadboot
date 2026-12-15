@@ -186,9 +186,9 @@ const RATE = {
   cc_account_health: { org: 'cc000000-0000-0000-0000-000000000001', kind: 'carrier', tier: 'at_risk', grace: false, score: 85, window_days: 180, delivered_trips: 9,
     basis: 'Score = 100 minus itemized deductions across five weighted areas: Service reliability (35: delivery 15, pickup 10, cancellations 10), Communication & tracking (20), Compliance & documents (20), Conduct & policy (15), Financial conduct (10). Performance is a 180-day rolling window.',
     deductions: [
-      { label: 'On-time pickup', basis: '7 of 8 appointment pickups arrived on time (from your GPS-verified Arrive check-ins)', improve: 'Tap "I am at the pickup" on the Live map when you arrive — it is your on-time proof AND your detention clock.', deducted: 2 },
-      { label: 'Tracking coverage', basis: '5 of 9 delivered trips had live tracking / location updates', improve: 'Keep tracking on for every trip — enable location sharing or post status check-ins.', deducted: 5 },
-      { label: 'Open trip exceptions', basis: '3 unresolved exception(s) (detention, POD, issues)', improve: 'Resolve open exceptions with your dispatcher — clears the moment each one is closed.', deducted: 8 },
+      { key: 'pickup', label: 'On-time pickup', basis: '7 of 8 appointment pickups arrived on time (from your GPS-verified Arrive check-ins)', improve: 'Tap "I am at the pickup" on the Live map when you arrive — it is your on-time proof AND your detention clock.', deducted: 2 },
+      { key: 'tracking', label: 'Tracking coverage', basis: '5 of 9 delivered trips had live tracking / location updates', improve: 'Keep tracking on for every trip — enable location sharing or post status check-ins.', deducted: 5 },
+      { key: 'exceptions', label: 'Open trip exceptions', basis: '3 unresolved exception(s) (detention, POD, issues)', improve: 'Resolve open exceptions with your dispatcher — clears the moment each one is closed.', deducted: 8 },
     ],
     groups: [
       { key: 'reliability', label: 'Service reliability', earned: 33, weight: 35, deducted: 2, items: [
@@ -203,8 +203,10 @@ const RATE = {
       { key: 'conduct', label: 'Conduct & policy', earned: 15, weight: 15, deducted: 0, items: [] },
       { key: 'financial', label: 'Financial conduct', earned: 10, weight: 10, deducted: 0, items: [] },
     ] },
-  cc_my_rating: { avg: 5.0, count: 4, reviews: [{ at: '2026-07-10T01:20:06Z', by: 'broker', stars: 5, comment: 'good' }], to_rate: 4, org_kind: 'carrier', histogram: { 5: 4 }, on_time_pct: 100, trips_completed: 9 },
-  cc_my_trust_profile: { exists: true, ref: '604F97', kind: 'carrier', rating: 5, rating_state: 'rated', verified: false, verified_label: 'Unverified', score_max: 100, trust_score: 80, deliveries: 9, on_time_pct: 89, docs_required: 10, docs_verified: 9, ratings_count: 4, tenure_months: 5, ratings_needed: 0 },
+  cc_my_rating: process.env.RATED ? { avg: 5.0, count: 4, rating_state: 'rated', ratings_needed: 0, reviews: [{ at: '2026-07-10T01:20:06Z', by: 'broker', stars: 5, comment: 'good' }], to_rate: 4, org_kind: 'carrier', histogram: { 5: 4 }, on_time_pct: 100, trips_completed: 9 }
+    : { avg: null, count: 1, rating_state: 'new', ratings_needed: 2, reviews: [{ at: '2026-07-10T01:20:06Z', by: 'broker', stars: 1, comment: 'late to pickup' }], to_rate: 1, org_kind: 'carrier', histogram: { 1: 1 }, on_time_pct: 100, trips_completed: 9 },
+  cc_my_trust_profile: process.env.RATED ? { exists: true, ref: '604F97', kind: 'carrier', rating: 5, rating_state: 'rated', verified: false, verified_label: 'Unverified', score_max: 100, trust_score: 80, deliveries: 9, on_time_pct: 89, docs_required: 10, docs_verified: 9, ratings_count: 4, tenure_months: 5, ratings_needed: 0 }
+    : { exists: true, ref: '604F97', kind: 'carrier', rating: null, rating_state: 'new', verified: false, verified_label: 'Unverified', score_max: 100, trust_score: 80, deliveries: 9, on_time_pct: 89, docs_required: 10, docs_verified: 9, ratings_count: 1, tenure_months: 5, ratings_needed: 2 },
   cc_my_approved_partners: { kind: 'carrier', partners: [{ ref: '6E8766', kind: 'broker', deals: 3, rating: 5, rating_state: 'rated', verified: false, trust_score: 56 }] },
   cc_pocket_my_strikes: { strikes: [{ severity: 'violation', points: 5, at: '2026-11-20T10:00:00Z', expires: '2027-02-18T10:00:00Z', note: 'Late to appointment pickup without notice (load LB-2291).', resolved: false }],
     adjustments: [{ points: 3, factor: 'communication', at: '2026-11-25T10:00:00Z', expires: '2027-01-25T10:00:00Z', reason: 'Goodwill credit after the dispatcher confirmed the GPS outage.', fix: 'Keep tracking on for the next 5 loads.' }] },

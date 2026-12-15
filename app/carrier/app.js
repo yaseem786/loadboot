@@ -3381,42 +3381,25 @@ async function appView(user) {
     mount(content, h('div', { class: 'cp-muted' }, 'Calculating your rating…'));
     let mr = null; try { mr = await myRating(); } catch (_) { mr = null; }
     let ah; try { ah = await accountHealth(); } catch (e) { mount(content, h('div', { class: 'cp-card' }, [h('div', { class: 'cp-muted' }, (e && e.message) || 'Could not load account health.'), h('button', { class: 'cp-btn cp-btn-sm', style: 'margin-top:8px', onClick: () => loadHealth() }, 'Retry')])); return; }
-    // 2026-08 audit: visible status tier from REAL delivered/on-time stats (Uber Pro pattern, honest copy).
-    const tierCard9 = h('div');
-    (async () => {
-      try {
-        const [tr9, tp9] = await Promise.all([pocketTrips(200).catch(() => []), myTrustProfile().catch(() => null)]);
-        const done9 = (tr9 || []).filter(t9 => t9.status === 'delivered' || t9.status === 'invoiced').length;
-        const ot9 = tp9 && tp9.on_time_pct != null ? Number(tp9.on_time_pct) : null;
-        const TIERS9 = [['Bronze', 0, '#b45309'], ['Silver', 5, 'var(--lbc-x-ink3,#94a3b8)'], ['Gold', 20, 'var(--lbc-x-gold,#f59e0b)'], ['Platinum', 50, 'var(--lbc-x-link,#7cc0ff)']];
-        let ti9 = 0; TIERS9.forEach((t9, i9) => { if (done9 >= t9[1] && (i9 < 2 || (ot9 == null || ot9 >= (i9 === 2 ? 90 : 95)))) ti9 = i9; });
-        const cur9 = TIERS9[ti9], nxt9 = TIERS9[ti9 + 1] || null;
-        const pct9 = nxt9 ? Math.min(100, Math.round(done9 / nxt9[1] * 100)) : 100;
-        tierCard9.appendChild(h('div', { class: 'cp-card', style: 'border-color:color-mix(in srgb,' + cur9[2] + ' 33%,transparent)' }, [
-          h('div', { style: 'display:flex;align-items:center;gap:10px;flex-wrap:wrap' }, [
-            h('span', { style: 'font-size:26px;line-height:1' }, ti9 >= 3 ? '💎' : ti9 === 2 ? '🥇' : ti9 === 1 ? '🥈' : '🥉'),
-            h('div', { style: 'flex:1;min-width:160px' }, [
-              h('div', { class: 'cp-row-t' }, 'LoadBoot Status: ' + cur9[0]),
-              h('div', { class: 'cp-row-s' }, done9 + ' delivered' + (ot9 != null ? ' · ' + ot9 + '% on-time' : '') + (nxt9 ? ' — ' + Math.max(0, nxt9[1] - done9) + ' more to ' + nxt9[0] : ' — top tier')),
-            ]),
-          ]),
-          nxt9 ? h('div', { style: 'height:6px;border-radius:99px;background:rgba(148,163,184,.2);margin-top:10px;overflow:hidden' }, h('i', { style: 'display:block;height:6px;border-radius:99px;width:' + pct9 + '%;background:' + cur9[2] })) : null,
-          h('div', { class: 'cp-row-s', style: 'margin-top:8px;color:var(--lbc-x-ink3,#94a3b8)' }, 'Higher tiers rank you higher in broker matching and direct-offer targeting — built purely from your real delivered record.'),
-        ].filter(Boolean)));
-      } catch (_) {}
-    })();
+    // Phase 0 (bl_health_0701): the Bronze/Silver/Gold/Platinum card is gone. It was computed only in the
+    // browser and claimed higher tiers rank a carrier higher in broker matching - nothing on the server did.
     ah = ah || {}; const score = Number(ah.score || 0);
     const tone = toneOf(ah.tier === 'healthy' ? 'success' : ah.tier === 'building' ? 'info' : ah.tier === 'at_risk' ? 'warning' : 'urgent');
     const ded = Array.isArray(ah.deductions) ? ah.deductions : [];
     const lost = ded.reduce((a, x) => a + (Number(x.deducted) || 0), 0);
-    const fixDest = (label) => { const t = (label || '').toLowerCase();
+    // Fix button goes where the problem is fixed. The server now sends each deduction's key (bl_health_0701);
+    // the label regex is only a fallback for items without one (staff adjustments).
+    const FIX9 = { ontime: ['trips', 'View trips'], pickup: ['trips', 'View trips'], cancels: ['trips', 'View trips'],
+      tracking: ['trips', 'View trips'], exceptions: ['trips', 'View trips'], mandatory: ['documents', 'Fix documents'],
+      expiry: ['documents', 'Fix documents'], violations: ['reinstate', 'Respond / appeal'], fees: ['finance', 'Open finance'] };
+    const fixDest = (x) => { if (x && FIX9[x.key]) return FIX9[x.key]; const t = ((x && x.label) || '').toLowerCase();
+      if (/warning|violation|strike|adjust/.test(t)) return ['reinstate', 'Respond / appeal'];
+      if (/dues|fee|invoice|payment|settle|bank|payout/.test(t)) return ['finance', 'Open finance'];
       if (/doc|insur|authorit|complian|coi|w-?9|agreement|bond|expir/.test(t)) return ['documents', 'Fix documents'];
-      if (/dispute|invoice|fee|payment|settle|bank|payout/.test(t)) return ['finance', 'Open finance'];
-      if (/on-?time|deliver|trip|dwell|late|pod/.test(t)) return ['trips', 'View trips'];
-      if (/prefer|match|engage|profile|rate/.test(t)) return ['account', 'Update account'];
-      return ['documents', 'Resolve']; };
-    const gauge = h('div', { style: 'width:150px;height:150px;border-radius:50%;background:conic-gradient(' + tone.c + ' ' + score + '%, #e2e8f0 0);display:flex;align-items:center;justify-content:center;flex:none' },
-      h('div', { style: 'width:116px;height:116px;border-radius:50%;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center' }, [
+      if (/on-?time|deliver|pickup|cancel|track|exception|trip/.test(t)) return ['trips', 'View trips'];
+      return ['reinstate', 'Respond / appeal']; };
+    const gauge = h('div', { style: 'width:150px;height:150px;border-radius:50%;background:conic-gradient(' + tone.c + ' ' + score + '%, var(--lbc-x-line,rgba(148,163,184,.22)) 0);display:flex;align-items:center;justify-content:center;flex:none' },
+      h('div', { style: 'width:116px;height:116px;border-radius:50%;background:var(--lbc-x-field,#111c31);display:flex;flex-direction:column;align-items:center;justify-content:center' }, [
         h('div', { style: 'font-size:2.6rem;font-weight:800;line-height:1;color:' + tone.c }, String(score)),
         h('div', { class: 'cp-row-s' }, 'of 100'),
       ]));
@@ -3425,8 +3408,8 @@ async function appView(user) {
       h('div', { style: 'display:flex;align-items:center;gap:20px;flex-wrap:wrap' }, [gauge,
         h('div', { style: 'flex:1;min-width:220px' }, [
           h('span', { class: 'cp-pill', style: 'background:' + tone.bg + ';color:' + tone.c + ';font-size:.95rem;font-weight:800' }, (ah.tier || 'unknown').replace(/_/g, ' ').toUpperCase()),
-          h('div', { class: 'cp-row-t', style: 'margin-top:10px;font-size:1.05rem' }, ah.grace ? 'You are in the new-carrier Building period — we watch performance but nothing counts against you yet. Complete your documents to start strong.' : ded.length ? (ded.length + ' item(s) need attention — fixing them raises your score and your load offers.') : 'Perfect standing — you get first pick of the best-paying loads. Keep it up!'),
-          h('div', { class: 'cp-row-s', style: 'margin-top:6px' }, ah.basis || 'Score = 100 minus deductions for compliance gaps, late deliveries, disputes and missing documents.'),
+          h('div', { class: 'cp-row-t', style: 'margin-top:10px;font-size:1.05rem' }, ah.grace ? 'You are in the new-carrier Building period — late deliveries, late pickups, cancellations and tracking do not count against you yet. Documents, staff warnings and platform dues already count.' : ded.length ? (ded.length + ' item(s) need attention — fix them to get the points back.') : 'Perfect standing — nothing is costing you points. Keep it up!'),
+          h('div', { class: 'cp-row-s', style: 'margin-top:6px' }, ah.basis || 'Score = 100 minus itemized deductions in five areas: service reliability, communication & tracking, compliance & documents, conduct, and platform dues.'),
         ])]),
     ]);
     const tiles = h('div', { class: 'cp-kpis' }, [
@@ -3437,11 +3420,11 @@ async function appView(user) {
     ]);
     const grpsArr = Array.isArray(ah.groups) ? ah.groups : [];
     const GMETA = {
-      reliability:   { ic: 'trips',   blurb: 'On-time deliveries (20) and cancellations (15)' },
-      communication: { ic: 'bell',    blurb: 'Tracking, check-ins and responsiveness' },
+      reliability:   { ic: 'trips',   blurb: 'On-time delivery (15), on-time pickup (10), cancellations (10)' },
+      communication: { ic: 'bell',    blurb: 'Tracking coverage and open trip exceptions' },
       compliance:    { ic: 'docs',    blurb: 'Documents, authority and insurance' },
       conduct:       { ic: 'shield',  blurb: 'Warnings issued by LoadBoot staff' },
-      financial:     { ic: 'finance', blurb: 'Dispatch fees and platform dues' },
+      financial:     { ic: 'finance', blurb: 'Platform dues paid on time' },
     };
     const groupsCard = grpsArr.length ? h('div', { class: 'cp-card' }, [
       h('div', { style: 'display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap' }, [
@@ -3449,7 +3432,7 @@ async function appView(user) {
         h('span', { class: 'cp-pill', style: 'background:rgba(8,131,247,.12);color:var(--lbc-x-link,#60A5FA);font-weight:800;flex:none' }, (ah.window_days || 180) + '-day rolling window'),
       ]),
       ah.grace ? h('div', { style: 'margin:2px 0 12px;padding:10px 14px;border-radius:12px;background:rgba(8,131,247,.10);border:1px solid rgba(8,131,247,.25);color:var(--lbc-x-link,#93c5fd);font-size:.85rem;font-weight:600' },
-        '\ud83d\udee1 Building period — you are new here. We watch these numbers but nothing counts against you until 5 delivered loads or 30 days. Use this time to learn the targets below.') : null,
+        '\ud83d\udee1 Building period — you are new here. Late deliveries, late pickups, cancellations and tracking do not count until you have 5 delivered loads or 30 days on LoadBoot. Documents, staff warnings and platform dues count from day one.') : null,
       h('div', { style: 'display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:12px' }, grpsArr.map(gp => {
         const w = Number(gp.weight) || 0, earned = Number(gp.earned) || 0;
         const pctW = w ? Math.round(earned / w * 100) : 100;
@@ -3508,7 +3491,7 @@ async function appView(user) {
     const actions = h('div', { class: 'cp-card', id: 'cp-health-actions' }, [
       cardHead('What to fix today', ded.length ? ('Do these and you get ' + lost + ' points back') : 'Nothing to fix \u2014 you are all good'),
       ded.length ? h('div', { style: 'display:flex;flex-direction:column;gap:8px' }, ded.map(x => {
-        const dest = fixDest(x.label);
+        const dest = fixDest(x);
         return h('div', { class: 'cp-row', style: 'border-left:4px solid ' + tone.c + ';padding-left:12px;border-radius:8px' }, [
           h('div', null, [h('div', { class: 'cp-row-t' }, x.label), h('div', { class: 'cp-row-s' }, x.basis || ''), x.improve ? h('div', { class: 'cp-row-s', style: 'margin-top:3px;color:var(--lb-blue,#0883F7)' }, '\u21b3 ' + x.improve) : null].filter(Boolean)),
           h('div', { style: 'display:flex;gap:12px;align-items:center' }, [h('b', { style: 'color:' + tone.c }, '-' + x.deducted), h('button', { class: 'cp-btn cp-btn-sm', onClick: () => go(dest[0]) }, dest[1])]),
@@ -3516,7 +3499,7 @@ async function appView(user) {
       })) : h('div', { class: 'cp-row-s' }, 'No deductions. Every requirement is met — keep documents current and deliveries on time to stay here.'),
     ]);
     const explain = h('div', { class: 'cp-card' }, [cardHead('How your score works'),
-      h('div', { class: 'cp-row-s', style: 'line-height:1.6' }, 'Your account starts at 100. Points come off for expired or missing compliance documents, late deliveries, open disputes, and incomplete dispatch preferences. A higher score means our AI Pilot and dispatchers surface the best-paying loads to you first — the same way a top-rated seller gets more buyers. Fix the items above to climb back to Healthy.')]);
+      h('div', { class: 'cp-row-s', style: 'line-height:1.6' }, 'Your account starts at 100. Points come off in five areas: service reliability (on-time delivery, on-time pickup, cancellations), communication & tracking, compliance & documents, conduct (warnings issued by LoadBoot staff) and platform dues. Performance counts over the last 180 days, and a cancellation only counts when you cancelled. Healthy is 90 or more, At risk 70 to 89, Critical below 70. Fix the items above and the points come back.')]);
     const trustCard = h('div', { class: 'cp-card' }, [cardHead('Trust profile', 'What brokers & shippers see about you'), h('div', { class: 'cp-muted' }, 'Loading…')]);
     (async () => {
       let tp; try { tp = await myTrustProfile(); } catch (_) { trustCard.remove(); return; }
@@ -3537,7 +3520,7 @@ async function appView(user) {
           _rated ? h('div', { style: 'font-size:1.35rem;color:var(--lbc-x-gold,#f59e0b);letter-spacing:3px' }, stars) : null,
           _rated
             ? h('b', null, rating.toFixed(1) + ' / 5 \u00b7 ' + (tp.ratings_count || 0) + ' rating' + ((tp.ratings_count === 1) ? '' : 's'))
-            : h('span', { class: 'cp-pill', style: 'background:#eef2ff;color:#3730a3;font-weight:800' }, 'New \u00b7 no rating yet'),
+            : h('span', { class: 'cp-pill', style: 'background:rgba(99,102,241,.16);color:var(--lbc-x-violet,#a5b4fc);font-weight:800' }, 'New \u00b7 no rating yet'),
         ].filter(Boolean)),
         _rated ? null : h('div', { class: 'cp-row-s', style: 'margin-top:6px' }, 'Brokers see "New", not a low score. Your star rating appears once ' + ((tp.ratings_needed) || 3) + ' more delivered load' + (((tp.ratings_needed) || 3) === 1 ? ' has' : 's have') + ' been rated \u2014 until then nothing here counts against you.'),
         h('div', { class: 'cp-kpis', style: 'margin-top:12px' }, [
@@ -3549,7 +3532,7 @@ async function appView(user) {
           tp.on_time_pct != null ? statTile('On-time', tp.on_time_pct + '%', 'trips', tp.on_time_pct >= 90 ? 'green' : 'amber') : statTile('Deliveries', String(tp.deliveries || 0), 'trips', 'blue'),
           statTile('Member', (tp.tenure_months || 0) + ' mo', 'user', 'violet'),
         ]),
-        h('div', { class: 'cp-row-s', style: 'margin-top:8px' }, tp.verified ? 'You carry a verified badge \u2014 brokers can trust and book you faster.' : 'Get verified by completing your documents (see actions above). Verified accounts win more, better-paying loads.'),
+        h('div', { class: 'cp-row-s', style: 'margin-top:8px' }, tp.verified ? 'You carry a verified badge \u2014 brokers can trust and book you faster.' : 'Get verified by completing your documents (see actions above). Brokers see the verified badge on your profile.'),
       ]);
     })();
     const networkCard = h('div', { class: 'cp-card' }, [cardHead('Approved brokers', 'Your network'), h('div', { class: 'cp-muted' }, 'Loading…')]);
@@ -3567,18 +3550,19 @@ async function appView(user) {
       }))]);
     })();
     const _bar = (label, valueTxt, pct, color) => h('div', { style: 'margin:10px 0' }, [
-      h('div', { style: 'height:10px;border-radius:99px;background:#e2e8f0;overflow:hidden' },
+      h('div', { style: 'height:10px;border-radius:99px;background:var(--lbc-x-line,rgba(148,163,184,.22));overflow:hidden' },
         h('div', { style: 'height:100%;width:' + Math.max(3, Math.min(100, pct)) + '%;border-radius:99px;background:' + color })),
       h('div', { style: 'font-weight:800;font-size:14px;margin-top:6px' }, [label + ': ', h('span', { style: 'font-weight:700' }, valueTxt)]),
     ]);
-    const _avg = mr && mr.avg != null ? Number(mr.avg) : null;
+    // 3-rating rule (bl_health_0701): no average until 3 ratings, same as the trust profile brokers see.
+    const _avg = mr && mr.avg != null && mr.rating_state !== 'new' ? Number(mr.avg) : null;
+    const _need = mr ? (mr.ratings_needed != null ? Number(mr.ratings_needed) : Math.max(0, 3 - (mr.count || 0))) : 3;
     const ratingCard = mr ? h('div', { class: 'cp-card' }, [
       h('div', { style: 'text-align:center;padding:6px 0 2px' }, [
-        h('div', { style: 'font-size:1.35rem;font-weight:800' }, _avg == null ? 'No ratings yet' : (_avg >= 4.7 ? 'Excellent' : _avg >= 4.2 ? 'Great' : _avg >= 3.5 ? 'Good' : 'Needs work')),
-        _avg != null ? h('div', { style: 'margin-top:4px' }, [starsRow(_avg, 20), h('b', { style: 'margin-left:8px;font-size:1.1rem' }, String(_avg))]) : h('div', { class: 'cp-row-s', style: 'margin-top:4px' }, 'Ratings come from brokers and shippers after delivered trips.'),
+        h('div', { style: 'font-size:1.35rem;font-weight:800' }, _avg == null ? ((mr.count || 0) > 0 ? 'New \u00b7 not rated yet' : 'No ratings yet') : (_avg >= 4.7 ? 'Excellent' : _avg >= 4.2 ? 'Great' : _avg >= 3.5 ? 'Good' : 'Needs work')),
+        _avg != null ? h('div', { style: 'margin-top:4px' }, [starsRow(_avg, 20), h('b', { style: 'margin-left:8px;font-size:1.1rem' }, String(_avg))]) : h('div', { class: 'cp-row-s', style: 'margin-top:4px' }, (mr.count || 0) > 0 ? ('Your star average appears after ' + _need + ' more rating' + (_need === 1 ? '' : 's') + ' \u2014 one or two ratings never decide it.') : 'Ratings come from brokers and shippers after delivered trips. Your average appears after 3 ratings.'),
       ]),
       _avg != null ? _bar('Average rating', String(_avg) + ' / 5', _avg / 5 * 100, '#F97316') : null,
-      _bar('Trips completed', String(mr.trips_completed || 0), Math.min(100, (mr.trips_completed || 0) * 4), '#0883F7'),
       mr.on_time_pct != null ? _bar('On-time delivery', mr.on_time_pct + '%', Number(mr.on_time_pct), '#16a34a') : null,
       h('div', { class: 'cp-kpis', style: 'margin-top:10px' }, [
         h('div', { class: 'cp-kpi' }, [h('div', { class: 'cp-stat-v', style: 'font-weight:800;font-size:1.3rem' }, String(mr.count || 0)), h('div', { class: 'cp-row-s' }, 'reviews')]),
@@ -3588,7 +3572,7 @@ async function appView(user) {
       (mr.to_rate || 0) > 0 ? h('button', { class: 'cp-btn cp-btn-sm', style: 'margin-top:8px', onClick: () => go('trips') }, 'Rate your recent trips →') : null,
     ].filter(Boolean)) : null;
     const reviewsCard = (mr && mr.reviews && mr.reviews.length) ? h('div', { class: 'cp-card' }, [
-      cardHead(String(mr.count || mr.reviews.length) + ' reviews', 'From brokers & shippers on your delivered trips'),
+      cardHead(String(mr.count || mr.reviews.length) + ((mr.count || mr.reviews.length) === 1 ? ' review' : ' reviews'), 'From brokers & shippers on your delivered trips'),
       h('div', null, mr.reviews.map(r => h('div', { class: 'cp-row' }, [
         h('div', null, [h('div', { class: 'cp-row-t' }, [starsRow(r.stars, 13), h('span', { style: 'margin-left:8px' }, r.comment || '')]), h('div', { class: 'cp-row-s' }, 'by ' + (r.by || '') + ' · ' + String(r.at || '').slice(0, 10))]),
       ]))),
@@ -3632,7 +3616,7 @@ async function appView(user) {
         ].filter(Boolean))),
       ].filter(Boolean));
     })();
-    mount(content, h('div', null, [tierCard9, tiles, heroCard, poaCard, strikesCard, actions, groupsCard, ratingCard, reviewsCard, trustCard, networkCard, explain].filter(Boolean)));
+    mount(content, h('div', null, [tiles, heroCard, poaCard, strikesCard, actions, groupsCard, ratingCard, reviewsCard, trustCard, networkCard, explain].filter(Boolean)));
   }
   /* ----- Settings (inDrive pattern): appearance, notifications, availability ----- */
   function loadSettings() {

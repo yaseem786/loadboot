@@ -1685,10 +1685,10 @@ export function renderCarrier360(host, orgId) {
         })(),
         el('button', { class: 'lb-btn lb-btn-sm lb-btn-ghost', style: 'margin-top:8px;width:100%', onClick: () => {
           const LADDER = [
-            ['90\u2013100', 'HEALTHY', '#16a34a', 'No action. First pick of premium loads. Consider a \u201cgreat standing\u201d note on milestones.'],
+            ['90\u2013100', 'HEALTHY', '#16a34a', 'No action. Consider a \u201cgreat standing\u201d note on milestones. (The score does not change load matching or offers today.)'],
             ['70\u201389', 'AT RISK', '#f59e0b', 'Send improvement tips (below). Watch the weakest group. No booking impact yet \u2014 coach, don\u2019t punish.'],
-            ['40\u201369', 'CRITICAL', '#dc2626', 'BOOKING PAUSED automatically by the prebook gate. Call the carrier, agree corrective steps, log a note. Reinstatement = fix the deductions (documents clear instantly; performance heals over the 180-day window).'],
-            ['< 40 / repeat offenses', 'ENFORCEMENT', '#7f1d1d', 'Account-level warning (points), require a written plan of action before any load. Fraud/GPS-spoofing evidence \u2192 reject onboarding / offboard \u2014 decision logged in the timeline.'],
+            ['40\u201369', 'CRITICAL', '#dc2626', 'Booking is NOT paused automatically \u2014 no server check blocks a critical carrier today (the prebook check only displays it). If booking must stop, use Pause carrier by hand. Call the carrier, agree corrective steps, log a note. Recovery = fix the deductions (documents clear instantly; performance heals over the 180-day window).'],
+            ['< 40 / repeat offenses', 'ENFORCEMENT', '#7f1d1d', 'Account-level warning (points); ask for a written plan of action and pause by hand until it is accepted \u2014 nothing enforces this automatically. Fraud/GPS-spoofing evidence \u2192 reject onboarding / offboard \u2014 decision logged in the timeline.'],
           ];
           const TIPS = [
             'Tracking below 90%? \u2192 tell the carrier to run every trip from the Live map \u2014 auto check-ins fix this group by themselves.',
