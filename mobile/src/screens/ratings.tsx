@@ -423,9 +423,9 @@ function Page({ round, pulling, onPull }: { round: number; pulling: boolean; onP
             </View>
             {rated ? null : <ARs style={{ marginTop: 6 }}>{'Brokers see "New", not a low score. Your star rating appears once ' + need + ' more delivered load' + (need === 1 ? ' has' : 's have') + ' been rated — until then nothing here counts against you.'}</ARs>}
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
-              <Tile v={String(tp.trust_score || 0) + '/' + (tp.score_max || 100)} l="Trust score" c={link} half />
+              <Tile v={tp.open_to_book === false ? 'Not now' : 'Yes'} l="Open to book" c={tp.open_to_book === false ? gold : ok} half />
               <Tile v={(tp.docs_verified || 0) + '/' + (tp.docs_required || 0)} l="Docs verified" c={docsOk ? ok : gold} half />
-              {tp.on_time_pct != null ? <Tile v={tp.on_time_pct + '%'} l="On-time" c={tp.on_time_pct >= 90 ? ok : gold} half /> : <Tile v={String(tp.deliveries || 0)} l="Deliveries" c={link} half />}
+              {tp.on_time_pct != null ? <Tile v={tp.on_time_pct + '%'} l={'On-time (' + String(tp.on_time_basis || 'last 20 loads').replace(' delivered', '') + ')'} c={tp.on_time_pct >= 95 ? ok : gold} half /> : <Tile v={String(tp.deliveries || 0)} l="Deliveries" c={link} half />}
               <Tile v={(tp.tenure_months || 0) + ' mo'} l="Member" c={dark ? '#C4B5FD' : '#7C3AED'} half />
             </View>
             <ARs style={{ marginTop: 10 }}>{tp.verified ? 'You carry a verified badge — brokers can trust and book you faster.' : 'Get verified by completing your documents (see actions above). Brokers see the verified badge on your profile.'}</ARs>

@@ -84,7 +84,7 @@ export function queueRow(q, onDone, opts = {}) {
 const STEP = {
   cure: ['Start a cure period', 'No limits. The carrier gets 10 loads or 60 days to bring the metric back to target. Starts now.'],
   restricted: ['Restrict booking', 'No high-value, hazmat or premium direct loads; at most 2 active loads. Starts after 7 days notice.'],
-  suspended: ['Suspend booking', 'No new bookings for at least 7 days and until a plan of action is accepted. Loads in transit finish and are paid. Starts after 72 hours notice.'],
+  suspended: ['Suspend booking', 'No new bookings for at least 7 days and until a plan of action is accepted (accepting it lifts the suspension by itself, never before day 7). Loads in transit finish and are paid. Starts after 72 hours notice.'],
   deactivated: ['Deactivate the account', 'Closed by a person. 30 days notice for performance; immediate after an upheld zero-tolerance item. The carrier can appeal for 90 days.'],
 };
 

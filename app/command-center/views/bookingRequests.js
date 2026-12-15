@@ -58,7 +58,7 @@ export function renderBookingRequests(host) {
           ]),
         ]),
         el('div', { class: 'cc-sub', style: 'margin-top:6px' },
-          (r.carrier || 'Carrier') + ' · Trust ' + (t.trust_score || 0) + '/100 · ' + (t.docs_verified || 0) + '/' + (t.docs_required || 0) + ' docs verified'
+          (r.carrier || 'Carrier') + (t.trust_score != null ? ' · Trust ' + t.trust_score + '/100' : (t.open_to_book === false ? ' · NOT open to book (Account Health)' : ' · ✓ Open to book')) + ' · ' + (t.docs_verified || 0) + '/' + (t.docs_required || 0) + ' docs verified'
           + (t.on_time_pct != null ? (' · ' + t.on_time_pct + '% on-time') : '') + (t.deliveries != null ? (' · ' + t.deliveries + ' deliveries') : '')),
         r.note ? el('div', { class: 'cc-sub' }, 'Carrier note: ' + r.note) : '',
         checklist,

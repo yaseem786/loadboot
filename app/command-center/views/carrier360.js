@@ -1430,7 +1430,7 @@ export function renderCarrier360(host, orgId) {
                 const actRow = openReq ? el('div', { style: 'display:flex;gap:6px;margin-top:8px;flex-wrap:wrap' }, [
                   openReq.status !== 'in_review' ? el('button', { class: 'lb-btn lb-btn-sm lb-btn-ghost', onClick: async (ev9) => { const _b_ = ev9.currentTarget; _b_.disabled = true; try { await reviewReinstatement(openReq.id, 'in_review', null); drawR(); } catch (e9) { _b_.disabled = false; toast(humanizeError(e9)); } } }, '\u23f3 In review') : null,
                   el('button', { class: 'lb-btn lb-btn-sm lb-btn-primary', onClick: async (ev9) => { const _b_ = ev9.currentTarget;
-                    if (!confirm(openReq.kind === 'health_poa' ? 'Accept this plan of action? Carrier is notified.' : 'Approve \u2014 reinstates the carrier immediately. Continue?')) return;
+                    if (!confirm(openReq.kind === 'health_poa' ? 'Accept this plan of action? Carrier is notified. If the carrier is Suspended, the suspension lifts by itself (now, or on day 7 if the 7-day minimum has not passed).' : 'Approve \u2014 reinstates the carrier immediately. Continue?')) return;
                     _b_.disabled = true; try { await reviewReinstatement(openReq.id, 'approve', null); drawR(); } catch (e9) { _b_.disabled = false; toast(humanizeError(e9)); }
                   } }, openReq.kind === 'health_poa' ? '\u2713 Accept' : '\u2713 Approve & reinstate'),
                   el('button', { class: 'lb-btn lb-btn-sm lb-btn-ghost', onClick: () => openMoreInfo9(openReq) }, '\u21a9 Need more info'),

@@ -69,6 +69,7 @@ export const LB_CODE_TITLES = {
   LB015: 'Check your profile',
   LB016: 'Compliance blocked this',
   LB020: 'Account cannot be reopened',
+  LB022: 'Account Health',
   '22023': 'Check what you typed',
   '42501': 'Not allowed on this account',
 };

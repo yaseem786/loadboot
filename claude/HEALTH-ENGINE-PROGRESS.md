@@ -20,8 +20,10 @@ row exists but `active=false` until the carrier agreement has a non-circumventio
 | 3 | `migrations/bl_health_0703_engine_shadow.sql` | engine, refresh triggers, daily/weekly cron, `cc_health_engine` (staff) | applied 15 Dec |
 | 4 | `migrations/bl_health_0704_my_account_health.sql` | `cc_my_account_health(p_org)` — carrier page in one call (own org; staff may pass p_org). Body md5 743269cb… on staging | applied 15 Dec |
 | 5 | `migrations/bl_health_0711_ladder_and_appeals.sql` | Phase 4: `cc_health_issue` / `_dispute` / `_request_exclusion` / `_decide` / `_action` / `_action_lift` / `_queue` / `_policy_rows`, `cc_issue_violation` wrapper, expiry sweep → hold (no points), `health_actions_tick` cron, 11 catalog emails | applied 15 Dec |
+| 6 | `migrations/bl_health_0712_gate_and_broker_facts.sql` | Phase 5: `app_private.health_gate` / `_assert` (LB022) inside every booking/assignment door + `match_eligibility`; `carrier_broker_facts`; broker/agent directories, eligible list and `cc_trust_profile` show facts (no score); `cc_prebook_check` reads the gate (+ "8,000 lbs" weight fix); suspension stays until lifted; POA accepted lifts the suspension (never before day 7; `health_poa_accepted`, tick); old `cc_health_adjust` / `cc_health_reset_factor` revoked | applied 15 Dec (as 0712 + 0712b + 0712c) |
 
-**Do NOT apply on prod:** `migrations/bl_health_0711b_permission_key.sql` — staging-only anchor patches (applied there as
+**Do NOT apply on prod:** `bl_health_0712b_prebook_weight` / `bl_health_0712c_agent_directory_old_rpcs` (staging-only names, no
+files - both are sections of the 0712 file). Also `migrations/bl_health_0711b_permission_key.sql` — staging-only anchor patches (applied there as
 `bl_health_0711b_permission_key` + `bl_health_0711c_issue_copy`) for two bugs found after 0711 went on staging
 (`carriers.manage` does not exist → `carriers.approve`; email eyebrow "High item - 150 points" → "High item · −150
 points"). Both fixes are already IN the 0711 file, so prod gets them from #5.
@@ -75,20 +77,35 @@ functions were identical on 15 Dec). After applying on prod: anon SECURITY DEFIN
   `AHT=1 ACCTILE=1 node nat.mjs premb off`. CC preview (no harness): scratch Playwright page that stubs
   `/app/shared/vendor/supabase-js.js` with canned `cc_health_queue` and renders `renderAccountHealth`.
 
+- **Phase 5** (15 Dec, file 6) — owner decision the same day: **POA accepted → suspension lifts by itself, not before day 7.**
+  Gate rules: blocks (fail CLOSED) org paused, compliance hold, active deactivated / suspended (until LIFTED, its ends_at is only
+  the earliest end - `health_compute` patched to match) / critical_hold / verification_hold; restricted (fail OPEN) = active-load
+  cap, hazmat, high-value/high-theft by the broker's own words on the load (no cargo-value field exists). A rating or a red metric
+  alone never blocks. "Direct premium lanes" do not exist yet → not checked (Phase 6). Doors: `cc_request_book_load`,
+  `cc_pocket_book_load`, `book_load`, `cc_decide_book_request` (broker gets the neutral "not open to book" sentence),
+  `lb_email_ping_approve`, `cc_dispatcher_booking_decide`, `cc_assign_load_core`, `cc_create_trip`, `match_eligibility` (offers,
+  `book_accepted_offer` recheck, partner lists). Test on staging (rolled back): suspended → request + pocket refused with LB022,
+  broker list hard-fail, prebook NO-GO, facts open=false; POA before day 7 → marked, tick on day 7 lifts + `health.action_lifted`
+  queued; POA after day 7 → lifted at once; restricted → `limit_active_loads` + `limit_hazmat`.
+  UI: web `app.js` + native `ratings.tsx` Trust profile tile "Trust score /100" → **Open to book** (Yes / Not now), on-time
+  label "(last N loads)"; partner portal carrier cards / full profile / offer picker: Health → Open to book, sort "Best health" →
+  "Open to book first", strip "Avg health score" → "Open to book now"; partner + CC booking-request lines; CC POA accept confirm and
+  Suspend-step copy say the lift is automatic; `errors.js` LB022 title. Previews: `STEPS=./steps41.mjs node web.mjs rate <off|on>
+  '#health'` (`NOTOPEN=1`), `node nat.mjs brokers <off|on>`; CC booking requests via a scratch page that stubs `/app/shared/api.js`.
+  Prod read 15 Dec: 23 of 24 broker-visible carriers are open to book (1 has a missing document).
+  Item 11 decision: `cc_account_health` STAYS (it is still the brokers'/shippers' partner score: CC Brokers & shippers tab,
+  `cc_partner_360`); no carrier- or broker-facing reader of a carrier's old score is left. `cc_my_rating` stays for the stars;
+  its `on_time_pct` is unread by every client (left in place). Dead client exports `accountHealth`, `healthAdjust`,
+  `healthResetFactor` in `api.js` are harmless (the last two now get "permission denied").
+  Terms §13: **draft only** in `claude/TERMS-13-HEALTH-DRAFT.md` (owner + lawyer; `terms_module.py` untouched).
+
 ## Next
 
 - **At release (before publishing v1):** set version 1 `status='published'`, `notice_from`=release day,
   `effective_from`=+30 days; send the notice email (catalog key, `account_critical`); the policy page hero says
   "takes effect on the date shown in your portal" — put the real date there too.
-- **Phase 5** (NEXT) — items 1, 8, Terms draft (item 2, lawyer review), then item 11 last.
-- **Phase 5** — `app_private.health_gate(org, load)` inside `cc_request_book_load` + assignment functions +
-  `cc_partner_eligible_carriers`; broker RPCs show facts not the score. Lawyer review before live.
-  The policy page already PROMISES (Phase 5 must make it true): brokers see "open to book" + delivered-load facts, never
-  the item list. Today `cc_partner_eligible_carriers` returns `'health', cc_account_health(...)->>'score'` (old 0-100) —
-  replace with facts. `cc_my_trust_profile` / `cc_my_approved_partners` still show trust_score/100 and on_time_pct (a
-  different formula than the new metric) on the carrier's page under "What brokers see" — align them here.
-  Terms §13 (`terms_module.py`, "We may suspend or terminate accounts for material breach…") should incorporate the
-  Carrier Health Policy by reference — contract change: lawyer + owner decide, do not edit alone.
+- **Owner + lawyer:** Terms §13 draft (`claude/TERMS-13-HEALTH-DRAFT.md`) and the Phase 5 lawyer review (report decision 11)
+  before the release goes live.
 - **Phase 6** — Top Carrier / Protected perks only once really built.
 - **Phase 7** — FMCSA contact-change / bank-change / shared-identifier checks → verification hold.
 
@@ -98,11 +115,11 @@ Owner: "en mn se kuch ghalt hai to wo bhe handoff mn daal do, wo bhe es new k he
 still runs on the OLD 0-100 engine or says something the new policy contradicts. All must follow the new engine before the
 release. Tick them off here as they are done.
 
-1. **Brokers see the old 0-100 score** — `cc_partner_eligible_carriers` returns `'health', cc_account_health(...)->>'score'`.
+1. ✅ (Phase 5) **Brokers see the old 0-100 score** — `cc_partner_eligible_carriers` returns `'health', cc_account_health(...)->>'score'`.
    The policy page promises brokers see only "open to book" + delivered-load facts, never the item list. Phase 5:
    replace with facts (+ the health gate). Also `cc_my_trust_profile` / `cc_my_approved_partners`: trust_score/100 and
    an on_time_pct from a different formula, shown on the carrier page as "What brokers see" — align to the new metrics.
-2. **Terms §13** (`terms_module.py`, "We may suspend or terminate accounts for material breach, fraud, safety risk or
+2. 📝 (Phase 5: draft in `claude/TERMS-13-HEALTH-DRAFT.md`, waits for owner + lawyer) **Terms §13** (`terms_module.py`, "We may suspend or terminate accounts for material breach, fraud, safety risk or
    extended inactivity") — owner wants it updated for the new engine: add that standards, restrictions and suspensions
    follow the published Carrier Health Policy (notice, dispute, appeal). It is the contract: draft the change, show the
    owner a preview, lawyer review before it goes live (same review as Phase 5). Update the Terms "last updated" date.
@@ -120,12 +137,12 @@ release. Tick them off here as they are done.
    `cc_account_health`) and its Adjust / Reset buttons (`healthAdjust` ~L1522, `healthResetFactor` ~L1545) — inserts
    into `health_adjustments` now raise. Phase 4: remove the old card + buttons; staff act only through
    `cc_health_issue` / `cc_health_decide` on the new card.
-8. **CC booking requests** `bookingRequests.js` L30 → `cc_prebook_check` shows the old tier — Phase 5: show the new
+8. ✅ (Phase 5) **CC booking requests** `bookingRequests.js` L30 → `cc_prebook_check` shows the old tier — Phase 5: show the new
    gate's answer.
 9. ✅ (Phase 4) **CC `/account-health` board** (`accountHealth.js`, `cc_account_health_board`) lists old scores — Phase 4 rebuilds it
    as the work queue.
 10. ✅ (Phase 4) **`cc_run_compliance_expiry_sweep`** writes points for expired documents — new policy: hold, no points (Phase 4).
-11. **Old `cc_account_health` / `cc_my_rating.on_time_pct`** — once 1-10 are done nothing should read them; drop or
+11. ✅ (Phase 5: kept for brokers/shippers only, see Done) **Old `cc_account_health` / `cc_my_rating.on_time_pct`** — once 1-10 are done nothing should read them; drop or
     leave as staff-only, and record it here.
 
 ## Gotchas found
@@ -141,7 +158,9 @@ release. Tick them off here as they are done.
 - The Account Health page hands the reinstate screen a context (`lb:poa:ctx` web sessionStorage / `poa_ctx` native
   keepLocal): `action` dispute|poa|exclusion, `violation_id`, `deadline`, `severity`, `metric`. Dispute/exclusion render
   their own form; poa falls through to the old plan-of-action form.
-- Approving a plan of action (`reviewReinstatement`) does NOT lift a suspension by itself — staff lift the step
-  (Carrier 360 → Ladder steps → Lift). Decide in Phase 5 whether accepting a POA should lift it automatically.
+- Since 0712, accepting a `health_poa` lifts an active suspension (now, or by the hourly tick on day 7). A Restricted step is
+  still lifted by hand (Carrier 360 → Ladder steps → Lift).
+- `mobile/tools/compare` needs Playwright: `ln -s /opt/node22/lib/node_modules/playwright mobile/tools/compare/node_modules/playwright`
+  in a cloud session (delete before committing); native preview needs `npm ci` in `mobile/` first.
 - `account_violations.kind` must be one of policy/safety/document/service/conduct/legal (NOT NULL).
 - Staging test users: carrier-owner@lb.test uid 33ff093f-… org cc000000-…01; owner-driver@lb.test uid a9d120b8-… org 37409446-…

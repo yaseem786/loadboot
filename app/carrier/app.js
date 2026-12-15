@@ -3653,12 +3653,10 @@ async function appView(user) {
         ].filter(Boolean)),
         _rated ? null : h('div', { class: 'cp-row-s', style: 'margin-top:6px' }, 'Brokers see "New", not a low score. Your star rating appears once ' + ((tp.ratings_needed) || 3) + ' more delivered load' + (((tp.ratings_needed) || 3) === 1 ? ' has' : 's have') + ' been rated \u2014 until then nothing here counts against you.'),
         h('div', { class: 'cp-kpis', style: 'margin-top:12px' }, [
-          // 25 of the 100 points come from delivery performance, which an account
-          // with no deliveries has not earned rather than failed. Show the ceiling
-          // it can actually reach today so a 60 does not look like a 60/100.
-          statTile('Trust score', String(tp.trust_score || 0) + '/' + (tp.score_max || 100), 'shield', 'blue'),
+          // Health engine Phase 5: brokers see facts, not a score - open to book, docs, graded on-time, tenure.
+          statTile('Open to book', tp.open_to_book === false ? 'Not now' : 'Yes', 'shield', tp.open_to_book === false ? 'amber' : 'green'),
           statTile('Docs verified', (tp.docs_verified || 0) + '/' + (tp.docs_required || 0), 'docs', docsOk ? 'green' : 'amber'),
-          tp.on_time_pct != null ? statTile('On-time', tp.on_time_pct + '%', 'trips', tp.on_time_pct >= 90 ? 'green' : 'amber') : statTile('Deliveries', String(tp.deliveries || 0), 'trips', 'blue'),
+          tp.on_time_pct != null ? statTile('On-time (' + String(tp.on_time_basis || 'last 20 loads').replace(' delivered', '') + ')', tp.on_time_pct + '%', 'trips', tp.on_time_pct >= 95 ? 'green' : 'amber') : statTile('Deliveries', String(tp.deliveries || 0), 'trips', 'blue'),
           statTile('Member', (tp.tenure_months || 0) + ' mo', 'user', 'violet'),
         ]),
         h('div', { class: 'cp-row-s', style: 'margin-top:8px' }, tp.verified ? 'You carry a verified badge \u2014 brokers can trust and book you faster.' : 'Get verified by completing your documents (see actions above). Brokers see the verified badge on your profile.'),

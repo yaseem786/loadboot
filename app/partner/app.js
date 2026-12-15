@@ -718,7 +718,7 @@ function authScreen() {
     +   '<div class="cpx-mocktoast ok">📍 GPS tracking on — arrive/depart recorded as proof</div>'
     + '</div>'
     + '<div class="cpx-auth-points">'
-    +   '<span>✓ Verified, health-scored carriers only</span>'
+    +   '<span>✓ Verified carriers held to a published health policy</span>'
     +   '<span>✓ First accept wins — zero double-booking</span>'
     +   '<span>✓ Claims settled on GPS evidence, not arguments</span>'
     + '</div>' });
@@ -1563,13 +1563,14 @@ function brokerCarriersPage() {
     h('span', { class: 'lnk' }, c.ratings_count + ' review' + (c.ratings_count === 1 ? '' : 's') + ' \u2014 read \u2192'),
   ] : [h('span', { class: 'cn-chip blue', style: 'font-size:.68rem' }, '\u2728 New on LoadBoot \u2014 not rated yet')]);
   const kpiBand = (c) => {
-    const health = c.health != null ? Number(c.health) : null;
-    const hFg = health == null ? '#7c8aa0' : health >= 85 ? '#16a34a' : health >= 60 ? '#d97706' : '#dc2626';
+    // Health engine Phase 5: brokers see facts, never a score - is the carrier open to book right now
+    const otb = c.facts ? c.facts.open_to_book !== false : null;
+    const hFg = otb == null ? '#7c8aa0' : otb ? '#16a34a' : '#d97706';
     return h('div', { class: 'cn-kpis' }, [
       kpi('On-time', c.on_time_pct != null ? c.on_time_pct + '%' : 'New', c.on_time_pct != null ? (c.on_time_pct >= 90 ? '#16a34a' : '#d97706') : '#94a3b8'),
       kpi('Delivered', String(c.delivered || 0)),
       kpi('Cancels', String(c.carrier_cancels || 0), (c.carrier_cancels || 0) > 0 ? '#dc2626' : '#16a34a'),
-      kpi('Health', health != null ? String(health) : '\u2014', hFg),
+      kpi('Open to book', otb == null ? '\u2014' : (otb ? 'Yes' : 'Not now'), hFg),
     ]);
   };
   const fmcsaChips = (c) => [
@@ -1740,9 +1741,9 @@ function brokerCarriersPage() {
       return hay.includes(t);
     });
     const num = (v) => v == null ? -1 : Number(v);
-    if (sortBy === 'rating') list.sort((a, b) => num(b.stars) - num(a.stars) || num(b.ratings_count) - num(a.ratings_count) || num(b.health) - num(a.health));
+    if (sortBy === 'rating') list.sort((a, b) => num(b.stars) - num(a.stars) || num(b.ratings_count) - num(a.ratings_count) || num(b.delivered) - num(a.delivered));
     else if (sortBy === 'delivered') list.sort((a, b) => num(b.delivered) - num(a.delivered));
-    else if (sortBy === 'health') list.sort((a, b) => num(b.health) - num(a.health));
+    else if (sortBy === 'open') list.sort((a, b) => num(b.facts && b.facts.open_to_book !== false ? 1 : 0) - num(a.facts && a.facts.open_to_book !== false ? 1 : 0) || num(b.delivered) - num(a.delivered));
     mount(grid, list.length ? list.map(post) : h('div', { style: 'grid-column:1/-1;text-align:center;background:#fff;border:1px dashed #cbd5e1;border-radius:20px;padding:44px' }, [
       h('div', { style: 'font-size:44px' }, '\ud83d\ude9a'),
       h('div', { style: 'font-weight:800;margin:10px 0 4px;color:#10223B;font-size:1.05rem' }, (t || lv || fEq !== 'All' || fFlag) ? 'No carriers match' : 'No published carriers yet'),
@@ -1753,7 +1754,7 @@ function brokerCarriersPage() {
   const drawBar = () => {
     const eqSet = ['All'];
     all.forEach(c => { eqOf(c).forEach(e => { if (eqSet.indexOf(e) < 0) eqSet.push(e); }); });
-    const sort = h('select', { class: 'cn-sort' }, [['rating', '\u2b50 Top rated'], ['delivered', '\ud83d\udce6 Most delivered'], ['health', '\ud83d\udc9a Best health'], ['name', 'A \u2192 Z']].map(([v, l]) => h('option', { value: v }, l)));
+    const sort = h('select', { class: 'cn-sort' }, [['rating', '\u2b50 Top rated'], ['delivered', '\ud83d\udce6 Most delivered'], ['open', '\u2705 Open to book first'], ['name', 'A \u2192 Z']].map(([v, l]) => h('option', { value: v }, l)));
     sort.value = sortBy; sort.onchange = () => { sortBy = sort.value; applyAll(); };
     mount(barHost, [
       h('div', { class: 'cn-loc' }, [h('span', { style: 'font-size:.85rem' }, '\ud83d\udccd'), loc]),
@@ -1775,7 +1776,7 @@ function brokerCarriersPage() {
     } catch (_) {}
     const tTrucks = all.reduce((a, c) => a + ((c.trucks || 0) || c.power_units || 0), 0);
     const tDel = all.reduce((a, c) => a + (c.delivered || 0), 0);
-    const hs = all.map(c => Number(c.health)).filter(x => !isNaN(x) && x > 0);
+    const nOpen = all.filter(c => c.facts && c.facts.open_to_book === true).length;
     // Banner stays until the step that blocks details or posting is done. Masked accounts carry the reason; a broker who
     // sees full details but still can't post gets it from the posting gate. Reloaded on every visit, so it goes once done.
     let gate = (all.length && all[0].masked) ? all[0] : null;
@@ -1785,7 +1786,7 @@ function brokerCarriersPage() {
       h('div', { class: 's' }, [h('b', null, String(all.length)), h('span', null, 'Verified carriers')]),
       h('div', { class: 's' }, [h('b', null, String(tTrucks)), h('span', null, 'Trucks in network')]),
       h('div', { class: 's' }, [h('b', null, String(tDel)), h('span', null, 'Loads delivered')]),
-      hs.length ? h('div', { class: 's' }, [h('b', null, String(Math.round(hs.reduce((a, b) => a + b, 0) / hs.length))), h('span', null, 'Avg health score')]) : null,
+      all.length ? h('div', { class: 's' }, [h('b', null, String(nOpen)), h('span', null, 'Open to book now')]) : null,
     ].filter(Boolean));
     drawBar(); applyAll();
   })();
@@ -1793,7 +1794,7 @@ function brokerCarriersPage() {
     noticeHost,
     h('div', { class: 'cn-hero' }, [
       h('h2', null, 'LoadBoot Carrier Network'),
-      h('div', { class: 'sub' }, 'Every carrier below passed full vetting \u2014 FMCSA authority, insurance, W-9, signed agreement \u2014 and is monitored live by our health engine. Reviews are trip-verified: only brokers who actually booked with a carrier can rate it. Post a load to send direct offers; the first to accept wins.'),
+      h('div', { class: 'sub' }, 'Every carrier below passed full vetting \u2014 FMCSA authority, insurance, W-9, signed agreement \u2014 and held to the published Carrier Health Policy. Reviews are trip-verified: only brokers who actually booked with a carrier can rate it. Post a load to send direct offers; the first to accept wins.'),
       h('div', { class: 'cn-search' }, [h('span', { style: 'opacity:.7' }, '\ud83d\udd0d'), q]),
       stripHost,
     ]),
@@ -1904,7 +1905,7 @@ function bookRequestsCard() {
           h('div', null, [h('b', null, (r.origin || '\u2014') + ' \u2192 ' + (r.destination || '\u2014')), h('div', { class: 'cp-sub' }, [r.equipment, r.rate != null ? ('$' + Number(r.rate).toLocaleString()) : null].filter(Boolean).join(' \u00b7 '))]),
           h('div', { style: 'text-align:right' }, [badge, h('div', { style: 'color:#f59e0b;font-weight:700' }, stars + ' ' + rate.toFixed(1)), r.expires_at ? h('div', { style: 'margin-top:4px' }, cdEl) : null].filter(Boolean)),
         ]),
-        h('div', { class: 'cp-sub', style: 'margin-top:6px' }, r.carrier + ' \u00b7 Trust ' + (t.trust_score || 0) + '/100 \u00b7 ' + (t.docs_verified || 0) + '/' + (t.docs_required || 0) + ' docs verified' + (t.on_time_pct != null ? (' \u00b7 ' + t.on_time_pct + '% on-time') : '') + (t.deliveries != null ? (' \u00b7 ' + t.deliveries + ' deliveries') : '') + ' \u00b7 identity private'),
+        h('div', { class: 'cp-sub', style: 'margin-top:6px' }, r.carrier + (t.trust_score != null ? ' \u00b7 Trust ' + t.trust_score + '/100' : (t.open_to_book === false ? ' \u00b7 Not open to book right now' : ' \u00b7 \u2713 Open to book')) + ' \u00b7 ' + (t.docs_verified || 0) + '/' + (t.docs_required || 0) + ' docs verified' + (t.on_time_pct != null ? (' \u00b7 ' + t.on_time_pct + '% on-time') : '') + (t.deliveries != null ? (' \u00b7 ' + t.deliveries + ' deliveries') : '') + ' \u00b7 identity private'),
         r.note ? h('div', { class: 'cp-sub' }, 'Carrier note: ' + r.note) : null,
         (() => {
           const pw = h('div');
@@ -3294,6 +3295,7 @@ async function brokerDash(user, ov) {
                       h('div', { style: 'font-weight:800;color:#10223B' }, rq9.carrier || 'Carrier'),
                       h('div', { class: 'cp-sub' }, [
                         t9.trust_score != null ? '\u2b50 Trust ' + t9.trust_score + '/100' : null,
+                        t9.open_to_book === true ? '\u2713 Open to book' : (t9.open_to_book === false ? 'Not open to book right now' : null),
                         t9.docs_verified != null ? t9.docs_verified + '/' + t9.docs_required + ' docs verified' : null,
                         t9.on_time_pct != null ? t9.on_time_pct + '% on-time' : null,
                         t9.deliveries != null ? t9.deliveries + ' deliveries' : null,
@@ -3433,8 +3435,9 @@ async function brokerDash(user, ov) {
     const starsTxt = (v) => '\u2605'.repeat(Math.round(v || 0)) + '\u2606'.repeat(Math.max(0, 5 - Math.round(v || 0)));
     const chip9 = (txt, bg, fg) => h('span', { style: 'display:inline-flex;align-items:center;gap:4px;padding:4px 11px;border-radius:999px;font-size:.7rem;font-weight:700;background:' + (bg || '#f1f5f9') + ';color:' + (fg || '#334155') + ';border:1px solid #e2e8f0' }, txt);
     const sec9 = (label, kids) => (kids && kids.length) ? h('div', { style: 'margin:9px 0' }, [h('div', { style: 'font-size:.62rem;text-transform:uppercase;letter-spacing:.1em;color:#94a3b8;font-weight:800;margin-bottom:5px' }, label), h('div', { style: 'display:flex;gap:6px;flex-wrap:wrap' }, kids)]) : null;
-    const health = c.health != null ? Number(c.health) : null;
-    const hFg = health == null ? '#7c8aa0' : health >= 85 ? '#16a34a' : health >= 60 ? '#d97706' : '#dc2626';
+    // Health engine Phase 5: brokers see facts, never a score - is the carrier open to book right now
+    const otb = c.facts ? c.facts.open_to_book !== false : null;
+    const hFg = otb == null ? '#7c8aa0' : otb ? '#16a34a' : '#d97706';
     const kpi9 = (l9, v9, fg) => h('div', { style: 'background:#f8fafc;border:1px solid #e9eef5;border-radius:13px;padding:9px 4px;text-align:center' }, [h('b', { style: 'display:block;font-size:1rem;font-weight:800;color:' + (fg || '#10223B') }, v9), h('span', { style: 'font-size:.58rem;text-transform:uppercase;letter-spacing:.07em;color:#7c8aa0;font-weight:800' }, l9)]);
     const mix9 = (c.fleet_mix || []).filter(m => m.type && /[a-zA-Z]{2,}/.test(m.type));
     const logo = (c.logo_path && logoBase) ? (logoBase + c.logo_path) : null;
@@ -3458,7 +3461,7 @@ async function brokerDash(user, ov) {
         kpi9('On-time', c.on_time_pct != null ? c.on_time_pct + '%' : 'New', c.on_time_pct != null ? (c.on_time_pct >= 90 ? '#16a34a' : '#d97706') : '#94a3b8'),
         kpi9('Delivered', String(c.delivered || 0)),
         kpi9('Cancels', String(c.carrier_cancels || 0), (c.carrier_cancels || 0) > 0 ? '#dc2626' : '#16a34a'),
-        kpi9('Health', health != null ? String(health) : '\u2014', hFg),
+        kpi9('Open to book', otb == null ? '\u2014' : (otb ? 'Yes' : 'Not now'), hFg),
       ]),
       sec9('FMCSA \u00b7 authority', [
         c.dot ? chip9('DOT ' + String(c.dot).replace(/^DOT\s*/i, '')) : null,
@@ -3704,19 +3707,19 @@ async function brokerDash(user, ov) {
           h('div', { style: 'width:38px;height:38px;border-radius:11px;flex:0 0 auto;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:.85rem;color:#fff;background:linear-gradient(135deg,#0883F7,#10223B);overflow:hidden' }, logo ? h('img', { src: logo, style: 'width:100%;height:100%;object-fit:cover' }) : initials(c.name)),
           h('div', { style: 'min-width:0;flex:1' }, [
             h('div', { style: 'font-weight:800;font-size:.86rem;color:#10223B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis' }, (on ? '\u2611 ' : '\u2610 ') + (c.name || 'Carrier')),
-            h('div', { style: 'font-size:.7rem;color:#64748b' }, [(c.ratings_count || 0) > 0 ? (starsTxt(c.stars) + ' ' + c.stars) : '\u2728 new', c.health != null ? 'health ' + c.health : null, c.on_time_pct != null ? c.on_time_pct + '% on-time' : null, c.delivered ? c.delivered + ' delivered' : null].filter(Boolean).join(' \u00b7 ')),
+            h('div', { style: 'font-size:.7rem;color:#64748b' }, [(c.ratings_count || 0) > 0 ? (starsTxt(c.stars) + ' ' + c.stars) : '\u2728 new', c.facts && c.facts.open_to_book === false ? 'not open to book' : null, c.on_time_pct != null ? c.on_time_pct + '% on-time' : null, c.delivered ? c.delivered + ' delivered' : null].filter(Boolean).join(' \u00b7 ')),
           ]),
         ]),
         (() => {
           const k9 = (l9, v9, fg9) => h('div', { style: 'flex:1;text-align:center;background:#f8fafc;border:1px solid #eef2f7;border-radius:10px;padding:5px 2px' }, [
             h('div', { style: 'font-weight:800;font-size:.8rem;color:' + (fg9 || '#10223B') }, v9),
             h('div', { style: 'font-size:.52rem;text-transform:uppercase;letter-spacing:.06em;color:#94a3b8;font-weight:800' }, l9)]);
-          const hl9 = c.health != null ? Number(c.health) : null;
+          const ob9 = c.facts ? c.facts.open_to_book !== false : null;
           return h('div', { style: 'display:flex;gap:5px;margin-top:7px' }, [
             k9('On-time', c.on_time_pct != null ? c.on_time_pct + '%' : 'New', c.on_time_pct != null ? (c.on_time_pct >= 90 ? '#16a34a' : '#d97706') : '#94a3b8'),
             k9('Delivered', String(c.delivered || 0)),
             k9('Cancels', String(c.carrier_cancels || 0), (c.carrier_cancels || 0) > 0 ? '#dc2626' : '#16a34a'),
-            k9('Health', hl9 != null ? String(hl9) : '\u2014', hl9 == null ? '#94a3b8' : hl9 >= 85 ? '#16a34a' : hl9 >= 60 ? '#d97706' : '#dc2626'),
+            k9('Open', ob9 == null ? '\u2014' : (ob9 ? 'Yes' : 'Not now'), ob9 == null ? '#94a3b8' : ob9 ? '#16a34a' : '#d97706'),
           ]);
         })(),
         (() => {
