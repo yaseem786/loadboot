@@ -94,3 +94,5 @@ The owner's rule: web and native end up the same. Each line here is a native dif
 | 5.6 Dialer | A phone number tap (Tel) calls through the LoadBoot line when the dialer is on; otherwise the same note as before (never the personal phone). Sign out during a live call says "Finish the current call first." | same rule |
 | 1.11 Tour | The "both" tour flow stays out: its stops point at the referral pages, which are outside the dispatcher track. | not built (out of scope) |
 | 5.6 Dialer / 5.5 Mail | Native-only safety net: on any non-production build (staging, dev build) calls, texts, WhatsApp and email go out only to the contacts in EXPO_PUBLIC_LB_TEST_CONTACTS (empty = everything blocked). Production builds unchanged. | native only (owner, 13 Dec) |
+
+_15 Dec 2026: branch merged to main (main 11335cd folded in). Native runtime android 5b36f202, ios aa4766d7; Beta needs the new APK built from main._
