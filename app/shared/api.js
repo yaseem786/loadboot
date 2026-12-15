@@ -306,6 +306,8 @@ export const carrierFactoringSet = (p) => rpc('carrier_factoring_set', { p });
 export const carrierFactoringRemitUpdate = (p) => rpc('carrier_factoring_remit_update', { p });
 // bl_pay_0669: a verify needs HOW it was checked (factor_call / factor_email / factor_portal); a reject or a release review may leave it null
 export const ccFactoringVerify = (org, ok, note, method) => rpc('cc_factoring_verify', { p_org: org, p_ok: ok, p_note: note ?? null, p_method: method ?? null });
+// bl_pay_0671: staff verify / reject a carrier's CHANGED factor bank (brokers keep the verified one until then)
+export const ccFactoringRemitVerify = (org, ok, note, method) => rpc('cc_factoring_remit_verify', { p_org: org, p_ok: ok, p_note: note ?? null, p_method: method ?? null });
 export const ccOnboardingRemind = (org, doc) => rpc('cc_onboarding_remind', { p_org: org, p_doc: doc ?? null });
 export const ccOnboardingReminderStatus = (org) => rpc('cc_onboarding_reminder_status', { p_org: org });
 export const ccFleetTruckRemind = (org) => rpc('cc_fleet_truck_remind', { p_org: org });

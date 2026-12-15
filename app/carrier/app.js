@@ -7971,14 +7971,14 @@ function tripStepper(status) {
               gi9('source', 'Where did you get these? ', 'e.g. Flat Rate welcome packet, page 2'),
             ]),
             h('button', { class: 'cp-btn', style: 'margin-top:10px', onClick: async (ev9) => { const b9 = ev9.currentTarget; b9.disabled = true; gmsg9.textContent = '';
-              try { const r9 = await carrierFactoringRemitUpdate(g9); if (r9 && r9.error) throw new Error(r9.error); lbToast('Saved — LoadBoot confirms these with ' + ((pp9 && pp9.factoring_company) || 'your factor') + ' before the first settlement.', 'success', 'Remit-to saved'); reload9(); }
+              try { const r9 = await carrierFactoringRemitUpdate(g9); if (r9 && r9.error) throw new Error(r9.error); lbToast((r9 && r9.brokers_keep_last4 ? 'Saved — brokers keep paying the verified account ····' + r9.brokers_keep_last4 + ' until LoadBoot confirms the new one with ' + ((pp9 && pp9.factoring_company) || 'your factor') + '.' : 'Saved — LoadBoot confirms these with ' + ((pp9 && pp9.factoring_company) || 'your factor') + ' before the first settlement.'), 'success', 'Remit-to saved'); reload9(); }
               catch (e9) { b9.disabled = false; gmsg9.textContent = (e9 && e9.message) || 'Failed.'; } } }, ib('check', 'Save factor remit-to details')),
             gmsg9,
           ]);
           return h('div', { style: 'margin-top:12px;padding-top:10px;border-top:1px solid var(--lbc-x-line,rgba(255,255,255,.08))' }, [
             h('div', { style: 'display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap' }, [
               h('div', null, [h('div', { style: 'font-weight:800' }, 'Factor’s remit-to (where brokers and LoadBoot send the money)'),
-                h('div', { class: 'cp-row-s' }, fr9.has_ach ? ((fr9.account_title || '') + ' · ' + (fr9.bank_name || '') + ' ····' + (fr9.account_last4 || '') + (fr9.remit_verified === false ? ' · LoadBoot is confirming these with the factor' : fr9.remit_verified ? ' · confirmed' : '')) : (fr9.remit_to ? 'On file: ' + fr9.remit_to + ' (mailing address only — no ACH yet)' : 'Not on file yet'))]),
+                h('div', { class: 'cp-row-s' }, fr9.has_ach ? ((fr9.account_title || '') + ' · ' + (fr9.bank_name || '') + ' ····' + (fr9.account_last4 || '') + (fr9.remit_verified === false ? (st9 === 'verified' ? ' · NEW — waiting for LoadBoot; brokers keep paying your verified account until then' : ' · LoadBoot is confirming these with the factor') : fr9.remit_verified ? ' · confirmed' : '')) : (fr9.remit_to ? 'On file: ' + fr9.remit_to + ' (mailing address only — no ACH yet)' : 'Not on file yet'))]),
               !open9 ? h('button', { class: 'cp-btn ghost cp-btn-sm', onClick: () => { formHost9.style.display = formHost9.style.display === 'none' ? '' : 'none'; } }, ib('pen', 'Update')) : null,
             ].filter(Boolean)),
             !fr9.has_ach ? h('div', { style: 'margin-top:6px;background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.35);border-radius:11px;padding:9px 12px;color:var(--lbc-x-gold,#fcd9a2);line-height:1.5;font-size:.86rem' }, 'Action needed: your factor’s ACH details are missing, so settlements cannot be paid electronically. Fill them in below (2 minutes).') : null,

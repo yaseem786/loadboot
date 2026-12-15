@@ -19,7 +19,7 @@ import { icon } from '../../shared/ui/icons.js';
 import { showError } from '../../shared/loading.js';
 import { sectionHead, statCard, statusPill, card, money, fmtDate, fmtDateTime, openDrawer, askReason, askConfirm } from '../../shared/ui/components.js';
 import { signedDocumentUrl } from '../../shared/storage.js';
-import { carrier360, fmcsaVerify, carrierScorecard, carrierPaymentProfile, verifyPaymentProfile, ccFactoringVerify, getCarrierCompliance, setCompliance, decideOnboarding, issueViolation, documentFile, accountHealth, accessorialQueue, reviewAccessorial, getTrip, carrierW9, carrierAgreementSignature, setBrokerVisibility, getBrokerVisibility, pauseCarrier, requestPoa, carrierReinstatements, reviewReinstatement, carrierPoaDemands, healthAdjust, healthResetFactor, reviewDocument, tripAccessorials, claimBundle, ccOnboardingRemind, ccOnboardingReminderStatus, ccFleetTruckRemind, ccFleetTruckReminderStatus, ccCarrierBackoffice, ccCarrierPrefs, ccCarrierInsuranceFiling, ccCarrierFleet360, reminderCarrier, reminderSendCarrier } from '../../shared/api.js';
+import { carrier360, fmcsaVerify, carrierScorecard, carrierPaymentProfile, verifyPaymentProfile, ccFactoringVerify, ccFactoringRemitVerify, getCarrierCompliance, setCompliance, decideOnboarding, issueViolation, documentFile, accountHealth, accessorialQueue, reviewAccessorial, getTrip, carrierW9, carrierAgreementSignature, setBrokerVisibility, getBrokerVisibility, pauseCarrier, requestPoa, carrierReinstatements, reviewReinstatement, carrierPoaDemands, healthAdjust, healthResetFactor, reviewDocument, tripAccessorials, claimBundle, ccOnboardingRemind, ccOnboardingReminderStatus, ccFleetTruckRemind, ccFleetTruckReminderStatus, ccCarrierBackoffice, ccCarrierPrefs, ccCarrierInsuranceFiling, ccCarrierFleet360, reminderCarrier, reminderSendCarrier } from '../../shared/api.js';
 import { humanizeError, toast } from '../../shared/errors.js';
 import { fmcsaRiskFlags } from '../../shared/fmcsa-flags.js';
 import { approveAgentCopy, agentCopyReceived, agentCopyList } from '../../shared/agent-copy.js';   // bl_comp_0503
@@ -843,7 +843,12 @@ export function renderCarrier360(host, orgId) {
           const fd = pp.factor_details || {};
           const ns = pp.noa_status || 'none';
           const METHOD = { factor_call: 'Called the factor', factor_email: 'Email from the factor', factor_portal: 'Factor’s portal' };
-          const ACT = { submitted: 'Filed by carrier', verified: 'Verified', rejected: 'Rejected', release_submitted: 'Release filed', release_confirmed: 'Release confirmed', release_refused: 'Release refused', mode_changed: 'Mode changed' };
+          const ACT = { submitted: 'Filed by carrier', verified: 'Verified', rejected: 'Rejected', release_submitted: 'Release filed', release_confirmed: 'Release confirmed', release_refused: 'Release refused', mode_changed: 'Mode changed', remit_submitted: 'Factor bank changed by carrier', remit_verified: 'New factor bank verified', remit_rejected: 'New factor bank rejected' };
+          // bl_pay_0671: brokers only ever see factor_verified_remit (what staff last verified). A carrier edit of the factor
+          // bank waits here (remit_verified=false) until staff confirm it with the factor - or reject it (rolled back).
+          const vr = pp.factor_verified_remit || null;
+          const remitWaiting = ns === 'verified' && fd.remit_verified === false;
+          const acct4 = (x) => (x && x.account_number ? '····' + String(x.account_number).slice(-4) : '—');
           const noaLbl = ns === 'verified' ? '✓ NOA verified' : ns === 'rejected' ? '✕ NOA rejected' : ns === 'released' ? 'Release filed — confirm it' : ns === 'pending' ? 'NOA to verify' : 'Not using factoring';
           const pill = ns === 'verified' ? 'green' : ns === 'rejected' ? 'red' : 'amber';
           const fb = Array.isArray(pp.factored_brokers) ? pp.factored_brokers.length : 0, db = Array.isArray(pp.direct_brokers) ? pp.direct_brokers.length : 0;
@@ -854,26 +859,27 @@ export function renderCarrier360(host, orgId) {
               el('span', { class: 'cc-sub' }, (doc.uploaded_at ? fmtDate(doc.uploaded_at) : '') + (doc.status ? ' · ' + doc.status : '')),
               el('button', { class: 'lb-btn lb-btn-sm lb-btn-secondary', onClick: () => openDocPreview(doc) }, 'Open NOA') ])
             : el('div', { style: 'margin-top:8px;padding:8px 10px;border-radius:10px;background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.3);color:#b91c1c;font-weight:700' }, 'No NOA letter on file — it cannot be verified until the carrier uploads it.');
-          const openVerify = () => {
+          const openVerify = (remit) => {
             let method = null;
             const note = el('textarea', { class: 'lb-input', rows: 3, placeholder: 'Who you spoke to / what they confirmed (optional)', style: 'width:100%' });
-            const go = el('button', { class: 'lb-btn', style: 'background:#7c3aed;border-color:#7c3aed', disabled: true }, [icon('check', 15), ' Verify — notify the brokers']);
+            const go = el('button', { class: 'lb-btn', style: 'background:#7c3aed;border-color:#7c3aed', disabled: true }, [icon('check', 15), remit ? ' Verify new bank — notify the brokers' : ' Verify — notify the brokers']);
             const err = el('div', { style: 'color:#b91c1c;font-weight:700;margin-top:6px' });
             const opts = el('div', { role: 'radiogroup', style: 'display:grid;gap:6px;margin-top:6px' });
             const drawOpts = () => mount(opts, Object.keys(METHOD).map((k) => el('label', { style: 'display:flex;gap:8px;align-items:center;padding:8px 10px;border-radius:10px;cursor:pointer;border:' + (method === k ? '2px solid #7c3aed;background:rgba(139,92,246,.08)' : '1px solid #e2e8f0') }, [
               el('input', { type: 'radio', name: 'noa-method', checked: method === k ? true : null, onChange: () => { method = k; go.disabled = false; drawOpts(); } }), el('span', { style: 'font-weight:700' }, METHOD[k]) ])));
             drawOpts();
-            const dlg = openDrawer('Verify factoring NOA — ' + (pp.factoring_company || 'factor'), el('div', null, [
-              el('div', { class: 'cc-sub', style: 'line-height:1.55' }, 'Check with the FACTOR, not the carrier: the carrier is their client, the NOA letter is theirs, and the remit-to below matches. Use the factor’s phone / email from their own website, not from the letter.'),
+            const dlg = openDrawer((remit ? 'Verify new factor bank — ' : 'Verify factoring NOA — ') + (pp.factoring_company || 'factor'), el('div', null, [
+              el('div', { class: 'cc-sub', style: 'line-height:1.55' }, remit ? 'The carrier changed where brokers pay the factor. This is how payment-diversion fraud looks, so check with the FACTOR (phone / email from the factor’s own website, never from the carrier) that the NEW account below is really theirs.' : 'Check with the FACTOR, not the carrier: the carrier is their client, the NOA letter is theirs, and the remit-to below matches. Use the factor’s phone / email from their own website, not from the letter.'),
+              remit ? el('div', { style: 'margin-top:8px' }, [kv('Brokers pay now (verified)', [vr && vr.account_title, vr && vr.bank_name].filter(Boolean).join(' · ') + ' · ' + acct4(vr)), kv('Carrier entered', (fd.remit_source || '') + (fd.remit_updated_at ? ' · ' + fmtDateTime(fd.remit_updated_at) : ''))]) : null,
               el('div', { style: 'margin-top:8px' }, [kv('Remit-to', [fd.account_title, fd.bank_name].filter(Boolean).join(' · ')), kv('Account / routing', (fd.account_number ? '····' + String(fd.account_number).slice(-4) : '—') + ' / ' + (fd.routing_number || '—')), kv('How brokers pay', modeTxt)]),
-              docRow.cloneNode(true),
+              remit ? null : docRow.cloneNode(true),
               el('div', { style: 'font-weight:800;margin-top:12px' }, 'How did you verify it?'), opts,
               el('div', { style: 'font-weight:800;margin-top:12px;margin-bottom:4px' }, 'Note'), note,
-              el('div', { class: 'cc-sub', style: 'margin-top:8px' }, 'On verify: every broker with an open or unpaid load that pays the factor gets the NOA notice (in-app + email), and the carrier is emailed.'),
+              el('div', { class: 'cc-sub', style: 'margin-top:8px' }, remit ? 'On verify: brokers’ pay panels switch to the new account, every broker with an open or unpaid load that pays the factor gets the notice with the new remit-to, and the carrier is emailed.' : 'On verify: every broker with an open or unpaid load that pays the factor gets the NOA notice (in-app + email), and the carrier is emailed.'),
               err, el('div', { style: 'display:flex;gap:8px;margin-top:12px' }, [go]),
             ]), { size: 'sm' });
             go.onclick = async () => { if (!method) return; go.disabled = true; err.textContent = '';
-              try { const r = await ccFactoringVerify(orgId, true, note.value.trim() || null, method); dlg.close(); toast('NOA verified — ' + ((r && r.brokers_notified) || 0) + ' broker(s) notified.'); load(); }
+              try { const r = remit ? await ccFactoringRemitVerify(orgId, true, note.value.trim() || null, method) : await ccFactoringVerify(orgId, true, note.value.trim() || null, method); dlg.close(); toast((remit ? 'New factor bank verified — ' : 'NOA verified — ') + ((r && r.brokers_notified) || 0) + ' broker(s) notified.'); load(); }
               catch (e) { go.disabled = false; err.textContent = humanizeError(e); } };
           };
           const hist = Array.isArray(pp.noa_history) ? pp.noa_history.slice(0, 8) : [];
@@ -881,7 +887,10 @@ export function renderCarrier360(host, orgId) {
             el('div', { style: 'display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px' }, [
               el('div', { style: 'font-weight:800;color:#7c3aed' }, [icon('bank',15),' Factoring — ' + (pp.factoring_company || 'factor')]),
               el('span', { class: 'cc-pill cc-pill-' + pill }, noaLbl) ]),
-            fd.account_title ? kv('Remit-to payee', fd.account_title) : '',
+            remitWaiting ? el('div', { style: 'margin:6px 0 8px;padding:9px 11px;border-radius:10px;background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.45);line-height:1.5' }, [
+              el('div', { style: 'font-weight:800;color:#b45309' }, '⚠ Carrier changed the factor bank — waiting for you'),
+              el('div', { class: 'cc-sub' }, 'Brokers still pay the VERIFIED account: ' + [vr && vr.account_title, vr && vr.bank_name].filter(Boolean).join(' · ') + ' ' + acct4(vr) + '. The new details below reach brokers only after you verify them with the factor.') ]) : '',
+            fd.account_title ? kv(remitWaiting ? 'NEW payee (not live)' : 'Remit-to payee', fd.account_title) : '',
             fd.bank_name ? kv('Factor bank', fd.bank_name) : '',
             fd.account_number ? kv('Account #', fd.account_number) : '',
             fd.routing_number ? kv('Routing (ACH)', fd.routing_number) : '',
@@ -891,9 +900,11 @@ export function renderCarrier360(host, orgId) {
             kv('How brokers pay', modeTxt),
             pp.noa_verified_at && ns === 'verified' ? kv('Verified', fmtDateTime(pp.noa_verified_at) + (pp.noa_verify_method ? ' · ' + (METHOD[pp.noa_verify_method] || pp.noa_verify_method) : '')) : '',
             docRow,
-            el('div', { class: 'cc-sub', style: 'margin-top:6px;line-height:1.5' }, ns === 'pending' ? 'Pending: brokers are told NOTHING and pay the carrier’s own bank until you verify.' : 'Verified: brokers set to “factor” see THIS remit-to on their pay panel — never the carrier bank.'),
+            el('div', { class: 'cc-sub', style: 'margin-top:6px;line-height:1.5' }, ns === 'pending' ? 'Pending: brokers are told NOTHING and pay the carrier’s own bank until you verify.' : remitWaiting ? 'Verified NOA, new bank waiting: brokers keep the verified account above until you verify the new one.' : 'Verified: brokers set to “factor” see THIS remit-to on their pay panel — never the carrier bank.'),
             can('finance.approve') ? el('div', { style: 'display:flex;gap:8px;margin-top:10px;flex-wrap:wrap' }, [
-              ns === 'pending' ? el('button', { class: 'lb-btn lb-btn-sm', style: 'background:#7c3aed;border-color:#7c3aed', disabled: doc ? null : true, title: doc ? null : 'No NOA letter on file', onClick: openVerify }, [icon('check',15),' Verify NOA…']) : null,
+              ns === 'pending' ? el('button', { class: 'lb-btn lb-btn-sm', style: 'background:#7c3aed;border-color:#7c3aed', disabled: doc ? null : true, title: doc ? null : 'No NOA letter on file', onClick: () => openVerify(false) }, [icon('check',15),' Verify NOA…']) : null,
+              remitWaiting ? el('button', { class: 'lb-btn lb-btn-sm', style: 'background:#7c3aed;border-color:#7c3aed', onClick: () => openVerify(true) }, [icon('check',15),' Verify new bank…']) : null,
+              remitWaiting ? el('button', { class: 'lb-btn lb-btn-sm lb-btn-secondary', style: 'color:#b91c1c', onClick: async (ev) => { const b = ev.currentTarget; const why = await askReason('Reject the new factor bank — reason (the carrier sees this; brokers keep the verified account):'); if (!why) return; b.disabled = true; try { await ccFactoringRemitVerify(orgId, false, why, null); toast('New factor bank rejected — the verified account stays.'); load(); } catch (e) { b.disabled = false; toast(humanizeError(e)); } } }, [icon('x',15),' Reject new bank']) : null,
               ns === 'pending' ? el('button', { class: 'lb-btn lb-btn-sm lb-btn-secondary', style: 'color:#b91c1c', onClick: async (ev) => { const b = ev.currentTarget; const why = await askReason('Reject factoring NOA — reason (the carrier sees this + gets an email):'); if (!why) return; b.disabled = true; try { await ccFactoringVerify(orgId, false, why, null); load(); } catch (e) { b.disabled = false; toast(humanizeError(e)); } } }, [icon('x',15),' Reject NOA']) : null,
               ns === 'released' ? el('button', { class: 'lb-btn lb-btn-sm', onClick: async (ev) => { const b = ev.currentTarget; if (!await askConfirm('Confirm factor release', { body: 'The factor’s release letter checks out? Brokers go back to paying the carrier’s own bank.' })) return; b.disabled = true; try { await ccFactoringVerify(orgId, true, null, null); toast('Release confirmed.'); load(); } catch (e) { b.disabled = false; toast(humanizeError(e)); } } }, [icon('check',15),' Confirm release']) : null,
               ns === 'released' ? el('button', { class: 'lb-btn lb-btn-sm lb-btn-secondary', style: 'color:#b91c1c', onClick: async (ev) => { const b = ev.currentTarget; const why = await askReason('Refuse the release — reason:'); if (!why) return; b.disabled = true; try { await ccFactoringVerify(orgId, false, why, null); load(); } catch (e) { b.disabled = false; toast(humanizeError(e)); } } }, [icon('x',15),' Refuse release']) : null,

@@ -250,7 +250,13 @@ function FactoringBody({ reload }: { reload: () => void }) {
     try {
       const r = await rpc<Row>('carrier_factoring_remit_update', { p: g });
       if (r && r.error) throw new Error(r.error);
-      toast('Saved — LoadBoot confirms these with ' + (company || 'your factor') + ' before the first settlement.', 'success', 'Remit-to saved');
+      toast(
+        r && r.brokers_keep_last4
+          ? 'Saved — brokers keep paying the verified account ····' + r.brokers_keep_last4 + ' until LoadBoot confirms the new one with ' + (company || 'your factor') + '.'
+          : 'Saved — LoadBoot confirms these with ' + (company || 'your factor') + ' before the first settlement.',
+        'success',
+        'Remit-to saved',
+      );
       reload();
     } catch (e) {
       setBusy('');
@@ -319,7 +325,13 @@ function FactoringBody({ reload }: { reload: () => void }) {
               <Text style={sub}>Factor’s remit-to (where brokers and LoadBoot send the money)</Text>
               <RowS>
                 {fr.has_ach
-                  ? (fr.account_title || '') + ' · ' + (fr.bank_name || '') + ' ····' + (fr.account_last4 || '') + (fr.remit_verified === false ? ' · LoadBoot is confirming these with the factor' : fr.remit_verified ? ' · confirmed' : '')
+                  ? (fr.account_title || '') + ' · ' + (fr.bank_name || '') + ' ····' + (fr.account_last4 || '') + (fr.remit_verified === false
+                      ? status === 'verified'
+                        ? ' · NEW — waiting for LoadBoot; brokers keep paying your verified account until then'
+                        : ' · LoadBoot is confirming these with the factor'
+                      : fr.remit_verified
+                        ? ' · confirmed'
+                        : '')
                   : fr.remit_to
                     ? 'On file: ' + fr.remit_to + ' (mailing address only — no ACH yet)'
                     : 'Not on file yet'}
