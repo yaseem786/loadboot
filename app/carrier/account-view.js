@@ -6,7 +6,7 @@ import { printExecutedW9 } from './w9-form.js';
 import { lockPage, unlockPage } from '../shared/ui/scrollLock.js';   // bl_ui_0413: page lock behind every sheet/drawer
 import { attachAddressSuggest } from '../shared/addr-suggest.js';
 import { uploadDocument } from '../shared/storage.js';
-import { accountHealth, pocketCompliance, getDispatchPrefs, pocketGetPreferences, pocketSavePreferences, myPaymentProfile, setMyPaymentProfile, myTrustProfile, myHazmatReadiness, carrierRequestReverify, carrierAgreementSignature, setMyAvatar, myAvatar, requestAccountAction } from '../shared/api.js';
+import { accountHealth, pocketCompliance, getDispatchPrefs, pocketGetPreferences, pocketSavePreferences, myPaymentProfile, setMyPaymentProfile, myTrustProfile, myHazmatReadiness, carrierRequestReverify, carrierAgreementSignature, setMyAvatar, myAvatar, requestAccountAction, withdrawAccountRequest, accountCloseState, reopenAccount } from '../shared/api.js';
 import { payAutopayStatus, payAutopayDisable, payAutopayStart } from '../shared/api.js';
 import { pocketFieldSuggestions, pocketFieldSuggestionDecide, pocketFieldSources } from '../shared/api.js';   // bl_fill_0534 · bl_pref_0536
 import { prefsSourcesMap } from '../shared/ui/prefs-card.js';   // bl_pref_0536 — the shared Dispatch preferences card
@@ -136,8 +136,11 @@ export async function renderPremiumAccount(host, ctx) {
   // the deal: nobody is verifying anything, because nothing was ever sent to us.
   const _stageNone = ['', 'not_started'].indexOf(String(ov.onboarding_stage || '').toLowerCase()) >= 0 && !compliant;
   const _isPaused = String(ov.account_status || '') === 'paused';
+  const _isClosed = String(ov.account_status || '') === 'closed';   // bl_acct_0700
   const _poaReq = !_isPaused && ov.poa_required;
-  const vpill = _stageRejected && !_isPaused
+  const vpill = _isClosed
+    ? '<div class="vpill" style="background:linear-gradient(90deg,rgba(148,163,184,.22),rgba(148,163,184,.08));color:var(--lbc-x-ink2,#cbd5e1);border-color:rgba(148,163,184,.35)"><span class="gdot" style="background:#94a3b8;box-shadow:0 0 0 4px rgba(148,163,184,.2)"></span> ACCOUNT CLOSED \u2014 YOU CAN REOPEN IT BELOW</div>'
+    : _stageRejected && !_isPaused
     ? '<div class="vpill" style="background:linear-gradient(90deg,rgba(239,68,68,.3),rgba(239,68,68,.12));color:var(--lbc-x-danger,#fca5a5);border-color:rgba(239,68,68,.45)"><span class="gdot" style="background:#ef4444;box-shadow:0 0 0 4px rgba(239,68,68,.25)"></span> ACCESS REVOKED — CONTACT SUPPORT</div>'
     : _isPaused
     ? '<div class="vpill" style="background:linear-gradient(90deg,rgba(239,68,68,.3),rgba(239,68,68,.12));color:var(--lbc-x-danger,#fca5a5);border-color:rgba(239,68,68,.45)"><span class="gdot" style="background:#ef4444;box-shadow:0 0 0 4px rgba(239,68,68,.25)"></span> PAUSED' + (ov.pause_reason ? ' — ' + String(ov.pause_reason).replace(/</g,'&lt;').toUpperCase().slice(0,60) : '') + '</div>'
@@ -178,7 +181,7 @@ export async function renderPremiumAccount(host, ctx) {
     +   '<div class="ringwrap"><svg class="ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.9" fill="none" stroke="#e3ecf6" stroke-width="3.6"/><circle cx="18" cy="18" r="15.9" fill="none" stroke="#12a150" stroke-width="3.6" stroke-linecap="round" stroke-dasharray="100" stroke-dashoffset="' + ringOff.toFixed(1) + '" transform="rotate(-90 18 18)"/><text x="18" y="17" text-anchor="middle" font-size="8" font-weight="800" fill="#0b1b33">' + okDocs + '/' + totalDocs + '</text><text x="18" y="24" text-anchor="middle" font-size="3.4" fill="#9aa7bd" style="fill:var(--lbc-x-ink3,#9aa7bd)">verified</text></svg>'
     +     '<div><div style="font-weight:800;font-size:.98rem">Compliance packet</div><div class="mini">' + ([needDocs ? needDocs + ' still needed' : '', revDocs ? revDocs + ' in review' : ''].filter(Boolean).join(' \u00b7 ') || 'All required documents verified \u2713') + '</div></div></div>'
     +   '<div>' + docHtml + '</div>'
-    +   '<div class="cp-ac-stack">' + (compliant ? '<button class="btn block cp-ac-big" data-go="documents">' + sic('folder') + 'Open documents</button>' : '<button class="btn block cp-ac-big" data-go="onboarding">' + sic('clipboard') + 'Finish onboarding</button><button class="btn ghost block cp-ac-big" data-go="documents">' + sic('folder') + 'Open documents</button>') + '</div>'
+    +   '<div class="cp-ac-stack">' + (compliant ? '<button class="btn block cp-ac-big" data-go="documents">' + sic('folder') + 'Open documents</button>' : '<button class="btn block cp-ac-big" data-go="onboarding">' + sic('clipboard') + (_stageRev ? 'Track your application' : 'Finish onboarding') + '</button><button class="btn ghost block cp-ac-big" data-go="documents">' + sic('folder') + 'Open documents</button>') + '</div>'
     +   '<div class="hint">Uploading moves an item to <b>In review</b>; the Command Center approves it and every screen updates together.</div></div>'
     + '<div class="card" id="s-biz"><div class="sec-h" style="align-items:center"><div class="sec-ico ic-navy">' + sic('building') + '</div><div class="sec-t">Business profile</div>' + (compliant ? '<span class="cpa-autopill">&#10003; verified</span>' : (_stageRev ? '<span class="cpa-autopill" style="background:var(--ice);color:var(--blue);border-color:#9cc5f4">&#9203; In review</span>' : '')) + '</div><div class="sec-s">Legal identity from your approved authority &amp; W-9. Changing a verified detail re-opens review.</div>'
     +   '<div class="grid2"><div class="field"><label>Legal entity</label><input class="acx-cred" id="acx-entity" value="' + esc(name) + '" readonly></div><div class="field"><label>Entity type</label><select id="acx-etype">' + [['', 'Choose\u2026'], ['llc', 'LLC'], ['sole_prop', 'Sole proprietor'], ['corporation', 'Corporation']].map((o) => '<option value="' + o[0] + '"' + ((biz.entity_type || '') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></div>'
@@ -266,7 +269,7 @@ export async function renderPremiumAccount(host, ctx) {
     const note = document.createElement('p'); note.style.cssText = 'font-size:.8rem;color:#64748b;margin:0'; note.textContent = 'A person verifies bank details before any payout. Numbers are masked once saved.';
     const save = document.createElement('button'); save.textContent = 'Save payout details'; save.style.cssText = 'margin-top:12px;width:100%;background:linear-gradient(135deg,#0883F7,#0a6fd6);color:#fff;border:0;border-radius:12px;padding:11px;font-weight:700;cursor:pointer';
     let close;
-    save.addEventListener('click', async () => { msg.textContent = ''; if (!bank.value.trim() || !holder.value.trim() || !acct.value.trim() || !routing.value.trim()) { msg.textContent = 'Please complete all required fields.'; return; } if (!abaValid(routing.value)) { msg.textContent = 'Routing number is invalid \u2014 please re-check it.'; return; } save.disabled = true; save.textContent = 'Saving…'; try { await setMyPaymentProfile({ bank_name: bank.value.trim(), account_title: holder.value.trim(), account_number: acct.value.trim(), routing_number: routing.value.trim(), bank_address: baddr.value.trim(), bank_phone: phone.value.trim(), payment_method: 'ach' }); if (close) close(); toast('Payout details saved — pending verification'); } catch (e) { save.disabled = false; save.textContent = 'Save payout details'; msg.textContent = (e && e.message) || 'Could not save.'; } });
+    save.addEventListener('click', async () => { msg.textContent = ''; if (!bank.value.trim() || !holder.value.trim() || !acct.value.trim() || !routing.value.trim()) { msg.textContent = 'Please complete all required fields.'; return; } if (!abaValid(routing.value)) { msg.textContent = 'Routing number is invalid \u2014 please re-check it.'; return; } save.disabled = true; save.textContent = 'Saving…'; try { const r9 = await setMyPaymentProfile({ bank_name: bank.value.trim(), account_title: holder.value.trim(), account_number: acct.value.trim(), routing_number: routing.value.trim(), bank_address: baddr.value.trim(), bank_phone: phone.value.trim(), payment_method: 'ach' }); if (close) close(); toast(r9 && r9.brokers_keep_last4 ? 'Saved — brokers keep paying your verified account ····' + r9.brokers_keep_last4 + ' until LoadBoot checks the new one (we may call you on the number we already have).' : 'Payout details saved — pending verification'); } catch (e) { save.disabled = false; save.textContent = 'Save payout details'; msg.textContent = (e && e.message) || 'Could not save.'; } });
     close = ctx.openModal('Payout & bank details', [note, holder, nfb, bank, acct, routing, rfb, baddr, phone, msg, save]);
   });
   // nav chips
@@ -427,8 +430,69 @@ export async function renderPremiumAccount(host, ctx) {
     'Pause new load offers?\n\nYou keep your account, documents and history — we simply stop sending you new offers until you tell us to start again. A person handles this; nothing changes automatically.',
     'Pause requested — a person will confirm with you shortly.');
   askAction(root.querySelector('#acx-close'), 'close',
-    'Request to close your account?\n\nBefore anything is closed we check two things with you: that any load in progress is finished or handed over, and that you have been paid everything you are owed. Nothing is deactivated until you confirm.',
+    'Request to close your account?\n\nBefore anything is closed we check two things with you: that any load in progress is finished or handed over, and that you have been paid everything you are owed. Nothing is deactivated until you confirm. Once closed, you can reopen it yourself for 30 days.',
     'Closure requested — we will confirm with you before anything is deactivated.');
+
+  // bl_acct_0700 — the Danger zone shows where the account really stands: a request already open (with Cancel request),
+  // or a closed account with its reopen window and a Reopen button. Before this, "Requested ✓" vanished on reload and a
+  // closed carrier had no way back even though the 30-day promise was in the server.
+  (async () => {
+    let cs;
+    try { cs = await accountCloseState(); } catch (_) { return; }
+    if (!cs) return;
+    const dz = root.querySelector('#s-danger');
+    if (!dz) return;
+    const fmt = (t) => { try { return new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); } catch (_) { return ''; } };
+    if (cs.closed) {
+      const canReopen = cs.reversible_until && Number(cs.days_left) > 0;
+      dz.querySelectorAll('.row').forEach((r) => { r.style.display = 'none'; });
+      const box = document.createElement('div');
+      box.className = 'row';
+      box.innerHTML = '<div style="min-width:0;flex:1"><div class="rt">Your account is closed</div><div class="rs">'
+        + (cs.closed_at ? 'Closed on ' + fmt(cs.closed_at) + '. ' : '')
+        + (canReopen ? 'You can reopen it yourself until ' + fmt(cs.reversible_until) + ' (' + cs.days_left + ' day' + (Number(cs.days_left) === 1 ? '' : 's') + ' left). Everything is still where you left it.'
+                     : 'The 30-day reopen window has ended. Email hello@loadboot.com and a person will look at it.')
+        + '</div></div>' + (canReopen ? '<button class="btn sm" style="flex:none" id="acx-reopen">Reopen account</button>' : '');
+      dz.insertBefore(box, dangerMsg);
+      const rb = box.querySelector('#acx-reopen');
+      if (rb) rb.addEventListener('click', async () => {
+        if (!confirm('Reopen your account?\n\nYour account becomes active again, with your documents and history exactly as you left them.')) return;
+        rb.disabled = true; rb.textContent = 'Reopening…';
+        try {
+          await reopenAccount();
+          toast('Welcome back — your account is open again');
+          setTimeout(() => { try { location.reload(); } catch (_) {} }, 900);
+        } catch (e) {
+          rb.disabled = false; rb.textContent = 'Reopen account';
+          if (dangerMsg) { dangerMsg.style.color = '#e0304a'; dangerMsg.textContent = (e && e.message) || 'Could not reopen the account.'; }
+        }
+      });
+      return;
+    }
+    (cs.open_requests || []).forEach((q) => {
+      const btn = root.querySelector(q.action === 'close' ? '#acx-close' : '#acx-pause');
+      if (!btn) return;
+      const fresh = btn.cloneNode(false);   // drop the "request" handler
+      fresh.textContent = 'Cancel request';
+      fresh.className = 'btn ghost sm';
+      btn.replaceWith(fresh);
+      const rs = fresh.parentNode && fresh.parentNode.querySelector('.rs');
+      if (rs) rs.textContent = 'Requested on ' + fmt(q.created_at) + ' — a person is on it. Changed your mind? Cancel it here.';
+      fresh.addEventListener('click', async () => {
+        if (!confirm(q.action === 'close' ? 'Cancel your request to close your account?' : 'Cancel your pause request?')) return;
+        fresh.disabled = true; fresh.textContent = 'Cancelling…';
+        try {
+          await withdrawAccountRequest(q.action);
+          toast('Request cancelled — nothing changes on your account');
+          if (rs) rs.textContent = 'Request cancelled. Nothing changed on your account.';
+          fresh.textContent = 'Cancelled ✓';
+        } catch (e) {
+          fresh.disabled = false; fresh.textContent = 'Cancel request';
+          if (dangerMsg) { dangerMsg.style.color = '#e0304a'; dangerMsg.textContent = (e && e.message) || 'Could not cancel that.'; }
+        }
+      });
+    });
+  })();
 
   // bl_ui_0650 — message language: the row shows only where the server has translate (same test as the thread's button)
   const mlRow = root.querySelector('#acx-mlang-row');

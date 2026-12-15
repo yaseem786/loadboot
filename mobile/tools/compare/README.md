@@ -29,6 +29,9 @@ How each native screen is checked against the web portal (used for part 1, 2 Dec
 - Onboarding: `STEPS=./steps10.mjs node web.mjs onb <off|on> '#onboarding'` then `node nat.mjs onb <off|on>` (each step;
   the web jumps with `lb:onb:jump`, the native run enters through "Fix now →" on the Documents step, goes Back to step 1
   and walks forward with Save & continue, incl. two refused continues and the done card).
+- Onboarding entry (no step asked for): `STEPS=./steps38.mjs node web.mjs onb <off|on> '#onboarding'` then `node nat.mjs onbst <off|on>`
+  (canned stage in_review → the application status page; `DOCSMIX=1` = one rejected document; `STAGE=pending` → the wizard opens where the
+  carrier stopped). The steps10 web walk needs `STAGE=pending` since 13 Dec 2026, or it lands on the status page.
 - Smooth loading: `SLOW=1 node nat.mjs smooth <off|on>` (every canned answer waits 0.3–1.5 s like a phone network):
   the first dashboard (placeholders, then the whole page at once) and instant revisits of Account and Dashboard.
 - Cold start (no boot spinner): `SLOW=1 node nat.mjs <boot|bootdrv|bootsusp|bootoff> off` — a first visit, then a reload that

@@ -304,7 +304,10 @@ export const carrierPaymentProfile = (org) => rpc('cc_carrier_payment_profile', 
 export const carrierFactoringSet = (p) => rpc('carrier_factoring_set', { p });
 // bl_fin_0299 — complete/update the FACTOR's remit-to (ACH) after the NOA is verified; keeps NOA status, flags for staff
 export const carrierFactoringRemitUpdate = (p) => rpc('carrier_factoring_remit_update', { p });
-export const ccFactoringVerify = (org, ok, note) => rpc('cc_factoring_verify', { p_org: org, p_ok: ok, p_note: note ?? null });
+// bl_pay_0669: a verify needs HOW it was checked (factor_call / factor_email / factor_portal); a reject or a release review may leave it null
+export const ccFactoringVerify = (org, ok, note, method) => rpc('cc_factoring_verify', { p_org: org, p_ok: ok, p_note: note ?? null, p_method: method ?? null });
+// bl_pay_0671: staff verify / reject a carrier's CHANGED factor bank (brokers keep the verified one until then)
+export const ccFactoringRemitVerify = (org, ok, note, method) => rpc('cc_factoring_remit_verify', { p_org: org, p_ok: ok, p_note: note ?? null, p_method: method ?? null });
 export const ccOnboardingRemind = (org, doc) => rpc('cc_onboarding_remind', { p_org: org, p_doc: doc ?? null });
 export const ccOnboardingReminderStatus = (org) => rpc('cc_onboarding_reminder_status', { p_org: org });
 export const ccFleetTruckRemind = (org) => rpc('cc_fleet_truck_remind', { p_org: org });
@@ -312,6 +315,8 @@ export const ccFleetTruckReminderStatus = (org) => rpc('cc_fleet_truck_reminder_
 export const carrierFactoringPacket = (trip) => rpc('carrier_factoring_packet', { p_trip: trip });
 export const carrierFactoringBrokers = () => rpc('carrier_factoring_brokers');
 export const carrierFactoringBrokerSet = (broker, direct) => rpc('carrier_factoring_broker_set', { p_broker: broker, p_direct: direct });
+// bl_pay_0670: "some brokers factor, some direct" — must the carrier choose for this load's / offer's broker before booking?
+export const carrierFactoringAsk = (o = {}) => rpc('carrier_factoring_ask', { p_load: o.load ?? null, p_offer: o.offer ?? null });
 export const payTripMarkSent = (trip, receiptPath, receiptName, paymentRef) => rpc('pay_trip_mark_sent', { p_trip: trip, p_receipt_path: receiptPath, p_receipt_name: receiptName, p_payment_ref: paymentRef ?? null, p_method: 'bank_transfer' });
 export const payRequestReminder = (kind, ref) => rpc('pay_request_reminder', { p_kind: kind, p_ref: ref });
 export const carrierEldSetup = (provider, rotate, apiToken, orgName) => rpc('carrier_eld_setup', { p_provider: provider ?? 'generic', p_rotate: !!rotate, p_api_token: apiToken ?? null, p_org_name: orgName ?? null });
@@ -585,6 +590,12 @@ export const ccDispatcherSalarySet = (user, base, perTruck, currency) => rpc('cc
 export const ccDispatcherSalaryRun = (user, period, bonus, kpi, note) => rpc('cc_dispatcher_salary_run', { p_user: user, p_period: period, p_bonus: bonus ?? 0, p_kpi: kpi ?? {}, p_note: note ?? null });
 export const ccDispatcherSalaryStatus = (id, status) => rpc('cc_dispatcher_salary_status', { p_id: id, p_status: status });
 export const ccCarrierPrefs = (carrier) => rpc('cc_carrier_prefs', { p_carrier: carrier });
+// bl_comp_0664: what FMCSA holds on file for the carrier's liability insurance, from the daily check.
+export const ccCarrierInsuranceFiling = (carrier) => rpc('cc_carrier_insurance_filing', { p_carrier: carrier });
+// bl_comp_0666 — insurance ID cards as VIN proof (Carrier 360 → VIN proof)
+export const ccVinProofList = (carrier) => rpc('cc_vin_proof_list', { p_carrier: carrier });
+export const ccVinProofAdd = (carrier, document, vins, note) => rpc('cc_vin_proof_add', { p_carrier: carrier, p_document: document, p_vins: vins ?? null, p_note: note ?? null });
+export const ccVinProofAskAgain = (carrier, document, reason) => rpc('cc_vin_proof_ask_again', { p_carrier: carrier, p_document: document, p_reason: reason });
 // ---- Dispatcher Workspace (bl_disp_0288) — assignment-scoped server-side ----
 export const dispatcherWorkspaceFeed = () => rpc('dispatcher_workspace_feed', {});
 export const dispatcherSetAvailability = (truck, p) => rpc('dispatcher_set_availability', { p_truck: truck, p: p ?? {} });
@@ -839,6 +850,13 @@ export const accountRequests = (status, limit) =>
   rpc('cc_account_requests', { p_status: status ?? 'open', p_limit: limit ?? 100 });
 export const resolveAccountRequest = (id, status, note) =>
   rpc('cc_resolve_account_request', { p_id: id, p_status: status, p_note: note ?? null });
+// bl_acct_0700 — Account requests desk (pause / close) and the carrier's own withdraw.
+export const ccAccountRequestsDesk = (view) => rpc('cc_account_requests_desk', { p_view: view ?? 'open' });
+export const ccAccountRequestAct = (id, act, note) =>
+  rpc('cc_account_request_act', { p_id: id, p_act: act, p_note: note ?? null });
+export const withdrawAccountRequest = (action) => rpc('cc_withdraw_account_request', { p_action: action });
+export const accountCloseState = () => rpc('cc_account_close_state', {});
+export const reopenAccount = () => rpc('cc_reopen_account', {});
 export const setCoiCoverage = (o = {}) => rpc('cc_set_coi_coverage', {
   p_org: o.org, p_mode: o.mode, p_vins: o.vins ?? null,
   p_document: o.document ?? null, p_expiry: o.expiry ?? null, p_note: o.note ?? null,

@@ -25,7 +25,9 @@ import { Muted } from '@/components/cpk';
 import { useDocGates } from '@/components/doc-gates';
 import { toast } from '@/components/toast';
 import { rpc, useCarrier } from '@/lib/carrier';
-import { DeepScroll, DeepTarget, docDeep, openDeepLink } from '@/lib/deep';
+import { DeepScroll, DeepTarget, docDeep, openDeepLink, useDeepLink } from '@/lib/deep';
+
+import { IdCardSheet } from './dash/id-card-sheet';
 import { hydrate, keepLocal, peekLocal } from '@/lib/rcache';
 import { FadeIn, Skel, SkelCard } from '@/components/skeleton';
 import {
@@ -274,7 +276,7 @@ function UploadSheet({ r, carrier, preset, onClose, onDone }: { r: Req; carrier:
   const submit = async () => {
     if (!file) return setMsg({ t: 'Choose a file first.' });
     setMsg({ t: '' });
-    setBusy('Checking your document…');
+    setBusy('Checking your file…');
     try {
       const g = await gates.check(file, t, true);
       if (g === false) {
@@ -282,7 +284,7 @@ function UploadSheet({ r, carrier, preset, onClose, onDone }: { r: Req; carrier:
         return setMsg({ t: 'Nothing was submitted — fix it first, then come back and submit the corrected file.', ok: true });
       }
       setT(g.slot);
-      setBusy('Submitting…');
+      setBusy('Uploading — please wait');
       const meta = await uploadDocument(file, g.slot);
       await saveDocument(g.slot, meta.fileName, meta.path, g.verdict);
       setMsg({ t: '✓ Submitted — status is now IN REVIEW. You cannot change it until the review decision.', ok: true });
@@ -400,6 +402,13 @@ export default function Documents() {
   const [open, setOpen] = useState<Open>(null);
   const [scan, setScan] = useState<Scan | null>(null);
   const reload = useCallback(() => setRound((n) => n + 1), []);
+  // bl_comp_0666: #documents/id-cards (bell / email) opens the insurance ID-card sheet straight away
+  const [idCards, setIdCards] = useState(false);
+  useDeepLink('documents', (id) => {
+    if (id !== 'id-cards') return false;
+    setIdCards(true);
+    return true;
+  });
 
   useEffect(() => {
     let on = true;
@@ -504,6 +513,7 @@ export default function Documents() {
         onReplace={(r, f) => changeDoc(r, f)}
       />
 
+      {idCards ? <IdCardSheet onClose={() => setIdCards(false)} onDone={reload} /> : null}
       <DeepTarget tab="documents" ids={['checklist']}>
       <CpCard tour="docs-list">
         <CardHead title="What LoadBoot needs from you" sub={data.ok && !needAttention ? 'All required documents are in ✓' : needAttention ? needAttention + ' required item' + (needAttention > 1 ? 's' : '') + ' need' + (needAttention > 1 ? '' : 's') + ' attention' : 'Some documents still needed'} />
@@ -853,7 +863,7 @@ function ExtraUpload({ docs, carrier, reload }: { docs: Doc[]; carrier: string; 
       return setMsg({ t: '✓ Already in review — no need to re-upload. LoadBoot verifies it, usually within a few hours.', ok: true });
     if (!rule.exts.includes(extOf(file)))
       return setMsg({ t: 'This document must be ' + (rule.exts.length === 1 ? rule.exts[0].toUpperCase() : rule.exts.map((e) => e.toUpperCase()).join('/')) + ' — ' + rule.label + '. Tip: use Scan to PDF above to turn photos into a proper PDF.' });
-    setBusy('Checking your document…');
+    setBusy('Checking your file…');
     try {
       const g = await gates.check(file, t, true);
       if (g === false) {
@@ -861,7 +871,7 @@ function ExtraUpload({ docs, carrier, reload }: { docs: Doc[]; carrier: string; 
         return setMsg({ t: 'Nothing was submitted — fix it with your agent, then upload the corrected file here.', ok: true });
       }
       setT(g.slot);
-      setBusy('Uploading…');
+      setBusy('Uploading — please wait');
       const meta = await uploadDocument(file, g.slot);
       await saveDocument(g.slot, meta.fileName, meta.path, g.verdict);
       setFile(null);

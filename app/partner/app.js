@@ -1440,6 +1440,22 @@ function verifyGateCard(ov) {
   return card;
 }
 
+// bl_cmp_0665 UI: accounts that cannot post yet see carriers masked. Say plainly what unlocks the details.
+function maskedDetailsNote(c) {
+  if (!c || !c.masked) return null;
+  const goOnboarding = (e) => {
+    e.preventDefault();
+    // Same place 'Post a load to this carrier' opens: the dashboard's posting step, which shows the step still left (MC, agreement, ...).
+    if (window.__lbOpenPost) window.__lbOpenPost(); else if (bgoHook) bgoHook('onboarding');
+  };
+  return h('div', { style: 'background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;border-radius:12px;padding:12px;margin:0 0 12px;font-size:.86rem;line-height:1.45' }, [
+    h('b', { style: 'display:block' }, '\ud83d\udd12 You can\u2019t post until your onboarding is complete.'),
+    h('div', null, 'Please complete your onboarding. Then you can post loads to any carrier here and see their full details.'),
+    c.post_block_reason ? h('div', { style: 'margin-top:4px' }, 'Next step: ' + c.post_block_reason) : null,
+    bgoHook ? h('button', { class: 'cp-btn cp-btn-sm', style: 'margin-top:8px', onClick: goOnboarding }, 'Complete onboarding \u2192') : null,
+  ].filter(Boolean));
+}
+
 function openCarrierPacketPreview(c) {
   const done9 = (c.compliance || []);
   openModal('\ud83d\udce6 Carrier packet \u2014 ' + (c.name || 'Carrier'), [h('div', { style: 'text-align:center;padding:6px 4px 2px' }, [
@@ -1528,6 +1544,7 @@ function brokerCarriersPage() {
   const q = h('input', { placeholder: 'Search carriers by name, DOT, MC, equipment, lane or home base\u2026' });
   const loc = h('input', { placeholder: 'Pickup / delivery state or city\u2026' });
   const stripHost = h('div', { class: 'cn-strip' });
+  const noticeHost = h('div');   // bl_cmp_0665: one onboarding banner at the top of the page for accounts that can't post yet
   const barHost = h('div', { class: 'cn-bar' });
   let all = [], fEq = 'All', fFlag = null, sortBy = 'rating', logoBase = null;
   (async () => { try { const sc = await import('../shared/supabaseClient.js'); const sb = await sc.getClient(); const r = sb.storage.from('org-logos').getPublicUrl('x'); logoBase = r && r.data && r.data.publicUrl ? r.data.publicUrl.replace(/\/x$/, '/') : null; } catch (_) {} })();
@@ -1759,6 +1776,11 @@ function brokerCarriersPage() {
     const tTrucks = all.reduce((a, c) => a + ((c.trucks || 0) || c.power_units || 0), 0);
     const tDel = all.reduce((a, c) => a + (c.delivered || 0), 0);
     const hs = all.map(c => Number(c.health)).filter(x => !isNaN(x) && x > 0);
+    // Banner stays until the step that blocks details or posting is done. Masked accounts carry the reason; a broker who
+    // sees full details but still can't post gets it from the posting gate. Reloaded on every visit, so it goes once done.
+    let gate = (all.length && all[0].masked) ? all[0] : null;
+    if (!gate) { try { const t9 = await partnerTrustStatus(); if (t9 && t9.has_org && t9.kind === 'broker' && t9.can_post === false) gate = { masked: true, post_block_reason: t9.reason }; } catch (_) {} }
+    mount(noticeHost, gate ? maskedDetailsNote(gate) : []);
     mount(stripHost, [
       h('div', { class: 's' }, [h('b', null, String(all.length)), h('span', null, 'Verified carriers')]),
       h('div', { class: 's' }, [h('b', null, String(tTrucks)), h('span', null, 'Trucks in network')]),
@@ -1768,6 +1790,7 @@ function brokerCarriersPage() {
     drawBar(); applyAll();
   })();
   mount(wrap, [
+    noticeHost,
     h('div', { class: 'cn-hero' }, [
       h('h2', null, 'LoadBoot Carrier Network'),
       h('div', { class: 'sub' }, 'Every carrier below passed full vetting \u2014 FMCSA authority, insurance, W-9, signed agreement \u2014 and is monitored live by our health engine. Reviews are trip-verified: only brokers who actually booked with a carrier can rate it. Post a load to send direct offers; the first to accept wins.'),

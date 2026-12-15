@@ -14,17 +14,19 @@ import { ScrollView, Text, View, type ScrollViewInstance } from 'react-native';
 
 import { CpBtn, CpCard, Icon, RowS, RowT } from '@/components/cp';
 import { Field, FormSec } from '@/components/cpx';
-import { useDocGates } from '@/components/doc-gates';
+import { NoaPick } from '@/components/noa-upload';
 import { toast } from '@/components/toast';
 import { US_CITIES } from '@/data/us-places';
 import { rpc, useCarrier } from '@/lib/carrier';
-import { fmcsaScreen, fmcsaVerify, pickDoc, saveDocument, uploadDocument, type FmcsaScreen } from '@/lib/documents';
+import { fmcsaScreen, fmcsaVerify, type FmcsaScreen } from '@/lib/documents';
 import { DeepScroll } from '@/lib/deep';
-import { carryForward, EQUIP, FACTORS, fmcsaPatch, ONB_JUMP, onboardingPct, prefsOf, profOf, HAUL, haulRadius, missOf, saveBank, savePrefs, saveProfile, STEPS, syncMatching, type Prefs, type Prof } from '@/lib/onboarding';
+import { carryForward, EQUIP, FACTORS, fmcsaPatch, hasNoa, isFactoring, ONB_JUMP, ONB_SUBMITTED, onboardingPct, prefsOf, profOf, HAUL, haulRadius, missOf, resumeStep, saveBank, savePrefs, saveProfile, STEPS, syncMatching, type Prefs, type Prof } from '@/lib/onboarding';
+import { rpcCached } from '@/lib/rcache';
 import { DocsStep } from '@/screens/onboarding/docs-step';
 import { PrefsStep } from '@/screens/onboarding/prefs-step';
-import { BadCtx, ChipGrid, Choice, Counter, Lbl, ReviewCard, StepHero } from '@/screens/onboarding/kit';
+import { BadCtx, BadMark, ChipGrid, Choice, Counter, Lbl, ReviewCard, StepHero, useBad } from '@/screens/onboarding/kit';
 import { SuggestField } from '@/screens/onboarding/parts';
+import { StatusPage } from '@/screens/onboarding/status-page';
 import { useCp, w } from '@/theme/cp';
 
 type Fm = { res: any; scr: FmcsaScreen } | null;
@@ -44,7 +46,8 @@ export default function Onboarding() {
   const [d, setD] = useState<Draft | null>(null);
   const [comp, setComp] = useState<any>(null);
   const [busy, setBusy] = useState('');
-  const [done, setDone] = useState(false);
+  // the application is with us: the status page shows instead of the wizard (until a step is opened from it)
+  const [status, setStatus] = useState(false);
   // required answers a refused Continue found empty — painted red until the carrier touches them
   const [bad, setBad] = useState<{ keys: string[]; n: number }>({ keys: [], n: 0 });
   const scroll = useRef<ScrollViewInstance>(null);
@@ -54,14 +57,28 @@ export default function Onboarding() {
     (async () => {
       const jump = ONB_JUMP.v;
       let base = DRAFT.v;
+      const fresh = !base;
       if (!base) {
         const [prof, dp] = await Promise.all([rpc<any>('cc_pocket_get_profile').catch(() => ({})), rpc<any>('cc_get_dispatch_prefs').catch(() => null)]);
-        base = { f: profOf(prof), dpf: prefsOf(dp), st: 0, fm: null, auto: {} };
+        // the NOA letter is not read back with the profile: a letter already on file counts as attached
+        base = { f: { ...profOf(prof), noa_uploaded: await hasNoa() }, dpf: prefsOf(dp), st: 0, fm: null, auto: {} };
       }
+      const c = await rpc<any>('cc_pocket_compliance').catch(() => null);
       if (jump != null) base = { ...base, st: Math.max(0, Math.min(5, jump)) };
-      if (on) setD(base);
+      else {
+        // no step asked for: the status page once the application is submitted, else where the carrier stopped
+        // (web twin: the end of loadOnboarding() in app/carrier/app.js)
+        const [dk, pay] = await Promise.all([rpcCached<any>('cc_carrier_dashboard').catch(() => null), fresh ? rpcCached<any>('cc_my_payment_profile').catch(() => null) : null]);
+        const acc = (dk && dk.account) || {};
+        if (!acc.onboarding_complete && ONB_SUBMITTED.includes(String(acc.onboarding_stage || '').toLowerCase())) {
+          if (on) setStatus(true);
+        } else if (fresh) base = { ...base, st: resumeStep(base.f, base.dpf, c, pay) };
+      }
+      if (on) {
+        if (c) setComp(c);
+        setD(base);
+      }
     })();
-    rpc<any>('cc_pocket_compliance').then((c) => on && setComp(c), () => {});
     return () => {
       on = false;
     };
@@ -71,24 +88,14 @@ export default function Onboarding() {
     if (d) DRAFT.v = d;
   }, [d]);
 
-  if (done)
-    return (
-      <ScrollView contentContainerStyle={{ padding: 14 }}>
-        <CpCard>
-          <View style={{ alignItems: 'center', paddingVertical: 26, paddingHorizontal: 10 }}>
-            <View style={{ width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(22,163,74,0.12)' }}>
-              <Icon name="check" size={36} color="#16a34a" sw={2.4} />
-            </View>
-            <Text style={{ fontFamily: w[800], fontSize: 20.8, color: p.ink, marginTop: 14, marginBottom: 4 }}>Submitted for review</Text>
-            <RowS style={{ textAlign: 'center' }}>Thanks! Our team is reviewing your onboarding. You’ll get a notification when it’s approved.</RowS>
-            <CpBtn title="Back to dashboard" onPress={() => go('dashboard')} style={{ alignSelf: 'stretch', marginTop: 18 }} />
-          </View>
-        </CpCard>
-      </ScrollView>
-    );
-
   if (!d) return <View style={{ flex: 1, backgroundColor: p.bg }} />;
   const { f, dpf, st, fm, auto } = d;
+  if (status)
+    return (
+      <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 28 }}>
+        <StatusPage f={f} dpf={dpf} comp={comp} home={() => go('dashboard')} toStep={(n) => (setStatus(false), setD((o) => (o ? { ...o, st: n } : o)))} />
+      </ScrollView>
+    );
   const untag = (o: Draft, patch: object) => Object.fromEntries(Object.entries(o.auto).filter(([k]) => !(k in patch)));
   const unBad = (patch: object) => setBad((b) => (b.keys.length ? { ...b, keys: b.keys.filter((k) => !(k in patch) && !((k === 'mc' || k === 'dot') && ('mc' in patch || 'dot' in patch))) } : b));
   const setF = (patch: Partial<Prof>) => (unBad(patch), setD((o) => (o ? { ...o, f: { ...o.f, ...patch }, auto: untag(o, patch) } : o)));
@@ -148,6 +155,13 @@ export default function Onboarding() {
           setComp(c);
           cNow = c;
         }
+        if (isFactoring(f.factoring_status)) {
+          // factoring chosen: the NOA letter is required here too (bl_pay_0669), wherever it was uploaded
+          const noa = await hasNoa();
+          fNow = { ...fNow, noa_uploaded: noa };
+          if (noa !== !!f.noa_uploaded) setF({ noa_uploaded: noa });
+          if (!noa) bad.push('Factoring NOA (Notice of assignment)');
+        }
         if (bad.length) throw new Error('Required documents still missing: ' + bad.join(' · ') + '. Upload each one (“In review” is enough) before continuing.');
       }
       // what this step's answers give the next one (never over something already typed)
@@ -171,9 +185,10 @@ export default function Onboarding() {
     try {
       await saveProfile(f, dpf);
       await rpc('cc_pocket_submit_onboarding');
+      await rpc<any>('cc_pocket_compliance').then(setComp, () => {});
       setBusy('');
-      setDone(true);
-      setTimeout(() => (DRAFT.v = null), 0);
+      setStatus(true);
+      scroll.current?.scrollTo({ y: 0, animated: false });
       toast('Onboarding submitted — our team is reviewing it now. You’ll get a notification on approval.', 'success', 'Submitted ✓');
     } catch (e) {
       setBusy('');
@@ -186,7 +201,7 @@ export default function Onboarding() {
   else if (st === 1) body = <Step1 f={f} setF={setF} auto={auto} dpf={dpf} setP={setP} />;
   else if (st === 2) body = <Step2 f={f} setF={setF} auto={auto} />;
   else if (st === 3) body = <PrefsStep f={f} dpf={dpf} setP={setP} auto={auto} edit={setSt} />;
-  else if (st === 4) body = <DocsStep hazmat={f.hazmat} carrier={f.company} onComp={refreshComp} />;
+  else if (st === 4) body = <DocsStep hazmat={f.hazmat} carrier={f.company} noa={isFactoring(f.factoring_status)} onComp={refreshComp} onNoa={(v) => v !== !!f.noa_uploaded && setF({ noa_uploaded: v })} />;
   else body = <Review f={f} dpf={dpf} comp={comp} edit={setSt} />;
 
   return (
@@ -392,7 +407,8 @@ function Step2({ f, setF, auto }: StepP) {
     <View>
       <FormSec icon="wallet" title="How do you get paid?" sub="We don’t manage your factoring — we only need to know where money flows, so your paperwork and your dispatch fee go the right way.">
         <View accessibilityRole="radiogroup" style={{ gap: 8 }}>
-          <Choice on={fs === 'yes'} icon="bank" title="I use factoring" sub="Brokers pay my factoring company" onPress={() => setF({ factoring_status: 'yes' })} />
+          <Choice on={fs === 'yes'} icon="bank" title="I factor all my loads" sub="Every broker pays my factoring company" onPress={() => setF({ factoring_status: 'yes' })} />
+          <Choice on={fs === 'mixed'} icon="handshake" title="Some brokers factor, some pay me" sub="You choose per broker — a new broker is asked on its first load" onPress={() => setF({ factoring_status: 'mixed' })} />
           <Choice on={fs === 'no'} icon="wallet" title="No factoring — pay me direct" sub="Brokers pay my own bank account" onPress={() => setF({ factoring_status: 'no' })} />
           <Choice on={fs === 'interested'} icon="star" title="Recommend me a factoring partner" sub="We send you 2–3 trusted options" onPress={() => setF({ factoring_status: 'interested' })} />
         </View>
@@ -402,13 +418,13 @@ function Step2({ f, setF, auto }: StepP) {
             <Text style={{ fontFamily: w[400], fontSize: 13.12, lineHeight: 20, color: p.annBody, marginTop: 3 }}>After you submit, our team reaches out with 2–3 recommended factoring partners — you sign with them directly. Until your factoring is live, add your bank below so settlements can reach you.</Text>
           </View>
         ) : null}
-        {fs === 'yes' || fs === 'interested' ? (
+        {isFactoring(fs) || fs === 'interested' ? (
           <Lbl label={fs === 'interested' ? 'Pick a recommended factoring partner' : 'Factoring company'} k="factoring_company">
             <SuggestField list={fs === 'interested' ? FACTORS : null} accessibilityLabel="Factoring company" value={f.factoring_company} onChangeText={(v) => setF({ factoring_company: v })} placeholder={fs === 'interested' ? 'Tap to see our recommended list' : 'Your factoring company’s name'} />
           </Lbl>
         ) : null}
       </FormSec>
-      {fs === 'yes' ? (
+      {isFactoring(fs) ? (
         <View style={{ marginTop: 12, borderWidth: 1.5, borderColor: 'rgba(139,92,246,0.4)', backgroundColor: 'rgba(139,92,246,0.07)', borderRadius: 16, paddingVertical: 14, paddingHorizontal: 14, gap: 12 }}>
           <View>
             <View style={{ flexDirection: 'row', gap: 6, alignItems: 'flex-start' }}>
@@ -417,11 +433,11 @@ function Step2({ f, setF, auto }: StepP) {
               </View>
               <RowT style={{ flex: 1 }}>Your factor’s REMIT-TO — exactly what brokers need to pay them</RowT>
             </View>
-            <RowS style={{ lineHeight: 20 }}>Copy these from your factoring company’s NOA / remittance sheet. Once verified, every broker automatically sees THESE details (never your bank) on the pay panel of every load, with the NOA warning.</RowS>
+            <RowS style={{ lineHeight: 20 }}>{'Copy these from your factoring company’s NOA / remittance sheet. LoadBoot checks the NOA with your factor first — no broker is told anything until it is verified. After that, ' + (fs === 'mixed' ? 'brokers you set to “factor”' : 'every broker') + ' sees THESE details on the pay panel of each load, with the NOA warning.'}</RowS>
           </View>
           {fld('Remit-to payee name *', 'fr_title', 'exactly as the factor wrote it')}
           {fld('Factor’s bank *', 'fr_bank')}
-          {fld('Factor account #', 'fr_account', undefined, 'number-pad')}
+          {fld('Factor account # *', 'fr_account', 'the full number, not the last 4', 'number-pad')}
           {fld('Factor routing (ACH)', 'fr_routing', undefined, 'number-pad')}
           {fld('Factor remittance email', 'fr_email', 'payments@factor.com', 'email-address')}
           {fld('Advance % they pay you', 'fr_advance', 'e.g. 95', 'decimal-pad')}
@@ -433,11 +449,11 @@ function Step2({ f, setF, auto }: StepP) {
               <Icon name="shield" size={15} color={x('ok', '#4ade80')} sw={2} />
               <Text style={{ flex: 1, fontFamily: w[800], fontSize: 14.4, color: x('ok', '#4ade80') }}>Don’t worry — nothing gets locked</Text>
             </View>
-            <RowS style={{ marginTop: 3, lineHeight: 20.6, color: dark ? p.ink2 : p.ink2 }}>Add your own bank below too (recommended): direct-pay / quick-pay brokers and fee settlements use it. Later you can switch ANY broker between factor and direct per-broker (Finance → Factoring), and if you ever leave your factor, one release letter flips everything back. You stay in control.</RowS>
+            <RowS style={{ marginTop: 3, lineHeight: 20.6, color: dark ? p.ink2 : p.ink2 }}>{(fs === 'mixed' ? 'Your own bank below is required: brokers you set to “direct” pay there. ' : 'Add your own bank below too (recommended): quick-pay brokers and fee settlements use it. ') + 'Until LoadBoot verifies your NOA, brokers keep paying your own bank and are told nothing. Later you can switch ANY broker between factor and direct (Finance → Factoring), and if you ever leave your factor, one release letter flips everything back. You stay in control.'}</RowS>
           </View>
         </View>
       ) : null}
-      <FormSec icon="bank" title={fs === 'yes' ? 'Your own bank (recommended)' : 'Payout bank account'} sub={fs === 'yes' ? 'Optional with factoring — direct-pay and quick-pay brokers settle here.' : 'Encrypted & tokenized. Settlements are paid to this account.'}>
+      <FormSec icon="bank" title={fs === 'yes' ? 'Your own bank (recommended)' : fs === 'mixed' ? 'Your own bank *' : 'Payout bank account'} sub={fs === 'yes' ? 'Optional when every load is factored — quick-pay brokers settle here.' : fs === 'mixed' ? 'Required — brokers you set to “direct” pay this account.' : 'Encrypted & tokenized. Settlements are paid to this account.'}>
         {fld('Bank name', 'bank_name', 'e.g. Chase')}
         {fld('Account holder / title', 'account_title', 'Exactly as on your W-9 / authority', undefined, 'Must match your LEGAL company name (sole proprietors: the owner’s name on the W-9) — a different title fails verification.')}
         {fld('Account number', 'account_number', undefined, 'number-pad')}
@@ -454,60 +470,31 @@ function Step2({ f, setF, auto }: StepP) {
   );
 }
 
-/** the factor's NOA letter (PDF), sent through the same gates as every other upload */
+/** the factor's NOA letter — the shared upload (components/noa-upload.tsx), with the wizard's red "required" mark */
 function NoaUpload({ f, setF }: { f: Prof; setF: (p: Partial<Prof>) => void }) {
-  const { p, x } = useCp();
-  const gates = useDocGates(f.company || null);
-  const [busy, setBusy] = useState('');
-  const [line, setLine] = useState<{ t: string; c: string }>(f.noa_uploaded ? { t: '✓ NOA letter attached', c: x('ok', '#4ade80') } : { t: '', c: '' });
-  const pick = async () => {
-    let file;
-    try {
-      file = await pickDoc(['pdf']);
-    } catch (e) {
-      return toast(errOf(e, 'Could not open the file.'), 'urgent');
-    }
-    if (!file) return setLine({ t: 'Choose the factor’s NOA PDF first.', c: x('danger', '#f87171') });
-    setBusy('Checking…');
-    const g = await gates.check(file, 'noa', false);
-    if (g === false) {
-      setBusy('');
-      return setLine({ t: 'Nothing submitted — attach the corrected NOA when ready.', c: x('ink3', '#94a3b8') });
-    }
-    setBusy('Uploading…');
-    try {
-      const m = await uploadDocument(file, 'noa');
-      await saveDocument('noa', m.fileName, m.path, g.verdict);
-      setF({ noa_uploaded: true, noa_path: m.path });
-      setLine({ t: '✓ NOA letter attached — LoadBoot verifies it against your remit-to', c: x('ok', '#4ade80') });
-    } catch (e) {
-      setLine({ t: errOf(e, 'Upload failed.'), c: x('danger', '#f87171') });
-    }
-    setBusy('');
-  };
-  return (
-    <View>
-      <View style={{ flexDirection: 'row', gap: 6, alignItems: 'flex-start' }}>
-        <View style={{ marginTop: 3 }}>
-          <Icon name="docs" size={15} color={p.ink} />
-        </View>
-        <RowT style={{ flex: 1 }}>The NOA letter itself (PDF from your factoring company)</RowT>
-      </View>
-      <RowS style={{ marginTop: 3, marginBottom: 6 }}>Your factor emails you this letter when you sign with them — attach it here (or later under Documents).</RowS>
-      <CpBtn size="sm" ghost icon={f.noa_uploaded ? 'check' : busy ? undefined : 'upload'} title={f.noa_uploaded ? 'Uploaded' : busy || 'Upload NOA'} busy={!!busy} disabled={!!f.noa_uploaded} onPress={pick} />
-      {line.t ? <RowS style={{ color: line.c, marginTop: 6 }}>{line.t}</RowS> : null}
-      {gates.ui}
-    </View>
-  );
+  const bad = useBad('noa');
+  return <NoaPick company={f.company || null} done={!!f.noa_uploaded} bad={bad} onDone={(path) => setF({ noa_uploaded: true, noa_path: path })} after={<BadMark k="noa" text="Upload the NOA letter to continue" />} />;
 }
 
 // step 4 — Dispatch preferences: ./onboarding/prefs-step.tsx
+
+/** the Review card's payment rows (web twin: card('wallet', …) in loadOnboarding()) */
+function reviewPay(f: Prof): [string, string][] {
+  const fs = f.factoring_status;
+  const bank = f.bank_name ? f.bank_name + ' ····' + f.account_number.slice(-4) : 'Not entered in this visit';
+  const via = 'Via ' + (f.factoring_company || 'factor') + (f.fr_title ? ' — remit-to ' + f.fr_title : '') + (f.fr_days ? ' · broker pays in ' + f.fr_days + 'd' : '');
+  const rows: [string, string][] = [
+    ['Factoring', [fs === 'yes' ? 'Yes — all loads' : fs === 'mixed' ? 'Some brokers factor, some direct' : fs === 'no' ? 'No — direct pay' : fs === 'interested' ? 'Wants a recommendation' : '', f.factoring_company].filter(Boolean).join(' · ')],
+    ['Payout', fs === 'yes' ? via : fs === 'mixed' ? via + ' · direct brokers → ' + bank : bank],
+  ];
+  if (isFactoring(fs)) rows.push(['NOA letter', f.noa_uploaded ? 'Attached — LoadBoot verifies it with your factor' : 'Not attached yet — required']);
+  return rows;
+}
 
 // ---------------------------------------------------------------- step 6 — Review & submit
 
 function Review({ f, dpf, comp, edit }: { f: Prof; dpf: Prefs; comp: any; edit: (n: number) => void }) {
   const { p, x } = useCp();
-  const fs = f.factoring_status;
   const mand = ((comp && comp.requirements) || []).filter((r: any) => r.mandatory);
   const sent = mand.filter((r: any) => !['missing', 'expired', 'rejected'].includes(String(r.status || 'missing').toLowerCase())).length;
   const need = (ok: boolean, title: string, sub: string, cta: string, go: () => void) => (
@@ -530,7 +517,7 @@ function Review({ f, dpf, comp, edit }: { f: Prof; dpf: Prefs; comp: any; edit: 
       </ReviewCard>
       <ReviewCard icon="building" title="Company & authority" onEdit={() => edit(0)} rows={[['Company', f.company], ['Contact', [f.contact_name, f.phone].filter(Boolean).join(' · ')], ['MC / DOT', (f.mc || '—') + ' / ' + (f.dot || '—')]]} />
       <ReviewCard icon="pin" title="Operation & equipment" onEdit={() => edit(1)} rows={[['Home base', f.home_base + (f.home_base && f.radius_miles ? ' · ' + f.radius_miles + ' mi' : '')], ['How far', dpf.haul_types.map((k) => ({ local: 'Local', regional: 'Regional', otr: 'OTR' } as Record<string, string>)[k] || k).join(', ') || (f.radius_miles ? f.radius_miles + ' mi' : '')], ['Equipment', f.equipment_types.join(', ')], ['Trucks', f.truck_count], ['Who drives', ({ owner: 'I drive', employed: 'My drivers', both: 'Both' } as Record<string, string>)[f.owner_drives] || 'Not answered']]} />
-      <ReviewCard icon="wallet" title="Factoring & payment" onEdit={() => edit(2)} rows={[['Factoring', [fs === 'yes' ? 'Yes' : fs === 'no' ? 'No — direct pay' : fs === 'interested' ? 'Wants a recommendation' : '', f.factoring_company].filter(Boolean).join(' · ')], ['Payout', fs === 'yes' ? 'Via ' + (f.factoring_company || 'factor') + (f.fr_title ? ' — remit-to ' + f.fr_title : '') + (f.fr_days ? ' · broker pays in ' + f.fr_days + 'd' : '') : f.bank_name ? f.bank_name + ' ····' + f.account_number.slice(-4) : 'Not entered in this visit']]} />
+      <ReviewCard icon="wallet" title="Factoring & payment" onEdit={() => edit(2)} rows={reviewPay(f)} />
       <ReviewCard icon="nav" title="Dispatch preferences" onEdit={() => edit(3)} rows={[['Rate floor', dpf.min_rpm ? '$' + dpf.min_rpm + ' / mile' : ''], ['Lanes', dpf.preferred_lanes], ['Max deadhead', dpf.max_deadhead_miles ? dpf.max_deadhead_miles + ' mi' : '']]} />
     </View>
   );

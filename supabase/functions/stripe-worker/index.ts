@@ -1,5 +1,9 @@
 // stripe-worker — drains the Stripe job queue and creates the hosted invoice.
 //
+// bl_stripe_0662: also closes the Stripe invoice when staff settles it by hand in LoadBoot
+// ('mark_paid_oob' = Stripe "paid out of band", no money moves; 'void_invoice'), and never
+// creates or charges an invoice that LoadBoot already has as paid or void.
+//
 // Why a queue instead of calling Stripe from the delivery trigger: a trigger that calls a
 // third-party API holds a transaction open on the delivery path. If Stripe is slow, deliveries
 // stall. The trigger only enqueues; this worker retries with backoff and fails safely.
@@ -25,7 +29,7 @@ const json = (b: unknown, s = 200) =>
 
 type Job = {
   job_id: string; op: string; attempts: number;
-  invoice_id: string; invoice_no: string; fee: number; gross: number; fee_pct: number;
+  invoice_id: string; lb_status: string | null; invoice_no: string; fee: number; gross: number; fee_pct: number;
   due_at: string; stripe_invoice_id: string | null;
   carrier_id: string; carrier_name: string | null; carrier_email: string | null;
   stripe_customer_id: string | null; lane: string;
@@ -46,8 +50,11 @@ async function customerFor(job: Job): Promise<string> {
   return c.id;
 }
 
+const settled = (job: Job) => job.lb_status === 'paid' || job.lb_status === 'void';
+
 async function createInvoice(job: Job) {
   if (job.stripe_invoice_id) return { skipped: 'already has a Stripe invoice' };
+  if (settled(job)) return { skipped: `invoice is ${job.lb_status} in LoadBoot` };
 
   const customer = await customerFor(job);
   const daysUntilDue = Math.max(
@@ -111,6 +118,7 @@ async function createInvoice(job: Job) {
 
 async function autopayCharge(job: Job) {
   if (!job.stripe_invoice_id) return { skipped: 'no stripe invoice' };
+  if (settled(job)) return { skipped: `invoice is ${job.lb_status} in LoadBoot - never charge it` };
   if (!job.autopay_enabled || !job.default_payment_method) {
     return { skipped: 'auto-pay is off for this carrier' };
   }
@@ -139,6 +147,52 @@ async function autopayCharge(job: Job) {
   }
 }
 
+async function saveStripeStatus(job: Job, status: string) {
+  const { error } = await db.rpc('cc_fee_invoice_stripe_status', {
+    p_stripe_invoice_id: job.stripe_invoice_id, p_status: status,
+  });
+  if (error) throw new Error('status save failed: ' + error.message);
+}
+
+// Staff marked the invoice paid in LoadBoot (cash, Zelle, check…). Close it in Stripe without moving money,
+// so the hosted page stops taking payment and Stripe stops reminding the carrier.
+async function markPaidOutOfBand(job: Job) {
+  if (!job.stripe_invoice_id) return { skipped: 'no stripe invoice' };
+  if (job.lb_status !== 'paid') return { skipped: `invoice is ${job.lb_status} in LoadBoot now, not paid` };
+  const cur = await stripe.invoices.retrieve(job.stripe_invoice_id);
+  if (cur.status === 'paid') { await saveStripeStatus(job, 'paid'); return { skipped: 'already paid in Stripe' }; }
+  if (cur.status === 'void') { await saveStripeStatus(job, 'void'); return { skipped: 'already void in Stripe' }; }
+  if (cur.status === 'draft') {
+    await stripe.invoices.del(cur.id);
+    await saveStripeStatus(job, 'void');
+    return { deleted_draft: cur.id };
+  }
+  const out = await stripe.invoices.pay(cur.id, { paid_out_of_band: true },
+    { idempotencyKey: `lb-oob-${job.invoice_id}` });
+  await saveStripeStatus(job, out.status === 'paid' ? 'paid' : String(out.status));
+  return { paid_out_of_band: out.id, stripe_status: out.status };
+}
+
+// Staff voided the invoice in LoadBoot. Void it in Stripe too.
+async function voidInvoice(job: Job) {
+  if (!job.stripe_invoice_id) return { skipped: 'no stripe invoice' };
+  if (job.lb_status !== 'void') return { skipped: `invoice is ${job.lb_status} in LoadBoot now, not void` };
+  const cur = await stripe.invoices.retrieve(job.stripe_invoice_id);
+  if (cur.status === 'void') { await saveStripeStatus(job, 'void'); return { skipped: 'already void in Stripe' }; }
+  if (cur.status === 'paid') {
+    // money was received in Stripe; invoice.paid will reopen it as paid in LoadBoot. Needs a human.
+    throw new Error(`Stripe has ${cur.id} PAID but LoadBoot voided it - check by hand (refund or un-void)`);
+  }
+  if (cur.status === 'draft') {
+    await stripe.invoices.del(cur.id);
+    await saveStripeStatus(job, 'void');
+    return { deleted_draft: cur.id };
+  }
+  const out = await stripe.invoices.voidInvoice(cur.id, {}, { idempotencyKey: `lb-void-${job.invoice_id}` });
+  await saveStripeStatus(job, 'void');
+  return { voided: out.id };
+}
+
 async function autopayRevoke(job: Job) {
   if (!job.default_payment_method) return { skipped: 'nothing on file' };
   try {
@@ -164,6 +218,8 @@ Deno.serve(async (req) => {
       const out = job.op === 'create_invoice' ? await createInvoice(job)
         : job.op === 'autopay_charge' ? await autopayCharge(job)
         : job.op === 'autopay_revoke' ? await autopayRevoke(job)
+        : job.op === 'mark_paid_oob' ? await markPaidOutOfBand(job)
+        : job.op === 'void_invoice' ? await voidInvoice(job)
         : { skipped: job.op };
       await db.rpc('cc_stripe_queue_finish', { p_job: job.job_id, p_error: null });
       results.push({ job: job.job_id, invoice: job.invoice_no, ok: true, ...out });

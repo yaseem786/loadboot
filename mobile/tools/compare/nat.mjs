@@ -21,6 +21,10 @@ if (mode === 'profn') Object.assign(RPC, PROFN);
 if (mode === 'fleet') { RPC.cc_pocket_trucks = []; RPC.cc_pocket_drivers = []; }
 if (mode === 'docs' || mode === 'scan') { RPC.cc_pocket_compliance = DOCS_REQS; RPC.cc_pocket_get_profile = { company: 'TRUCKING ENTERPRISE INC', legal_owner_name: 'Sam Carter' }; RPC.cc_carrier_agreement_signature = null; } // no fleet yet: the Post button shows the "add your truck and driver first" gate
 if (mode === 'onb' && process.env.NEW) { Object.keys(ONB_PROFILE).forEach((k) => delete ONB_PROFILE[k]); ONB_PROFILE.contact_name = 'Sam Carter'; Object.keys(ONB_PREFS).forEach((k) => delete ONB_PREFS[k]); RPC.cc_pocket_trucks = []; RPC.cc_pocket_drivers = []; }
+// Onboarding entry (13 Dec 2026; web twin: steps38.mjs): from Account → Verification, with no step asked for. Canned stage in_review →
+// the application status page (DOCSMIX=1 = one rejected document, DOCSOK=1 = all in review); STAGE=pending → the wizard opens where the carrier stopped.
+if (mode === 'onbst') { Object.assign(RPC, ACCT); const stg = process.env.STAGE || 'in_review'; RPC.cc_pocket_overview = { ...RPC.cc_pocket_overview, compliance_ok: false, onboarding_stage: stg }; RPC.cc_carrier_dashboard = { ...RPC.cc_carrier_dashboard, account: { onboarding_complete: false, onboarding_stage: stg } }; RPC.cc_pocket_get_profile = ONB_PROFILE; RPC.cc_get_dispatch_prefs = ONB_PREFS;
+  RPC.cc_pocket_compliance = process.env.DOCSMIX ? { ...DOCS_REQS, requirements: DOCS_REQS.requirements.map((r) => (r.doc_type === 'insurance' ? { ...r, status: 'rejected', note: 'The certificate holder must be LoadBoot LLC, 30 N Gould St, Sheridan WY.' } : r.doc_type === 'authority' ? r : { ...r, status: r.mandatory ? 'pending' : r.status })) } : process.env.DOCSOK ? { ...DOCS_REQS, requirements: DOCS_REQS.requirements.map((r) => ({ ...r, status: r.mandatory ? 'pending' : r.status })) } : DOCS_REQS; }
 if (mode === 'onb') { RPC.cc_pocket_overview = { ...RPC.cc_pocket_overview, onboarding_stage: 'pending' }; RPC.cc_carrier_dashboard = { ...RPC.cc_carrier_dashboard, account: { onboarding_complete: false, onboarding_stage: 'pending' } }; RPC.cc_pocket_compliance = DOCS_REQS; RPC.cc_pocket_get_profile = ONB_PROFILE; RPC.cc_get_dispatch_prefs = ONB_PREFS; }
 // ELD card states (13 Dec 2026): `ELD=wait|tok|fail` — a webhook that never received anything, a saved token before its first poll, a failing token
 if (process.env.ELD) RPC.carrier_eld_status = process.env.ELD === 'fail' ? [{ provider: 'samsara', status: 'active', has_api_token: true, org_name: 'Trucking Enterprise', last_error: 'Samsara rejected the token (401 Unauthorized)', last_error_at: new Date(Date.now() - 22 * 60e3).toISOString() }]
@@ -790,6 +794,18 @@ if (/^confirm/.test(mode)) {
   await page.getByPlaceholder('(555) 000-0000').fill('(214) 555-0199'); await page.waitForTimeout(200);
   await page.getByText('Save changes', { exact: true }).click(); await page.waitForTimeout(700);
   await page.screenshot({ path: out('acct-prof') });
+} else if (mode === 'onbst') {
+  const tall = async (n, h = 2600) => { await page.setViewportSize({ width: 360, height: h }); await page.waitForTimeout(900); await page.screenshot({ path: out(n) }); await page.setViewportSize({ width: 360, height: 780 }); await page.waitForTimeout(300); };
+  page.on('dialog', (d) => d.accept());
+  await page.getByLabel('Menu').click(); await page.waitForTimeout(900);
+  await page.getByLabel('Open your account').click(); await page.waitForTimeout(3500);
+  const btn = page.getByText(/^(Track your application|Finish onboarding)$/).first();
+  console.log('account button:', await btn.innerText());
+  await btn.scrollIntoViewIfNeeded(); await btn.click(); await page.waitForTimeout(4000);
+  console.log('lands on:', ((await page.locator('body').innerText()).match(/STEP \d OF 6|APPLICATION STATUS/) || ['?'])[0]);
+  await tall('onb-entry');
+  const fix = page.getByText('Upload the corrected one', { exact: true });
+  if (await fix.count()) { await fix.first().click(); await page.waitForTimeout(2500); console.log('fix opens:', ((await page.locator('body').innerText()).match(/STEP \d OF 6/) || ['?'])[0]); await tall('onb-entry-fix'); }
 } else if (mode === 'onb') {
   // Onboarding v2 (web twin: steps10.mjs). NEW=1 = a brand-new carrier (only the name on file): MC typed, FMCSA fills the
   // company / phone / home base / trucks; then every step walked with Save & continue, two refused continues, the

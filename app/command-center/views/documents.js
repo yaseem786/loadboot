@@ -19,11 +19,11 @@ import { staffUploadCard } from './staffUpload.js';
 // timed out or errored), the old 'queued' (truncated answer), or no verdict at all on a checked slot — is shown as a
 // FAILED / NOT-RUN check, never in a colour that reads as passed.
 const AI_REAL = ['pass', 'warning', 'reject'];
-const AI_SLOTS = ['insurance', 'authority', 'w9', 'noa'];
+const AI_SLOTS = ['insurance', 'insurance_id_card', 'authority', 'w9', 'noa'];   // bl_comp_0666: + ID cards
 function aiFailed(v) { return !!(v && v.verdict && !AI_REAL.includes(v.verdict) && v.verdict !== 'detected'); }
 // O.2: the AI read the file as a different document than the slot it sits in (and nobody has moved it since).
 const SLOT_NAMES = { insurance: 'COI', authority: 'MC authority', w9: 'W-9', noa: 'factoring NOA', bank_check: 'bank verification', mcs150: 'MCS-150', boc3: 'BOC-3',
-  hazmat_reg: 'PHMSA registration', hazmat_h: 'CDL', hazmat_coi: 'hazmat COI', agreement: 'agreement', rate_con: 'rate con', bol: 'BOL', pod: 'POD', other: 'other' };
+  hazmat_reg: 'PHMSA registration', hazmat_h: 'CDL', hazmat_coi: 'hazmat COI', insurance_id_card: '🪪 VIN proof (ID card)', agreement: 'agreement', rate_con: 'rate con', bol: 'BOL', pod: 'POD', other: 'other' };
 const slotName = (t) => SLOT_NAMES[t] || t;
 function wrongSlot(v, type) {
   return !!(v && ((v.wrong_slot && v.detected_type && v.detected_type !== type) || (v.name_kept && v.name_hint && v.name_hint !== type)));
@@ -171,7 +171,7 @@ export function renderDocuments(host) {
       el('tbody', null, rows.map(d => el('tr', { class: 'cc-row', onClick: () => openDoc(d) }, [
         el('td', null, el('b', null, d.file_name || 'document')),
         el('td', null, d.company || '—'),
-        el('td', null, d.type || '—'),
+        el('td', null, d.type === 'insurance_id_card' ? el('span', { class: 'cc-pill cc-pill-amber' }, '🪪 VIN proof') : (d.type || '—')),
         el('td', null, fmtDate(d.created_at)),
         el('td', null, aiPill(d.ai_verdict, d.type)),
         el('td', null, statusPill(d.status)),
@@ -192,7 +192,10 @@ export function renderDocuments(host) {
         catch (e) { toast(humanizeError(e), 'error'); btn.disabled = false; btn.textContent = label; }
       } }, label);
     }
-    if (can('documents.review')) { actions.appendChild(decide('approved', 'primary', 'Approve')); actions.appendChild(decide('rejected', 'secondary', 'Reject')); }
+    // bl_comp_0666: an insurance ID card is decided in Carrier 360 → VIN proof, where approving ADDS the VINs to coverage.
+    // A plain "Approve" here would mark it approved with no VIN on file, so it is not offered.
+    if (can('documents.review') && d.type === 'insurance_id_card') { actions.appendChild(el('p', { class: 'cc-sub', style: 'flex-basis:100%' }, '🪪 VIN proof: open this carrier\u2019s 360 → \u201cVIN proof\u201d to add the VINs to coverage, or ask the carrier again there.')); }
+    else if (can('documents.review')) { actions.appendChild(decide('approved', 'primary', 'Approve')); actions.appendChild(decide('rejected', 'secondary', 'Reject')); }
     else actions.appendChild(el('p', { class: 'cc-sub' }, 'You have view-only access to documents.'));
 
     const previewBox = el('div', { style: 'margin:12px 0;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;background:#0b1220;min-height:130px;display:flex;align-items:center;justify-content:center' },

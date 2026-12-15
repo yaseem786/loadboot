@@ -22,6 +22,8 @@ import { FadeIn, Skel, SkelCard } from '@/components/skeleton';
 import { dstr, errOf, openInvoicePdf, soft, takeFinanceSection, type Row } from '@/lib/finance';
 import { pickFile, type Picked } from '@/lib/my-loads';
 import { uploadDocument } from '@/lib/documents';
+import { hasNoa } from '@/lib/onboarding';
+import { NoaPick } from '@/components/noa-upload';
 import { AcctExport, Expenses, FeeBars, Ifta, Payroll, QboCard, TaxCenter } from '@/screens/finance/books';
 import { EarningsHub } from '@/screens/finance/earnings';
 import { IconHead, PayFlight, StatementSheet, TONE } from '@/screens/finance/money-in';
@@ -123,15 +125,44 @@ function Inp({ label, value, onChange, placeholder }: { label: string; value: st
   );
 }
 
-/** everything about factoring (activate, remit-to, per-broker switch, release) — opened as a sheet from "Where brokers pay" */
+/** "all" = every broker pays the factor, "mixed" = some factor, some direct (bl_pay_0669); web twin in account-view.js */
+const MODES: [string, string, string][] = [
+  ['all', 'Every broker pays my factor', 'A broker you set to “direct” pays your own bank'],
+  ['mixed', 'Some brokers factor, some pay me', 'New brokers pay you direct until you choose — we ask on their first load'],
+];
+function ModePick({ mode, onPick, busy }: { mode: string; onPick: (m: string) => void; busy?: boolean }) {
+  const { p, x, dark } = useCp();
+  return (
+    <View accessibilityRole="radiogroup" style={{ gap: 8 }}>
+      {MODES.map(([k, t, s]) => {
+        const on = mode === k;
+        return (
+          <Pressable key={k} accessibilityRole="radio" accessibilityState={{ selected: on, disabled: !!busy }} disabled={!!busy} onPress={() => onPick(k)}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 14, borderWidth: on ? 2 : 1, borderColor: on ? '#0883F7' : x('line', 'rgba(255,255,255,0.10)'), paddingVertical: 10, paddingHorizontal: 12, backgroundColor: on ? (dark ? 'rgba(8,131,247,0.16)' : 'rgba(8,131,247,0.07)') : 'transparent' }}>
+            <View style={{ width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center', borderWidth: on ? 0 : 1.5, borderColor: dark ? 'rgba(255,255,255,0.25)' : '#cbd5e1', backgroundColor: on ? '#0883F7' : 'transparent' }}>
+              {on ? <Icon name="check" size={12} color="#FFFFFF" sw={3} /> : null}
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontFamily: w[800], fontSize: 14.1, lineHeight: 19, color: p.ink }}>{t}</Text>
+              <RowS style={{ marginTop: 1 }}>{s}</RowS>
+            </View>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/** everything about factoring (file with the NOA, how brokers pay, remit-to, per-broker switch, release) — opened as a sheet from "Where brokers pay" */
 function FactoringBody({ reload }: { reload: () => void }) {
   const { p, x } = useCp();
   const [st, setSt] = useState<{ pp?: Row | null }>(() => {
     const pp = peekRpc<Row>('cc_my_payment_profile');
     return pp === undefined ? {} : { pp };
   });
-  const [f, setF] = useState<Record<string, string>>({ factoring_company: '', account_title: '', bank_name: '', account_number: '', routing_number: '', remittance_email: '', advance_pct: '', fee_pct: '', terms_days_broker: '30' });
+  const [f, setF] = useState<Record<string, string>>({ factoring_company: '', account_title: '', bank_name: '', account_number: '', routing_number: '', remittance_email: '', advance_pct: '', fee_pct: '', terms_days_broker: '30', mode: 'all' });
   const [g, setG] = useState<Record<string, string>>({ account_title: '', bank_name: '', account_number: '', routing_number: '', remittance_email: '', source: '' });
+  const [noa, setNoa] = useState<{ on: boolean; path?: string } | null>(null);
   const [remitOpen, setRemitOpen] = useState(false);
   const [msg, setMsg] = useState('');
   const [gmsg, setGmsg] = useState('');
@@ -142,11 +173,12 @@ function FactoringBody({ reload }: { reload: () => void }) {
     soft<Row | null>(rpcCached('cc_my_payment_profile'), null).then((pp) => {
       if (!on) return;
       const fr: Row = (pp && pp.factor_remit) || {};
-      setF((v) => ({ ...v, factoring_company: (pp && pp.factoring_company) || '' }));
+      setF((v) => ({ ...v, factoring_company: (pp && pp.factoring_company) || '', mode: (pp && pp.factoring_mode) || 'all' }));
       setG((v) => ({ ...v, account_title: fr.account_title || (pp && pp.factoring_company) || '', bank_name: fr.bank_name || '', remittance_email: fr.remittance_email || '' }));
       setSt({ pp });
       if (pp && pp.factoring_noa) rpc<Row>('carrier_factoring_brokers').then((d) => on && setBl({ d }), () => on && setBl({ gone: true }));
     });
+    hasNoa().then((v) => on && setNoa((o) => o || { on: v }));
     return () => {
       on = false;
     };
@@ -154,13 +186,15 @@ function FactoringBody({ reload }: { reload: () => void }) {
   if (!('pp' in st)) return <View style={{ gap: 9 }}><Skel h={11} w="92%" r={5} /><Skel h={11} w="70%" r={5} /></View>;
   const pp = st.pp;
   const status: string = (pp && pp.noa_status) || 'none';
-  const on = !!(pp && pp.factoring_noa);
-  const ink3 = x('ink3', '#94a3b8'), ok = x('ok', '#4ade80'), violet = x('violet', '#c4b5fd');
+  const on = !!(pp && pp.factoring_noa) && ['pending', 'verified'].includes(status);
+  const mode: string = (pp && pp.factoring_mode) || 'all';
+  const ownBank = !!(pp && pp.has_own_bank);
+  const ink3 = x('ink3', '#94a3b8'), ok = x('ok', '#4ade80'), violet = x('violet', '#c4b5fd'), gold = x('gold', '#fbbf24');
   const chip: [string, string] =
     ({
-      pending: [x('gold', '#fbbf24'), 'NOA under LoadBoot review — brokers already see the factor’s details with a “verification pending” note'],
-      verified: [ok, 'NOA verified — every broker payment panel shows your FACTOR’s remit-to, never your bank'],
-      rejected: [x('danger', '#f87171'), 'NOA rejected — fix and resubmit'],
+      pending: [gold, 'LoadBoot is checking your NOA with ' + ((pp && pp.factoring_company) || 'your factor') + '. Until it is verified, brokers are told nothing and keep paying your own bank.'],
+      verified: [ok, (mode === 'mixed' ? 'NOA verified — brokers you set to “factor” see your FACTOR’s remit-to; the rest pay your own bank.' : 'NOA verified — every broker’s pay panel shows your FACTOR’s remit-to, except brokers you set to “direct”.') + (pp && pp.noa_verified_at ? ' Verified ' + dstr(pp.noa_verified_at) + '.' : '')],
+      rejected: [x('danger', '#f87171'), 'NOA rejected — fix it and file again below'],
       released: [ink3, 'Factoring released — brokers pay your own bank again'],
       none: [ink3, 'Not using factoring — brokers pay your bank on file directly'],
     } as Record<string, [string, string]>)[status] || [ink3, ''];
@@ -169,16 +203,45 @@ function FactoringBody({ reload }: { reload: () => void }) {
   const err = { marginTop: 6, fontFamily: w[700], fontSize: 13.12, lineHeight: 20.3, color: x('danger', '#f87171') };
   const fi = (k: string, label: string, ph?: string) => <Inp key={k} label={label} placeholder={ph} value={f[k]} onChange={(v) => setF({ ...f, [k]: v })} />;
   const gi = (k: string, label: string, ph?: string) => <Inp key={k} label={label} placeholder={ph} value={g[k]} onChange={(v) => setG({ ...g, [k]: v })} />;
+  const noaOn = !!(noa && noa.on);
+  const needBank = f.mode === 'mixed' && !ownBank;
 
   const activate = async () => {
+    setMsg('');
+    if (!noaOn) return setMsg('Upload your factoring company’s NOA letter first — LoadBoot checks it with your factor before any broker is told.');
+    if (needBank) return setMsg('Add your own bank account first (Account → Bank) — brokers you set to “direct” pay there.');
     setBusy('activate');
     try {
-      await rpc('carrier_factoring_set', { p: { action: 'activate', factoring_company: f.factoring_company, remit: { account_title: f.account_title, bank_name: f.bank_name, account_number: f.account_number, routing_number: f.routing_number, remittance_email: f.remittance_email, payment_method: 'ACH', advance_pct: f.advance_pct || null, fee_pct: f.fee_pct || null, terms_days_broker: f.terms_days_broker || '30' } } });
-      toast('Factoring submitted — LoadBoot verifies the NOA, brokers with open loads are being notified.', 'success', 'NOA filed');
+      await rpc('carrier_factoring_set', { p: { action: 'activate', mode: f.mode, factoring_company: f.factoring_company, noa_doc: (noa && noa.path) || null, remit: { account_title: f.account_title, bank_name: f.bank_name, account_number: f.account_number, routing_number: f.routing_number, remittance_email: f.remittance_email, payment_method: 'ACH', advance_pct: f.advance_pct || null, fee_pct: f.fee_pct || null, terms_days_broker: f.terms_days_broker || '30' } } });
+      toast('Sent for review — LoadBoot checks the NOA with ' + (f.factoring_company.trim() || 'your factor') + '. No broker is told anything until it is verified.', 'success', 'NOA sent for review');
       reload();
     } catch (e) {
       setBusy('');
       setMsg(errOf(e, 'Failed.'));
+    }
+  };
+  const setMode = async (m: string) => {
+    if (m === mode) return;
+    if (m === 'mixed' && !ownBank) return toast('Add your own bank account first (Account → Bank) — brokers you set to “direct” pay there.', 'urgent', 'Own bank needed');
+    setBusy('mode');
+    try {
+      await rpc('carrier_factoring_set', { p: { action: 'mode', mode: m } });
+      toast(m === 'mixed' ? 'Brokers you already work with keep how they pay today. A new broker pays you direct until you choose.' : 'Every broker now pays your factor, except brokers you set to “direct”. Brokers you already work with keep how they pay today.', 'success', 'Saved');
+      reload();
+    } catch (e) {
+      setBusy('');
+      toast(errOf(e, 'Failed.'), 'urgent', 'How brokers pay');
+    }
+  };
+  const setBroker = async (b: Row, direct: boolean) => {
+    setBusy('b' + b.org_id);
+    try {
+      const r = await rpc<Row>('carrier_factoring_broker_set', { p_broker: b.org_id, p_direct: direct });
+      toast((b.name || 'Broker') + ' → ' + (direct ? 'pays you DIRECT' : 'pays ' + ((bl.d && bl.d.factoring_company) || 'your factor')) + (r && r.broker_notified ? ' — the broker was notified.' : status === 'pending' ? ' — the broker is told once LoadBoot verifies your NOA.' : '.'), 'success', 'Saved');
+      reload();
+    } catch (e) {
+      setBusy('');
+      toast(errOf(e, 'Failed.'), 'urgent', 'Switch');
     }
   };
   const saveRemit = async () => {
@@ -187,7 +250,13 @@ function FactoringBody({ reload }: { reload: () => void }) {
     try {
       const r = await rpc<Row>('carrier_factoring_remit_update', { p: g });
       if (r && r.error) throw new Error(r.error);
-      toast('Saved — LoadBoot confirms these with ' + (company || 'your factor') + ' before the first settlement.', 'success', 'Remit-to saved');
+      toast(
+        r && r.brokers_keep_last4
+          ? 'Saved — brokers keep paying the verified account ····' + r.brokers_keep_last4 + ' until LoadBoot confirms the new one with ' + (company || 'your factor') + '.'
+          : 'Saved — LoadBoot confirms these with ' + (company || 'your factor') + ' before the first settlement.',
+        'success',
+        'Remit-to saved',
+      );
       reload();
     } catch (e) {
       setBusy('');
@@ -207,25 +276,45 @@ function FactoringBody({ reload }: { reload: () => void }) {
   };
   const showRemitForm = !fr.has_ach || remitOpen;
   const brokers: Row[] = (bl.d && bl.d.brokers) || [];
+  const sub = { fontFamily: w[800], fontSize: 16, lineHeight: 24.8, color: p.ink } as const;
   return (
     <View>
       <Tag plain fg={chip[0]}>{(on ? (company || 'Factoring') + ' · ' : '') + status.toUpperCase()}</Tag>
       <RowS style={{ marginTop: 6, lineHeight: 20.6 }}>{chip[1]}</RowS>
 
       {!on ? (
-        <View>
-          <RowS style={{ lineHeight: 21.2, marginVertical: 8 }}>Use a factoring company? Declare it here ONCE — it applies to ALL your loads (a Notice of Assignment legally covers every invoice — that’s why there is no per-trip choice). Brokers then automatically see your factor’s remit-to details instead of your bank, with the NOA warning. First upload the factor’s NOA letter under Documents → Factoring NOA.</RowS>
+        <View style={{ gap: 2 }}>
+          <RowS style={{ lineHeight: 21.2, marginVertical: 8 }}>Use a factoring company? File it here once, with the factor’s NOA letter. LoadBoot checks the NOA with your factor — no broker is told anything until it is verified. After that, brokers who pay your factor see its remit-to on every load, with the NOA warning.</RowS>
+          <Text style={[sub, { marginBottom: 6 }]}>How do brokers pay?</Text>
+          <ModePick mode={f.mode} onPick={(m) => setF({ ...f, mode: m })} />
+          {needBank ? (
+            <Note tone="amber" style={{ marginTop: 8, paddingVertical: 9, paddingHorizontal: 12 }}>
+              <RowS style={{ marginTop: 0, color: gold }}>Add your own bank account first (Account → Bank) — brokers you set to “direct” pay there.</RowS>
+            </Note>
+          ) : null}
+          <View style={{ height: 8 }} />
           {fi('factoring_company', 'Factoring company *', 'e.g. OTR Capital')}
           {fi('account_title', 'Remit-to payee name *', 'exactly as the factor wrote it')}
           {fi('bank_name', 'Factor’s bank *')}
-          {fi('account_number', 'Factor account #')}
+          {fi('account_number', 'Factor account # *', 'the full number, not the last 4')}
           {fi('routing_number', 'Factor routing (ACH)')}
           {fi('remittance_email', 'Factor remittance email', 'payments@factor.com')}
           {fi('advance_pct', 'Advance % they pay you', 'e.g. 95')}
           {fi('fee_pct', 'Factor fee %', 'e.g. 3')}
           {fi('terms_days_broker', 'Days the broker gets to pay the factor', '30')}
-          <CpBtn icon="check" title="Activate factoring — file the NOA" disabled={busy === 'activate'} onPress={activate} style={{ marginTop: 10 }} />
+          <View style={{ marginTop: 10 }}>
+            {noa ? <NoaPick company={null} done={noaOn} onDone={(path) => setNoa({ on: true, path })} /> : <Skel h={11} w="70%" r={5} />}
+          </View>
+          <CpBtn icon="check" title="Send for review — file the NOA" disabled={busy === 'activate' || !noaOn || needBank} onPress={activate} style={{ marginTop: 10 }} />
           {msg ? <Text style={err}>{msg}</Text> : null}
+        </View>
+      ) : null}
+
+      {on ? (
+        <View style={{ marginTop: 12, paddingTop: 10, borderTopWidth: 1, borderTopColor: x('line', 'rgba(255,255,255,0.08)') }}>
+          <Text style={[sub, { marginBottom: 6 }]}>How do brokers pay?</Text>
+          <ModePick mode={mode} onPick={setMode} busy={busy === 'mode'} />
+          {!ownBank ? <RowS style={{ marginTop: 6 }}>“Some brokers factor” needs your own bank on file (Account → Bank).</RowS> : null}
         </View>
       ) : null}
 
@@ -233,10 +322,16 @@ function FactoringBody({ reload }: { reload: () => void }) {
         <View style={{ marginTop: 12, paddingTop: 10, borderTopWidth: 1, borderTopColor: x('line', 'rgba(255,255,255,0.08)') }}>
           <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
             <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={{ fontFamily: w[800], fontSize: 16, lineHeight: 24.8, color: p.ink }}>Factor’s remit-to (where brokers and LoadBoot send the money)</Text>
+              <Text style={sub}>Factor’s remit-to (where brokers and LoadBoot send the money)</Text>
               <RowS>
                 {fr.has_ach
-                  ? (fr.account_title || '') + ' · ' + (fr.bank_name || '') + ' ····' + (fr.account_last4 || '') + (fr.remit_verified === false ? ' · LoadBoot is confirming these with the factor' : fr.remit_verified ? ' · confirmed' : '')
+                  ? (fr.account_title || '') + ' · ' + (fr.bank_name || '') + ' ····' + (fr.account_last4 || '') + (fr.remit_verified === false
+                      ? status === 'verified'
+                        ? ' · NEW — waiting for LoadBoot; brokers keep paying your verified account until then'
+                        : ' · LoadBoot is confirming these with the factor'
+                      : fr.remit_verified
+                        ? ' · confirmed'
+                        : '')
                   : fr.remit_to
                     ? 'On file: ' + fr.remit_to + ' (mailing address only — no ACH yet)'
                     : 'Not on file yet'}
@@ -270,13 +365,15 @@ function FactoringBody({ reload }: { reload: () => void }) {
           {!bl.d ? (
             <Muted>Loading your brokers…</Muted>
           ) : !brokers.length ? (
-            <RowS>No brokers hauled for yet — as soon as you book a load, the broker appears here with a factor/direct switch.</RowS>
+            <RowS>No brokers hauled for yet — as soon as you book a load, the broker appears here with a factor / direct choice.</RowS>
           ) : (
             <View>
-              <Text style={{ fontFamily: w[800], fontSize: 16, lineHeight: 24.8, color: p.ink, marginBottom: 4 }}>Per-broker control</Text>
-              <RowS style={{ marginTop: 0, lineHeight: 20, marginBottom: 8 }}>Choose which brokers pay your FACTOR and which pay YOU directly. Use “direct” only if your factoring contract is non-exclusive AND that broker never got an NOA from your factor — otherwise keep them on factor.</RowS>
+              <Text style={[sub, { marginBottom: 4 }]}>Your brokers</Text>
+              <RowS style={{ marginTop: 0, lineHeight: 20, marginBottom: 8 }}>Choose which brokers pay your FACTOR and which pay YOU directly. Use “direct” only if your factoring contract allows it AND that broker never got an NOA from your factor — otherwise keep them on factor.</RowS>
               {brokers.map((b) => {
-                const direct = b.mode === 'direct';
+                const m = String(b.mode || 'factor');
+                const wait = busy === 'b' + b.org_id;
+                const tag: [string, string, string] = m === 'direct' ? ['rgba(34,197,94,0.15)', ok, 'pays you directly'] : m === 'ask' ? ['rgba(245,158,11,0.16)', gold, 'not chosen yet — pays you direct until you choose'] : ['rgba(139,92,246,0.18)', violet, 'pays your factor'];
                 return (
                   <View key={b.org_id} style={{ paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: x('line', 'rgba(255,255,255,0.07)') }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
@@ -284,27 +381,15 @@ function FactoringBody({ reload }: { reload: () => void }) {
                         <Text numberOfLines={1} style={{ fontFamily: w[700], fontSize: 13.76, lineHeight: 21.3, color: p.ink }}>{b.name || 'Broker'}</Text>
                         <RowS style={{ marginTop: 0 }}>{(b.trips || 0) + ' trips'}</RowS>
                       </View>
-                      <CpBtn
-                        size="sm"
-                        ghost
-                        style={{ minWidth: 132 }}
-                        icon="refresh"
-                        title={direct ? 'Switch to factor' : 'Switch to direct'}
-                        disabled={busy === 'b' + b.org_id}
-                        onPress={async () => {
-                          setBusy('b' + b.org_id);
-                          try {
-                            await rpc('carrier_factoring_broker_set', { p_broker: b.org_id, p_direct: !direct });
-                            toast((b.name || 'Broker') + ' → ' + (!direct ? 'DIRECT to your bank' : 'via ' + ((bl.d && bl.d.factoring_company) || 'factor')) + ' — the broker was notified.', 'success', 'Switched');
-                            reload();
-                          } catch (e) {
-                            setBusy('');
-                            toast(errOf(e, 'Failed.'), 'urgent', 'Switch');
-                          }
-                        }}
-                      />
+                      {m === 'ask' ? null : <CpBtn size="sm" ghost style={{ minWidth: 132 }} icon="refresh" title={m === 'direct' ? 'Switch to factor' : 'Switch to direct'} disabled={wait} onPress={() => setBroker(b, m !== 'direct')} />}
                     </View>
-                    <Tag icon="bank" plain bg={direct ? 'rgba(34,197,94,0.15)' : 'rgba(139,92,246,0.18)'} fg={direct ? ok : violet} style={{ marginTop: 7 }}>{direct ? 'pays you directly' : 'pays your factor'}</Tag>
+                    <Tag icon="bank" plain bg={tag[0]} fg={tag[1]} style={{ marginTop: 7 }}>{tag[2]}</Tag>
+                    {m === 'ask' ? (
+                      <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+                        <CpBtn size="sm" style={{ flex: 1 }} icon="bank" title="Factor" disabled={wait} onPress={() => setBroker(b, false)} />
+                        <CpBtn size="sm" ghost style={{ flex: 1 }} icon="wallet" title="Direct" disabled={wait} onPress={() => setBroker(b, true)} />
+                      </View>
+                    ) : null}
                   </View>
                 );
               })}
@@ -316,7 +401,12 @@ function FactoringBody({ reload }: { reload: () => void }) {
       {on ? (
         <View style={{ marginTop: 10 }}>
           <RowS style={{ lineHeight: 20.6 }}>Leaving your factor? Upload their signed RELEASE LETTER under Documents → Factoring NOA, then tap below — until the release, brokers must keep paying the factor.</RowS>
-          <CpBtn ghost icon="logout" title="I left my factor — file the release" disabled={busy === 'release'} onPress={release} style={{ marginTop: 7, alignSelf: 'stretch' }} />
+          {pp && pp.release_requested_at ? (
+            // bl_pay_0672: a release on a verified NOA waits for LoadBoot to confirm it with the factor
+            <RowS style={{ marginTop: 7, fontFamily: w[700], color: x('gold', '#fbbf24') }}>Release sent — LoadBoot is confirming it with your factor. Brokers keep paying the factor until then; we tell you (and them) once it is confirmed.</RowS>
+          ) : (
+            <CpBtn ghost icon="logout" title="I left my factor — file the release" disabled={busy === 'release'} onPress={release} style={{ marginTop: 7, alignSelf: 'stretch' }} />
+          )}
           {msg ? <Text style={err}>{msg}</Text> : null}
         </View>
       ) : null}
@@ -325,9 +415,9 @@ function FactoringBody({ reload }: { reload: () => void }) {
 }
 
 const NOA_LINE: Record<string, string> = {
-  pending: 'NOA under LoadBoot review — brokers already see your factor’s details, marked “verification pending”',
-  verified: 'NOA verified — every broker pays your factor, never your bank',
-  rejected: 'NOA rejected — fix it and resubmit',
+  pending: 'LoadBoot is checking your NOA with your factor — brokers are told nothing and pay your own bank until it is verified',
+  verified: 'NOA verified — brokers set to “factor” pay your factor, never your bank',
+  rejected: 'NOA rejected — fix it and file again',
   released: 'Factoring released — brokers pay your own bank again',
   none: 'Not using factoring — brokers pay your bank on file directly',
 };
@@ -345,7 +435,7 @@ function BrokersPay({ reload }: { reload: () => void }) {
     };
   }, []);
   const status: string = (pp && pp.noa_status) || 'none';
-  const on = !!(pp && pp.factoring_noa);
+  const on = !!(pp && pp.factoring_noa) && ['pending', 'verified'].includes(status);
   const fr: Row = (pp && pp.factor_remit) || {};
   const ok = x('ok', '#4ade80'), gold = x('gold', '#fbbf24');
   const tone: [string, string] = status === 'verified' ? ['rgba(139,92,246,0.18)', x('violet', '#c4b5fd')] : status === 'pending' ? ['rgba(245,158,11,0.16)', gold] : status === 'rejected' ? ['rgba(239,68,68,0.14)', x('danger', '#f87171')] : ['rgba(34,197,94,0.14)', ok];
@@ -356,7 +446,7 @@ function BrokersPay({ reload }: { reload: () => void }) {
         <View style={{ gap: 9 }}><Skel h={11} w="92%" r={5} /><Skel h={11} w="70%" r={5} /></View>
       ) : (
         <View>
-          <RowT>{on ? (pp && pp.factoring_company) || 'Your factor' : 'Your bank on file'}</RowT>
+          <RowT>{on ? ((pp && pp.factoring_company) || 'Your factor') + (pp && pp.factoring_mode === 'mixed' ? ' · some brokers direct' : '') : 'Your bank on file'}</RowT>
           <RowS style={{ lineHeight: 20 }}>{NOA_LINE[status] || NOA_LINE.none}</RowS>
           {on && !fr.has_ach ? (
             <Note tone="amber" style={{ marginTop: 8, paddingVertical: 9, paddingHorizontal: 12 }}>
