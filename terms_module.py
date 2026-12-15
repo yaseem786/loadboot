@@ -12,6 +12,16 @@
 
 from privacy_module import PV_CSS, _sec, _table
 
+# Carrier Health Policy incorporation (Clauses 9 + 13, written 15 Dec 2026, Health engine release prep).
+# Fill BOTH on release day, in the same commit that goes live:
+#   HEALTH_NOTICE    = the day the notice email goes out = policy v1 notice_from   (e.g. '18 January 2027')
+#   HEALTH_EFFECTIVE = HEALTH_NOTICE + 30 days            = policy v1 effective_from
+# Clause 18 promises notice BEFORE a material change takes effect, so the new Clause 13 paragraph says
+# when it starts, and "Last updated" moves to HEALTH_NOTICE. While both are empty (branch / preview) the
+# stamp keeps the old date and the paragraph shows "takes effect 30 days after we notify you".
+HEALTH_NOTICE = ''
+HEALTH_EFFECTIVE = ''
+
 TM_CSS = '''<style>
 .tm-clause{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:22px 24px;margin-bottom:14px;scroll-margin-top:80px}
 .tm-clause h3{margin:0 0 10px;font-size:1.06rem;letter-spacing:-.01em;display:flex;gap:10px;align-items:baseline}
@@ -48,6 +58,9 @@ def terms_page(ctx=None):
     """Returns (body_html, faq_schema_html)."""
     b = PV_CSS + TM_CSS
 
+    _hstamp = (' <a href="#s13" style="color:#7dd3fc">Carrier Health Policy</a> incorporated <b>%s</b>, in force <b>%s</b> &middot;'
+               % (HEALTH_NOTICE, HEALTH_EFFECTIVE)) if (HEALTH_NOTICE and HEALTH_EFFECTIVE) else ''
+    _hstart = ('on <b>%s</b>' % HEALTH_EFFECTIVE) if HEALTH_EFFECTIVE else '30 days after we notify you of it'
     b += '''<section class="pv-hero"><div class="wrap">
 <span class="pv-kick"><span class="dot"></span>LoadBoot Terms of Service</span>
 <h1>The agreement, <span class="pv-grad">written to be read.</span></h1>
@@ -58,8 +71,8 @@ def terms_page(ctx=None):
 <span class="pv-chip"><b>No</b> forced dispatch</span>
 <span class="pv-chip"><b>No</b> minimum term or cancellation fee</span>
 </div>
-<div class="pv-stamp"><b>These are the LoadBoot Terms of Service.</b> Last updated <b>6 September 2026</b> &middot; <a href="#api" style="color:#7dd3fc">API use</a> section added <b>30 September 2026</b> &middot; a binding agreement between you and LoadBoot LLC &middot; read with our <a href="privacy.html" style="color:#7dd3fc">Privacy Policy</a>, which forms part of it</div>
-</div></section>'''
+<div class="pv-stamp"><b>These are the LoadBoot Terms of Service.</b> Last updated <b>__TM_UPDATED__</b> &middot; <a href="#api" style="color:#7dd3fc">API use</a> section added <b>30 September 2026</b> &middot;__TM_HEALTH__ a binding agreement between you and LoadBoot LLC &middot; read with our <a href="privacy.html" style="color:#7dd3fc">Privacy Policy</a>, which forms part of it</div>
+</div></section>'''.replace('__TM_UPDATED__', HEALTH_NOTICE or '6 September 2026').replace('__TM_HEALTH__', _hstamp)
 
     nav = [('deal', 'The deal'), ('fees', 'Fees'), ('roles', 'By your role'), ('market', 'What we promise'),
            ('terms', 'The full terms'), ('api', 'API use'), ('liability', 'Liability &amp; disputes'), ('faq', 'FAQ'), ('contact', 'Contact')]
@@ -167,7 +180,7 @@ def terms_page(ctx=None):
         'What no honest platform can promise is the freight market itself. Rates, load volume and lane availability move with fuel, seasonality, capacity and the broader economy &mdash; the same market every carrier, broker and load board in America operates in. Specific rates, volumes or income levels therefore are not guaranteed by LoadBoot, just as they are not by any reputable competitor. Our answer to a soft market is effort and information &mdash; live market rates, cost-per-mile tooling, and dispatchers who say &ldquo;no&rdquo; to freight that does not pay &mdash; never inflated promises.'],
         'We guarantee how hard we work, not what the market pays. Anyone guaranteeing you a rate per mile is either lucky or lying.'))
     C.append(_clause(9, 'Acceptable use', [
-        'You agree not to: misrepresent your identity, authority, insurance or documents; post false or misleading loads; harvest data, scrape, reverse engineer or probe the Platform; interfere with other users or with Platform operation; use the Platform for any unlawful purpose; or circumvent verification, fees or safety controls. We may suspend or remove accounts that put the network at risk, with notice where practicable.'],
+        'You agree not to: misrepresent your identity, authority, insurance or documents; post false or misleading loads; harvest data, scrape, reverse engineer or probe the Platform; interfere with other users or with Platform operation; use the Platform for any unlawful purpose; or circumvent verification, fees or safety controls. We may suspend or remove accounts that put the network at risk, with notice where practicable; for carrier accounts, as set out in the Carrier Health Policy (Section 13).'],
         None))
     C.append(_clause(10, 'Your content &amp; our platform', [
         'You retain ownership of documents and data you upload and grant LoadBoot a limited licence to store, process and display them as needed to operate the Platform. The Platform, its software, design, brand and content are LoadBoot&rsquo;s property or its licensors&rsquo; and are protected by law; no rights are granted except as stated here.'],
@@ -180,8 +193,9 @@ def terms_page(ctx=None):
         'The Platform interoperates with third-party services (for example FMCSA data, mapping, payment, factoring and accounting integrations such as QuickBooks). Those services are governed by their own terms, and LoadBoot is not responsible for them.'],
         'Every one of those companies is named, with what it can see, in the <a href="privacy.html#processors">Privacy Policy</a>.'))
     C.append(_clause(13, 'Term &amp; termination', [
-        'There is no minimum term and no cancellation fee &mdash; you may close your account at any time from your portal or by writing to <a href="mailto:hello@loadboot.com">hello@loadboot.com</a>. Obligations already accrued (including fees on delivered-and-paid loads and the terms of confirmed bookings) survive termination, as do Sections 8&ndash;18. We may suspend or terminate accounts for material breach, fraud, safety risk or extended inactivity.'],
-        'You can walk away whenever you like. Loads already running still have to finish, and fees already earned are still owed &mdash; but nothing locks you in.'))
+        'There is no minimum term and no cancellation fee &mdash; you may close your account at any time from your portal or by writing to <a href="mailto:hello@loadboot.com">hello@loadboot.com</a>. Obligations already accrued (including fees on delivered-and-paid loads and the terms of confirmed bookings) survive termination, as do Sections 8&ndash;18. We may suspend or terminate accounts for material breach, fraud, safety risk or extended inactivity.',
+        '<b>Carrier accounts &mdash; the Carrier Health Policy.</b> This paragraph takes effect ' + _hstart + '. For carrier accounts, standards, booking limits, suspensions and deactivations follow the published <a href="carrier-health-policy.html">Carrier Health Policy</a>, which forms part of these Terms. Under that policy we give written notice with the specific reason before a booking limit, suspension or deactivation starts, and a person approves each one. Only two kinds of step start at once, and we tell you the reason when they do: (a) a hold after a report of a Critical safety, fraud or payment-diversion item, which a person decides within the time the policy states; and (b) a compliance or verification hold (for example lapsed insurance or operating authority, or a changed bank account or contact detail), which is a safety stop, costs no points and lifts once the document or detail is confirmed. You may dispute an item and appeal a decision, and a person reviews every appeal. Loads already in transit when a limit or suspension starts may be completed and are paid. The policy never charges money fines and never penalises you for declining a load. We may change the policy as described in Section 18 (Changes to these Terms), with at least 30 days&rsquo; notice before a stricter rule takes effect, and a stricter rule applies only to what happens after it takes effect.'],
+        'You can walk away whenever you like. Loads already running still have to finish, and fees already earned are still owed &mdash; but nothing locks you in. For carriers, the Carrier Health Policy is the rulebook for limits and suspensions: notice and a reason first, a person decides, you can appeal, and no fines.'))
     C.append(_clause(14, 'Disclaimers', [
         'The Platform is provided &ldquo;as is&rdquo; and &ldquo;as available.&rdquo; To the fullest extent permitted by law, LoadBoot disclaims all warranties, express or implied, including merchantability, fitness for a particular purpose and non-infringement. We verify counterparties diligently, but each user remains responsible for its own commercial decisions and counterparties&rsquo; performance.'],
         'We check brokers hard, but we cannot guarantee one will pay. Running your own credit judgement is still your job.'))

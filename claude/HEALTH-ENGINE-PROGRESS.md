@@ -105,7 +105,8 @@ functions were identical on 15 Dec). After applying on prod: anon SECURITY DEFIN
   `cc_partner_360`); no carrier- or broker-facing reader of a carrier's old score is left. `cc_my_rating` stays for the stars;
   its `on_time_pct` is unread by every client (left in place). Dead client exports `accountHealth`, `healthAdjust`,
   `healthResetFactor` in `api.js` are harmless (the last two now get "permission denied").
-  Terms §13: **draft only** in `claude/TERMS-13-HEALTH-DRAFT.md` (owner + lawyer; `terms_module.py` untouched).
+  Terms §13: **applied on the branch 15 Dec 2026** (`terms_module.py` Clauses 9 + 13, review in `claude/TERMS-13-HEALTH-DRAFT.md`;
+  owner: no outside lawyer for now, Claude reviewed it - not a lawyer's opinion).
 
 - **Phase 7** (15 Dec, file 7) — identity watch. Detectors: (1) FMCSA census (az4n-8mr2) refresh now keeps phone / cell /
   email / mailing address / officer and runs every 7 days; `carrier_identity_baseline` = last contact seen FROM THAT SOURCE only
@@ -158,8 +159,11 @@ functions were identical on 15 Dec). After applying on prod: anon SECURITY DEFIN
 - **At release (before publishing v1):** set version 1 `status='published'`, `notice_from`=release day,
   `effective_from`=+30 days; send the notice email (catalog key, `account_critical`); the policy page hero says
   "takes effect on the date shown in your portal" — put the real date there too.
-- **Owner + lawyer:** Terms §13 draft (`claude/TERMS-13-HEALTH-DRAFT.md`) and the Phase 5 lawyer review (report decision 11)
-  before the release goes live.
+- **Done 15 Dec 2026 (Claude review, owner said no outside lawyer yet):** Terms §13 + Phase 5 review - see `claude/TERMS-13-HEALTH-DRAFT.md`
+  (residual risks listed there for the future lawyer, incl. the pre-existing Terms §17 courts vs DSA §15 arbitration mismatch).
+- **Owner decision, open:** back-solicitation item is `active=false` "until the carrier agreement has a non-circumvention clause" -
+  the DSA already has one (§13, 180 days). Turning it on is a rating change: owner's call, not flipped. Before
+  turning it on, check every signed DSA is a version that has §13.
 - **Decided 15 Dec (0714):** brokers are NOT shown the other pay method during a change - they keep seeing the last VERIFIED
   details (owner chose the recommended option; UCC 9-406 double-payment risk). Nothing to build.
 - **Later perks (not built, not advertised):** first offer on LoadBoot-direct loads, faster pay, "direct premium lanes".
@@ -177,7 +181,7 @@ release. Tick them off here as they are done.
    The policy page promises brokers see only "open to book" + delivered-load facts, never the item list. Phase 5:
    replace with facts (+ the health gate). Also `cc_my_trust_profile` / `cc_my_approved_partners`: trust_score/100 and
    an on_time_pct from a different formula, shown on the carrier page as "What brokers see" — align to the new metrics.
-2. 📝 (Phase 5: draft in `claude/TERMS-13-HEALTH-DRAFT.md`, waits for owner + lawyer) **Terms §13** (`terms_module.py`, "We may suspend or terminate accounts for material breach, fraud, safety risk or
+2. ✅ (applied on branch 15 Dec; on release day fill `HEALTH_NOTICE`/`HEALTH_EFFECTIVE` at the top of `terms_module.py`) **Terms §13** (`terms_module.py`, "We may suspend or terminate accounts for material breach, fraud, safety risk or
    extended inactivity") — owner wants it updated for the new engine: add that standards, restrictions and suspensions
    follow the published Carrier Health Policy (notice, dispute, appeal). It is the contract: draft the change, show the
    owner a preview, lawyer review before it goes live (same review as Phase 5). Update the Terms "last updated" date.

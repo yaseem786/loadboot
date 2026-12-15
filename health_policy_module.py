@@ -189,7 +189,7 @@ def health_policy_page(ctx=None):
         ('Does cancelling a load hurt my account?',
          'Not if you cancel within 15 minutes of booking or 24 hours or more before pickup. Later cancellations count in your fall-off rate. A no-show with no notice is a High item.'),
         ('Can LoadBoot suspend me without warning?',
-         'Restriction comes with 7 days&rsquo; notice and suspension with 72 hours&rsquo;, and a person approves both. The only immediate hold is a report of a Critical item, and you get 72 hours to respond.'),
+         'No. Restriction comes with 7 days&rsquo; notice and suspension with 72 hours&rsquo;, and a person approves both. Only two kinds of hold start at once, and both tell you the reason: a report of a Critical item (you get 72 hours to respond and a person decides within 2 business days), and a compliance or verification hold, a safety stop that costs no points and lifts once the document or detail is confirmed. Loads already in transit when a restriction or suspension starts finish and are paid.'),
         ('Do brokers see my rating?',
          'Brokers see facts: whether your account is open to book, your delivered-load record and the Top Carrier badge if you have earned it. They never see your rating, your item list or the notes behind it.'),
         ('What do Top Carrier and LoadBoot Protected give me?',
