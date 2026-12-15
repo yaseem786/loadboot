@@ -82,9 +82,12 @@ Answers to the five questions (my reasoning, not legal advice):
    agreement", so the Health Policy is inside the DSA too. No re-sign needed for this release.
 
 **Residual risks for the future lawyer (not fixed here, owner decision needed):**
-- **Pre-existing, not Health-related: two different dispute forums.** Terms §17 = Texas courts + jury waiver; DSA §15 = binding
-  AAA arbitration in Dallas County. A carrier has signed both. One should defer to the other (usual fix: the Terms say "for
-  carriers with a signed Dispatch Service Agreement, its dispute clause governs"). Not changed - it is the contract's core.
+- **FIXED 15 Dec 2026 (owner: implement): two different dispute forums.** Terms §17 = Texas courts + jury waiver; DSA §15 = AAA
+  arbitration in Dallas County. Terms §17 now has a second paragraph: a carrier with a signed DSA goes to the DSA's arbitration for
+  every dispute (DSA or Terms), after the 30-day informal step; courts only to compel arbitration or confirm/enforce/set aside an
+  award. Deliberately NOT added: a general "signed agreement wins every conflict" line - it would let DSA §17 (amendments need
+  both parties' consent) override the policy-by-notice route. Still open for a lawyer: Terms §15 cap (6 months of fees) vs DSA
+  §15 cap (3 months); a small-claims carve-out; AAA cost rules for a one-truck carrier.
 - DSA §17 says amendments need both parties' written consent, while the policy can change by notice. Covered today because the
   DSA names "platform-published policies"; a lawyer may want the DSA to say "as published from time to time".
 - California AB5-style "control" argument: the rating scores outcomes (on time, documents, claims), never how a carrier drives,

@@ -45,6 +45,7 @@ POLICY = [
     ]),
     ('Professional conduct', [
         ('Keep communication professional', 'Verified abusive (not threatening) messages or calls to a broker, shipper, receiver or LoadBoot staff.', 'Insults or slurs in chat or on a call.', 'medium'),
+        ('Do not go around LoadBoot on direct customers', 'Soliciting a LoadBoot-direct shipper to book you outside LoadBoot (Dispatch Service Agreement, Section 13: during the agreement and 180 days after).', 'Offering a LoadBoot-direct shipper a cheaper rate directly.', 'medium'),
     ]),
     ('Performance', [
         ('Keep each performance metric at or above its floor', 'A performance metric is below its floor at the weekly check. The item clears by itself when the metric recovers.', 'On-time pickup at 80% over your last 20 loads.', 'medium'),
