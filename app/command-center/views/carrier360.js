@@ -19,10 +19,12 @@ import { icon } from '../../shared/ui/icons.js';
 import { showError } from '../../shared/loading.js';
 import { sectionHead, statCard, statusPill, card, money, fmtDate, fmtDateTime, openDrawer, askReason, askConfirm } from '../../shared/ui/components.js';
 import { signedDocumentUrl } from '../../shared/storage.js';
-import { carrier360, fmcsaVerify, carrierScorecard, carrierPaymentProfile, verifyPaymentProfile, ccFactoringVerify, getCarrierCompliance, setCompliance, decideOnboarding, issueViolation, documentFile, accountHealth, accessorialQueue, reviewAccessorial, getTrip, carrierW9, carrierAgreementSignature, setBrokerVisibility, getBrokerVisibility, pauseCarrier, requestPoa, carrierReinstatements, reviewReinstatement, carrierPoaDemands, healthAdjust, healthResetFactor, reviewDocument, tripAccessorials, claimBundle, ccOnboardingRemind, ccOnboardingReminderStatus, ccFleetTruckRemind, ccFleetTruckReminderStatus, ccCarrierBackoffice, ccCarrierPrefs, ccCarrierFleet360, reminderCarrier, reminderSendCarrier } from '../../shared/api.js';
+import { carrier360, fmcsaVerify, carrierScorecard, carrierPaymentProfile, verifyPaymentProfile, ccFactoringVerify, getCarrierCompliance, setCompliance, decideOnboarding, issueViolation, documentFile, accountHealth, accessorialQueue, reviewAccessorial, getTrip, carrierW9, carrierAgreementSignature, setBrokerVisibility, getBrokerVisibility, pauseCarrier, requestPoa, carrierReinstatements, reviewReinstatement, carrierPoaDemands, healthAdjust, healthResetFactor, reviewDocument, tripAccessorials, claimBundle, ccOnboardingRemind, ccOnboardingReminderStatus, ccFleetTruckRemind, ccFleetTruckReminderStatus, ccCarrierBackoffice, ccCarrierPrefs, ccCarrierInsuranceFiling, ccCarrierFleet360, reminderCarrier, reminderSendCarrier } from '../../shared/api.js';
 import { humanizeError, toast } from '../../shared/errors.js';
 import { fmcsaRiskFlags } from '../../shared/fmcsa-flags.js';
 import { approveAgentCopy, agentCopyReceived, agentCopyList } from '../../shared/agent-copy.js';   // bl_comp_0503
+import { openCoiReview } from './coiReview.js';   // bl_comp_0665 — the one COI review drawer
+import { vinProofCard } from './vinProof.js';   // bl_comp_0666 — insurance ID cards → VINs on coverage
 // 29 Aug 2026 — equipment_detail and notes used to be flattened into two 150px grid cells.
 // Same renderer the carrier portal can import, so both sides read one version of the truth.
 import { equipmentDetailCard, carrierNotesCard } from '../../shared/ui/carrierDetail.js';
@@ -282,6 +284,7 @@ export function renderCarrier360(host, orgId) {
       hazmat_reg: 'PHMSA hazmat registration', hazmat_h: 'CDL hazmat endorsement',
       hazmat_coi: 'Hazmat insurance COI', rate_con: 'Rate confirmation',
       bol: 'Bill of lading', pod: 'Proof of delivery', other: 'Other',
+      insurance_id_card: 'Insurance ID card / VIN proof',
     };
     const byType = new Map();
     docs.forEach((x) => {
@@ -896,6 +899,43 @@ export function renderCarrier360(host, orgId) {
         ]);
       } catch (_) { mount(fmcsaXCard, [el('h4', { class: 'cc-card-title' }, 'FMCSA cross-check'), el('div', { class: 'cc-sub', style: 'margin-top:8px' }, 'FMCSA unreachable right now \u2014 try again shortly.')]); }
     })();
+    // ---- bl_comp_0664: INSURANCE ON FILE WITH FMCSA. Live amount from this lookup + the daily check's
+    // history (when it changed, what it was before). FMCSA gives amounts only - not the insurer or the
+    // policy number; those are checked on the COI. Nothing here pauses anyone.
+    async function insFilingStrip(live) {
+      let saved = null;
+      try { saved = await ccCarrierInsuranceFiling(orgId); } catch (_) { saved = null; }
+      if (saved && (saved.none || saved.error)) saved = null;
+      const raw = (live && live.raw) || null;
+      const K = (v) => { const n = Number(String(v == null ? '' : v).replace(/[^0-9]/g, '')); return Number.isFinite(n) && String(v == null ? '' : v).trim() !== '' ? n * 1000 : null; };
+      const on = raw ? K(raw.bipdInsuranceOnFile) : (saved ? saved.bipd_on_file : null);
+      const need = raw ? K(raw.bipdRequiredAmount) : (saved ? saved.bipd_required_amount : null);
+      const reqFlag = String(raw ? (raw.bipdInsuranceRequired || '') : (saved ? (saved.bipd_required || '') : '')).toUpperCase();
+      const st = !raw && !saved ? 'unknown'
+        : reqFlag !== 'Y' ? 'not_required'
+        : !on ? 'none_on_file'
+        : (need && on < need) ? 'below_required' : 'ok';
+      const money = (n) => n == null ? '—' : '$' + Number(n).toLocaleString('en-US');
+      const TONE = { ok: ['#a7e5c3', '#effaf4', '#136c3c'], below_required: ['#f5d9b0', '#fff8ef', '#8a5300'],
+        none_on_file: ['#f6b9b9', '#fdecec', '#a31414'], not_required: ['#dbe3ec', '#f7f9fc', '#334155'], unknown: ['#dbe3ec', '#f7f9fc', '#334155'] }[st];
+      const head = st === 'ok' ? '✓ ' + money(on) + ' liability insurance on file'
+        : st === 'below_required' ? '⚠ Only ' + money(on) + ' on file — FMCSA requires ' + money(need)
+        : st === 'none_on_file' ? '⛔ No liability insurance on file with FMCSA'
+        : st === 'not_required' ? 'FMCSA does not require a filing for this carrier (intrastate / private)'
+        : 'FMCSA did not return insurance data on this lookup';
+      const sub = [];
+      if (st !== 'not_required' && need) sub.push('Required: ' + money(need));
+      if (raw && K(raw.cargoInsuranceOnFile)) sub.push('Cargo filed: ' + money(K(raw.cargoInsuranceOnFile)));
+      if (saved && saved.checked_at) sub.push('Daily check: ' + fmtDate(saved.checked_at) + (saved.stale ? ' (stale)' : ''));
+      if (saved && saved.prev_status && saved.status_since) sub.push('Changed ' + fmtDate(saved.status_since) + ' (was ' + String(saved.prev_status).replace(/_/g, ' ') + ')');
+      if (saved && saved.prev_bipd_on_file != null && saved.prev_bipd_on_file !== saved.bipd_on_file) sub.push('Before: ' + money(saved.prev_bipd_on_file));
+      return el('div', { style: 'margin-top:10px;padding:10px 12px;border-radius:10px;border:1px solid ' + TONE[0] + ';background:' + TONE[1] }, [
+        el('div', { style: 'font-size:.68rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#94a3b8' }, 'Insurance on file — FMCSA'),
+        el('div', { style: 'margin-top:4px;font-size:.85rem' }, [el('b', { style: 'color:' + TONE[2] }, head)]),
+        sub.length ? el('div', { class: 'cc-sub', style: 'margin-top:3px' }, sub.join(' · ')) : null,
+        el('div', { class: 'cc-sub', style: 'margin-top:3px' }, 'Amounts only — FMCSA does not share the insurer or policy number. Match those on the COI.'),
+      ].filter(Boolean));
+    }
     // ---- L&I AUTHORITY TYPES (v28): the census cannot tell a broker from a carrier — this can.
     // Appended as its own strip so it lands whether or not the census fetch above succeeded.
     if (p.dot) (async () => {
@@ -916,6 +956,7 @@ export function renderCarrier360(host, orgId) {
             + (cr.brokerHint === 'no_power_units' ? ' \u26a0 Census shows ZERO power units \u2014 pattern of a broker or shipper, not a carrier.' : '')),
         ]);
         fmcsaXCard.appendChild(strip);
+        fmcsaXCard.appendChild(await insFilingStrip(cr.insuranceOnFile || null));
       } catch (_) { /* strip is best-effort — the census card above already rendered */ }
     })();
     // ---- ONE-STOP: Onboarding & compliance control (verify / reject / warn / approve — all here) ----
@@ -1020,7 +1061,9 @@ export function renderCarrier360(host, orgId) {
           }
           b0.disabled = false;
         } }, [icon('doc',15),' View']) : '';
-        const verifyBtn = can('compliance.verify') ? el('button', { class: 'cc-chip-btn', onClick: () => {
+        // bl_comp_0665: the COI is approved in ONE drawer (coverage + VINs + agent copy + decision, one save).
+        const verifyBtn = (can('compliance.verify') && r.key === 'insurance_coi') ? el('button', { class: 'cc-chip-btn', style: 'font-weight:800', onClick: () => openCoiReview({ orgId, onDone: () => { loadComp(); } }) }, '\ud83d\udee1 Review')
+          : can('compliance.verify') ? el('button', { class: 'cc-chip-btn', onClick: () => {
           const st = el('select', { class: 'cc-input' }, ['valid', 'pending', 'rejected', 'expired', 'waived'].map((x) => el('option', { value: x, selected: x === r.status ? 'selected' : null }, x)));
           const ex = el('input', { class: 'cc-input', type: 'date', value: r.expiry_date || '' });
           // This was a single-line <input>. Pasting a written reason into one makes the
@@ -1887,6 +1930,7 @@ export function renderCarrier360(host, orgId) {
       el('div', { style: 'margin-top:16px' }, remCard),
       el('div', { style: 'margin-top:16px' }, prefsCard),
       el('div', { style: 'margin-top:16px' }, compCard),
+      el('div', { style: 'margin-top:16px' }, vinProofCard(orgId)),   // bl_comp_0666 — hides itself when there is nothing to show
       el('div', { style: 'margin-top:16px' }, (() => {
         const xc = card([el('h4', { class: 'cc-card-title' }, 'Extra documents \u2014 outside the checklist')]);
         const extras = (d.documents || []).filter((x8) => String(x8.type || '') === 'other' && String(x8.status || '') !== 'superseded');

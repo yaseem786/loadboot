@@ -1,5 +1,9 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 
+// v37 — INSURANCE ON FILE (14 Dec 2026). QCMobile's carrier record carries the BI&PD / cargo / bond amounts
+// FMCSA holds on file today; they are now returned as `insuranceOnFile` (raw + dollars). The open-data
+// "ActPendInsur" dataset was checked first and rejected: its newest posting is 14 May 2026.
+
 // v36 — INACTIVE USDOT IS REPORTED, NOT HIDDEN (10 Dec 2026). `registrationStatus` is now set on every path:
 // census status_code and QCMobile statusCode (A/I/P -> active/inactive/pending; QC wins when both answer,
 // it is live), and SAFER's "USDOT Status" no longer reads "INACTIVE" as active. The carrier onboarding
@@ -129,16 +133,6 @@ async function fromSocrata(dot: string, mc: string) {
   } };
 }
 
-// v37 — INSURANCE ON FILE (bl_cmp_0664). QCMobile's carrier record carries the BIPD liability filing
-// (bipdInsuranceOnFile / bipdRequiredAmount, in $ thousands). Passed through untouched as `insurance`;
-// the collector acts only when both numbers are present and on file < required. Missing = unknown.
-function insuranceFrom(c: any) {
-  if (!c) return null;
-  const onFile = num(c.bipdInsuranceOnFile), required = num(c.bipdRequiredAmount);
-  if (onFile == null && required == null && c.bipdInsuranceRequired == null) return null;
-  return { bipdOnFile: onFile, bipdRequiredAmount: required, bipdRequired: c.bipdInsuranceRequired ?? null, source: "qcmobile" };
-}
-
 async function fromQC(webKey: string, dot: string, mc: string) {
   const url = dot ? `${QC}/${dot}?webKey=${webKey}` : `${QC}/docket-number/${mc}?webKey=${webKey}`;
   const res = await fetchJson(url, 5000);
@@ -159,8 +153,24 @@ async function fromQC(webKey: string, dot: string, mc: string) {
     powerUnits: c.totalPowerUnits ?? null, drivers: c.totalDrivers ?? null, phone: c.phyPhone ?? null,
     physicalAddress: addr(c.phyStreet, c.phyCity, c.phyState, c.phyZipcode),
     outOfService: !!c.oosDate, oosDate: c.oosDate ?? null, cargoCarried: [],
-    insurance: insuranceFrom(c),
+    insuranceOnFile: insOnFile(c),
+    qcInsuranceKeys: Object.keys(c).filter((k) => /insur|bipd|bond/i.test(k)),
   } };
+}
+
+// v37: QCMobile's carrier record states what insurance is FILED with FMCSA right now (amounts in
+// $1,000s). Until v37 these fields were dropped. Kept raw so nothing is guessed: null when QC sent none.
+function insOnFile(c: any) {
+  const keys = ["bipdInsuranceOnFile", "bipdInsuranceRequired", "bipdRequiredAmount", "cargoInsuranceOnFile",
+    "cargoInsuranceRequired", "bondInsuranceOnFile", "bondInsuranceRequired"];
+  const raw: Record<string, unknown> = {};
+  for (const k of keys) if (c && c[k] !== undefined) raw[k] = c[k];
+  if (!Object.keys(raw).length) return null;
+  const num = (v: unknown) => { const n = Number(String(v ?? "").replace(/[^0-9.]/g, "")); return Number.isFinite(n) ? n : null; };
+  return { raw, bipdOnFile: num(raw.bipdInsuranceOnFile) != null ? num(raw.bipdInsuranceOnFile)! * 1000 : null,
+    bipdRequired: num(raw.bipdRequiredAmount) != null ? num(raw.bipdRequiredAmount)! * 1000 : null,
+    cargoOnFile: num(raw.cargoInsuranceOnFile) != null ? num(raw.cargoInsuranceOnFile)! * 1000 : null,
+    readAt: new Date().toISOString(), source: "qcmobile" };
 }
 
 async function fromLI(webKey: string, dot: string) {
@@ -285,7 +295,8 @@ function mergeCarrier(base: any, extra: any) {
     // v36: QCMobile is live; the census file lags. When QC states the USDOT status, it wins.
     if (extra.registrationStatus) out.registrationStatus = extra.registrationStatus;
     if (extra.oosDate) { out.outOfService = extra.outOfService; out.oosDate = extra.oosDate; }
-    if (extra.insurance) out.insurance = extra.insurance;
+    if (extra.insuranceOnFile) out.insuranceOnFile = extra.insuranceOnFile;
+    if (extra.qcInsuranceKeys) out.qcInsuranceKeys = extra.qcInsuranceKeys;
   }
   out.authority = "unknown"; out.authorityVerified = false;
   return out;

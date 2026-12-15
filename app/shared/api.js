@@ -585,6 +585,12 @@ export const ccDispatcherSalarySet = (user, base, perTruck, currency) => rpc('cc
 export const ccDispatcherSalaryRun = (user, period, bonus, kpi, note) => rpc('cc_dispatcher_salary_run', { p_user: user, p_period: period, p_bonus: bonus ?? 0, p_kpi: kpi ?? {}, p_note: note ?? null });
 export const ccDispatcherSalaryStatus = (id, status) => rpc('cc_dispatcher_salary_status', { p_id: id, p_status: status });
 export const ccCarrierPrefs = (carrier) => rpc('cc_carrier_prefs', { p_carrier: carrier });
+// bl_comp_0664: what FMCSA holds on file for the carrier's liability insurance, from the daily check.
+export const ccCarrierInsuranceFiling = (carrier) => rpc('cc_carrier_insurance_filing', { p_carrier: carrier });
+// bl_comp_0666 — insurance ID cards as VIN proof (Carrier 360 → VIN proof)
+export const ccVinProofList = (carrier) => rpc('cc_vin_proof_list', { p_carrier: carrier });
+export const ccVinProofAdd = (carrier, document, vins, note) => rpc('cc_vin_proof_add', { p_carrier: carrier, p_document: document, p_vins: vins ?? null, p_note: note ?? null });
+export const ccVinProofAskAgain = (carrier, document, reason) => rpc('cc_vin_proof_ask_again', { p_carrier: carrier, p_document: document, p_reason: reason });
 // ---- Dispatcher Workspace (bl_disp_0288) — assignment-scoped server-side ----
 export const dispatcherWorkspaceFeed = () => rpc('dispatcher_workspace_feed', {});
 export const dispatcherSetAvailability = (truck, p) => rpc('dispatcher_set_availability', { p_truck: truck, p: p ?? {} });
@@ -839,6 +845,13 @@ export const accountRequests = (status, limit) =>
   rpc('cc_account_requests', { p_status: status ?? 'open', p_limit: limit ?? 100 });
 export const resolveAccountRequest = (id, status, note) =>
   rpc('cc_resolve_account_request', { p_id: id, p_status: status, p_note: note ?? null });
+// bl_acct_0700 — Account requests desk (pause / close) and the carrier's own withdraw.
+export const ccAccountRequestsDesk = (view) => rpc('cc_account_requests_desk', { p_view: view ?? 'open' });
+export const ccAccountRequestAct = (id, act, note) =>
+  rpc('cc_account_request_act', { p_id: id, p_act: act, p_note: note ?? null });
+export const withdrawAccountRequest = (action) => rpc('cc_withdraw_account_request', { p_action: action });
+export const accountCloseState = () => rpc('cc_account_close_state', {});
+export const reopenAccount = () => rpc('cc_reopen_account', {});
 export const setCoiCoverage = (o = {}) => rpc('cc_set_coi_coverage', {
   p_org: o.org, p_mode: o.mode, p_vins: o.vins ?? null,
   p_document: o.document ?? null, p_expiry: o.expiry ?? null, p_note: o.note ?? null,

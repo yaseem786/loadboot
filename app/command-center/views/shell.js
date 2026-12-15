@@ -31,6 +31,8 @@ const NAV = [
   ] },
   { group: 'Carriers', items: [
     { path: '/carriers', label: 'Carriers', icon: 'truck', perm: 'any:carriers.view,carriers.edit,carriers.approve' },
+    // bl_acct_0700 — carriers' pause / close requests. Badge = open requests.
+    { path: '/account-requests', label: 'Account requests', icon: 'pause', perm: 'any:carriers.approve,carriers.manage,dispatch.manage,documents.review', badge: 'account-requests' },
     { path: '/compliance', label: 'Compliance', icon: 'shield', perm: 'compliance.view', flag: 'compliance' },
     { path: '/documents', label: 'Document review', icon: 'doc', perm: 'any:documents.view,documents.review', badge: 'docs' },
     { path: '/carrier-reminders', label: 'Carrier reminders', icon: 'bell', perm: 'any:content.view,comm.view,comm.send' },
