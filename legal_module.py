@@ -48,7 +48,7 @@ def _nav(items):
 def _legal_footer_links(current):
     all_links = [('privacy.html', 'Privacy Policy'), ('terms.html', 'Terms of Service'),
                  ('security.html', 'Security &amp; Trust'), ('cookies.html', 'Cookie Policy'),
-                 ('delete-account.html', 'Delete your account')]
+                 ('delete-account.html', 'Delete your account'), ('carrier-health-policy.html', 'Carrier Health Policy')]
     btns = ''.join('<a class="btn btn-secondary" href="%s">%s</a>' % (h, t)
                    for h, t in all_links if h != current)
     return ('<div style="margin-top:26px;display:flex;gap:10px;flex-wrap:wrap">%s</div>' % btns)
