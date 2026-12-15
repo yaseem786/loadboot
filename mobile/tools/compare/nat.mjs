@@ -47,7 +47,7 @@ if (mode === 'match' || mode === 'matchd' || mode === 'det') {
 }
 if (mode === 'drv' || mode === 'bootdrv' || mode === 'bootsusp') Object.assign(RPC, DRV);
 if (mode === 'sett') Object.assign(RPC, SETT);
-if (mode === 'rate' || mode === 'poa') Object.assign(RPC, RATE);
+if (mode === 'rate' || mode === 'poa' || mode === 'appeal') Object.assign(RPC, RATE);
 if (mode === 'rein') Object.assign(RPC, REIN);
 if (mode === 'mkt') Object.assign(RPC, MKT);
 if (mode === 'sup') Object.assign(RPC, SUP);
@@ -88,6 +88,8 @@ if (mode === 'premb' || mode === 'premn') {
       scenarios: [{ miles: 1500, over_cost: -525, cost_per_mile: 2.6 }, { miles: 2000, over_cost: 600, cost_per_mile: 1.95 }, { miles: 2500, over_cost: 1725, cost_per_mile: 1.56 }, { miles: 3000, over_cost: 2850, cost_per_mile: 1.3 }] } });
 }
 if (mode === 'premn') { RPC.carrier_fleet_plan = { kpis: { trucks: 2, busy: 1, planned: 0, idle_after_plan: 1, planned_revenue: 0 }, plan: [] }; RPC.carrier_fleet_optimization = { window_days: 90, trucks: [], top_lanes: [] }; }
+// AHT=1: any mode also answers cc_my_account_health (the Account page Health tile, bl_health_0711)
+if (process.env.AHT) RPC.cc_my_account_health = RATE.cc_my_account_health;
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 360, height: 780 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
 // 0.9 driver invite (modes inv / invold / invbad / invjoin): driver-join's answers and the sign-in the fast path makes
@@ -157,6 +159,15 @@ if (/^ag/.test(mode)) await page.addInitScript(({ key, mode }) => { try { localS
 await page.goto('http://localhost:8081/' + (mode === 'agauth' ? 'agent-auth' : /^(reset|confirm)/.test(mode) ? mode.replace('bad', '') + RESET_HASH : /^inv(old|bad)?$/.test(mode) ? 'invite?t=' + INV_T + '&c=' + INV_C : ''), { waitUntil: 'load', timeout: 180000 });
 await page.waitForTimeout(mode === 'auth' ? 6000 : mode === 'smooth' ? 0 : 7000);
 const out = (n) => `nat/${n}-${theme}.png`;
+if (process.env.ACCTILE) {
+  // Account page Health tile (bl_health_0711; web twin: steps40.mjs): the rating + band colour, then a tap opens Account Health
+  await page.getByLabel('Menu').click(); await page.waitForTimeout(700);
+  await page.getByText('Account', { exact: true }).last().click(); await page.waitForTimeout(3000);
+  await page.screenshot({ path: out('acctile') });
+  await page.getByLabel(/^Health \d+/).first().click(); await page.waitForTimeout(2500);
+  await page.screenshot({ path: out('acctile-tap') });
+  await browser.close(); process.exit(0);
+}
 if (/^confirm/.test(mode)) {
   // a new account's confirmation link: signed in → the portal; old link → Supabase's sentence + Back to sign in
   await page.waitForTimeout(3000); await page.screenshot({ path: out(mode) }); console.log('landed:', page.url());
@@ -558,6 +569,17 @@ if (/^confirm/.test(mode)) {
   await page.screenshot({ path: out('rate-top') });
   await page.getByText('History', { exact: true }).last().click(); await page.waitForTimeout(500);
   await tall('rate-0', 7000);
+} else if (mode === 'appeal') {
+  // Account Health appeals (bl_health_0711; web twin: steps39.mjs, run with HB=risk): Dispute this → the dispute form,
+  // Cancel, then a red metric's "Not my fault? Ask to exclude a load" → the exclusion form.
+  const tall = async (n, h) => { await page.setViewportSize({ width: 360, height: h }); await page.waitForTimeout(1200); await page.screenshot({ path: out(n) }); await page.setViewportSize({ width: 360, height: 780 }); await page.waitForTimeout(400); };
+  await page.getByLabel('Menu').click(); await page.waitForTimeout(700);
+  await page.getByText('Account Health', { exact: true }).last().click(); await page.waitForTimeout(2500);
+  await page.getByText('Dispute this', { exact: true }).first().click(); await page.waitForTimeout(2500);
+  await tall('hb-dispute', 1500);
+  await page.getByText('Cancel', { exact: true }).last().click(); await page.waitForTimeout(2500);
+  await page.getByText('Not my fault? Ask to exclude a load', { exact: true }).first().click(); await page.waitForTimeout(2500);
+  await tall('hb-exclude', 1700);
 } else if (mode === 'rein' || mode === 'poa') {
   // Reinstatement (web twin: steps14.mjs). rein: a paused account straight to #reinstate; poa: Account Health → "Plan of action" (HB=risk)
   const tall = async (n, h) => { await page.setViewportSize({ width: 360, height: h }); await page.waitForTimeout(1200); await page.screenshot({ path: out(n) }); await page.setViewportSize({ width: 360, height: 780 }); await page.waitForTimeout(500); };

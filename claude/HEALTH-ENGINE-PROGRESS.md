@@ -19,6 +19,12 @@ row exists but `active=false` until the carrier agreement has a non-circumventio
 | 2 | `migrations/bl_health_0702_policy_and_data_model.sql` | policy v1 (22 rows), ledger columns, new tables, cancel stamp trigger, adjustments retired | applied 15 Dec |
 | 3 | `migrations/bl_health_0703_engine_shadow.sql` | engine, refresh triggers, daily/weekly cron, `cc_health_engine` (staff) | applied 15 Dec |
 | 4 | `migrations/bl_health_0704_my_account_health.sql` | `cc_my_account_health(p_org)` — carrier page in one call (own org; staff may pass p_org). Body md5 743269cb… on staging | applied 15 Dec |
+| 5 | `migrations/bl_health_0711_ladder_and_appeals.sql` | Phase 4: `cc_health_issue` / `_dispute` / `_request_exclusion` / `_decide` / `_action` / `_action_lift` / `_queue` / `_policy_rows`, `cc_issue_violation` wrapper, expiry sweep → hold (no points), `health_actions_tick` cron, 11 catalog emails | applied 15 Dec |
+
+**Do NOT apply on prod:** `migrations/bl_health_0711b_permission_key.sql` — staging-only anchor patches (applied there as
+`bl_health_0711b_permission_key` + `bl_health_0711c_issue_copy`) for two bugs found after 0711 went on staging
+(`carriers.manage` does not exist → `carriers.approve`; email eyebrow "High item - 150 points" → "High item · −150
+points"). Both fixes are already IN the 0711 file, so prod gets them from #5.
 
 Each file is written to run as-is on prod (anchor patches check their anchor first; staging and prod bodies of the patched
 functions were identical on 15 Dec). After applying on prod: anon SECURITY DEFINER list must still be the same 36 NAMES.
@@ -46,15 +52,35 @@ functions were identical on 15 Dec). After applying on prod: anon SECURITY DEFIN
   links, llms.txt). Rewritten, not duplicated: `build_site.py` "Standards with due process" section, the "starts at 100 /
   surface first for offers" card, the broker FAQ, the matching FAQ (text + JSON-LD). `python3 build_site.py` = BUILD OK.
 
+- **Phase 4** (15 Dec, file 5) — server: `cc_health_issue` (policy row → severity/points, repeat in 180 d steps up, 3rd
+  High → Critical, expires_at, dispute deadline 7 d / Critical 72 h, Critical → `critical_hold` action), `cc_issue_violation`
+  = wrapper (carrier + policy key → issue; carrier + `document` → in-app notice, 0 points; other carrier kinds refused;
+  brokers/shippers unchanged), `cc_health_dispute` (first Low/Medium dispute pauses points), `cc_health_request_exclusion`
+  (4 published reasons, 180 d, detention needs proof), `cc_health_decide` (overturn/uphold, approve/reject, reason ≥ 15,
+  upheld Critical → proposed deactivation), `cc_health_action` / `_lift` (cure 0 d, restricted 7 d, suspended 72 h,
+  deactivated 30 d notice; approves a proposed row in place), cron `lb-health-actions-tick` (:23 hourly), `cc_health_queue`,
+  `cc_health_policy_rows`; expiry sweep → compliance HOLD + email, no ledger rows; 2 legacy carrier document warnings on
+  staging → resolved. 11 catalog keys (`health.*`, `account_critical`, unsub off, SMS on the serious ones),
+  `health.adjustment` / `health.reset` retired. Full ladder test on staging rolled back (12 emails queued, none sent).
+  UI (web + native identical): reinstate screen has its own **Dispute this item** and **Ask to leave a load out** forms
+  (`renderHealthAppeal` in app.js, `Appeal` in reinstate.tsx; red/amber metrics carry "Not my fault? Ask to exclude a
+  load"); plan-of-action copy rewritten (/1000). CC: new shared `app/command-center/views/healthWork.js` (queue row,
+  Issue item drawer, Ladder step drawer, steps list) used by **#/account-health** (tabs: Work queue · Carriers · Brokers &
+  shippers (old partner score) · Onboarding packets) and the **Carrier 360** new-engine card ("Work on this carrier").
+  Carrier 360's old "Health engine — live score" card is now **Plans of action & reinstatement** (only the request
+  review kept; score, Warn, Adjust, Reset, ladder drawer gone). Compliance + Automations sweep copy = reminders/holds.
+  Account tile (web + native) = rating /1000 in band colour → Account Health. Native Load Board + web dashboard
+  compliance check read the engine's `compliance` hold. Previews: `HB=risk STEPS=./steps39.mjs node web.mjs rate off
+  '#health'`, `HB=risk node nat.mjs appeal off`; tile `AHT=1 STEPS=./steps40.mjs node web.mjs premb off '#account'`,
+  `AHT=1 ACCTILE=1 node nat.mjs premb off`. CC preview (no harness): scratch Playwright page that stubs
+  `/app/shared/vendor/supabase-js.js` with canned `cc_health_queue` and renders `renderAccountHealth`.
+
 ## Next
 
 - **At release (before publishing v1):** set version 1 `status='published'`, `notice_from`=release day,
   `effective_from`=+30 days; send the notice email (catalog key, `account_critical`); the policy page hero says
   "takes effect on the date shown in your portal" — put the real date there too.
-- **Phase 4** (NEXT) — `cc_health_issue` (policy row picks severity/points, repeat step-up, dispute deadline, expires_at),
-  `cc_issue_violation` becomes a wrapper; `cc_health_dispute`, `cc_health_request_exclusion`, `cc_health_decide`,
-  `cc_health_queue`; ladder actions with staff approval; catalog emails (keys in report §Notifications, `email_kit`,
-  `account_critical`); CC `/account-health` queue.
+- **Phase 5** (NEXT) — items 1, 8, Terms draft (item 2, lawyer review), then item 11 last.
 - **Phase 5** — `app_private.health_gate(org, load)` inside `cc_request_book_load` + assignment functions +
   `cc_partner_eligible_carriers`; broker RPCs show facts not the score. Lawyer review before live.
   The policy page already PROMISES (Phase 5 must make it true): brokers see "open to book" + delivered-load facts, never
@@ -80,25 +106,25 @@ release. Tick them off here as they are done.
    extended inactivity") — owner wants it updated for the new engine: add that standards, restrictions and suspensions
    follow the published Carrier Health Policy (notice, dispute, appeal). It is the contract: draft the change, show the
    owner a preview, lawyer review before it goes live (same review as Phase 5). Update the Terms "last updated" date.
-3. **Dispute button only opens the reinstate screen** — Phase 4: `cc_health_dispute` from the reinstate screen (web
+3. ✅ (Phase 4) **Dispute button only opens the reinstate screen** — Phase 4: `cc_health_dispute` from the reinstate screen (web
    `app.js` ~L3108-3212, native `reinstate.tsx`; they already receive `action` + `violation_id`); the first dispute on a
    Low/Medium item pauses its points; rewrite "Your health score dropped" (web ~L3212, native ~L146).
-4. **Account page "Health" tile shows the old score** — web `app/carrier/account-view.js` L60/L79, native
+4. ✅ (Phase 4) **Account page "Health" tile shows the old score** — web `app/carrier/account-view.js` L60/L79, native
    `mobile/src/screens/account.tsx` L454 + `mobile/src/lib/account.ts` L19/L38 read `cc_account_health().score`.
    Switch to `cc_my_account_health` (rating /1000 + band word) and link to the Account Health tab.
-5. **Native Load Board** `mobile/src/screens/loads.tsx` L46 warms `cc_account_health` — check what it is used for;
+5. ✅ (Phase 4: it fed the Load Board's compliance check → now the engine's hold) **Native Load Board** `mobile/src/screens/loads.tsx` L46 warms `cc_account_health` — check what it is used for;
    move to the new engine / gate.
-6. **Dashboard compliance check** `app/carrier/app.js` ~L5235 reads old `deductions` for "mandatory compliance" — use
+6. ✅ (Phase 4) **Dashboard compliance check** `app/carrier/app.js` ~L5235 reads old `deductions` for "mandatory compliance" — use
    the new `holds` (hold_compliance) instead.
-7. **CC Carrier 360** (`app/command-center/views/carrier360.js`): the old "LIVE HEALTH ENGINE" card (~L1346, still
+7. ✅ (Phase 4) **CC Carrier 360** (`app/command-center/views/carrier360.js`): the old "LIVE HEALTH ENGINE" card (~L1346, still
    `cc_account_health`) and its Adjust / Reset buttons (`healthAdjust` ~L1522, `healthResetFactor` ~L1545) — inserts
    into `health_adjustments` now raise. Phase 4: remove the old card + buttons; staff act only through
    `cc_health_issue` / `cc_health_decide` on the new card.
 8. **CC booking requests** `bookingRequests.js` L30 → `cc_prebook_check` shows the old tier — Phase 5: show the new
    gate's answer.
-9. **CC `/account-health` board** (`accountHealth.js`, `cc_account_health_board`) lists old scores — Phase 4 rebuilds it
+9. ✅ (Phase 4) **CC `/account-health` board** (`accountHealth.js`, `cc_account_health_board`) lists old scores — Phase 4 rebuilds it
    as the work queue.
-10. **`cc_run_compliance_expiry_sweep`** writes points for expired documents — new policy: hold, no points (Phase 4).
+10. ✅ (Phase 4) **`cc_run_compliance_expiry_sweep`** writes points for expired documents — new policy: hold, no points (Phase 4).
 11. **Old `cc_account_health` / `cc_my_rating.on_time_pct`** — once 1-10 are done nothing should read them; drop or
     leave as staff-only, and record it here.
 
@@ -107,13 +133,15 @@ release. Tick them off here as they are done.
 - `trips.status` has both `cancelled` and `canceled`; the engine treats both.
 - Old writers still use severities `warning`/`violation` (`cc_issue_violation`, `cc_run_compliance_expiry_sweep`); the
   engine maps them to low/medium. The old `cc_account_health` still runs the carrier page until Phase 3 switches it.
-- `cc_run_compliance_expiry_sweep` writes ledger rows for expired documents; under the new policy expired documents are a
-  HOLD, not points — change it in Phase 4.
-- No CC preview harness exists (`mobile/tools/compare` is carrier-portal only).
-- The Dispute / Plan of action buttons on the new page write `lb:poa:ctx` (web sessionStorage) / `poa_ctx` (native
-  keepLocal) with `action` + `violation_id` and open the reinstate screen; that screen does not yet send a dispute —
-  Phase 4 wires `cc_health_dispute` there. Reinstate copy still says "Your health score dropped" (web app.js ~L3212,
-  native reinstate.tsx ~L146) — rewrite in Phase 4.
-- The dashboard's compliance check (`app.js` ~L5230) still reads the old `cc_account_health`; it keeps working.
+- **`carriers.manage` is NOT a permission key** (staff keys: carriers.approve/edit/view, compliance.*, dispatch.*). Old
+  code still checks it (`cc_issue_violation` broker path, sweep, compliance.js) — harmless OR-branches, but never rely on it.
+- No CC preview harness exists (`mobile/tools/compare` is carrier-portal only) — see the scratch-page trick in Done.
+- Testing inside one DO block: a subquery in the same statement as a function call does not see that function's writes
+  (looked like the ladder stayed at `warning`; a separate read showed `restricted`).
+- The Account Health page hands the reinstate screen a context (`lb:poa:ctx` web sessionStorage / `poa_ctx` native
+  keepLocal): `action` dispute|poa|exclusion, `violation_id`, `deadline`, `severity`, `metric`. Dispute/exclusion render
+  their own form; poa falls through to the old plan-of-action form.
+- Approving a plan of action (`reviewReinstatement`) does NOT lift a suspension by itself — staff lift the step
+  (Carrier 360 → Ladder steps → Lift). Decide in Phase 5 whether accepting a POA should lift it automatically.
 - `account_violations.kind` must be one of policy/safety/document/service/conduct/legal (NOT NULL).
 - Staging test users: carrier-owner@lb.test uid 33ff093f-… org cc000000-…01; owner-driver@lb.test uid a9d120b8-… org 37409446-…

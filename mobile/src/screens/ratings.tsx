@@ -155,7 +155,7 @@ function Page({ round, pulling, onPull }: { round: number; pulling: boolean; onP
 
   const runAction = (q: any, it: any) => {
     // the web keeps this in sessionStorage 'lb:poa:ctx' for the reinstatement page; the native page reads it the same way
-    if (q.action === 'dispute' || q.action === 'poa') keepLocal('poa_ctx', { tier: ah.band, score: rating, action: q.action, violation_id: q.violation_id || null, factors: [{ label: (it && it.title) || 'Account health', lost: Number((it && it.points) || 0) }] });
+    if (q.action === 'dispute' || q.action === 'poa') keepLocal('poa_ctx', { tier: ah.band, score: rating, action: q.action, violation_id: q.violation_id || null, deadline: (it && it.dispute_deadline) || null, severity: (it && it.severity) || null, factors: [{ label: (it && it.title) || 'Account health', lost: Number((it && it.points) || 0) }] });
     go(q.route || 'reinstate');
   };
 
@@ -333,7 +333,19 @@ function Page({ round, pulling, onPull }: { round: number; pulling: boolean; onP
                   </View>
                   {q.denominator ? <ARs style={{ marginTop: 3 }}>{q.numerator + ' of ' + q.denominator + ' graded loads'}</ARs> : null}
                   <ARs style={{ marginTop: 4 }}>{q.explain || ''}</ARs>
-                  {q.state === 'red' || q.state === 'amber' ? <ABtn kind="sec" title="View loads" onPress={() => go('trips')} style={{ marginTop: 8, alignSelf: 'flex-start' }} /> : null}
+                  {q.state === 'red' || q.state === 'amber' ? (
+                    <View style={{ flexDirection: 'row', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+                      <ABtn kind="sec" title="View loads" onPress={() => go('trips')} />
+                      <ABtn
+                        kind="sec"
+                        title="Not my fault? Ask to exclude a load"
+                        onPress={() => {
+                          keepLocal('poa_ctx', { action: 'exclusion', metric: q.key, metric_label: q.label });
+                          go('reinstate');
+                        }}
+                      />
+                    </View>
+                  ) : null}
                 </View>
               );
             })}

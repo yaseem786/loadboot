@@ -43,7 +43,7 @@ async function fetchBoard(): Promise<Data> {
 const BOARD_READS: [string, Record<string, unknown> | undefined, unknown][] = [
   ['cc_get_dispatch_prefs', undefined, null], ['cc_my_capacity', undefined, null], ['cc_carrier_offers', { p_limit: 50 }, []], ['cc_my_truck_postings', undefined, []],
   ['cc_my_onboarding_packet', undefined, null], ['cc_pocket_available_loads', { p_limit: PAGE, p_offset: 0 }, []], ['cc_fleet_maintenance', undefined, undefined],
-  ['cc_account_health', { p_org: null }, null], ['carrier_availability_gate', undefined, null],
+  ['cc_my_account_health', { p_org: null }, null], ['carrier_availability_gate', undefined, null],
 ];
 /** the board from the kept answers alone; null until every read has one */
 function keptBoard(): Data | null {
@@ -63,7 +63,7 @@ function shapeBoard(raw: any[]): Data {
     fleetEq: Array.isArray(tr) ? tr.map((t: any) => String(t.equipment || '').trim().toLowerCase()).filter(Boolean) : null,
     prefsOk: !!(dp && dp.min_rpm && (dp.preferred_equipment || []).length && (dp.preferred_lanes || []).length && dp.home_base),
     fleetOk: Array.isArray(tr) ? tr.length > 0 : true,
-    compOk: !((ah && ah.deductions) || []).some((x: any) => /mandatory compliance/i.test(x.label || '')),
+    compOk: !((ah && ah.holds) || []).some((x: any) => x.kind === 'compliance'),   // bl_health_0711: the engine's compliance hold
   };
 }
 

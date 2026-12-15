@@ -28,7 +28,7 @@ export function renderAutomationsAdmin(host) {
     el('h3', { class: 'cc-card-title' }, 'On-demand automations'),
     el('div', { class: 'cc-sub', style: 'margin-bottom:10px' }, 'Run a maintenance sweep now. Each is idempotent, notifies the affected party and is audited — and can be moved onto a server schedule later.'),
     el('div', { class: 'cc-grid-2' }, [
-      manualCard('Compliance expiry sweep', 'Auto-warn carriers whose documents are expiring within 30 days or already expired (skips anyone warned in the last 14 days).', () => runComplianceExpirySweep(30), (r) => 'Warned ' + (r.warned || 0) + ' of ' + (r.scanned || 0) + ' scanned · ' + (r.skipped || 0) + ' recently warned'),
+      manualCard('Compliance expiry sweep', 'Remind carriers whose documents expire within 30 days (once per 14 days). Expired documents put a compliance hold and the carrier is emailed — no points.', () => runComplianceExpirySweep(30), (r) => (r.warned || 0) + ' reminded · ' + (r.holds || 0) + ' on hold · ' + (r.skipped || 0) + ' reminded recently (of ' + (r.scanned || 0) + ')'),
       manualCard('Stale booking-request sweep', 'Auto-expire booking requests pending more than 5 days and notify the carriers.', () => runStaleBookreqSweep(5), (r) => 'Expired ' + (r.expired || 0) + ' of ' + (r.scanned || 0) + ' stale'),
     ]),
   ]);

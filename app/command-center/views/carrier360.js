@@ -19,12 +19,13 @@ import { icon } from '../../shared/ui/icons.js';
 import { showError } from '../../shared/loading.js';
 import { sectionHead, statCard, statusPill, card, money, fmtDate, fmtDateTime, openDrawer, askReason, askConfirm } from '../../shared/ui/components.js';
 import { signedDocumentUrl } from '../../shared/storage.js';
-import { carrier360, fmcsaVerify, carrierScorecard, carrierPaymentProfile, verifyPaymentProfile, ccFactoringVerify, ccFactoringRemitVerify, getCarrierCompliance, setCompliance, decideOnboarding, issueViolation, documentFile, accountHealth, healthEngine, accessorialQueue, reviewAccessorial, getTrip, carrierW9, carrierAgreementSignature, setBrokerVisibility, getBrokerVisibility, pauseCarrier, requestPoa, carrierReinstatements, reviewReinstatement, carrierPoaDemands, healthAdjust, healthResetFactor, reviewDocument, tripAccessorials, claimBundle, ccOnboardingRemind, ccOnboardingReminderStatus, ccFleetTruckRemind, ccFleetTruckReminderStatus, ccCarrierBackoffice, ccCarrierPrefs, ccCarrierInsuranceFiling, ccCarrierFleet360, reminderCarrier, reminderSendCarrier } from '../../shared/api.js';
+import { carrier360, fmcsaVerify, carrierScorecard, carrierPaymentProfile, verifyPaymentProfile, ccFactoringVerify, ccFactoringRemitVerify, getCarrierCompliance, setCompliance, decideOnboarding, issueViolation, documentFile, healthEngine, healthQueue, accessorialQueue, reviewAccessorial, getTrip, carrierW9, carrierAgreementSignature, setBrokerVisibility, getBrokerVisibility, pauseCarrier, requestPoa, carrierReinstatements, reviewReinstatement, carrierPoaDemands, reviewDocument, tripAccessorials, claimBundle, ccOnboardingRemind, ccOnboardingReminderStatus, ccFleetTruckRemind, ccFleetTruckReminderStatus, ccCarrierBackoffice, ccCarrierPrefs, ccCarrierInsuranceFiling, ccCarrierFleet360, reminderCarrier, reminderSendCarrier } from '../../shared/api.js';
 import { humanizeError, toast } from '../../shared/errors.js';
 import { fmcsaRiskFlags } from '../../shared/fmcsa-flags.js';
 import { approveAgentCopy, agentCopyReceived, agentCopyList } from '../../shared/agent-copy.js';   // bl_comp_0503
 import { openCoiReview } from './coiReview.js';   // bl_comp_0665 — the one COI review drawer
-import { vinProofCard } from './vinProof.js';   // bl_comp_0666 — insurance ID cards → VINs on coverage
+import { vinProofCard } from './vinProof.js';
+import { canActHealth, mountQueue, actionsList, openIssueItem, openStep } from './healthWork.js';   // bl_health_0711 — staff work on the health engine   // bl_comp_0666 — insurance ID cards → VINs on coverage
 // 29 Aug 2026 — equipment_detail and notes used to be flattened into two 150px grid cells.
 // Same renderer the carrier portal can import, so both sides read one version of the truth.
 import { equipmentDetailCard, carrierNotesCard } from '../../shared/ui/carrierDetail.js';
@@ -1181,7 +1182,7 @@ export function renderCarrier360(host, orgId) {
           const REASONS = ['Expired — current version needed', 'Illegible / bad scan', 'Wrong document uploaded', 'Details do not match FMCSA record', 'Missing signature or endorsement', 'Filled incorrectly / incomplete details', 'Suspected altered / fraudulent', 'Other (describe below)'];
           const rs = el('select', { class: 'cc-input' }, REASONS.map(x => el('option', { value: x }, x)));
           const desc = el('textarea', { class: 'cc-input', rows: '3', placeholder: 'Details the carrier will read — be specific about what to fix.' });
-          const CONS = [['warn', 'Warn only — account stays as it is'], ['reject', 'Reject document — carrier MUST re-upload (requirement goes back to pending)'], ['warn_reject', 'Both — reject + formal warning (points deducted)']];
+          const CONS = [['warn', 'Notice only — the carrier is told what to fix; no points (documents put a hold, never points)'], ['reject', 'Reject document — carrier MUST re-upload (requirement goes back to pending)'], ['warn_reject', 'Both — reject + notice to the carrier']];
           let consVal = 'warn';
           const consEl = el('div', null, CONS.map(([v2, l2]) => el('label', { style: 'display:flex;gap:8px;align-items:flex-start;padding:5px 0;font-size:.85rem;cursor:pointer' }, [
             el('input', { type: 'radio', name: 'c3cons', value: v2, checked: v2 === 'warn' ? 'checked' : undefined, onChange: () => { consVal = v2; } }), el('span', null, l2)])));
@@ -1307,6 +1308,26 @@ export function renderCarrier360(host, orgId) {
       const MORDER = ['fall_off', 'on_time_pickup', 'on_time_delivery', 'tracking', 'defect_rate'];
       const items = Array.isArray(he.items) ? he.items : [];
       const holds = Array.isArray(he.holds) ? he.holds : [];
+      // bl_health_0711 — the staff work for this carrier: its queue rows, its ladder steps, Issue item, Take a step (healthWork.js, same as #/account-health)
+      const workHost = el('div', { style: 'margin-top:14px;border-top:1px solid #eef2f7;padding-top:10px' });
+      const reload = () => { location.reload(); };
+      async function drawWork() {
+        mount(workHost, el('div', { class: 'cc-sub' }, 'Loading the work queue…'));
+        let wq = null; try { wq = await healthQueue(orgId); } catch (e) { mount(workHost, el('div', { class: 'cc-sub' }, humanizeError(e))); return; }
+        const qHost = el('div');
+        mountQueue(qHost, (wq && wq.queue) || [], reload, { empty: 'Nothing waiting on this carrier.' });
+        mount(workHost, el('div', null, [
+          el('div', { style: 'display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap' }, [
+            el('b', null, 'Work on this carrier'),
+            canActHealth() ? el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap' }, [
+              el('button', { class: 'lb-btn lb-btn-sm lb-btn-primary', onClick: () => openIssueItem(orgId, trips, reload) }, 'Issue item'),
+              el('button', { class: 'lb-btn lb-btn-sm lb-btn-secondary', onClick: () => openStep(orgId, reload) }, 'Ladder step'),
+            ]) : el('span', { class: 'cc-sub' }, 'view only'),
+          ]),
+          qHost,
+          actionsList(wq && wq.actions, reload),
+        ].filter(Boolean)));
+      }
       mount(newEngineCard, el('div', null, [
         el('div', { class: 'cc-card-head', style: 'display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap' }, [
           el('h4', { class: 'cc-card-title' }, 'Account Health Rating (new engine)'),
@@ -1340,16 +1361,16 @@ export function renderCarrier360(host, orgId) {
           el('div', null, [el('b', null, String(it.severity || '').toUpperCase() + ' · '), it.title, it.points != null ? ' · −' + it.points : ' · rating 0', it.points_paused ? ' (paused: first dispute)' : '']),
           el('div', { class: 'cc-sub' }, [it.status, it.expires_at ? 'ages out ' + String(it.expires_at).slice(0, 10) : null, it.note].filter(Boolean).join(' · ')),
         ]))) : el('div', { class: 'cc-sub' }, 'No live items.'),
+        workHost,
       ].filter(Boolean)));
+      drawWork();
     })();
 
-    // ---- LIVE HEALTH ENGINE (same cc_account_health the carrier sees) — grouped breakdown ----
-    const engineCard = card([el('div', { class: 'cc-card-head' }, [el('h4', { class: 'cc-card-title' }, 'Health engine \u2014 live score')]), el('div', { class: 'cc-sub' }, 'Loading\u2026')]);
+    // ---- PLANS OF ACTION & REINSTATEMENT (bl_health_0711: the old 0-100 score, Warn, Adjust and Reset are gone — staff act on the new card above) ----
+    const engineCard = card([el('div', { class: 'cc-card-head' }, [el('h4', { class: 'cc-card-title' }, 'Plans of action & reinstatement')]), el('div', { class: 'cc-sub' }, 'Loading\u2026')]);
     (async () => {
-      let ah = null; try { ah = await accountHealth(orgId); } catch (e) { mount(engineCard, el('div', { class: 'cc-sub' }, humanizeError(e))); return; }
-      const tier = ah.tier || '\u2014';
-      const tcol = tier === 'healthy' ? '#16a34a' : tier === 'building' ? '#0883F7' : tier === 'at_risk' ? '#f59e0b' : '#dc2626';
-      // Proper warn form (drawer) — used by factor-level and account-level warn buttons
+      if (!can('carriers.approve')) { engineCard.style.display = 'none'; return; }
+      // helpers for the decisions below (team the message comes from; optional booking pause with a decline)
       const TEAMS9 = ['Health team', 'Reinstatement team', 'Compliance team', 'Billing team', 'Reimbursement team', 'Safety team'];
       const mkTeam = (def9) => el('select', { class: 'cc-input' }, TEAMS9.map((t9) => el('option', { value: t9, selected: t9 === def9 ? 'selected' : undefined }, t9)));
       const mkRestrict = () => {
@@ -1365,211 +1386,7 @@ export function renderCarrier360(host, orgId) {
         };
         return { sel, apply };
       };
-      const openWarnForm = (factorLabel) => {
-        const sev9 = el('select', { class: 'cc-input' }, [
-          ['warning', 'Warning \u2014 \u22125 points, auto-expires in 90 days'],
-          ['violation', 'Violation \u2014 \u221215 points, auto-expires in 180 days'],
-          ['critical', 'Critical \u2014 \u221240 points, stays 365 days'],
-        ].map(([v9, l9]) => el('option', { value: v9 }, l9)));
-        const cat9 = el('select', { class: 'cc-input' }, [
-          'Late / cancelled without notice', 'Tracking off or unreachable during a trip', 'False or misleading information',
-          'Unprofessional conduct with broker / facility', 'Document or compliance issue', 'Safety practice concern', 'Other (describe below)',
-        ].map((x9) => el('option', { value: x9 }, x9)));
-        const why9 = el('textarea', { class: 'cc-input', rows: '4', placeholder: 'Describe exactly what happened \u2014 date, trip, what the carrier did. The carrier reads these exact words.' });
-        const rst9 = mkRestrict();
-        const dw9 = openDrawer('\u26a0 Warn \u2014 ' + (factorLabel || 'whole account'), [
-          factorLabel ? el('div', { class: 'cc-sub' }, 'Factor: ' + factorLabel) : null,
-          el('label', { class: 'cc-sub', style: 'font-weight:700;margin-top:10px;display:block' }, 'Severity'), sev9,
-          el('label', { class: 'cc-sub', style: 'font-weight:700;margin-top:12px;display:block' }, 'Reason category'), cat9,
-          el('label', { class: 'cc-sub', style: 'font-weight:700;margin-top:12px;display:block' }, 'Description (required \u2014 carrier sees this)'), why9,
-          el('label', { class: 'cc-sub', style: 'font-weight:700;margin-top:12px;display:block' }, 'Account effect along with this strike'), rst9.sel,
-          el('div', { style: 'background:#fffbeb;border:1px solid #fde68a;border-radius:12px;padding:12px 14px;font-size:.83rem;color:#78350f;margin-top:12px;line-height:1.55' }, [
-            el('div', { style: 'font-weight:800;margin-bottom:3px' }, 'What happens:'),
-            'Points are deducted from the health score immediately \u00b7 carrier gets an urgent notification with your description \u00b7 the strike shows in their Account Health with its expiry date \u00b7 audit-logged.',
-            el('div', { style: 'font-weight:800;margin:8px 0 3px' }, 'How it clears:'),
-            'Auto-expires per severity above \u2014 or resolve it early from the Account health board once the carrier corrects it.',
-          ]),
-          el('div', { style: 'display:flex;gap:8px;margin-top:14px' }, [
-            el('button', { class: 'lb-btn lb-btn-primary', onClick: async (ev9) => { const _b_ = ev9.currentTarget;
-              if (!why9.value.trim()) { toast('Description is required \u2014 the carrier must know exactly what happened.'); return; }
-              _b_.disabled = true; _b_.textContent = 'Issuing\u2026';
-              if (rst9.sel.value !== 'none' && !confirm(rst9.sel.value === 'all' ? 'Freeze the ENTIRE account along with this strike?' : 'Pause booking along with this strike?')) return;
-              try {
-                await issueViolation(orgId, 'conduct', sev9.value, (factorLabel ? '[' + factorLabel + '] ' : '') + cat9.value + ' \u2014 ' + why9.value.trim());
-                const ex9 = await rst9.apply((factorLabel ? '[' + factorLabel + '] ' : '') + 'Strike: ' + cat9.value + ' \u2014 ' + why9.value.trim());
-                dw9.close(); toast('\u26a0 Issued \u2014 points deducted, carrier notified' + ex9 + '.');
-              } catch (e9) { _b_.disabled = false; _b_.textContent = 'Issue warning'; toast(humanizeError(e9)); }
-            } }, 'Issue warning'),
-            el('button', { class: 'lb-btn lb-btn-ghost', onClick: () => dw9.close() }, 'Cancel'),
-          ]),
-        ].filter(Boolean));
-      };
-      const GRP_CTRL = {
-        reliability: { fix: 'Late/cancel events heal over the 180-day window — every new on-time load replaces an old one. Approved emergencies should be excluded (check Emergency requests).', go: ['#/exceptions', 'Open Exception Center'] },
-        communication: { fix: 'Tracking gaps: tell the carrier to run trips from the Live map. Open exceptions clear the moment you resolve them.', go: ['#/exceptions', 'Resolve open exceptions'] },
-        compliance: { fix: 'Clears INSTANTLY when documents are verified — decide them below in Onboarding & compliance.', go: [null, 'Jump to documents', () => compCard.scrollIntoView({ behavior: 'smooth' })] },
-        conduct: { fix: 'Staff strikes: warnings auto-expire in 90d, violations 180d. Resolve early from Account health board once corrected.', go: ['#/account-health', 'Open Account health board'] },
-        financial: { fix: 'Clears on payment — check invoices in the payout card below.', go: [null, 'Jump to payout', () => payoutCard.scrollIntoView({ behavior: 'smooth' })] },
-      };
-      const grpRow = (g) => {
-        const pct = g.weight ? Math.round(g.earned / g.weight * 100) : 100;
-        const c2 = pct >= 100 ? '#16a34a' : pct >= 60 ? '#f59e0b' : '#dc2626';
-        return el('div', { style: 'margin:7px 0;cursor:pointer', title: 'Open factor control', onClick: () => {
-          const ctl = GRP_CTRL[g.key] || {};
-          openDrawer(g.label + ' — ' + g.earned + '/' + g.weight, [
-            el('div', null, (g.items || []).map(it => el('div', { style: 'border:1px solid #e8edf3;border-radius:10px;padding:9px 12px;margin-bottom:8px' }, [
-              el('div', { style: 'display:flex;justify-content:space-between;font-weight:800;font-size:.86rem' }, [el('span', null, it.label), Number(it.deducted) > 0 ? el('span', { style: 'color:#dc2626' }, '\u2212' + it.deducted + ' pts') : el('span', { style: 'color:#16a34a' }, '\u2713 full')]),
-              el('div', { style: 'font-size:.83rem;color:#334155;margin-top:3px' }, 'Value: ' + String(it.value ?? '\u2014') + ' \u00b7 target ' + (it.target || '\u2014')),
-              it.basis ? el('div', { class: 'cc-sub', style: 'margin-top:3px' }, it.basis) : null,
-              it.improve ? el('div', { style: 'font-size:.8rem;color:#0883F7;margin-top:3px' }, '\u21b3 carrier fix: ' + it.improve) : null,
-            ].filter(Boolean)))),
-            ctl.fix ? el('div', { style: 'background:#eef6ff;border:1px solid #bfdbfe;border-radius:10px;padding:9px 12px;font-size:.83rem;color:#1e40af;margin-top:6px' }, '\ud83c\udf9b Staff lever: ' + ctl.fix) : null,
-            ctl.go ? el('div', { style: 'margin-top:10px' }, el('button', { class: 'lb-btn lb-btn-sm', onClick: () => { if (ctl.go[2]) ctl.go[2](); else location.hash = ctl.go[0]; } }, ctl.go[1])) : null,
-            can('carriers.approve') ? el('div', { style: 'margin-top:12px;border-top:1px solid #eef2f7;padding-top:10px' }, [
-              el('div', { style: 'font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:#64748b;font-weight:700;margin-bottom:6px' }, 'Enforce this factor'),
-              el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, [
-                el('button', { class: 'lb-btn lb-btn-sm lb-btn-ghost', onClick: () => openWarnForm(g.label) }, '\u26a0 Warn (this factor)'),
-                el('button', { class: 'lb-btn lb-btn-sm lb-btn-ghost', onClick: () => {
-                  // --- full POA demand form: pick exactly what the carrier must answer/attach ---
-                  const chk = (val, lab, on) => { const c9 = el('input', { type: 'checkbox', checked: on ? 'checked' : undefined }); c9.dataset.val = val; return el('label', { style: 'display:flex;gap:8px;align-items:flex-start;padding:4px 0;font-size:.85rem;cursor:pointer' }, [c9, el('span', null, lab)]); };
-                  const ansBox = el('div', null, [
-                    chk('Root cause \u2014 what exactly happened and why', 'Root cause \u2014 what exactly happened and why', true),
-                    chk('Corrective action already taken', 'Corrective action already taken', true),
-                    chk('Prevention plan \u2014 how it will never repeat', 'Prevention plan \u2014 how it will never repeat', true),
-                    chk('Committed dates / timeline for each step', 'Committed dates / timeline for each step', false),
-                  ]);
-                  const docBox = el('div', null, [
-                    chk('Updated Certificate of Insurance (COI) \u2014 PDF', 'Updated Certificate of Insurance (COI) \u2014 PDF', false),
-                    chk('FMCSA authority proof / MCS-150', 'FMCSA authority proof / MCS-150', false),
-                    chk('ELD / GPS logs for the trips in question', 'ELD / GPS logs for the trips in question', false),
-                    chk('Repair / inspection / training records', 'Repair / inspection / training records', false),
-                    chk('Payment or settlement proof', 'Payment or settlement proof', false),
-                  ]);
-                  const otherDoc = el('input', { class: 'cc-input', placeholder: 'Any other document (optional)' });
-                  const dl9 = el('select', { class: 'cc-input' }, [['24 hours', '24 hours'], ['48 hours', '48 hours'], ['3 days', '3 days'], ['7 days', '7 days']].map(([v9, l9]) => el('option', { value: v9 }, l9)));
-                  const cons9 = el('select', { class: 'cc-input' }, [
-                    ['a formal WARNING: \u22125 points from your Conduct & policy factor (citing ' + g.label + '), auto-expires in 90 days', 'Warning \u2014 \u22125 pts from Conduct & policy (90 days)'],
-                    ['a VIOLATION: \u221215 points from your Conduct & policy factor (citing ' + g.label + '), auto-expires in 180 days', 'Violation \u2014 \u221215 pts from Conduct & policy (180 days)'],
-                    ['a CRITICAL violation: \u221240 points from your Conduct & policy factor (citing ' + g.label + '), stays 365 days', 'Critical \u2014 \u221240 pts from Conduct & policy (365 days)'],
-                    ['BOOKING being paused until reinstated', 'Booking paused'],
-                    ['the WHOLE ACCOUNT being paused until reinstated', 'Full account pause'],
-                  ].map(([v9, l9]) => el('option', { value: v9 }, l9)));
-                  const consHint = el('div', { class: 'cc-sub', style: 'margin-top:4px' }, 'The exact points + factor go in the carrier\u2019s notification \u2014 no surprises. Enforcement stays manual: after the deadline, issue it via \u26a0 Warn (or Pause) yourself.');
-                  const q9 = el('textarea', { class: 'cc-input', rows: '3', placeholder: 'One question per line, e.g.\nWho was driving on the late trip of Jul 3?\nWhy was tracking off between pickup and delivery?' });
-                  const msg9 = el('textarea', { class: 'cc-input', rows: '3', placeholder: 'Custom message to the carrier (optional) \u2014 sent word-for-word in the notification + email.' });
-                  const teamP = mkTeam('Health team');
-                  const rstP = mkRestrict();
-                  const picked = (box) => Array.from(box.querySelectorAll('input:checked')).map((c9) => c9.dataset.val);
-                  const dr9 = openDrawer('\ud83d\udccb Demand plan of action \u2014 ' + g.label, [
-                    el('div', { class: 'cc-sub' }, 'Carrier gets an urgent notification + branded email listing EXACTLY what you require. Their answer lands in \u201cHealth requests\u201d on this page.'),
-                    el('div', { style: 'background:#e7f9ee;border:1px solid #bbf7d0;border-radius:10px;padding:9px 12px;font-size:.82rem;color:#166534;margin-top:8px' }, '\u2713 No points are deducted by this demand \u2014 it only asks for answers. Points are deducted only via \u26a0 Warn, and the \u201cif no answer\u201d consequence below is a promise you enforce manually after the deadline.'),
-                    el('label', { class: 'cc-sub', style: 'font-weight:700;margin-top:12px;display:block' }, 'The plan must answer'), ansBox,
-                    el('label', { class: 'cc-sub', style: 'font-weight:700;margin-top:12px;display:block' }, 'Required documents (attach on the form, correct format enforced)'), docBox, otherDoc,
-                    el('label', { class: 'cc-sub', style: 'font-weight:700;margin-top:12px;display:block' }, 'Specific questions the carrier must answer'), q9,
-                    el('label', { class: 'cc-sub', style: 'font-weight:700;margin-top:12px;display:block' }, 'Deadline to respond'), dl9,
-                    el('label', { class: 'cc-sub', style: 'font-weight:700;margin-top:12px;display:block' }, 'Send as (team)'), teamP,
-                    el('label', { class: 'cc-sub', style: 'font-weight:700;margin-top:12px;display:block' }, 'Account effect WHILE the answer is pending'), rstP.sel,
-                    el('label', { class: 'cc-sub', style: 'font-weight:700;margin-top:12px;display:block' }, 'If no answer by the deadline'), cons9, consHint,
-                    el('label', { class: 'cc-sub', style: 'font-weight:700;margin-top:12px;display:block' }, 'Custom message'), msg9,
-                    el('div', { style: 'display:flex;gap:8px;margin-top:14px' }, [
-                      el('button', { class: 'lb-btn lb-btn-primary', onClick: async (ev9) => { const _b_ = ev9.currentTarget;
-                        const answers = picked(ansBox); const docs9 = picked(docBox); if (otherDoc.value.trim()) docs9.push(otherDoc.value.trim());
-                        const qs9 = q9.value.split('\n').map((x9) => x9.trim()).filter(Boolean);
-                        if (!answers.length && !docs9.length && !qs9.length && !msg9.value.trim()) { toast('Select at least one requirement, ask a question, or write a message.'); return; }
-                        const note9 = [
-                          'FROM: ' + teamP.value.toUpperCase(),
-                          answers.length ? 'MUST ANSWER: ' + answers.join(' \u00b7 ') : null,
-                          qs9.length ? 'QUESTIONS: ' + qs9.map((x9, i9) => (i9 + 1) + ') ' + x9).join('  ') : null,
-                          docs9.length ? 'REQUIRED DOCUMENTS: ' + docs9.join(' \u00b7 ') : null,
-                          'DEADLINE: respond within ' + dl9.value,
-                          'IF NO ANSWER: this results in ' + cons9.value + '.',
-                          msg9.value.trim() ? 'NOTE FROM ' + teamP.value.toUpperCase() + ': ' + msg9.value.trim() : null,
-                        ].filter(Boolean).join('\n');
-                        if (rstP.sel.value !== 'none' && !confirm(rstP.sel.value === 'all' ? 'Freeze the ENTIRE account until they answer?' : 'Pause booking until they answer?')) return;
-                        _b_.disabled = true; _b_.textContent = 'Sending\u2026';
-                        try {
-                          await requestPoa(orgId, g.label, note9);
-                          const extraP = await rstP.apply('[' + g.label + '] Plan of action demanded \u2014 ' + (msg9.value.trim() || 'answer required') + ' (restriction until answered/reinstated)');
-                          dr9.close(); toast('POA demanded \u2713 carrier notified + emailed with your exact requirements' + extraP + '.');
-                        } catch (e9) { _b_.disabled = false; _b_.textContent = 'Send demand'; toast(humanizeError(e9)); }
-                      } }, 'Send demand'),
-                      el('button', { class: 'lb-btn lb-btn-ghost', onClick: () => dr9.close() }, 'Cancel'),
-                    ]),
-                  ]);
-                } }, '\ud83d\udccb Demand plan of action'),
-                el('button', { class: 'lb-btn lb-btn-sm lb-btn-ghost', onClick: () => {
-                  // ---- \u00b1 Adjust points form: exact points, reason, fix instruction, expiry \u2014 carrier fully notified ----
-                  const pts9 = el('input', { class: 'cc-input', type: 'number', min: '-40', max: '40', step: '1', value: '-5', style: 'max-width:120px' });
-                  const dir9 = el('div', { class: 'cc-sub', style: 'margin-top:4px' });
-                  const updDir = () => { const v8 = Number(pts9.value) || 0; dir9.textContent = v8 > 0 ? '+' + v8 + ' \u2014 score INCREASES by ' + v8 + ' points (credit / restore)' : v8 < 0 ? v8 + ' \u2014 score DECREASES by ' + Math.abs(v8) + ' points (penalty)' : 'Enter a non-zero number between \u221240 and +40'; dir9.style.color = v8 > 0 ? '#12a150' : v8 < 0 ? '#b91c1c' : '#64748b'; };
-                  pts9.oninput = updDir; updDir();
-                  const why8 = el('textarea', { class: 'cc-input', rows: '3', placeholder: 'Why (required) \u2014 carrier reads these exact words: which incident, which trip, what rule.' });
-                  const fix8 = el('textarea', { class: 'cc-input', rows: '2', placeholder: 'How to fix / recover (required for penalties) \u2014 exact instruction, e.g. \u201cUpload valid COI; points restore on verification.\u201d' });
-                  const exp8 = el('select', { class: 'cc-input' }, [['', 'Never \u2014 until manually revoked'], ['30', '30 days'], ['60', '60 days'], ['90', '90 days'], ['180', '180 days']].map(([v8, l8]) => el('option', { value: v8 }, l8)));
-                  const drA = openDrawer('\u00b1 Adjust points \u2014 ' + g.label, [
-                    el('div', { class: 'cc-sub' }, 'Current: ' + g.earned + '/' + g.weight + ' on this factor \u00b7 the adjustment applies to the TOTAL score and is itemized on the carrier\u2019s Account Health page with your reason + fix instruction. Notification + email go out immediately.'),
-                    el('label', { class: 'cc-sub', style: 'font-weight:700;margin-top:12px;display:block' }, 'Points (\u221240 \u2026 +40)'), pts9, dir9,
-                    el('label', { class: 'cc-sub', style: 'font-weight:700;margin-top:12px;display:block' }, 'Reason (carrier sees this)'), why8,
-                    el('label', { class: 'cc-sub', style: 'font-weight:700;margin-top:12px;display:block' }, 'How to fix / what it means for them'), fix8,
-                    el('label', { class: 'cc-sub', style: 'font-weight:700;margin-top:12px;display:block' }, 'Auto-expires'), exp8,
-                    el('div', { style: 'display:flex;gap:8px;margin-top:14px' }, [
-                      el('button', { class: 'lb-btn lb-btn-primary', onClick: async (ev8) => { const _b8 = ev8.currentTarget;
-                        const v8 = Number(pts9.value) || 0;
-                        if (!v8 || Math.abs(v8) > 40) { toast('Points must be a non-zero number between \u221240 and +40.'); return; }
-                        if (!why8.value.trim()) { toast('A written reason is required \u2014 the carrier must know why.'); return; }
-                        if (v8 < 0 && !fix8.value.trim()) { toast('For penalties, tell the carrier HOW to fix it \u2014 that is the deal.'); return; }
-                        _b8.disabled = true; _b8.textContent = 'Applying\u2026';
-                        try { const r8 = await healthAdjust(orgId, g.label, v8, why8.value.trim(), fix8.value.trim() || null, exp8.value ? Number(exp8.value) : null); drA.close(); toast((v8 > 0 ? '+' : '') + v8 + ' applied \u2014 new score ' + r8.new_score + ' \u00b7 carrier notified + emailed with reason & fix.'); location.reload(); } catch (e8) { _b8.disabled = false; _b8.textContent = 'Apply adjustment'; toast(humanizeError(e8)); }
-                      } }, 'Apply adjustment'),
-                      el('button', { class: 'lb-btn lb-btn-ghost', onClick: () => drA.close() }, 'Cancel'),
-                    ]),
-                  ]);
-                } }, '\u00b1 Adjust points'),
-                el('button', { class: 'lb-btn lb-btn-sm lb-btn-ghost', onClick: () => {
-                  const catR = el('select', { class: 'cc-input' }, ['Issue verified as fixed \u2014 goodwill reset', 'Deduction was our error / wrong data', 'Approved emergency \u2014 should not count', 'Dispute resolved in carrier\u2019s favour', 'Fresh start agreed with carrier', 'Other (describe below)'].map((x8) => el('option', { value: x8 }, x8)));
-                  const msgR = el('textarea', { class: 'cc-input', rows: '3', placeholder: 'Details (required) \u2014 carrier reads these exact words with the restore notification.' });
-                  const teamR = mkTeam('Health team');
-                  const drR = openDrawer('\u267b Reset factor \u2014 ' + g.label, [
-                    el('div', { class: 'cc-sub' }, 'Currently lost on this factor: ' + g.deducted + ' of ' + g.weight + ' points.'),
-                    el('div', { style: 'background:#e7f9ee;border:1px solid #bbf7d0;border-radius:12px;padding:12px 14px;font-size:.83rem;color:#166534;margin-top:8px;line-height:1.55' }, [
-                      el('div', { style: 'font-weight:800;margin-bottom:3px' }, 'What happens:'),
-                      (g.key === 'conduct' ? 'ALL open strikes resolve immediately \u00b7 ' : '') + 'the ' + g.deducted + ' lost point(s) restore as an itemized credit \u00b7 carrier gets a \u201cpoints restored\u201d notification + email with your reason \u00b7 audit-logged.',
-                    ]),
-                    el('label', { class: 'cc-sub', style: 'font-weight:700;margin-top:12px;display:block' }, 'Send as (team)'), teamR,
-                    el('label', { class: 'cc-sub', style: 'font-weight:700;margin-top:12px;display:block' }, 'Reason category'), catR,
-                    el('label', { class: 'cc-sub', style: 'font-weight:700;margin-top:12px;display:block' }, 'Details (required)'), msgR,
-                    el('div', { style: 'display:flex;gap:8px;margin-top:14px' }, [
-                      el('button', { class: 'lb-btn lb-btn-primary', onClick: async (ev8) => { const _b8 = ev8.currentTarget;
-                        if (!msgR.value.trim()) { toast('Details are required \u2014 the carrier must know why points came back.'); return; }
-                        _b8.disabled = true; _b8.textContent = 'Resetting\u2026';
-                        try { const r8 = await healthResetFactor(orgId, g.key, 'FROM: ' + teamR.value.toUpperCase() + ' \u2014 ' + catR.value + ': ' + msgR.value.trim()); drR.close(); toast('\u267b Reset done \u2014 restored ' + r8.restored + ' pts' + (r8.strikes_resolved ? ', resolved ' + r8.strikes_resolved + ' strike(s)' : '') + ' \u00b7 new score ' + r8.new_score + ' \u00b7 carrier notified.'); location.reload(); } catch (e8) { _b8.disabled = false; _b8.textContent = '\u267b Reset factor'; toast(/nothing to reset|already at full/i.test((e8 && e8.message) || '') ? 'Nothing to reset \u2014 this factor is already at full points (the view may be stale; refresh the page).' : humanizeError(e8)); }
-                      } }, '\u267b Reset factor'),
-                      el('button', { class: 'lb-btn lb-btn-ghost', onClick: () => drR.close() }, 'Cancel'),
-                    ]),
-                  ]);
-                } }, '\u267b Reset factor'),
-                el('button', { class: 'lb-btn lb-btn-sm', style: 'border:1px solid #fca5a5;color:#b91c1c;background:#fff', onClick: async (ev9) => { const _b_ = ev9.currentTarget;
-                  const why = await askReason('\u23f8 Pause BOOKING over \u201c' + g.label + '\u201d \u2014 reason (carrier sees this):'); if (!why) return;
-                  if (!await askConfirm('Please confirm', { body: 'Pause booking now? Carrier gets urgent notification + email, and must request reinstatement.', danger: true })) return;
-                  _b_.disabled = true;
-                  try { await pauseCarrier(orgId, 'pause', 'booking', '[' + g.label + '] ' + why); _b_.textContent = 'Booking paused \u2713'; } catch (e9) { _b_.disabled = false; toast(humanizeError(e9)); }
-                } }, '\u23f8 Pause booking'),
-              ]),
-            ]) : null,
-          ].filter(Boolean));
-        } }, [
-          el('div', { style: 'display:flex;justify-content:space-between;font-size:.82rem;font-weight:700' }, [el('span', null, g.label + ' \u203a'), el('span', { style: 'color:' + c2 }, g.earned + '/' + g.weight)]),
-          el('div', { style: 'height:6px;border-radius:99px;background:#e8edf3;overflow:hidden;margin-top:3px' }, el('div', { style: 'height:100%;width:' + Math.max(3, pct) + '%;background:' + c2 })),
-        ]);
-      };
-      const deds = (ah.deductions || []).slice(0, 5);
-      const warnBtn = can('carriers.verify') || can('compliance.verify') ? el('button', { class: 'lb-btn lb-btn-sm lb-btn-ghost', onClick: () => openWarnForm(null) }, '\u26a0 Warn account') : null;
       mount(engineCard, el('div', null, [
-        el('div', { class: 'cc-card-head' }, [el('h4', { class: 'cc-card-title' }, 'Health engine \u2014 live score'), el('span', { class: 'cc-pill', style: 'background:' + tcol + '1a;color:' + tcol + ';font-weight:800' }, String(ah.score) + ' \u00b7 ' + tier.replace('_', ' ').toUpperCase())]),
-        el('div', null, (ah.groups || []).map(grpRow)),
-        deds.length ? el('div', { style: 'margin-top:8px' }, [el('div', { style: 'font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:#64748b;font-weight:700;margin-bottom:3px' }, 'Active deductions'),
-          el('div', null, deds.map(d2 => el('div', { style: 'font-size:.83rem;color:#334155;padding:3px 0' }, '\u2212' + d2.deducted + ' \u2014 ' + d2.label + (d2.basis ? ' (' + d2.basis + ')' : ''))))]) : el('div', { class: 'cc-sub', style: 'margin-top:6px' }, 'No deductions \u2014 clean account.'),
-        warnBtn ? el('div', { style: 'margin-top:10px' }, warnBtn) : null,
         (() => {
           if (!can('carriers.approve')) return null;
           const hostR = el('div', { style: 'margin-top:12px;border-top:1px solid #eef2f7;padding-top:10px' });
@@ -1736,37 +1553,6 @@ export function renderCarrier360(host, orgId) {
           drawR();
           return hostR;
         })(),
-        el('button', { class: 'lb-btn lb-btn-sm lb-btn-ghost', style: 'margin-top:8px;width:100%', onClick: () => {
-          const LADDER = [
-            ['90\u2013100', 'HEALTHY', '#16a34a', 'No action. Consider a \u201cgreat standing\u201d note on milestones. (The score does not change load matching or offers today.)'],
-            ['70\u201389', 'AT RISK', '#f59e0b', 'Send improvement tips (below). Watch the weakest group. No booking impact yet \u2014 coach, don\u2019t punish.'],
-            ['40\u201369', 'CRITICAL', '#dc2626', 'Booking is NOT paused automatically \u2014 no server check blocks a critical carrier today (the prebook check only displays it). If booking must stop, use Pause carrier by hand. Call the carrier, agree corrective steps, log a note. Recovery = fix the deductions (documents clear instantly; performance heals over the 180-day window).'],
-            ['< 40 / repeat offenses', 'ENFORCEMENT', '#7f1d1d', 'Account-level warning (points); ask for a written plan of action and pause by hand until it is accepted \u2014 nothing enforces this automatically. Fraud/GPS-spoofing evidence \u2192 reject onboarding / offboard \u2014 decision logged in the timeline.'],
-          ];
-          const TIPS = [
-            'Tracking below 90%? \u2192 tell the carrier to run every trip from the Live map \u2014 auto check-ins fix this group by themselves.',
-            'On-time slipping? \u2192 remind them late-risk loads can be declined; an accepted load is a promise.',
-            'Document deductions? \u2192 clear the moment a valid document is uploaded \u2014 send them straight to the Documents page.',
-            'Warnings/violations? \u2192 auto-expire (90/180/365d) if not repeated \u2014 tell them exactly what not to repeat.',
-            'Fees overdue? \u2192 clears on payment; offer the settlement PDF from their trip card.',
-          ];
-          const gRows = (ah.groups || []).map(g => el('div', { style: 'border:1px solid #e8edf3;border-radius:10px;padding:9px 12px;margin-bottom:8px' }, [
-            el('div', { style: 'display:flex;justify-content:space-between;font-weight:800;font-size:.86rem' }, [el('span', null, g.label), el('span', null, g.earned + '/' + g.weight)]),
-            el('div', null, (g.items || []).map(it => el('div', { style: 'font-size:.8rem;color:#334155;padding:2px 0' },
-              (Number(it.deducted) > 0 ? '\u2212' + it.deducted + ' \u00b7 ' : '\u2713 ') + (it.label || '') + ': ' + String(it.value ?? '\u2014') + ' (target ' + (it.target || '\u2014') + ')'))),
-          ]));
-          openDrawer('Health policy — how to act on ' + String(ah.score), [
-            el('div', { class: 'cc-sub', style: 'margin-bottom:8px' }, ah.basis || ''),
-            el('div', { style: 'font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:#64748b;font-weight:800;margin:6px 0' }, 'Score ladder \u2014 what staff does at each band'),
-            el('div', null, LADDER.map(([band, name2, c2, act]) => el('div', { style: 'display:flex;gap:10px;padding:7px 0;border-bottom:1px solid #eef2f7' }, [
-              el('span', { style: 'flex:none;min-width:120px;font-weight:800;color:' + c2 }, band + ' ' + name2),
-              el('span', { style: 'font-size:.83rem;color:#334155' }, act)]))),
-            el('div', { style: 'font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:#64748b;font-weight:800;margin:12px 0 6px' }, 'Full metric detail (what the carrier sees)'),
-            el('div', null, gRows),
-            el('div', { style: 'font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:#64748b;font-weight:800;margin:12px 0 6px' }, 'Improvement tips \u2014 copy into a message/warning'),
-            el('div', null, TIPS.map(t2 => el('div', { style: 'font-size:.83rem;color:#334155;padding:3px 0' }, '\u2022 ' + t2))),
-          ]);
-        } }, '\ud83d\udcd6 Open health policy \u2014 score ladder, metric detail, tips'),
       ]));
     })();
 

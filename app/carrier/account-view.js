@@ -6,7 +6,7 @@ import { printExecutedW9 } from './w9-form.js';
 import { lockPage, unlockPage } from '../shared/ui/scrollLock.js';   // bl_ui_0413: page lock behind every sheet/drawer
 import { attachAddressSuggest } from '../shared/addr-suggest.js';
 import { uploadDocument } from '../shared/storage.js';
-import { accountHealth, pocketCompliance, getDispatchPrefs, pocketGetPreferences, pocketSavePreferences, myPaymentProfile, setMyPaymentProfile, myTrustProfile, myHazmatReadiness, carrierRequestReverify, carrierAgreementSignature, setMyAvatar, myAvatar, requestAccountAction, withdrawAccountRequest, accountCloseState, reopenAccount } from '../shared/api.js';
+import { myAccountHealth, pocketCompliance, getDispatchPrefs, pocketGetPreferences, pocketSavePreferences, myPaymentProfile, setMyPaymentProfile, myTrustProfile, myHazmatReadiness, carrierRequestReverify, carrierAgreementSignature, setMyAvatar, myAvatar, requestAccountAction, withdrawAccountRequest, accountCloseState, reopenAccount } from '../shared/api.js';
 import { payAutopayStatus, payAutopayDisable, payAutopayStart } from '../shared/api.js';
 import { pocketFieldSuggestions, pocketFieldSuggestionDecide, pocketFieldSources } from '../shared/api.js';   // bl_fill_0534 · bl_pref_0536
 import { prefsSourcesMap } from '../shared/ui/prefs-card.js';   // bl_pref_0536 — the shared Dispatch preferences card
@@ -58,7 +58,7 @@ export async function renderPremiumAccount(host, ctx) {
   host.innerHTML = '<div class="acx"><div style="padding:40px;text-align:center;color:var(--lbc-x-ink3,#9aa7bd)">Loading your account…</div></div>';
 
   const [health, comp, prefs, pay, autopay, trust, prof] = await Promise.all([
-    accountHealth().catch(() => null),
+    myAccountHealth().catch(() => null),   // bl_health_0711: the Account Health Rating (0-1000), not the old 0-100 score
     pocketCompliance().catch(() => ({ requirements: [] })),
     pocketGetPreferences().catch(() => ({})),
     myPaymentProfile().catch(() => null),
@@ -76,7 +76,9 @@ export async function renderPremiumAccount(host, ctx) {
   const needDocs = Math.max(0, totalDocs - okDocs - revDocs);
   const agrReq = reqs.find((r) => /dispatch service agreement|dispatch_agreement/i.test(r.name || '')) || null;
   const agrStatus = agrReq ? String(agrReq.status || 'missing').toLowerCase() : 'missing';
-  const healthScore = health && health.score != null ? String(health.score) : '—';
+  const healthScore = health && health.rating != null ? String(health.rating) : '—';
+  const healthCol = health && health.band === 'critical' ? '#dc2626' : health && health.band === 'at_risk' ? '#d97706' : health && health.band ? '#16a34a' : '';
+  const healthTip = health && health.rating != null ? 'Account Health Rating ' + health.rating + ' of ' + ((health.scale && health.scale.max) || 1000) + ' · ' + String(health.band || '').replace('_', ' ') : 'Account Health';
   // A number in this tile is an opinion other people formed about you. Until
   // enough of them have, there is no opinion to report — so say "New", the way
   // Uber says "No rating yet" and Amazon shows no stars rather than zero stars.
@@ -163,7 +165,7 @@ export async function renderPremiumAccount(host, ctx) {
     +     '<div><div class="pname">' + esc(name) + '</div><div class="psub">' + esc(sub || 'Carrier') + '</div>' + vpill + '</div></div>'
     + '</div>'
     + '<div class="mstrip">'
-    +   '<div class="m"><div class="v">' + esc(healthScore) + '</div><div class="l">Health</div></div>'
+    +   '<div class="m" data-go="health" role="button" title="' + esc(healthTip) + '" style="cursor:pointer"><div class="v"' + (healthCol ? ' style="color:' + healthCol + '"' : '') + '>' + esc(healthScore) + '</div><div class="l">Health&nbsp;›</div></div>'
     +   '<div class="m"><div class="v">' + esc(rating) + '</div><div class="l">' + esc(ratingLabel) + '</div></div>'
     +   '<div class="m"><div class="v">' + okDocs + '/' + totalDocs + '</div><div class="l">Docs</div></div>'
     +   '<div class="m"><div class="v">' + esc(wknet) + '</div><div class="l">Wk net</div></div>'

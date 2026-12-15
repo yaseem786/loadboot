@@ -16,7 +16,7 @@ const safe = <T,>(p: Promise<T>, d: T) => p.then((v) => (v == null ? d : v), () 
 
 let lastAvatar: { path: string | null; url: string | null } | null = null;
 const ACCT_READS: [string, Record<string, unknown>?][] = [
-  ['cc_account_health', { p_org: null }], ['cc_pocket_compliance'], ['cc_pocket_get_preferences'], ['cc_my_payment_profile'], ['pay_autopay_status'],
+  ['cc_my_account_health', { p_org: null }], ['cc_pocket_compliance'], ['cc_pocket_get_preferences'], ['cc_my_payment_profile'], ['pay_autopay_status'],
   ['cc_my_trust_profile'], ['cc_pocket_get_profile'], ['cc_get_dispatch_prefs'], ['cc_pocket_field_sources', {}], ['cc_pocket_field_suggestions', {}],
   ['cc_my_avatar'], ['cc_my_business'],
 ];
@@ -35,7 +35,7 @@ export function keptAccount(): Acct | null {
 /** the Promise.all at the top of renderPremiumAccount + the dispatch prefs + the prefs card's sources / suggestions + the photo */
 export async function loadAccount(): Promise<Acct> {
   const [health, comp, prefs, pay, autopay, trust, prof, dp, s9, g9, a0, biz] = await Promise.all([
-    safe(rpcCached('cc_account_health', { p_org: null }), null),
+    safe(rpcCached('cc_my_account_health', { p_org: null }), null),   // bl_health_0711: rating 0-1000 + band
     safe(rpcCached('cc_pocket_compliance'), { requirements: [] }),
     safe(rpcCached('cc_pocket_get_preferences'), {}),
     safe(rpcCached('cc_my_payment_profile'), null),

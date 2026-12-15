@@ -53,15 +53,15 @@ export function renderCompliance(host) {
   }
 
   function header() {
-    const sweepBtn = (can('compliance.verify') || can('carriers.manage')) ? el('button', { class: 'lb-btn lb-btn-secondary', title: 'Auto-warn every carrier whose documents are expiring or expired (skips anyone warned in the last 14 days)', onClick: async (ev) => {
+    const sweepBtn = (can('compliance.verify') || can('carriers.manage')) ? el('button', { class: 'lb-btn lb-btn-secondary', title: 'Remind every carrier whose documents expire within 30 days (in-app, once per 14 days); expired documents put a compliance hold and the carrier is emailed. No points (Carrier Health Policy).', onClick: async (ev) => {
       const b = ev.currentTarget; b.disabled = true; b.textContent = 'Running…';
-      try { const r = await runComplianceExpirySweep(30); toast('Automation: warned ' + (r.warned || 0) + ' of ' + (r.scanned || 0) + ' lapsing (' + (r.skipped || 0) + ' recently warned)', 'success'); loadKpis(); loadList(); }
+      try { const r = await runComplianceExpirySweep(30); toast('Sweep: ' + (r.warned || 0) + ' reminded · ' + (r.holds || 0) + ' on compliance hold · ' + (r.skipped || 0) + ' reminded recently (of ' + (r.scanned || 0) + ')', 'success'); loadKpis(); loadList(); }
       catch (e) { toast(humanizeError(e), 'error'); }
       b.disabled = false; b.textContent = '⚡ Run auto-expiry sweep';
     } }, [icon('zap',15),' Run auto-expiry sweep']) : null;
     const actions = [ (can('compliance.verify') ? el('button', { class: 'lb-btn lb-btn-primary', onClick: openStart }, '+ Start onboarding') : null), sweepBtn ].filter(Boolean);
     return el('div', null, [
-      sectionHead('Carrier Onboarding & Compliance', 'Onboarding queue, document verification and live expiry tracking. Click a KPI to filter; warn carriers whose documents lapse, or run the auto-expiry sweep. New onboardings auto-create a review task.', actions.length ? actions : null),
+      sectionHead('Carrier Onboarding & Compliance', 'Onboarding queue, document verification and live expiry tracking. Click a KPI to filter; remind carriers whose documents lapse, or run the auto-expiry sweep (expired documents put a hold, never points). New onboardings auto-create a review task.', actions.length ? actions : null),
       kpiHost,
       toolbar([ searchBox('Search carrier…', (v) => { state.search = v; loadList(); }), segmented(STAGES, state.stage, (v) => { state.stage = v; state.focus = ''; renderFocus(); loadList(); }) ]),
       focusHost,
@@ -80,10 +80,10 @@ export function renderCompliance(host) {
     const reason = (c.expiring || 0) > 0
       ? 'One or more required compliance documents are expiring soon. Please upload current versions and get them verified to stay in good standing.'
       : 'Required compliance documents (authority / insurance / onboarding packet) are not current. Please upload and get them verified to restore your standing.';
-    if (!confirm('Send a compliance warning to ' + (c.carrier_name || 'this carrier') + '? They will be notified instantly.')) return;
+    if (!confirm('Send a compliance reminder to ' + (c.carrier_name || 'this carrier') + '? They are notified in the app (no points; an expired document already holds booking).')) return;
     const btn = ev.currentTarget; btn.disabled = true; btn.textContent = 'Sending…';
-    try { await issueViolation(c.carrier_id, 'document', 'warning', reason); toast('Warning sent · carrier notified', 'success'); }
-    catch (e) { toast(humanizeError(e), 'error'); btn.disabled = false; btn.textContent = '⚠ Warn'; }
+    try { await issueViolation(c.carrier_id, 'document', 'warning', reason); toast('Reminder sent · carrier notified', 'success'); }
+    catch (e) { toast(humanizeError(e), 'error'); btn.disabled = false; btn.textContent = '⚠ Remind'; }
   }
 
   async function loadList() {
@@ -105,7 +105,7 @@ export function renderCompliance(host) {
           el('td', null, (c.expiring || 0) > 0 ? el('span', { class: 'cc-pill cc-pill-violet' }, c.expiring + ' soon') : '—'),
           el('td', null, fmtDate(c.submitted_at)),
           el('td', null, el('div', { class: 'cc-status-row', style: 'justify-content:flex-end;gap:6px' }, [
-            needsWarn ? el('button', { class: 'cc-chip-btn', style: 'color:#b45309;border-color:#f59e0b', onClick: (ev) => warnCarrier(c, ev) }, [icon('alert',15),' Warn']) : '',
+            needsWarn ? el('button', { class: 'cc-chip-btn', style: 'color:#b45309;border-color:#f59e0b', onClick: (ev) => warnCarrier(c, ev) }, [icon('alert',15),' Remind']) : '',
             el('span', { class: 'cc-row-go' }, '›'),
           ])),
         ]);

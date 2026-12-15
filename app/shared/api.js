@@ -236,6 +236,15 @@ export const adminNote = (action, target, note) => rpc('cc_admin_note', { p_acti
 export const bookRequestCarrierPacket = (id) => rpc('cc_book_request_carrier_packet', { p_request: id });
 export const accountHealthBoard = (limit = 100) => rpc('cc_account_health_board', { p_limit: limit });
 export const issueViolation = (org, kind, severity, note) => rpc('cc_issue_violation', { p_org: org, p_kind: kind, p_severity: severity, p_note: note });
+// Carrier Account Health engine, Phase 4 (bl_health_0711): items come only from the policy; a person decides
+export const healthIssue = (org, policyKey, trip, note, evidence) => rpc('cc_health_issue', { p_org: org, p_policy_key: policyKey, p_trip: trip ?? null, p_note: note, p_evidence: evidence ?? {} });
+export const healthDispute = (violation, message, attachments) => rpc('cc_health_dispute', { p_violation: violation, p_message: message, p_attachments: attachments ?? [] });
+export const healthRequestExclusion = (trip, reason, note, attachments, metric) => rpc('cc_health_request_exclusion', { p_trip: trip, p_reason: reason, p_note: note, p_attachments: attachments ?? [], p_metric: metric ?? 'all' });
+export const healthDecide = (kind, id, decision, reason) => rpc('cc_health_decide', { p_kind: kind, p_id: id, p_decision: decision, p_reason: reason });
+export const healthAction = (org, level, reason, scope) => rpc('cc_health_action', { p_org: org, p_level: level, p_reason: reason, p_scope: scope ?? null });
+export const healthActionLift = (action, reason) => rpc('cc_health_action_lift', { p_action: action, p_reason: reason });
+export const healthQueue = (org) => rpc('cc_health_queue', { p_org: org ?? null });
+export const healthPolicyRows = () => rpc('cc_health_policy_rows', {});
 export const documentFile = (id) => rpc('cc_document_file', { p_document: id });
 export const resolveViolation = (id, note) => rpc('cc_resolve_violation', { p_id: id, p_note: note ?? null });
 // cxf — shipper<->broker bridge pipeline (request -> assign -> quote; CC controls + sees all)

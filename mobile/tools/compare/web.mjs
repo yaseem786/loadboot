@@ -663,6 +663,8 @@ if (mode === 'premb' || mode === 'premn') {
 // W=1280 for a laptop-width run; OUT=before|ref picks the screenshot folder a steps file may read from process.env.OUT
 const W = +(process.env.W || 360);
 if (mode === 'premn') { RPC.carrier_fleet_plan = { kpis: { trucks: 2, busy: 1, planned: 0, idle_after_plan: 1, planned_revenue: 0 }, plan: [] }; RPC.carrier_fleet_optimization = { window_days: 90, trucks: [], top_lanes: [] }; }
+// AHT=1: any mode also answers cc_my_account_health (the Account page Health tile, bl_health_0711)
+if (process.env.AHT) RPC.cc_my_account_health = RATE.cc_my_account_health;
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: W, height: 780 }, deviceScaleFactor: W > 600 ? 1 : 2, isMobile: W <= 600, hasTouch: W <= 600, serviceWorkers: 'block' });
 // 0.9 driver invite (modes inv / invold / invbad / invjoin): driver-join's answers and the sign-in the fast path makes

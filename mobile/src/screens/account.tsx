@@ -451,7 +451,7 @@ function Page({ d, ov, go, email, meta, signOut, reload, pulling, setPulling, da
             </View>
           </View>
           <View style={{ flexDirection: 'row', gap: 9, marginTop: -42, marginHorizontal: 16 }}>
-            {rate(health && health.score != null ? String(health.score) : '—', 'Health')}
+            <Metric key="Health" v={health && health.rating != null ? String(health.rating) : '—'} l="Health ›" color={health && health.band === 'critical' ? '#dc2626' : health && health.band === 'at_risk' ? '#d97706' : health && health.band ? '#16a34a' : undefined} onPress={() => go('health')} />
             {rate(rated ? Number(trust.rating).toFixed(1) + '★' : 'New', 'Rating')}
             {rate(okDocs + '/' + total, 'Docs')}
             {rate(ov.week_net != null ? compactMoney(Number(ov.week_net)) : '—', 'Week net')}
@@ -739,19 +739,20 @@ function ChipEdge({ dark, arrow, onPress }: { dark: boolean; arrow: boolean; onP
 }
 
 /** .mstrip .m */
-function Metric({ v, l }: { v: string; l: string }) {
+function Metric({ v, l, color, onPress }: { v: string; l: string; color?: string; onPress?: () => void }) {
   const { dark } = useCp();
   // four equal tiles: same width, same height, one-line value and one-line label (a long value shrinks, never wraps)
+  const Box = (onPress ? Pressable : View) as typeof Pressable;
   return (
-    <View style={{ flex: 1, flexBasis: 0, minWidth: 0, alignItems: 'center', justifyContent: 'center', paddingVertical: 13, paddingHorizontal: 4, borderRadius: 16, borderWidth: 1, borderColor: dark ? 'rgba(255,255,255,0.12)' : '#EAF0F7', backgroundColor: dark ? undefined : '#FFFFFF', overflow: 'hidden', boxShadow: '0px 12px 26px -16px rgba(2,12,30,0.4)' }}>
+    <Box onPress={onPress} accessibilityRole={onPress ? 'button' : undefined} accessibilityLabel={onPress ? l.replace(' ›', '') + ' ' + v : undefined} style={{ flex: 1, flexBasis: 0, minWidth: 0, alignItems: 'center', justifyContent: 'center', paddingVertical: 13, paddingHorizontal: 4, borderRadius: 16, borderWidth: 1, borderColor: dark ? 'rgba(255,255,255,0.12)' : '#EAF0F7', backgroundColor: dark ? undefined : '#FFFFFF', overflow: 'hidden', boxShadow: '0px 12px 26px -16px rgba(2,12,30,0.4)' }}>
       {dark ? <Grad colors={['rgba(23,35,62,0.92)', 'rgba(16,26,46,0.92)']} /> : null}
-      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ alignSelf: 'stretch', textAlign: 'center', fontFamily: w[800], fontSize: 17.6, lineHeight: 26, letterSpacing: -0.5, color: dark ? '#EAF1FB' : '#0B1B33' }}>
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ alignSelf: 'stretch', textAlign: 'center', fontFamily: w[800], fontSize: 17.6, lineHeight: 26, letterSpacing: -0.5, color: color || (dark ? '#EAF1FB' : '#0B1B33') }}>
         {v}
       </Text>
       <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ alignSelf: 'stretch', textAlign: 'center', marginTop: 3, fontFamily: w[700], fontSize: 9.6, lineHeight: 14, letterSpacing: 0.6, textTransform: 'uppercase', color: dark ? '#8EA2C3' : '#5F6B7A' }}>
         {l}
       </Text>
-    </View>
+    </Box>
   );
 }
 /** $4,380 · $12.4k · $1.2M — short enough for a quarter-width tile */

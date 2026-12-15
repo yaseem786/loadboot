@@ -1,10 +1,15 @@
 // lb-cdn-bump 2026-08-15: force fresh Netlify blob upload (corrupt-deploy recovery) — no code changes.
-// accountHealth.js — Amazon-style ACCOUNT HEALTH per account holder, LIVE-computed worst-first.
-// Clickable/expandable detail + SUGGESTED warning that pre-fills the issue form from real deductions.
+// accountHealth.js — #/account-health. bl_health_0711: CARRIERS run on the Carrier Health engine (0-1000 rating, items,
+// ladder); this page is its WORK QUEUE (cc_health_queue: zero-tolerance items, disputes, exclusions, plans of action,
+// steps to approve, steps starting, cure periods ending, holds, suggestions) + the carrier list. Rows and buttons are the
+// shared ones in healthWork.js (Carrier 360 uses the same). Brokers & shippers keep the older 0-100 partner score
+// (cc_account_health_board) on their own tab until the partner side moves too. Onboarding packets keep their own tab.
 import { el, mount } from '../../shared/ui/dom.js';
 import { showLoading, showError } from '../../shared/loading.js';
-import { sectionHead, statCard } from '../../shared/ui/components.js';
-import { accountHealthBoard, issueViolation, resolveViolation, onboardingBoard, onboardingReviewItem } from '../../shared/api.js';
+import { sectionHead, statCard, segmented, fmtDateTime } from '../../shared/ui/components.js';
+import { accountHealthBoard, issueViolation, onboardingBoard, healthQueue } from '../../shared/api.js';
+import { mountQueue } from './healthWork.js';
+import { carrierHref } from '../../shared/ui/entityLink.js';
 import { humanizeError, toast } from '../../shared/errors.js';
 import { can } from '../../shared/permissions.js';
 import { orgHrefFor } from '../../shared/ui/entityLink.js';
@@ -30,12 +35,50 @@ export function renderAccountHealth(host) {
   const kpis = el('div', { class: 'cc-kpi-grid' });
   const onbCard = el('div', { class: 'lb-card', style: 'margin:10px 0' });
   const body = el('div');
+  const TABS = { queue: () => loadQueue(), carriers: () => loadQueue('carriers'), partners: () => load(), onb: () => loadOnb() };
+  let cur = (location.hash.split('?')[1] || '').replace('tab=', '') || 'queue';
+  if (!TABS[cur]) cur = 'queue';
+  const show = (t) => { cur = t; mount(kpis, []); mount(body, []); mount(onbCard, []); onbCard.style.display = t === 'onb' ? '' : 'none'; TABS[t](); };
   mount(host, el('div', null, [
-    sectionHead('Account Health', 'Every account holder scored LIVE against its own industry duties. Score = 100 minus itemized deductions. Click an account to expand full detail; issue a warning/violation with a written reason and the account is notified instantly.'),
+    sectionHead('Account Health', 'Carriers: the Carrier Health Policy engine — rating 0-1000, items with a 7-day dispute window, and a ladder that a person approves. Work the queue top to bottom; every decision emails the carrier with your reason.'),
+    segmented([{ value: 'queue', label: 'Work queue' }, { value: 'carriers', label: 'Carriers' }, { value: 'partners', label: 'Brokers & shippers' }, { value: 'onb', label: 'Onboarding packets' }], cur, show),
     onbCard, kpis, body,
   ]));
-  load();
-  loadOnb();
+  show(cur);
+
+  const BAND = { healthy: ['#16a34a', '#f0fdf4'], at_risk: ['#d97706', '#fffbeb'], critical: ['#dc2626', '#fef2f2'] };
+  async function loadQueue(which) {
+    showLoading(body, 'Loading the health work queue...');
+    let r; try { r = await healthQueue(null); } catch (e) { showError(body, humanizeError(e), () => loadQueue(which)); return; }
+    const q = (r && r.queue) || []; const cs = (r && r.carriers) || [];
+    const n = (t) => q.filter((x) => t.includes(x.type)).length;
+    mount(kpis, [
+      statCard({ icon: 'alert', label: 'Decide now', value: String(n(['critical_hold', 'dispute', 'exclusion', 'plan_of_action', 'approve_step'])), sub: q.filter((x) => x.overdue).length + ' overdue', accent: 'red' }),
+      statCard({ icon: 'clock', label: 'Steps starting / ending', value: String(n(['step_starting', 'cure_ending'])), sub: 'cancel or lift if needed', accent: 'amber' }),
+      statCard({ icon: 'users', label: 'Carriers rated', value: String(cs.length), sub: cs.filter((c) => c.band !== 'healthy').length + ' not healthy', accent: 'blue' }),
+      statCard({ icon: 'check', label: 'Suggestions', value: String(n(['suggest'])), sub: 'engine only — a person decides', accent: 'green' }),
+    ]);
+    if (which === 'carriers') {
+      mount(body, el('div', { class: 'lb-card', style: 'margin:10px 0' }, cs.length ? el('table', { class: 'cc-table cc-table-tight' }, [
+        el('thead', null, el('tr', null, ['Carrier', 'Rating', 'Band', 'Ladder', 'Items', 'Holds', 'Updated'].map((h) => el('th', null, h)))),
+        el('tbody', null, cs.map((c) => { const b = BAND[c.band] || BAND.healthy; return el('tr', { style: 'cursor:pointer', onClick: () => { location.hash = carrierHref(c.org_id); } }, [
+          el('td', null, el('a', { href: carrierHref(c.org_id), style: 'font-weight:700;color:inherit' }, c.carrier || c.org_id)),
+          el('td', null, el('b', { style: 'color:' + b[0] }, String(c.rating))),
+          el('td', null, el('span', { class: 'cc-pill', style: 'background:' + b[1] + ';color:' + b[0] + ';font-weight:800' }, String(c.band || '').replace('_', ' '))),
+          el('td', null, String(c.level || '').replace('_', ' ')),
+          el('td', null, String(c.items || 0)), el('td', null, String(c.holds || 0)),
+          el('td', { class: 'cc-sub' }, c.computed_at ? fmtDateTime(c.computed_at) : '—'),
+        ]); })),
+      ]) : el('div', { class: 'cc-sub' }, 'No carrier has a rating yet.')));
+      return;
+    }
+    const qHost = el('div');
+    mountQueue(qHost, q, () => loadQueue(which), { carrier: true, empty: 'Nothing waiting. Every dispute, exclusion and step has been decided.' });
+    mount(body, el('div', { class: 'lb-card', style: 'margin:10px 0' }, [
+      el('div', { class: 'cc-sub', style: 'margin-bottom:4px' }, 'Oldest deadline first. Dispute and exclusion answers are due within 7 days (zero-tolerance: 2 business days). Plans of action and new items are handled in Carrier 360.'),
+      qHost,
+    ]));
+  }
 
   const orgLink = (kind, org) => orgHrefFor(kind, org);   // bl_bp_0455: brokers / agents / shippers each open their own 360
 
@@ -57,10 +100,10 @@ export function renderAccountHealth(host) {
   async function load() {
     showLoading(body, 'Scoring every account from real rows...');
     let rows; try { rows = await accountHealthBoard(200); } catch (e) { showError(body, humanizeError(e), load); return; }
-    rows = Array.isArray(rows) ? rows : [];
+    rows = (Array.isArray(rows) ? rows : []).filter(r => r.kind !== 'carrier');   // carriers: Work queue / Carriers tabs
     const n = (t) => rows.filter(r => r.tier === t).length;
     mount(kpis, [
-      statCard({ icon: 'users', label: 'Accounts scored', value: String(rows.length), sub: 'carriers + brokers + shippers', accent: 'blue' }),
+      statCard({ icon: 'users', label: 'Accounts scored', value: String(rows.length), sub: 'brokers + shippers (0-100 partner score)', accent: 'blue' }),
       statCard({ icon: 'check', label: 'Healthy', value: String(n('healthy')), sub: '90+', accent: 'green' }),
       statCard({ icon: 'alert', label: 'At risk', value: String(n('at_risk')), sub: '70-89', accent: 'amber' }),
       statCard({ icon: 'alert', label: 'Critical', value: String(n('critical')), sub: 'below 70', accent: 'red' }),

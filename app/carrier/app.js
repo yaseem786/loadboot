@@ -23,11 +23,11 @@ import {
   pocketGetPreferences, pocketSavePreferences,
   pocketAvailableLoads, pocketBookLoad, requestBookLoad as _requestBookLoad, carrierBestLoads, getDispatchPrefs, setDispatchPrefs, tripArrive, tripArriveGps, tripDepart, carrierOffers, offerRespond as _offerRespond, carrierShipperTerms, carrierShipperTermsSign,
   isFlagEnabled, myReferral, claimReferral, claimPendingReferral, agentReferralOptIn, agentSetIntent, myReferralEarnings, referralRequestPayout, myPayoutRequests, agentChainStatus, agentReferralActivity, agentCarrierDirectory, partnerPostLoad, offerSend, partnerUpdatePickup, partnerCarrierReviews, agentFeed, agentOnboardingStatus, agentSaveOnboarding, agentPayoutCenter, agentRequestPayout, agentConfirmPayoutReceived, agentSendInvite, agentMsgSend, agentMsgList, agentClaimUpline, dispatcherApply, dispatcherMyStatus, dispatcherReapply, dispatcherSubmitId,
-  setMyPaymentProfile, myPaymentProfile, carrierViewPoster, accountHealth, myAccountHealth, myTrustProfile, myApprovedPartners, setMyServices, myServices, dispatchSheet, myRateConfirmation, acknowledgeRC, deliveryDocPack, prebookCheck, myOnboardingPacket, onboardingSubmitItem, carrierRequestAccessorial, tripAccessorials,
+  setMyPaymentProfile, myPaymentProfile, carrierViewPoster, myAccountHealth, myTrustProfile, myApprovedPartners, setMyServices, myServices, dispatchSheet, myRateConfirmation, acknowledgeRC, deliveryDocPack, prebookCheck, myOnboardingPacket, onboardingSubmitItem, carrierRequestAccessorial, tripAccessorials,
   carrierExpenses, carrierDeleteExpense,
   pocketNotifications, pocketMarkNotificationRead, carrierFactoringSet, carrierFactoringRemitUpdate, carrierFactoringPacket, carrierFactoringBrokers, carrierFactoringBrokerSet, carrierFactoringAsk,
   carrierEldSetup, carrierAccountingExport, carrierFuelImport, carrierFleetOptimization, qboAuthUrl, qboStatus,
-  submitReinstatement, myReinstatements, poaThread, myStrikes, claimEscalate, pocketUploadTripDoc, pocketCancelTrip, cancelPreview, tripPickupStatus,
+  submitReinstatement, healthDispute, healthRequestExclusion, myReinstatements, poaThread, myStrikes, claimEscalate, pocketUploadTripDoc, pocketCancelTrip, cancelPreview, tripPickupStatus,
   carrierDashboard, myNotifications, markMyNotification, carrierLoadDetail, carrierDispatcherLoadDecide, carrierDispatcherPostSeen,
   tripEmergencyRequest, tripMyEmergencies,
   rateCounterparty, myRating, carrierRateableTrips, pocketMarkAllNotificationsRead,
@@ -3081,6 +3081,84 @@ async function appView(user) {
     const full = Math.round(Number(avg) || 0);
     return h('span', { style: 'color:var(--lbc-x-warn,#F97316);font-size:' + (size || 16) + 'px;letter-spacing:2px' }, '★'.repeat(full) + '☆'.repeat(5 - full));
   };
+  /* ----- Account Health appeals (bl_health_0711): dispute an item / exclude a load from a metric ----- */
+  function renderHealthAppeal(ctx) {
+    const isEx = ctx.action === 'exclusion';
+    const back = () => { try { sessionStorage.removeItem('lb:poa:ctx'); } catch (_) {} go('health'); };
+    const attached = [];
+    const attHost = h('div');
+    const typeSel = h('select', { style: 'display:none' }, h('option', { value: 'other' }, 'Other'));
+    const fileIn = h('input', { type: 'file', style: 'font-size:.85rem' });
+    const upMsg = h('div', { class: 'cp-row-s' });
+    const upBtn = h('button', { class: 'cp-btn cp-btn-sm ghost', onClick: async (ev) => {
+      const b9 = ev.currentTarget; const f = fileIn.files && fileIn.files[0];
+      if (!f) { upMsg.textContent = 'Choose a file first.'; return; }
+      b9.disabled = true; b9.textContent = 'Checking\u2026';
+      try {
+        const pv9 = await lbCheckUpload(f, typeSel);
+        if (pv9 === false) throw new Error('Nothing was attached \u2014 fix the file first, then attach it again.');
+        b9.textContent = 'Uploading\u2026';
+        const m = await uploadDocument(f, 'other');
+        await carrierUploadDocument({ type: 'other', fileName: m.fileName, filePath: m.path, aiVerdict: pv9 });
+        attached.push({ file_name: m.fileName, type: 'other', path: m.path });
+        attHost.innerHTML = ''; attached.forEach((a9) => attHost.appendChild(h('div', { class: 'cp-row-s', style: 'padding:3px 0' }, '\ud83d\udcce ' + a9.file_name + ' \u2713')));
+        fileIn.value = ''; upMsg.textContent = '\u2713 Attached (' + attached.length + ')';
+      } catch (e) { upMsg.textContent = (e && e.message) || 'Upload failed.'; }
+      b9.disabled = false; b9.textContent = attached.length ? '+ Add another' : 'Attach';
+    } }, 'Attach');
+    const msgIn = h('textarea', { class: 'cp-input', rows: '5', placeholder: isEx
+      ? 'What happened on this load, and when? (e.g. receiver kept the truck 5 hours; I-80 closed by snow from 2 to 9 PM)'
+      : 'Why is this item wrong? Name the load, the times and what your evidence shows.' });
+    const err = h('div', { class: 'cp-err' });
+    const f0 = (ctx.factors && ctx.factors[0]) || {};
+    const dl = ctx.deadline ? new Date(ctx.deadline) : null;
+    const REASONS = [['detention_proof', 'Shipper or receiver held the truck (proof of times needed)'], ['severe_weather', 'Severe weather'], ['road_closure', 'Road closure'], ['inspection_hold', 'Roadside inspection hold that ended without an out-of-service order']];
+    const METRICS = [['on_time_pickup', 'On-time pickup'], ['on_time_delivery', 'On-time delivery'], ['tracking', 'Tracking compliance'], ['fall_off', 'Load fall-off'], ['defect_rate', 'Load defect rate'], ['all', 'Every metric']];
+    const reasonSel = h('select', { class: 'cp-input' }, REASONS.map(([k9, t9]) => h('option', { value: k9 }, t9)));
+    const metricSel = h('select', { class: 'cp-input' }, METRICS.map(([k9, t9]) => h('option', { value: k9, selected: k9 === ctx.metric ? 'selected' : null }, t9)));
+    const tripSel = h('select', { class: 'cp-input' }, h('option', { value: '' }, 'Loading your loads\u2026'));
+    if (isEx) (async () => {
+      let tr = []; try { tr = (await pocketTrips(60)) || []; } catch (_) {}
+      const cut = Date.now() - 180 * 864e5;
+      tr = tr.filter((t9) => /deliver|invoic|cancel/.test(String(t9.status || '')) && new Date(t9.delivered_at || t9.scheduled_pickup || 0).getTime() > cut);
+      tripSel.innerHTML = '';
+      tripSel.appendChild(h('option', { value: '' }, tr.length ? 'Choose the load' : 'No loads in the last 180 days'));
+      tr.forEach((t9) => tripSel.appendChild(h('option', { value: t9.id }, (t9.origin || '?') + ' \u2192 ' + (t9.destination || '?') + ' \u00b7 ' + (t9.delivered_at || t9.scheduled_pickup ? new Date(t9.delivered_at || t9.scheduled_pickup).toLocaleDateString() : '') + ' \u00b7 ' + String(t9.status || '').replace(/_/g, ' '))));
+    })();
+    const lbl = (t9) => h('div', { class: 'cp-row-s', style: 'margin:10px 0 4px;font-weight:700' }, t9);
+    const submit = h('button', { class: 'cp-btn', onClick: async (ev) => {
+      const b9 = ev.currentTarget; const t9 = (msgIn.value || '').trim(); err.textContent = '';
+      if (isEx && !tripSel.value) { err.textContent = 'Choose the load.'; return; }
+      if (t9.length < (isEx ? 10 : 20)) { err.textContent = isEx ? 'Tell us what happened on this load.' : 'Explain in a few sentences why this item is wrong.'; return; }
+      if (isEx && reasonSel.value === 'detention_proof' && !attached.length) { err.textContent = 'Detention needs proof: attach the check-in / check-out times (BOL stamp, ELD or app screenshot).'; return; }
+      b9.disabled = true; b9.textContent = 'Sending\u2026';
+      try {
+        const r9 = isEx ? await healthRequestExclusion(tripSel.value, reasonSel.value, t9, attached, metricSel.value)
+                        : await healthDispute(ctx.violation_id, t9, attached);
+        lbToast((isEx ? 'Request sent' : 'Dispute sent') + ' \u2014 a person decides by ' + new Date(r9.due_at).toLocaleDateString() + '. You will get the reason by email.', 'success', 'Sent \u2713');
+        back();
+      } catch (e) { err.textContent = (e && e.message) || 'Could not send.'; b9.disabled = false; b9.textContent = isEx ? 'Send request' : 'Send dispute'; }
+    } }, isEx ? 'Send request' : 'Send dispute');
+    mount(content, h('div', null, [
+      h('div', { class: 'cp-card', style: 'border-color:rgba(8,131,247,.45)' }, [
+        h('div', { class: 'cp-row-t', style: 'font-size:1.05rem' }, isEx ? '\u26c5 Ask to leave a load out of your metrics' : '\u2696 Dispute this item'),
+        isEx ? null : h('div', { style: 'margin-top:6px;font-weight:800' }, f0.label || 'Account Health item'),
+        isEx ? null : h('div', { class: 'cp-row-s', style: 'margin-top:2px' }, [ctx.severity === 'critical' ? 'Zero tolerance \u2014 booking on hold' : (f0.lost ? '\u2212' + f0.lost + ' points' : ''), dl ? (ctx.severity === 'critical' ? 'respond by ' : 'dispute by ') + dl.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : ''].filter(Boolean).join(' \u00b7 ')),
+        h('div', { class: 'cp-row-s', style: 'margin-top:8px' }, isEx
+          ? 'Events outside your control do not count: a shipper or receiver who held the truck, severe weather, a closed road, or an inspection that ended without an out-of-service order. Send the proof; a person checks it.'
+          : 'A person at LoadBoot reviews every dispute and must give you a specific reason. While your first dispute on a Low or Medium item is open, its points do not count.'),
+      ].filter(Boolean)),
+      h('div', { class: 'cp-card' }, [
+        isEx ? lbl('Load') : null, isEx ? tripSel : null,
+        isEx ? lbl('Which metric') : null, isEx ? metricSel : null,
+        isEx ? lbl('Reason') : null, isEx ? reasonSel : null,
+        lbl(isEx ? 'What happened (required)' : 'Your side (required)'), msgIn,
+        lbl('Evidence' + (isEx ? '' : ' (recommended)')), h('div', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' }, [fileIn, upBtn]), upMsg, attHost, err,
+        h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;margin-top:12px' }, [submit, h('button', { class: 'cp-btn ghost', onClick: back }, 'Cancel')]),
+      ].filter(Boolean)),
+    ]));
+  }
+
   /* ----- Amazon-style appeal: reinstatement request / health plan of action ----- */
   async function loadReinstate() {
     mount(content, h('div', { class: 'cp-muted' }, 'Loading\u2026'));
@@ -3090,6 +3168,10 @@ async function appView(user) {
     const kind = paused ? 'reinstate' : 'health_poa';
     const open = hist.find((r) => (r.status === 'submitted' || r.status === 'in_review') && r.kind === kind);
     const reason = String(ov.pause_reason || '');
+    // bl_health_0711: the Account Health page opens this screen with a context. Dispute and exclusion are their own
+    // forms and talk to cc_health_dispute / cc_health_request_exclusion; plan of action stays below.
+    let hctx = null; try { hctx = JSON.parse(sessionStorage.getItem('lb:poa:ctx') || 'null'); } catch (_) {}
+    if (hctx && ((hctx.action === 'dispute' && hctx.violation_id) || hctx.action === 'exclusion')) { renderHealthAppeal(hctx); return; }
 
     // Predefined requirements per pause-reason category
     const REQ = (() => {
@@ -3209,7 +3291,7 @@ async function appView(user) {
       paused && reason ? h('div', { class: 'cp-row-s', style: 'margin-top:4px' }, 'Reason on file: ' + reason) : null,
       h('div', { class: 'cp-row-s', style: 'margin-top:4px' }, paused
         ? 'Complete the requirements below and submit \u2014 our team reviews every request within 24 hours. Approval reinstates your account instantly.'
-        : 'Your health score dropped. Per LoadBoot policy, explain what caused it, what you fixed, and how you\u2019ll prevent it. This answer stays on your record and is reviewed within 24 hours.'),
+        : 'Your Account Health needs a plan of action. Under the Carrier Health Policy, explain what caused it, what you changed and how you\u2019ll prevent it. It stays on your record and a person reviews it within 24 hours.'),
       (!paused && poaCtx && poaCtx.factors && poaCtx.factors.length) ? h('div', { style: 'margin-top:8px;display:flex;gap:6px;flex-wrap:wrap' },
         poaCtx.factors.map((f) => h('span', { class: 'cp-pill', style: 'background:rgba(217,119,6,.15);color:var(--lbc-x-gold,#fbbf24)' }, (f.label || '') + (f.lost ? ' \u2212' + f.lost : '')))) : null,
       demand ? (() => {
@@ -3311,7 +3393,7 @@ async function appView(user) {
     } }, 'Attach');
     const msgIn = h('textarea', { class: 'cp-input', rows: '5', placeholder: paused
       ? '1) What caused it: \u2026\n2) What I fixed: \u2026\n3) How I\u2019ll prevent it: \u2026'
-      : 'Root cause of the score drop: \u2026\nWhat I changed: \u2026\nHow I\u2019ll keep it from happening again: \u2026' });
+      : 'What caused it: \u2026\nWhat I changed: \u2026\nHow I\u2019ll keep it from happening again: \u2026' });
     const subMsg = h('div', { class: 'cp-err' });
     const formCard = h('div', { class: 'cp-card' }, [
       h('div', { class: 'cp-row-t' }, paused ? 'Submit your reinstatement request' : 'Submit your plan of action'),
@@ -3329,7 +3411,7 @@ async function appView(user) {
         const _wantsDoc = (demand && /REQUIRED DOCUMENTS/i.test(demand.note || '')) || (needMore && /ATTACH THIS TIME/i.test(needMore.staff_note || ''));
         if (_wantsDoc && !attached.length) { const _m = 'The reviewer required a document with this answer \u2014 attach it above before submitting.'; subMsg.textContent = _m; lbToast(_m, 'urgent', 'Document required'); return; }
         btn9.disabled = true; btn9.textContent = 'Submitting\u2026';
-        const finalTxt = (!paused && poaCtx && poaCtx.factors && poaCtx.factors.length) ? ('[Health ' + (poaCtx.tier || '') + ' ' + (poaCtx.score != null ? poaCtx.score + '/100' : '') + ' \u2014 factors: ' + poaCtx.factors.map((f) => f.label).join(', ') + ']\n' + txt) : txt;
+        const finalTxt = (!paused && poaCtx && poaCtx.factors && poaCtx.factors.length) ? ('[Health ' + (poaCtx.tier || '') + ' ' + (poaCtx.score != null ? poaCtx.score + '/1000' : '') + ' \u2014 factors: ' + poaCtx.factors.map((f) => f.label).join(', ') + ']\n' + txt) : txt;
         try { await submitReinstatement(finalTxt, attached, kind); try { sessionStorage.removeItem('lb:poa:ctx'); } catch (_) {} lbToast('Request submitted \u2014 review within 24 hours. Track it on this page.', 'success', 'Submitted \u2713'); loadReinstate(); }
         catch (e) { subMsg.textContent = (e && e.message) || 'Could not submit.'; btn9.disabled = false; btn9.textContent = paused ? 'Submit request' : 'Submit plan'; }
       } }, paused ? 'Submit request' : 'Submit plan'),
@@ -3403,7 +3485,7 @@ async function appView(user) {
     const holds = Array.isArray(ah.holds) ? ah.holds : [];
     const runAction = (a, it) => {
       if (a.action === 'dispute' || a.action === 'poa') {
-        try { sessionStorage.setItem('lb:poa:ctx', JSON.stringify({ tier: ah.band, score: rating, action: a.action, violation_id: a.violation_id || null, factors: [{ label: (it && it.title) || 'Account health', lost: Number((it && it.points) || 0) }] })); } catch (_) {}
+        try { sessionStorage.setItem('lb:poa:ctx', JSON.stringify({ tier: ah.band, score: rating, action: a.action, violation_id: a.violation_id || null, deadline: (it && it.dispute_deadline) || null, severity: (it && it.severity) || null, factors: [{ label: (it && it.title) || 'Account health', lost: Number((it && it.points) || 0) }] })); } catch (_) {}
       }
       go(a.route || 'reinstate');
     };
@@ -3517,7 +3599,9 @@ async function appView(user) {
             h('span', { class: 'cp-row-s', style: 'font-weight:700' }, 'target ' + unit + x.target + '% · floor ' + unit + x.floor + '%')]),
           x.denominator ? sub(x.numerator + ' of ' + x.denominator + ' graded loads', 'margin-top:3px') : null,
           sub(x.explain || '', 'margin-top:4px'),
-          x.state === 'red' || x.state === 'amber' ? h('button', { class: 'cp-btn cp-btn-sm ghost', style: 'margin-top:6px', onClick: () => go('trips') }, 'View loads') : null,
+          x.state === 'red' || x.state === 'amber' ? h('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;margin-top:6px' }, [
+            h('button', { class: 'cp-btn cp-btn-sm ghost', style: 'margin:0', onClick: () => go('trips') }, 'View loads'),
+            h('button', { class: 'cp-btn cp-btn-sm ghost', style: 'margin:0', onClick: () => { try { sessionStorage.setItem('lb:poa:ctx', JSON.stringify({ action: 'exclusion', metric: x.key, metric_label: x.label })); } catch (_) {} go('reinstate'); } }, 'Not my fault? Ask to exclude a load')]) : null,
         ].filter(Boolean));
       })),
       graded.length ? sub('A metric below its floor at the weekly check (Monday) adds a Medium item until it recovers. Ask for a load to be excluded if the cause was outside your control (shipper delay, weather, a closed road).', 'margin-top:8px') : null,
@@ -5232,7 +5316,7 @@ async function appView(user) {
         window.__fleetEq = Array.isArray(tr0) ? tr0.map(t0 => String(t0.equipment || '').trim().toLowerCase()).filter(Boolean) : [];
       } catch (_) {}
       let compOk = true;
-      try { const ah0 = await accountHealth(); compOk = !((ah0.deductions || []).some(x => /mandatory compliance/i.test(x.label || ''))); } catch (_) {}
+      try { const ah0 = await myAccountHealth(); compOk = !((ah0 && ah0.holds) || []).some(x => x.kind === 'compliance'); } catch (_) {}   // bl_health_0711: the engine's compliance hold
       if (!prefsOk || !compOk || !fleetOk) {
         // a checklist, not a warning: what is done, what is next and why each step matters; one button — the next step
         const steps9 = [

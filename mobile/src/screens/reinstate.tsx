@@ -29,7 +29,7 @@ const READS: [string, Record<string, unknown>?][] = [OV, HIST, TH_POA, TH_RE];
 
 type ReqItem = { t: string; d: string; type: string; k?: string };
 type Att = { file_name: string; type: string; path: string };
-type Ctx = { tier?: string; score?: number; factors?: { label?: string; lost?: number }[] } | null;
+type Ctx = { tier?: string; score?: number; action?: string; violation_id?: string | null; deadline?: string | null; severity?: string | null; metric?: string; factors?: { label?: string; lost?: number }[] } | null;
 
 /** lbTeamOf(txt) — "FROM: SAFETY TEAM" → "Safety team" */
 function teamOf(txt?: string | null) {
@@ -89,6 +89,8 @@ function Body({ round, pulling, onPull }: { round: number; pulling: boolean; onP
   const link = x('link', '#3b9dff');
 
   const k = kept(round);
+  // bl_health_0711: dispute an item / exclude a load are their own forms (web: renderHealthAppeal)
+  if (k.poa && ((k.poa.action === 'dispute' && k.poa.violation_id) || k.poa.action === 'exclusion')) return <Appeal ctx={k.poa} carrier={String(((k.ov || ov0 || {}) as Record<string, any>).carrier || '')} />;
   const ov = (k.ov || ov0 || {}) as Record<string, any>;
   const hist = (k.hist || []) as any[];
   const paused = ov.account_status === 'paused';
@@ -143,7 +145,7 @@ function Body({ round, pulling, onPull }: { round: number; pulling: boolean; onP
       <ARs>
         {paused
           ? 'Complete the requirements below and submit — our team reviews every request within 24 hours. Approval reinstates your account instantly.'
-          : 'Your health score dropped. Per LoadBoot policy, explain what caused it, what you fixed, and how you’ll prevent it. This answer stays on your record and is reviewed within 24 hours.'}
+          : 'Your Account Health needs a plan of action. Under the Carrier Health Policy, explain what caused it, what you changed and how you’ll prevent it. It stays on your record and a person reviews it within 24 hours.'}
       </ARs>
       {!paused && poaCtx && poaCtx.factors && poaCtx.factors.length ? (
         <View style={{ marginTop: 8, flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
@@ -328,7 +330,7 @@ function Form(props: { paused: boolean; kind: string; req: ReqItem[]; reason: st
     }
     setErr('');
     setBusy(true);
-    const fin = !paused && poaCtx && poaCtx.factors && poaCtx.factors.length ? '[Health ' + (poaCtx.tier || '') + ' ' + (poaCtx.score != null ? poaCtx.score + '/100' : '') + ' — factors: ' + poaCtx.factors.map((f) => f.label).join(', ') + ']\n' + t : t;
+    const fin = !paused && poaCtx && poaCtx.factors && poaCtx.factors.length ? '[Health ' + (poaCtx.tier || '') + ' ' + (poaCtx.score != null ? poaCtx.score + '/1000' : '') + ' — factors: ' + poaCtx.factors.map((f) => f.label).join(', ') + ']\n' + t : t;
     try {
       await rpc('cc_pocket_submit_reinstatement', { p_message: fin, p_attachments: att, p_kind: kind });
       keepLocal('poa_ctx', null);
@@ -371,13 +373,142 @@ function Form(props: { paused: boolean; kind: string; req: ReqItem[]; reason: st
         multiline
         value={txt}
         onChangeText={setTxt}
-        placeholder={paused ? '1) What caused it: …\n2) What I fixed: …\n3) How I’ll prevent it: …' : 'Root cause of the score drop: …\nWhat I changed: …\nHow I’ll keep it from happening again: …'}
+        placeholder={paused ? '1) What caused it: …\n2) What I fixed: …\n3) How I’ll prevent it: …' : 'What caused it: …\nWhat I changed: …\nHow I’ll keep it from happening again: …'}
         style={{ minHeight: 120, textAlignVertical: 'top', paddingTop: 10 }}
         accessibilityLabel="Describe it"
       />
       <Msg text={err} />
       <ABtn big block title={busy ? 'Submitting…' : paused ? 'Submit request' : 'Submit plan'} busy={busy} onPress={submit} style={{ marginTop: 12 }} />
     </ACard>
+  );
+}
+
+const REASONS: [string, string][] = [['detention_proof', 'Shipper or receiver held the truck (proof of times needed)'], ['severe_weather', 'Severe weather'], ['road_closure', 'Road closure'], ['inspection_hold', 'Roadside inspection hold that ended without an out-of-service order']];
+const METRICS: [string, string][] = [['on_time_pickup', 'On-time pickup'], ['on_time_delivery', 'On-time delivery'], ['tracking', 'Tracking compliance'], ['fall_off', 'Load fall-off'], ['defect_rate', 'Load defect rate'], ['all', 'Every metric']];
+/** Account Health appeal — the native copy of renderHealthAppeal() in app/carrier/app.js: dispute one item
+ *  (cc_health_dispute) or ask for a load to be left out of a metric (cc_health_request_exclusion). Same words. */
+function Appeal({ ctx, carrier }: { ctx: NonNullable<Ctx>; carrier: string }) {
+  const a = useAx();
+  const { go } = useCarrier();
+  const isEx = ctx.action === 'exclusion';
+  const gates = useDocGates(carrier || null);
+  const fmt = docFmt('other');
+  const [trips, setTrips] = useState<[string, string][] | null>(null);
+  const [trip, setTrip] = useState('');
+  const [metric, setMetric] = useState(ctx.metric && METRICS.some((m) => m[0] === ctx.metric) ? ctx.metric : 'all');
+  const [reason, setReason] = useState('detention_proof');
+  const [file, setFile] = useState<Picked | null>(null);
+  const [att, setAtt] = useState<Att[]>([]);
+  const [upMsg, setUpMsg] = useState('');
+  const [upBusy, setUpBusy] = useState('');
+  const [txt, setTxt] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!isEx) return;
+    rpcCached<any[]>('cc_pocket_trips', { p_limit: 60 }).then(
+      (r) => {
+        const cut = Date.now() - 180 * 864e5;
+        const ok = (r || []).filter((t) => /deliver|invoic|cancel/.test(String(t.status || '')) && new Date(t.delivered_at || t.scheduled_pickup || 0).getTime() > cut);
+        setTrips(ok.map((t): [string, string] => [t.id, (t.origin || '?') + ' → ' + (t.destination || '?') + ' · ' + (t.delivered_at || t.scheduled_pickup ? new Date(t.delivered_at || t.scheduled_pickup).toLocaleDateString() : '') + ' · ' + String(t.status || '').replace(/_/g, ' ')]));
+      },
+      () => setTrips([]),
+    );
+  }, [isEx]);
+  const back = () => {
+    keepLocal('poa_ctx', null);
+    go('health');
+  };
+  const attach = async () => {
+    if (!file) return setUpMsg('Choose a file first.');
+    setUpBusy('Checking…');
+    const g = await gates.check(file, 'other', true);
+    if (g === false) {
+      setUpBusy('');
+      return setUpMsg('Nothing was attached — fix the file first, then attach it again.');
+    }
+    setUpBusy('Uploading…');
+    try {
+      const m = await uploadDocument(file, 'other');
+      await saveDocument('other', m.fileName, m.path, g.verdict);
+      const next = [...att, { file_name: m.fileName, type: 'other', path: m.path }];
+      setAtt(next);
+      setFile(null);
+      setUpMsg('✓ Attached (' + next.length + ')');
+    } catch (e) {
+      setUpMsg((e as Error).message || 'Upload failed.');
+    }
+    setUpBusy('');
+  };
+  const submit = async () => {
+    const t = txt.trim();
+    if (isEx && !trip) return setErr('Choose the load.');
+    if (t.length < (isEx ? 10 : 20)) return setErr(isEx ? 'Tell us what happened on this load.' : 'Explain in a few sentences why this item is wrong.');
+    if (isEx && reason === 'detention_proof' && !att.length) return setErr('Detention needs proof: attach the check-in / check-out times (BOL stamp, ELD or app screenshot).');
+    setErr('');
+    setBusy(true);
+    try {
+      const r: any = isEx
+        ? await rpc('cc_health_request_exclusion', { p_trip: trip, p_reason: reason, p_note: t, p_attachments: att, p_metric: metric })
+        : await rpc('cc_health_dispute', { p_violation: ctx.violation_id, p_message: t, p_attachments: att });
+      toast((isEx ? 'Request sent' : 'Dispute sent') + ' — a person decides by ' + new Date(r && r.due_at).toLocaleDateString() + '. You will get the reason by email.', 'success', 'Sent ✓');
+      back();
+    } catch (e) {
+      setErr((e as Error).message || 'Could not send.');
+      setBusy(false);
+    }
+  };
+  const f0 = (ctx.factors && ctx.factors[0]) || {};
+  const dl = ctx.deadline ? new Date(ctx.deadline) : null;
+  const lbl = (t: string) => <Text style={{ marginTop: 12, marginBottom: 4, fontFamily: w[700], fontSize: 12.5, color: a.label }}>{t}</Text>;
+  return (
+    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: 3, paddingHorizontal: 14, paddingBottom: 110, gap: 14 }}>
+      <ACard icon={isEx ? 'route' : 'scale'} title={isEx ? 'Ask to leave a load out of your metrics' : 'Dispute this item'} line="rgba(8,131,247,0.45)">
+        {!isEx ? <Text style={{ fontFamily: w[800], fontSize: 14, color: a.rt }}>{f0.label || 'Account Health item'}</Text> : null}
+        {!isEx ? <ARs style={{ marginTop: 2 }}>{[ctx.severity === 'critical' ? 'Zero tolerance — booking on hold' : f0.lost ? '−' + f0.lost + ' points' : '', dl ? (ctx.severity === 'critical' ? 'respond by ' : 'dispute by ') + dl.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : ''].filter(Boolean).join(' · ')}</ARs> : null}
+        <ARs style={{ marginTop: 8 }}>
+          {isEx
+            ? 'Events outside your control do not count: a shipper or receiver who held the truck, severe weather, a closed road, or an inspection that ended without an out-of-service order. Send the proof; a person checks it.'
+            : 'A person at LoadBoot reviews every dispute and must give you a specific reason. While your first dispute on a Low or Medium item is open, its points do not count.'}
+        </ARs>
+      </ACard>
+      <ACard>
+        {isEx ? (
+          <>
+            {lbl('Load')}
+            <Select title="Load" value={trip} options={[['', trips == null ? 'Loading your loads…' : trips.length ? 'Choose the load' : 'No loads in the last 180 days'], ...(trips || [])]} onChange={setTrip} />
+            {lbl('Which metric')}
+            <Select title="Which metric" value={metric} options={METRICS} onChange={setMetric} />
+            {lbl('Reason')}
+            <Select title="Reason" value={reason} options={REASONS} onChange={setReason} />
+          </>
+        ) : null}
+        {lbl(isEx ? 'What happened (required)' : 'Your side (required)')}
+        <AInput
+          multiline
+          value={txt}
+          onChangeText={setTxt}
+          placeholder={isEx ? 'What happened on this load, and when? (e.g. receiver kept the truck 5 hours; I-80 closed by snow from 2 to 9 PM)' : 'Why is this item wrong? Name the load, the times and what your evidence shows.'}
+          style={{ minHeight: 120, textAlignVertical: 'top', paddingTop: 10 }}
+          accessibilityLabel={isEx ? 'What happened' : 'Your side'}
+        />
+        {lbl('Evidence' + (isEx ? '' : ' (recommended)'))}
+        <FileBox file={file} onPick={setFile} exts={fmt.exts} busy={!!upBusy} />
+        <ABtn kind="ghost" title={upBusy || (att.length ? '+ Add another' : 'Attach')} busy={!!upBusy} disabled={!file} onPress={attach} style={{ marginTop: 8 }} />
+        {upMsg ? <ARs style={{ marginTop: 6 }}>{upMsg}</ARs> : null}
+        {att.map((f) => (
+          <View key={f.path} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 5 }}>
+            <Glyph name="doc" size={15} color={a.sub} />
+            <Text style={{ flex: 1, fontFamily: w[600], fontSize: 12.5, color: a.rt }} numberOfLines={1}>{f.file_name + ' ✓'}</Text>
+          </View>
+        ))}
+        <Msg text={err} />
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
+          <ABtn big title={busy ? 'Sending…' : isEx ? 'Send request' : 'Send dispute'} busy={busy} onPress={submit} />
+          <ABtn big kind="ghost" title="Cancel" onPress={back} />
+        </View>
+      </ACard>
+    </ScrollView>
   );
 }
 
