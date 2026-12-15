@@ -148,9 +148,9 @@ def health_policy_page(ctx=None):
             ['<b>&#9733; Top Carrier</b>', 'All five performance metrics on target, at least <b>10</b> delivered loads in the last 90 days, a Healthy rating and no open items.',
              'A <b>Top Carrier</b> badge next to your name wherever brokers see your facts &mdash; the carrier directory, the eligible-carrier list and your trust profile.',
              'Paused while booking limits are on. It comes back by itself once the targets are met again.'],
-            ['<b>&#128737; LoadBoot Protected</b>', 'Rating <b>400</b> or more for 90 days (no more than 10 days below), and no open High or Critical items.',
+            ['<b>&#128737; LoadBoot Protected</b>', 'Rating <b>400</b> or more for 90 days (no more than 10 days below), no open High or Critical items, and a <b>verified phone number</b> (the Dashboard card &ldquo;Verify your phone number&rdquo;) &mdash; the number we call.',
              'Before any restriction, suspension or deactivation, a person at LoadBoot <b>calls you</b>, and you get <b>72 hours</b> to work it out with us. Nothing changes on your account in those 72 hours.',
-             'Ends when the rating stays under 400 for more than 10 of the last 90 days, or a High or Critical item opens. You can earn it again.'],
+             'Ends when the rating stays under 400 for more than 10 of the last 90 days, a High or Critical item opens, or your phone number changes and is not verified again. You can earn it again.'],
         ]) +
         '<div class="pv-note"><b>Not covered by Protected.</b> Holds (compliance and verification) are safety stops, not penalties: they start at once and '
         'lift as soon as the cause is fixed. A zero-tolerance (Critical) report also starts at once, as described above. '

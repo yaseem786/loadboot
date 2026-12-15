@@ -333,10 +333,20 @@ function Page({ round, pulling, onPull }: { round: number; pulling: boolean; onP
               <Perks list={tc.perks} ink={a.rt} />
             </RewardBox>
             <RewardBox rule={rule} title="🛡 LoadBoot Protected" state={rwState(pr.earned, false)}>
-              <ARs style={{ marginTop: 4 }}>{'Rating ' + (pr.rating_needed || 400) + '+ for ' + (pr.days_window || 90) + ' days (at most ' + (pr.max_days_below || 10) + ' days below), no open High or Critical items.'}</ARs>
+              <ARs style={{ marginTop: 4 }}>{'Rating ' + (pr.rating_needed || 400) + '+ for ' + (pr.days_window || 90) + ' days (at most ' + (pr.max_days_below || 10) + ' days below), no open High or Critical items, and a verified phone number.'}</ARs>
               <Prog label={'Days at ' + (pr.rating_needed || 400) + '+ (last ' + (pr.days_window || 90) + ' days)'} have={pr.days_at_or_above || 0} need={pr.days_needed || 80} ok={ok} amber={gold} ink={a.rt} />
               <Check good={(pr.rating_now || 0) >= (pr.rating_needed || 400)} text={'Rating now ' + (pr.rating_now ?? '—') + ' (needs ' + (pr.rating_needed || 400) + ')'} ok={ok} amber={gold} ink={a.rt} />
               <Check good={!pr.open_high_items} text={pr.open_high_items ? pr.open_high_items + ' open High/Critical item' + (pr.open_high_items === 1 ? '' : 's') : 'No open High or Critical items'} ok={ok} amber={gold} ink={a.rt} />
+              {/* bl_health_0716: Protected needs a verified phone - the number LoadBoot calls */}
+              {pr.phone_verified ? (
+                <Check good text={'Phone verified' + (pr.phone_on_file ? ' (' + pr.phone_on_file + ') — this is the number we call' : '')} ok={ok} amber={gold} ink={a.rt} />
+              ) : (
+                <Text style={{ marginTop: 7, fontFamily: w[600], fontSize: 13, color: a.rt }}>
+                  <Text style={{ fontFamily: w[800], color: gold }}>{'• '}</Text>
+                  {'Phone number not verified yet. '}
+                  <Text accessibilityRole="link" onPress={() => go('dashboard')} style={{ fontFamily: w[800], color: link }}>Verify it on the Dashboard →</Text>
+                </Text>
+              )}
               {pr.call && pr.call.open ? (
                 <View style={{ marginTop: 9, paddingVertical: 9, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1, borderColor: 'rgba(96,165,250,0.35)', backgroundColor: 'rgba(96,165,250,0.12)' }}>
                   <Text style={{ fontFamily: w[700], fontSize: 13, lineHeight: 19, color: a.rt }}>

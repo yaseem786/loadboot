@@ -228,14 +228,14 @@ RATE.cc_my_account_health = {
     ? { live: false,
         top_carrier: { earned: true, paused: false, targets_met: 5, targets_graded: 5, targets_total: 5, loads_90d: 14, loads_needed: 10, loads_to_go: 0, band_ok: true, open_items: 0,
           perks: ['Top Carrier badge next to your name wherever brokers see your facts'] },
-        protected: { earned: true, rating_needed: 400, rating_now: 465, days_window: 90, days_at_or_above: 88, days_needed: 80, days_below: 2, max_days_below: 10, open_high_items: 0, call_hours: 72,
+        protected: { earned: true, rating_needed: 400, rating_now: 465, days_window: 90, days_at_or_above: 88, days_needed: 80, days_below: 2, max_days_below: 10, open_high_items: 0, call_hours: 72, phone_verified: true, phone_on_file: '***-0142',
           call: { open: true, reached: true, called_at: new Date(Date.now() - 6 * 36e5).toISOString(), window_ends: new Date(Date.now() + 66 * 36e5).toISOString() },
           perks: ['A call from a person at LoadBoot before any booking limit, suspension or deactivation', '72 hours after that call to work it out with us first'],
           not_covered: ['Holds (compliance, verification) - they lift as soon as the cause is fixed', 'Zero-tolerance (Critical) items'] } }
     : { live: false,
         top_carrier: { earned: false, paused: false, targets_met: 2, targets_graded: 5, targets_total: 5, loads_90d: 3, loads_needed: 10, loads_to_go: 7, band_ok: true, open_items: 1,
           perks: ['Top Carrier badge next to your name wherever brokers see your facts'] },
-        protected: { earned: false, rating_needed: 400, rating_now: 270, days_window: 90, days_at_or_above: 0, days_needed: 80, days_below: 3, max_days_below: 10, open_high_items: 0, call_hours: 72, call: null,
+        protected: { earned: false, rating_needed: 400, rating_now: 270, days_window: 90, days_at_or_above: 0, days_needed: 80, days_below: 3, max_days_below: 10, open_high_items: 0, call_hours: 72, call: null, phone_verified: false, phone_on_file: '***-0142',
           perks: ['A call from a person at LoadBoot before any booking limit, suspension or deactivation', '72 hours after that call to work it out with us first'],
           not_covered: ['Holds (compliance, verification) - they lift as soon as the cause is fixed', 'Zero-tolerance (Critical) items'] } },
   // IDH=1: a verification hold from the identity watch (bl_health_0713)

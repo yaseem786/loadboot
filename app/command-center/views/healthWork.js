@@ -109,7 +109,7 @@ export function openProtectedCall(q, onDone) {
   const note = el('textarea', { class: 'cc-input', rows: '4', placeholder: 'What needs attention, in plain words. The carrier reads this in the email (at least 15 characters).' });
   const what = el('div', { style: 'background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:10px 12px;font-size:.84rem;color:#1e3a8a;line-height:1.5' }, [
     el('b', null, 'LoadBoot Protected'),
-    el('div', { style: 'margin-top:3px' }, 'This carrier earned Protected (rating 400+ for 90 days). Call the number on file before any booking limit. Saving starts a 72-hour window: the carrier is emailed, and restriction, suspension or deactivation can be approved only after it ends. Holds and zero-tolerance items are not covered.'),
+    el('div', { style: 'margin-top:3px' }, 'This carrier earned Protected (rating 400+ for 90 days, verified phone). Call the verified number shown on the row before any booking limit. Saving starts a 72-hour window: the carrier is emailed, and restriction, suspension or deactivation can be approved only after it ends. Holds and zero-tolerance items are not covered.'),
   ]);
   const err = el('div', { class: 'cc-sub', style: 'color:#dc2626;min-height:18px' });
   const go = el('button', { class: 'lb-btn lb-btn-primary', onClick: async (ev) => {

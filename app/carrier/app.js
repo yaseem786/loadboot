@@ -3602,10 +3602,14 @@ async function appView(user) {
           ].filter(Boolean)),
           box([
             h('div', { style: 'display:flex;justify-content:space-between;align-items:center;gap:8px' }, [h('b', { style: 'font-size:1rem' }, '🛡 LoadBoot Protected'), state(pr.earned, false)]),
-            sub('Rating ' + (pr.rating_needed || 400) + '+ for ' + (pr.days_window || 90) + ' days (at most ' + (pr.max_days_below || 10) + ' days below), no open High or Critical items.', 'margin-top:4px'),
+            sub('Rating ' + (pr.rating_needed || 400) + '+ for ' + (pr.days_window || 90) + ' days (at most ' + (pr.max_days_below || 10) + ' days below), no open High or Critical items, and a verified phone number.', 'margin-top:4px'),
             bar('Days at ' + (pr.rating_needed || 400) + '+ (last ' + (pr.days_window || 90) + ' days)', pr.days_at_or_above || 0, pr.days_needed || 80),
             check((pr.rating_now || 0) >= (pr.rating_needed || 400), 'Rating now ' + (pr.rating_now ?? '—') + ' (needs ' + (pr.rating_needed || 400) + ')'),
             check(!pr.open_high_items, pr.open_high_items ? pr.open_high_items + ' open High/Critical item' + (pr.open_high_items === 1 ? '' : 's') : 'No open High or Critical items'),
+            // bl_health_0716: Protected needs a verified phone - the number LoadBoot calls
+            pr.phone_verified ? check(true, 'Phone verified' + (pr.phone_on_file ? ' (' + pr.phone_on_file + ') — this is the number we call' : ''))
+              : h('div', { style: 'font-size:.84rem;margin-top:7px' }, [h('b', { style: 'color:' + AMB }, '• '), 'Phone number not verified yet. ',
+                  h('button', { class: 'cp-link', style: 'background:none;border:0;padding:0;font:inherit;font-weight:800;cursor:pointer;color:' + LINK, onClick: () => go('dashboard') }, 'Verify it on the Dashboard →')]),
             call && call.open ? h('div', { style: 'margin-top:9px;padding:9px 12px;border-radius:10px;background:rgba(96,165,250,.12);border:1px solid rgba(96,165,250,.35);font-weight:700;font-size:.86rem' },
               '📞 We ' + (call.reached ? 'spoke' : 'tried to call you') + ' on ' + fmtD(call.called_at) + '. Your ' + (pr.call_hours || 72) + '-hour window ends ' + new Date(call.window_ends).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + '.') : null,
             perks(pr.perks),
