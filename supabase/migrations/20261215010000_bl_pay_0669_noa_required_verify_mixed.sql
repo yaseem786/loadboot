@@ -22,7 +22,8 @@
 --   Rolled-back test on the QA training carrier: 19/19 checks as expected (NOA required, pending = carrier bank + 0 broker
 --   notices, 3-arg verify refused, verify needs a method, verify -> 1 broker in-app + 1 email + carrier email, history row,
 --   per-broker direct after verify notifies, re-activate while verified refused, onboarding submit refused without NOA).
---   Anon SECURITY DEFINER in public: 35 (unchanged). PROD: not applied - owner approves separately.
+--   Anon SECURITY DEFINER in public: 35 (unchanged).
+-- PROD: applied 15 Dec 2026 in the same three parts (owner yes). All anchors matched once; function md5s equal staging; anon 36, same names.
 
 -- ---------------------------------------------------------------- schema
 alter table app_private.org_payment_profiles

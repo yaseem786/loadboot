@@ -11,7 +11,7 @@
 -- STAGING: applied 15 Dec 2026. Rolled-back test on TRUCKING ENTERPRISE INC: normal carrier -> ask false; mixed + pending +
 -- unknown broker -> ask true with the broker's name; no load / someone else's offer -> ask false; after
 -- carrier_factoring_broker_set(broker, direct) -> ask false. Anon SECURITY DEFINER in public: 35 (unchanged).
--- PROD: not applied - goes with 0669, owner approves separately.
+-- PROD: applied 15 Dec 2026 with 0669 (owner yes). md5 equals staging; not anon-executable.
 
 create or replace function public.carrier_factoring_ask(p_load uuid default null, p_offer uuid default null)
 returns jsonb language plpgsql stable security definer set search_path to 'app_private, public' as $function$

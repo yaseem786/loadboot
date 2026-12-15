@@ -24,7 +24,7 @@
 --   broker back on ..4321; same account + new name -> live at once. Release on the verified NOA -> request only, broker still
 --   pays the factor; refuse -> unchanged; confirm without a method refused; confirm (factor_call) -> released, broker sees
 --   the carrier's own ..4321 + in-app notice. History + notifications as expected.
--- PROD: not applied - owner approves 0669 + 0670 + 0671 + 0672 together.
+-- PROD: applied 15 Dec 2026 (owner yes). 41 own banks backfilled as live; md5s equal staging; anon 36, same names.
 --
 -- Needs bl_pay_0669 + bl_pay_0671 first. Patched by anchor where bodies differ staging vs prod.
 

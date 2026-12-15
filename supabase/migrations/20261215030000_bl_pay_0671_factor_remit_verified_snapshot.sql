@@ -21,7 +21,7 @@
 --   carrier changed the factor bank to ..6789 -> broker still ..2315; carrier cannot verify; verify needs a method; verify ->
 --   broker ..6789 + 1 broker notified + history row; nothing-waiting re-verify refused; second change to ..1111 rejected (needs
 --   a note) -> working copy back to ..6789, broker ..6789; profile with no snapshot -> carrier's own bank. All as expected.
--- PROD: not applied - owner approves 0669 + 0670 + 0671 together.
+-- PROD: applied 15 Dec 2026 (owner yes). 9 verified NOAs got a snapshot; md5s equal staging; anon 36, same names.
 --
 -- Needs bl_pay_0669 first. pay_instructions / factoring_notify_brokers / cc_factoring_verify / carrier_factoring_set /
 -- cc_carrier_payment_profile are patched by anchor (bodies differ staging vs prod).
