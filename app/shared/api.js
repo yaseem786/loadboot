@@ -1284,6 +1284,9 @@ export const pocketTrucks = async () => {
 };
 // bl_fleet_0592: who drives each truck.
 export const pocketTruckDrivers = () => rpc('cc_pocket_truck_drivers');
+// bl_fleet_0710: take a truck / driver off the account (truck -> 'retired', driver -> archived; history stays)
+export const pocketRemoveTruck = (id) => rpc('cc_pocket_remove_truck', { p_id: id });
+export const pocketRemoveDriver = (id) => rpc('cc_pocket_remove_driver', { p_id: id });
 export const pocketSetTruckDriver = (truck, driver) => rpc('cc_pocket_set_truck_driver', { p_truck: truck, p_driver: driver ?? null });
 export const coiVehicles = () => rpc('cc_coi_vehicles');
 // One jsonb payload instead of 40 positional params. The positional overload still

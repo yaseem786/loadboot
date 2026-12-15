@@ -917,10 +917,13 @@ export function AssignSheet({ t, onClose, onDone, onFleet }: { t: Trip; onClose:
         </View>
       </Sheet>
     );
+  // bl_fleet_0710: a driver whose license or DOT medical card has expired is listed but cannot be chosen (the server refuses too)
+  const today = new Date().toISOString().slice(0, 10);
+  const dBad = (o: any) => (o.license_exp && String(o.license_exp).slice(0, 10) < today ? 'license expired' : o.medical_exp && String(o.medical_exp).slice(0, 10) < today ? 'medical card expired' : '');
   const pickTruck = (v: string) => {
     setTruck(v);
     const dv = d.map[v]; // the truck's own driver is the default (bl_fleet_0592)
-    if (dv && !driver && d.drivers.some((o) => String(o.id) === String(dv))) setDriver(String(dv));
+    if (dv && !driver && d.drivers.some((o) => String(o.id) === String(dv) && !dBad(o))) setDriver(String(dv));
   };
   const save = async () => {
     setBusy(true);
@@ -931,7 +934,7 @@ export function AssignSheet({ t, onClose, onDone, onFleet }: { t: Trip; onClose:
       onDone();
     } catch (e) {
       setBusy(false);
-      alertToast(errMsg(e, 'Could not assign.'));
+      toast(errMsg(e, 'Could not assign.'), 'urgent', 'Not assigned'); // same words as the web (bl_fleet_0710)
     }
   };
   const who = (on: boolean, title: string, sub: string, press: () => void) => (
@@ -952,7 +955,7 @@ export function AssignSheet({ t, onClose, onDone, onFleet }: { t: Trip; onClose:
           {who(me, 'Me — I’m driving this load myself', 'Your phone reports the truck (owner-operator)', () => setMe(true))}
         </View>
         <RowS>Driver</RowS>
-        <Select title="Driver" value={driver} onChange={setDriver} options={[['', 'No change / unassigned'], ...d.drivers.map((o): [string, string] => [String(o.id), o.name])]} />
+        <Select title="Driver" value={driver} onChange={setDriver} options={[['', 'No change / unassigned'], ...d.drivers.map((o): [string, string, boolean] => (dBad(o) ? [String(o.id), o.name + ' — ' + dBad(o), true] : [String(o.id), o.name, false]))]} />
         <RowS style={{ marginTop: 8 }}>Truck</RowS>
         <Select title="Truck" value={truck} onChange={pickTruck} options={[['', 'No change / unassigned'], ...d.trucks.map((o): [string, string] => [String(o.id), 'Unit ' + o.unit_no + (o.equipment ? ' · ' + o.equipment : '')])]} />
         <CpBtn size="sm" title={busy ? 'Saving…' : 'Save'} disabled={busy} onPress={save} style={{ marginTop: 12, alignSelf: 'stretch' }} />

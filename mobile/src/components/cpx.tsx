@@ -182,7 +182,7 @@ export function Field({ style, onFocus, onBlur, ...rest }: TextInputProps) {
 }
 
 /** <select class="cp-in"> — the closed box looks like the web's; tapping it lists the choices in a sheet */
-export function Select({ value, options, onChange, title, style, ink, bold }: { value: string; options: [value: string, label: string][]; onChange: (v: string) => void; title: string; style?: StyleProp<ViewStyle>; /** text colour when the field sits on its own background (e.g. a white box on the navy hero) */ ink?: string; bold?: boolean }) {
+export function Select({ value, options, onChange, title, style, ink, bold }: { value: string; /** a third item `true` lists the choice greyed out and not choosable (<option disabled>) */ options: [value: string, label: string, disabled?: boolean][]; onChange: (v: string) => void; title: string; style?: StyleProp<ViewStyle>; /** text colour when the field sits on its own background (e.g. a white box on the navy hero) */ ink?: string; bold?: boolean }) {
   const { p } = useCp();
   const [open, setOpen] = useState(false);
   const cur = options.find((o) => o[0] === value) ?? options[0];
@@ -201,17 +201,18 @@ export function Select({ value, options, onChange, title, style, ink, bold }: { 
       {open ? (
         <Sheet title={title} onClose={() => setOpen(false)}>
           <View>
-            {options.map(([v, label]) => (
+            {options.map(([v, label, off]) => (
               <Pressable
                 key={v}
                 accessibilityRole="button"
-                accessibilityState={{ selected: v === value }}
+                accessibilityState={{ selected: v === value, disabled: !!off }}
+                disabled={!!off}
                 onPress={() => {
                   setOpen(false);
                   onChange(v);
                 }}
                 style={{ paddingVertical: 13, borderBottomWidth: 1, borderBottomColor: p.line, flexDirection: 'row', justifyContent: 'space-between' }}>
-                <Text style={{ fontFamily: v === value ? w[800] : w[400], fontSize: 15, color: v === value ? '#0883F7' : p.ink }}>{label}</Text>
+                <Text style={{ fontFamily: v === value ? w[800] : w[400], fontSize: 15, color: v === value ? '#0883F7' : off ? p.ink3 : p.ink }}>{label}</Text>
                 {v === value ? <Text style={{ fontFamily: w[800], fontSize: 15, color: '#0883F7' }}>✓</Text> : null}
               </Pressable>
             ))}

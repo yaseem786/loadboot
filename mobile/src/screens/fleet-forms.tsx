@@ -7,7 +7,7 @@
 // Form telemetry (fpWatch / fpDone) since 6 Dec 2026: src/lib/form-progress.ts.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Alert, Platform, Pressable, Text, View } from 'react-native';
 
 import { CpBtn, Icon, RowS } from '@/components/cp';
 import { Field, FormSec as Sec, NO_FLAGS, Req, Select, Sheet, type Flags } from '@/components/cpx';
@@ -22,6 +22,23 @@ import { useCp, w } from '@/theme/cp';
 export { openDriverForm, openTruckForm };
 
 const DRAFT_MS = 7 * 24 * 60 * 60000;
+
+// bl_fleet_0710: "Remove … from fleet" — the same red ghost button the web puts under Save (confirm first)
+function confirmRm(msg: string, onYes: () => void) {
+  if (Platform.OS === 'web') {
+    if ((globalThis as any).confirm?.(msg)) onYes(); // browser preview only
+    return;
+  }
+  Alert.alert('', msg, [{ text: 'Cancel', style: 'cancel' }, { text: 'Remove', style: 'destructive', onPress: onYes }]);
+}
+function RemoveBtn({ title, busy, onPress }: { title: string; busy: boolean; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={title} disabled={busy} onPress={onPress}
+      style={{ marginTop: 10, alignSelf: 'stretch', alignItems: 'center', paddingVertical: 8, paddingHorizontal: 13, borderRadius: 10, borderWidth: 1, borderColor: 'rgba(220,38,38,0.35)', opacity: busy ? 0.6 : 1 }}>
+      <Text style={{ fontFamily: w[700], fontSize: 13.44, color: '#dc2626' }}>{busy ? 'Removing…' : title}</Text>
+    </Pressable>
+  );
+}
 
 // lbFutureDate(input, label) :297
 function futureDate(v: string, label: string): boolean {
@@ -151,11 +168,30 @@ function DriverForm({ d, close }: { d: any | null; close: () => void }) {
       afterFleetSave();
       afterPost();
       toast('👤 Driver saved — valid license & medical unlock booking.', 'ok', 'Fleet updated');
-    } catch (e) {
+    } catch (e: any) {
       setBusy(false);
+      // bl_fleet_0710: the server now makes the same checks + refuses a license # that is already on another driver
+      if (e && e.code === '23505') return toast(e.message, 'urgent', 'This driver is already added');
+      if (e && e.code === '22023' && /BAD_/.test(e.hint || '')) { mark(e.hint === 'BAD_DATE' ? 'lexp' : e.hint === 'BAD_STATE' ? 'st' : 'lic'); return toast(e.message, 'urgent', 'Check the driver details'); }
       alertToast((e as Error)?.message || 'Could not save.');
     }
   };
+  const [rmBusy, setRmBusy] = useState(false);
+  const remove = () =>
+    confirmRm('Remove ' + ((d && d.name) || 'this driver') + ' from your fleet? They can no longer be put on a trip, and their app access ends. Past trips keep their name.', async () => {
+      setRmBusy(true);
+      try {
+        await rpc('cc_pocket_remove_driver', { p_id: d.id });
+        draft.clear();
+        close();
+        afterFleetSave();
+        afterPost();
+        toast(((d && d.name) || 'Driver') + ' removed from your fleet.', 'ok', 'Fleet updated');
+      } catch (e) {
+        setRmBusy(false);
+        toast((e as Error)?.message || 'Could not remove.', 'urgent', 'Not removed');
+      }
+    });
 
   return (
     <Sheet title={d && d.id ? 'Edit driver' : 'Add driver'} onClose={close}>
@@ -184,6 +220,7 @@ function DriverForm({ d, close }: { d: any | null; close: () => void }) {
       </Sec>
       <Text style={{ fontFamily: w[400], fontSize: 12.48, lineHeight: 19.34, marginTop: 14, marginBottom: 8, color: x('ink3', '#94a3b8') }}>A valid license and medical card unlock booking for this driver.</Text>
       <CpBtn size="lg" title={busy ? 'Saving…' : 'Save driver'} disabled={busy} onPress={save} style={{ alignSelf: 'stretch' }} />
+      {d && d.id ? <RemoveBtn title="Remove driver from fleet" busy={rmBusy} onPress={remove} /> : null}
     </Sheet>
   );
 }
@@ -342,6 +379,7 @@ function TruckForm({ t, close }: { t: any | null; close: () => void }) {
       return { k, title: 'Check ' + (k ? F[k][0] : 'the numbers'), msg: (k ? F[k][0] : 'One of the number fields') + ' has "' + (bad || '?') + '", which this field does not accept. Use whole numbers only (for example 5 instead of 5.1), with no units or commas, then press Save again.' };
     }
     if (c === '22003') return { title: 'A number is too large', msg: 'One of the numbers is bigger than any real truck would have — check payload (lb), sizes (inches) and deck length (ft), then press Save again.' };
+    if (c === '23505' && e.hint === 'DUP_VIN') return { k: 'vin', title: 'This truck is already added', msg: m }; // bl_fleet_0710
     if (c === '23505') return { k: 'unit', title: 'Unit number already used', msg: 'You already have a truck with unit number "' + v.unit.trim() + '". Give this truck its own unit number, or edit the existing truck instead.' };
     if (c === '23502') {
       const col = (m.match(/column "([a-z_]+)"/) || [])[1];
@@ -527,6 +565,22 @@ function TruckForm({ t, close }: { t: any | null; close: () => void }) {
   );
   const covered = ((coi && coi.covered_vins) || []).map((r) => r.vin).filter(Boolean);
 
+  const [rmBusy, setRmBusy] = useState(false);
+  const remove = () =>
+    confirmRm('Remove unit ' + ((t && t.unit_no) || '') + ' from your fleet? It can no longer be put on a trip or posted. Past trips keep it.', async () => {
+      setRmBusy(true);
+      try {
+        await rpc('cc_pocket_remove_truck', { p_id: t.id });
+        draft.clear();
+        close();
+        afterFleetSave();
+        afterPost();
+        toast('Unit ' + ((t && t.unit_no) || '') + ' removed from your fleet.', 'ok', 'Fleet updated');
+      } catch (e) {
+        setRmBusy(false);
+        toast((e as Error)?.message || 'Could not remove.', 'urgent', 'Not removed');
+      }
+    });
   return (
     <Sheet title={t && t.id ? 'Edit truck' : 'Add truck'} onClose={close}>
       <View>
@@ -623,6 +677,7 @@ function TruckForm({ t, close }: { t: any | null; close: () => void }) {
           {notReady.length ? '⚠ Not posting-ready — load boards will ask for: ' + notReady.join(', ') : '✓ Posting-ready — this unit can go on a load board as-is.'}
         </Text>
         <CpBtn size="lg" title={busy || 'Save truck'} disabled={!!busy} onPress={save} style={{ alignSelf: 'stretch' }} />
+        {t && t.id ? <RemoveBtn title="Remove truck from fleet" busy={rmBusy} onPress={remove} /> : null}
       </View>
     </Sheet>
   );
