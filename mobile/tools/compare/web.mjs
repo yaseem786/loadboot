@@ -676,7 +676,7 @@ if (mode === 'premb' || mode === 'premn') {
   Object.assign(RPC, {
     cc_pocket_overview: { ...RPC.cc_pocket_overview, compliance_ok: true, onboarding_stage: 'approved' },
     cc_carrier_dashboard: { ...RPC.cc_carrier_dashboard, account: { onboarding_complete: true, onboarding_stage: 'approved' }, setup_gaps: [] },
-    cc_pocket_compliance: { mandatory_ok: true, requirements: DOCS_REQS.requirements.map((r) => ({ ...r, status: r.mandatory ? 'valid' : r.status })) },
+    cc_pocket_compliance: { mandatory_ok: true, requirements: DOCS_REQS.requirements.map((r) => ({ ...r, status: (r.mandatory || process.env.ALLDOCS) ? 'valid' : r.status })) }, // ALLDOCS=1: every document verified (site shot, steps44)
     cc_my_payment_profile: { exists: true, bank_name: 'JPMorgan Chase', account_last4: '4821', verified: true },
     cc_prefs_profile_strength: { score: 75, sections: STRONG.map(([key, weight], i) => ({ key, weight, filled: i < 6 })) },
     cc_breakeven: { ready: true, breakeven_miles: 1733, weekly_cost: 3900, rpm: 2.5, fee_pct: 10, miles_per_day: 347, driving_days: 5, round_trip_pref: 'prefer',
