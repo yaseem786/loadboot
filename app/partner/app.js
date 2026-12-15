@@ -1440,6 +1440,15 @@ function verifyGateCard(ov) {
   return card;
 }
 
+// bl_cmp_0665 UI: accounts that cannot post yet see carriers masked. Say plainly what unlocks the details.
+function maskedDetailsNote(c) {
+  if (!c || !c.masked) return null;
+  return h('div', { style: 'background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;border-radius:12px;padding:10px 12px;margin:0 0 12px;font-size:.84rem;line-height:1.4' }, [
+    h('b', null, '\ud83d\udd12 Company name, MC and USDOT show once your account onboarding is complete. '),
+    'Still to do: ' + (c.post_block_reason || 'finish verifying your account.'),
+  ]);
+}
+
 function openCarrierPacketPreview(c) {
   const done9 = (c.compliance || []);
   openModal('\ud83d\udce6 Carrier packet \u2014 ' + (c.name || 'Carrier'), [h('div', { style: 'text-align:center;padding:6px 4px 2px' }, [
@@ -1656,6 +1665,7 @@ function brokerCarriersPage() {
 
   const openProfile = (c) => {
     openModal('Carrier profile', [h('div', null, [
+      maskedDetailsNote(c),
       h('div', { style: 'display:flex;gap:14px;align-items:center;margin-bottom:4px' }, [
         avaEl(c, true),
         h('div', { style: 'min-width:0' }, [
@@ -1768,7 +1778,7 @@ function brokerCarriersPage() {
     const hs = all.map(c => Number(c.health)).filter(x => !isNaN(x) && x > 0);
     mount(stripHost, [
       h('div', { class: 's' }, [h('b', null, String(all.length)), h('span', null, 'Verified carriers')]),
-      (all.length && all[0].masked) ? h('div', { style: 'flex-basis:100%;font-size:.82rem;color:#9a3412;background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;padding:8px 10px' }, '\ud83d\udd12 Carrier names and contact details unlock once your account can post loads. ' + (all[0].post_block_reason || '')) : null,
+      (all.length && all[0].masked) ? h('div', { style: 'flex-basis:100%;font-size:.82rem;color:#9a3412;background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;padding:8px 10px' }, '\ud83d\udd12 Company name, MC and USDOT show once your account onboarding is complete. Still to do: ' + (all[0].post_block_reason || '')) : null,
       h('div', { class: 's' }, [h('b', null, String(tTrucks)), h('span', null, 'Trucks in network')]),
       h('div', { class: 's' }, [h('b', null, String(tDel)), h('span', null, 'Loads delivered')]),
       hs.length ? h('div', { class: 's' }, [h('b', null, String(Math.round(hs.reduce((a, b) => a + b, 0) / hs.length))), h('span', null, 'Avg health score')]) : null,
@@ -3425,6 +3435,7 @@ async function brokerDash(user, ov) {
     const logo = (c.logo_path && logoBase) ? (logoBase + c.logo_path) : null;
     const revHost = h('div');
     openModal('Carrier profile \u2014 assign with confidence', [h('div', null, [
+      maskedDetailsNote(c),
       h('div', { style: 'display:flex;gap:12px;align-items:center;margin-bottom:6px;flex-wrap:wrap' }, [
         h('div', { style: 'width:64px;height:64px;border-radius:16px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:1.2rem;color:#fff;background:linear-gradient(135deg,#0883F7,#10223B);overflow:hidden;flex:0 0 auto' }, logo ? h('img', { src: logo, style: 'width:100%;height:100%;object-fit:cover' }) : initials(c.name)),
         h('div', { style: 'min-width:0;flex:1' }, [
