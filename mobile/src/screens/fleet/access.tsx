@@ -790,7 +790,7 @@ export function DriverAccess({ drivers, carrier, orgId }: { drivers: Row[]; carr
     });
   const kpi = (n: number, label: string, icon: string, color?: string, soft?: string) => (
     <View style={{ width: '50%', padding: 4 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 58, backgroundColor: dark ? 'rgba(255,255,255,0.03)' : '#FFFFFF', borderWidth: 1, borderColor: p.line, borderRadius: 14, paddingVertical: 9, paddingHorizontal: 10 }}>
+      <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 58, backgroundColor: dark ? 'rgba(255,255,255,0.03)' : '#FFFFFF', borderWidth: 1, borderColor: p.line, borderRadius: 14, paddingVertical: 9, paddingHorizontal: 10 }}>
         <View style={{ width: 30, height: 30, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: n && soft ? soft : dark ? 'rgba(255,255,255,0.07)' : '#F1F5F9' }}>
           <Icon name={icon} size={17} color={n && color ? color : x('ink3', '#93a4bd')} sw={2} />
         </View>
@@ -807,7 +807,7 @@ export function DriverAccess({ drivers, carrier, orgId }: { drivers: Row[]; carr
         {kpi(rows.length, 'Drivers', 'users')}
         {kpi(joined, 'On the app', 'check', x('ok', '#4ade80'), 'rgba(34,197,94,0.15)')}
         {kpi(pending, 'Invite pending', 'mail', x('gold', '#fbbf24'), 'rgba(245,158,11,0.16)')}
-        {kpi(none, 'Not on the app', 'phone', x('danger', '#f87171'), 'rgba(239,68,68,0.14)')}
+        {kpi(none, 'Not on app', 'phone', x('danger', '#f87171'), 'rgba(239,68,68,0.14)')}
       </View>
       {uninvited.length > 1 ? <CpBtn size="sm" title={'Invite all ' + uninvited.length + ' by email'} fill={ORANGE} shadow="none" onPress={bulk} style={{ marginBottom: 10 }} /> : null}
       {rows.length ? rows.map(card) : <Empty icon="users" title="No drivers yet" sub="Add your first driver, then invite them — their phone tracks the truck and proves each delivery." />}

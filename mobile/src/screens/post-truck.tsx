@@ -7,9 +7,9 @@
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { Platform, Pressable, Text, View } from 'react-native';
+import { Alert, Platform, Pressable, Text, View } from 'react-native';
 
-import { CpBtn, RowS, RowT } from '@/components/cp';
+import { CpBtn, Icon, RowS, RowT } from '@/components/cp';
 import { Field, FormSec as Sec, NO_FLAGS, Req, Select, Sheet, type Flags } from '@/components/cpx';
 import { toast } from '@/components/toast';
 import { US_CITIES, US_STATES } from '@/data/us-places';
@@ -198,7 +198,7 @@ export function PostTruckHost() {
       // Owner rule (8 Oct 2026): the FIRST post ever asks everything once (the full form)
       const cur = current();
       if (cur && cur.n === n && cur.k === 'quick' && d.trucks.length && d.drivers.length && !d.posts.length) {
-        toast('First post: tell us everything once — from tomorrow it is three taps.', 'action', 'Post your truck');
+        toast('First post: tell us everything once — from tomorrow it is three taps.', 'action', 'Post your availability');
         openPostingForm(null, 'empty');
         return;
       }
@@ -215,10 +215,19 @@ export function PostTruckHost() {
   const d = fleet.d;
   if (!d.trucks.length || !d.drivers.length)
     return (
-      <Sheet title={req.k === 'quick' ? 'Post your truck' : 'Post your availability'} onClose={close}>
+      <Sheet title="Post your availability" onClose={close}>
         <FleetGate trucks={d.trucks.length} drivers={d.drivers.length} onFleet={(which) => { close(); if (which === 'truck') openTruckForm(null); else openDriverForm(null); }} />
       </Sheet>
     );
+  // bl_disp_0721: a new EMPTY post on a truck that is already live shows the live post, not a second form
+  const isNew = req.k === 'quick' || (!req.existing && (req.kind || 'empty') !== 'backhaul');
+  if (isNew) {
+    const tid = req.k === 'full' && req.preset ? req.preset.truck_id : undefined;
+    const one = tid ? liveFor(d.posts, tid) : null;
+    const all = d.trucks.map((t) => liveFor(d.posts, t.id));
+    if (one) return <LiveSheet key={req.n} rows={[one]} close={close} go={go} />;
+    if (!tid && all.length && all.every(Boolean)) return <LiveSheet key={req.n} rows={all} close={close} go={go} />;
+  }
   return req.k === 'quick' ? <Quick key={req.n} d={d} close={close} goFleet={goFleet} /> : <Full key={req.n} d={d} existing={req.existing} kindPreset={req.kind} preset={req.preset || null} close={close} goFleet={goFleet} />;
 }
 
@@ -233,7 +242,9 @@ function Quick({ d, close, goFleet }: { d: FleetData; close: () => void; goFleet
     if (t && t.domicile_city) return placeOf({ city: t.domicile_city, state: t.domicile_state || '', zip: '' });
     return placeOf({});
   };
-  const [truck, setTruck] = useState<any | null>(() => (trucks.length === 1 ? trucks[0] : (lastOf(null) && trucks.find((t) => t.id === lastOf(null).truck_id)) || null));
+  // bl_disp_0721: trucks already live are shown above, and the form starts on the first truck that is not
+  const liveRows = trucks.map((t) => liveFor(posts, t.id)).filter(Boolean) as any[];
+  const [truck, setTruck] = useState<any | null>(() => (trucks.length === 1 ? trucks[0] : liveRows.length ? trucks.find((t) => !liveFor(posts, t.id)) || null : (lastOf(null) && trucks.find((t) => t.id === lastOf(null).truck_id)) || null));
   const [place, setPlace] = useState<Place>(() => placeFor(truck));
   const [when, setWhen] = useState<'today' | 'tomorrow' | 'pick'>('today');
   const [from, setFrom] = useState(isoDay(0));
@@ -295,7 +306,7 @@ function Quick({ d, close, goFleet }: { d: FleetData; close: () => void; goFleet
   const lbl = (t: string) => <RowT style={{ marginTop: 12, marginBottom: -6 }}>{t}</RowT>;
 
   return (
-    <Sheet title="Post your truck" onClose={close}>
+    <Sheet title="Post your availability" onClose={close}>
       <View style={{ marginTop: 4, gap: 6 }}>
         <Text style={{ fontFamily: w[400], fontSize: 12.48, lineHeight: 19.97, color: p.ink2 }}>
           <Text style={{ fontFamily: w[700], color: x('ink', '#e2e8f0') }}>{(truck ? '🚛 Unit ' + (truck.unit_no || '?') : 'Truck') + (v.equipment.length ? ' · ' + v.equipment.join(', ') : '')}</Text>
@@ -303,15 +314,26 @@ function Quick({ d, close, goFleet }: { d: FleetData; close: () => void; goFleet
         </Text>
         <MiniGhost title="More details" onPress={more} />
       </View>
+      {liveRows.length ? (
+        <View style={{ gap: 8, marginTop: 10 }}>
+          {liveRows.map((r) => <LiveRow key={String(r.id)} r={r} label="View" onOpen={() => openPostingForm(null, 'empty', { truck_id: r.truck_id })} />)}
+        </View>
+      ) : null}
       {trucks.length > 1 ? (
         <>
-          {lbl('Which truck?')}
+          {lbl('Which truck?' + (liveRows.length ? '  ·  ' + (trucks.length - liveRows.length) + ' of ' + trucks.length + ' not live' : ''))}
           <Req f={live} k="truck" text="Required — pick the truck to continue">
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
             {trucks.map((t) => (
-              <Chip2 key={String(t.id)} on={!!truck && truck.id === t.id} onPress={() => { setTruck(t); setPlace(placeFor(t)); }}>
-                {'Unit ' + (t.unit_no || '?') + (t.equipment ? ' · ' + t.equipment : '')}
-              </Chip2>
+              liveFor(posts, t.id) ? (
+                <Chip2 key={String(t.id)} on={false} onPress={() => openPostingForm(null, 'empty', { truck_id: t.id })} style={{ borderColor: 'rgba(22,163,74,0.35)', backgroundColor: 'rgba(22,163,74,0.08)' }}>
+                  {'✓ ' + (t.unit_no || '?') + ' · Live'}
+                </Chip2>
+              ) : (
+                <Chip2 key={String(t.id)} on={!!truck && truck.id === t.id} onPress={() => { setTruck(t); setPlace(placeFor(t)); }}>
+                  {'Unit ' + (t.unit_no || '?') + (t.equipment ? ' · ' + t.equipment : '')}
+                </Chip2>
+              )
             ))}
           </View>
           </Req>
@@ -334,7 +356,7 @@ function Quick({ d, close, goFleet }: { d: FleetData; close: () => void; goFleet
         </View>
       ) : null}
       {msg ? <Text accessibilityLiveRegion="polite" style={{ fontFamily: w[400], fontSize: 13.6, color: x('danger', '#dc2626') }}>{msg}</Text> : null}
-      <CpBtn title={busy ? 'Posting…' : 'Post availability'} disabled={busy} onPress={post} style={{ alignSelf: 'stretch', marginTop: 2 }} />
+      <CpBtn title={busy ? 'Posting…' : 'Post availability' + (liveRows.length && truck ? ' · ' + (truck.unit_no || 'truck') : '')} disabled={busy} onPress={post} style={{ alignSelf: 'stretch', marginTop: 2 }} />
       <View style={{ alignItems: 'center' }}>
         <RowS style={{ marginTop: 0, textAlign: 'center' }}>Posted trucks expire after 24 h — tap “Still available” tomorrow to keep it live.</RowS>
         <MiniGhost title="Booked? Post a backhaul →" onPress={() => openPostingForm(null, 'backhaul')} style={{ alignSelf: 'center', marginTop: 6 }} />
@@ -349,10 +371,147 @@ function Note({ tone, children }: { tone: 'ok' | 'danger' | 'gold'; children: Re
   return <View style={{ borderWidth: 1, borderColor: c[0], backgroundColor: c[1], borderRadius: 11, paddingVertical: 9, paddingHorizontal: 12 }}>{children}</View>;
 }
 
+// ------------------------------------------------------------------ bl_disp_0721 — a truck that already has a live post
+// Owner, 17 Dec 2026: "Post your availability" on a truck that is already live must not show an empty form again (it looked
+// like nothing was posted, and a second post made a duplicate). It shows the live post: where, until when, matches, time
+// left, and every control — Still available / Edit / Post backhaul / Pause / Delete. Web twin: liveSheet() in app/carrier/app.js.
+export const isLivePost = (r: any) => !!r && r.status === 'active' && !!r.is_live;
+export const liveFor = (posts: any[], tid: string) =>
+  posts.filter((r) => r.truck_id === tid && isLivePost(r)).sort((a, b) => String(b.last_confirmed_at || '').localeCompare(String(a.last_confirmed_at || '')))[0] || null;
+const hrsLeft = (r: any) => (r.hours_left == null ? null : Math.max(0, Math.round(Number(r.hours_left))));
+const endsSoon = (r: any) => !r.is_fresh || (hrsLeft(r) != null && (hrsLeft(r) as number) < 4);
+export const placeTxt = (r: any) => [r.origin_city, r.origin_state].filter(Boolean).join(', ') || r.origin || '—';
+const mdTxt = (iso: any) => { const d = new Date(String(iso || '').slice(0, 10) + 'T12:00:00'); return isNaN(d.getTime()) ? String(iso || '') : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); };
+const winTxt = (r: any) => (r.from && String(r.from) <= isoDay(0) ? 'Today' : mdTxt(r.from)) + ' → ' + mdTxt(r.to);
+const agoTxt = (h: any) => (h == null ? '—' : +h < 1 ? 'Just now' : +h < 24 ? Math.round(+h) + ' h ago' : Math.round(+h / 24) + ' d ago');
+const leftTxt = (r: any) => (hrsLeft(r) == null ? '—' : (hrsLeft(r) as number) < 1 ? 'Under 1 h' : hrsLeft(r) + ' h more');
+
+function ActBtn({ icon, title, tone, onPress, busy }: { icon: string; title: string; tone?: 'warn' | 'danger'; onPress: () => void; busy?: boolean }) {
+  const { p, x } = useCp();
+  const c = tone === 'warn' ? x('gold', '#fbbf24') : tone === 'danger' ? x('danger', '#f87171') : p.ghostInk;
+  return (
+    <Pressable accessibilityRole="button" disabled={busy} onPress={onPress}
+      style={({ pressed }) => ({ flex: 1, minHeight: 48, borderRadius: 13, borderWidth: 1, borderColor: p.ghostLine, backgroundColor: p.ghost, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 8, opacity: busy ? 0.6 : pressed ? 0.85 : 1 })}>
+      <Icon name={icon} size={16} color={c} sw={2.2} />
+      <Text numberOfLines={1} style={{ fontFamily: w[700], fontSize: 14, color: c, flexShrink: 1 }}>{title}</Text>
+    </Pressable>
+  );
+}
+
+/** one live post, compact (the partial form's strip, the all-live list) */
+export function LiveRow({ r, onOpen, label = 'Open' }: { r: any; onOpen: () => void; label?: string }) {
+  const { p, x } = useCp();
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderColor: p.line, borderRadius: 13, padding: 10, backgroundColor: p.field }}>
+      <View style={{ width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(22,163,74,0.13)' }}>
+        <Icon name="check" size={17} color={x('ok', '#4ade80')} sw={2.4} />
+      </View>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text numberOfLines={1} style={{ fontFamily: w[800], fontSize: 14, color: p.ink }}>{(r.unit_no || 'Truck') + (r.post_kind === 'backhaul' ? ' · backhaul from ' : ' · ') + placeTxt(r)}</Text>
+        <Text numberOfLines={1} style={{ fontFamily: w[400], fontSize: 12.3, color: p.ink2 }}>{(hrsLeft(r) == null ? 'Live' : hrsLeft(r) + ' h left') + ' · ' + (+r.matches || 0) + ' matching load' + (+r.matches === 1 ? '' : 's')}</Text>
+      </View>
+      <CpBtn size="sm" ghost title={label} onPress={onOpen} style={{ minHeight: 36 }} />
+    </View>
+  );
+}
+
+function LiveOne({ r, close, go }: { r: any; close: () => void; go: (k: string) => void }) {
+  const { p, x } = useCp();
+  const [busy, setBusy] = useState('');
+  const soon = endsSoon(r);
+  const m = +r.matches || 0;
+  const tint = soon ? ['rgba(217,119,6,0.10)', 'rgba(217,119,6,0.35)', x('gold', '#fbbf24')] : ['rgba(22,163,74,0.08)', 'rgba(22,163,74,0.28)', x('ok', '#4ade80')];
+  const run = async (k: string, fn: () => Promise<any>, done: [string, string]) => {
+    setBusy(k);
+    try { await fn(); close(); toast(done[1], 'success', done[0]); afterPost(); }
+    catch (e) { setBusy(''); toast((e as Error)?.message || 'Could not save.', 'urgent', 'Not saved'); }
+  };
+  const left = hrsLeft(r);
+  const fact = (k: string, v: string) => (
+    <View style={{ width: '48.5%', backgroundColor: p.field, borderWidth: 1, borderColor: p.line, borderRadius: 12, paddingVertical: 8, paddingHorizontal: 10 }}>
+      <Text style={{ fontFamily: w[700], fontSize: 11, color: x('ink3', '#94a3b8') }}>{k}</Text>
+      <Text numberOfLines={1} style={{ fontFamily: w[800], fontSize: 14, color: p.ink }}>{v}</Text>
+    </View>
+  );
+  return (
+    <View>
+      <View style={{ borderRadius: 16, padding: 14, backgroundColor: tint[0], borderWidth: 1, borderColor: tint[1] }}>
+        <View style={{ flexDirection: 'row', alignSelf: 'flex-start', alignItems: 'center', gap: 6, borderRadius: 99, paddingVertical: 3, paddingHorizontal: 9, backgroundColor: soon ? 'rgba(217,119,6,0.16)' : 'rgba(22,163,74,0.15)' }}>
+          <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: tint[2] }} />
+          <Text style={{ fontFamily: w[800], fontSize: 11, letterSpacing: 0.6, color: tint[2] }}>{soon ? (r.is_fresh ? 'LIVE · ENDS IN ' + (left ?? 0) + ' H' : 'LIVE · CONFIRM TO KEEP IT') : 'LIVE · DISPATCHER WORKING IT'}</Text>
+        </View>
+        <Text style={{ fontFamily: w[800], fontSize: 17, color: p.ink, marginTop: 8 }}>{'🚛 Unit ' + (r.unit_no || '?') + ((r.equipment || []).length ? ' · ' + r.equipment.join(', ') : '')}</Text>
+        <Text style={{ fontFamily: w[400], fontSize: 13, lineHeight: 19.5, color: p.ink2, marginTop: 3 }}>
+          {(r.post_kind === 'backhaul' ? 'Delivers in ' : 'Empty in ') }
+          <Text style={{ fontFamily: w[800], color: p.ink }}>{placeTxt(r)}</Text>
+          {soon ? '. Still there? One tap keeps your dispatcher working it for another 24 h.' : ' · ' + (r.dest_pref ? 'toward ' + r.dest_pref : 'heading anywhere') + (r.radius ? ' · ' + r.radius + ' mi radius' : '') + (r.min_rpm ? ' · $' + Number(r.min_rpm).toFixed(2) + '/mi floor' : '')}
+        </Text>
+        {soon ? null : (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 8, marginTop: 12 }}>
+            {fact('Available', winTxt(r))}
+            {fact('Matching loads now', m + ' load' + (m === 1 ? '' : 's'))}
+            {fact('Posted', agoTxt(r.hours_since_confirm))}
+            {fact('Stays live', leftTxt(r))}
+          </View>
+        )}
+        <View style={{ marginTop: 12, backgroundColor: p.field, borderWidth: 1, borderColor: p.line, borderRadius: 12, paddingVertical: 9, paddingHorizontal: 10 }}>
+          <Text style={{ fontFamily: w[400], fontSize: 12.5, color: p.ink2 }}>{soon ? 'Live time left' : 'Live time left — tap “Still available” tomorrow to keep it on.'}</Text>
+          <View style={{ height: 6, borderRadius: 9, backgroundColor: p.line, marginTop: 6, overflow: 'hidden' }}>
+            <View style={{ height: 6, borderRadius: 9, width: (Math.max(3, Math.min(100, ((left ?? 0) / 24) * 100)) + '%') as any, backgroundColor: tint[2] }} />
+          </View>
+        </View>
+      </View>
+      <View style={{ gap: 8, marginTop: 12 }}>
+        {soon ? (
+          <CpBtn icon="check" title={busy === 'c' ? 'Saving…' : 'Still available — keep live'} busy={busy === 'c'} onPress={() => run('c', () => rpc('cc_confirm_truck_posting', { p_id: r.id }), ['✓ Still available', 'Confirmed for today — your dispatcher is working it.'])} style={{ alignSelf: 'stretch', minHeight: 48 }} />
+        ) : m > 0 ? (
+          <CpBtn title={'See the ' + m + ' matching load' + (m === 1 ? '' : 's')} onPress={() => { close(); go('loads'); }} style={{ alignSelf: 'stretch', minHeight: 48 }} />
+        ) : null}
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          {soon ? <ActBtn icon="pin" title="Moved city" onPress={() => openPostingForm(r)} /> : <ActBtn icon="pen" title="Edit post" onPress={() => openPostingForm(r)} />}
+          <ActBtn icon="undo" title="Post backhaul" onPress={() => openPostingForm(null, 'backhaul', { truck_id: r.truck_id })} />
+        </View>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <ActBtn icon="pause" tone="warn" title="Pause post" busy={busy === 'p'} onPress={() => run('p', () => rpc('cc_set_truck_posting_available', { p_id: r.id, p_available: false }), ['Paused', 'Your dispatcher stops working this truck. Tap “Available again” when it is free.'])} />
+          <ActBtn icon="trash" tone="danger" title="Delete post" busy={busy === 'd'} onPress={() => Alert.alert('Delete this post?', 'Unit ' + (r.unit_no || '?') + ' · ' + placeTxt(r) + ' stops showing to your dispatcher and brokers. This cannot be undone.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: () => run('d', () => rpc('cc_update_truck_posting', { p_id: r.id, p_action: 'delete', p_patch: null }), ['Deleted', 'The post is gone.']) }])} />
+        </View>
+        <RowS style={{ marginTop: 2, textAlign: 'center', fontSize: 12.3 }}>{m > 0 || soon ? 'Pause = stop for now, one tap brings it back. Delete = gone for good.' : 'No matching loads yet — you get an alert the moment one fits. Pause = stop for now · Delete = gone for good.'}</RowS>
+      </View>
+    </View>
+  );
+}
+
+function LiveSheet({ rows, close, go }: { rows: any[]; close: () => void; go: (k: string) => void }) {
+  const { p, x } = useCp();
+  const [one, setOne] = useState<any | null>(rows.length === 1 ? rows[0] : null);
+  if (one) return (
+    <Sheet title="Availability is live" onClose={close}>
+      {rows.length > 1 ? <MiniGhost title="← All trucks" onPress={() => setOne(null)} style={{ alignSelf: 'flex-start', marginBottom: 8 }} /> : null}
+      <LiveOne r={one} close={close} go={go} />
+    </Sheet>
+  );
+  return (
+    <Sheet title="All availability live" onClose={close}>
+      <View style={{ borderRadius: 16, padding: 14, backgroundColor: 'rgba(22,163,74,0.08)', borderWidth: 1, borderColor: 'rgba(22,163,74,0.28)' }}>
+        <Text style={{ fontFamily: w[800], fontSize: 11, letterSpacing: 0.6, color: x('ok', '#4ade80') }}>{rows.length + ' OF ' + rows.length + ' LIVE'}</Text>
+        <Text style={{ fontFamily: w[400], fontSize: 13, lineHeight: 19.5, color: p.ink2, marginTop: 4 }}>Your dispatcher is working every truck. Nothing else to post today.</Text>
+      </View>
+      <View style={{ gap: 8, marginTop: 10 }}>{rows.map((r) => <LiveRow key={String(r.id)} r={r} onOpen={() => setOne(r)} />)}</View>
+      <View style={{ flexDirection: 'row', marginTop: 10 }}>
+        <ActBtn icon="undo" title="Booked one? Post a backhaul" onPress={() => openPostingForm(null, 'backhaul')} />
+      </View>
+      <RowS style={{ marginTop: 8, textAlign: 'center', fontSize: 12.3 }}>Posts stay live for 24 h. Tap “Still available” to keep one on.</RowS>
+    </Sheet>
+  );
+}
+
 function Full({ d, existing, kindPreset, preset, close, goFleet }: { d: FleetData; existing: any | null; kindPreset?: string; preset: PostPreset | null; close: () => void; goFleet: () => void }) {
   const { p, x } = useCp();
   const { trucks, dp } = d;
-  const first = !existing && trucks.length === 1 ? trucks[0] : null; // the only truck is picked for them, and fills its own defaults
+  // the only truck is picked for them, and fills its own defaults; bl_disp_0720: "Post" on one truck picks that truck
+  const first = !existing ? (trucks.length === 1 ? trucks[0] : (preset && preset.truck_id ? trucks.find((t: any) => t.id === preset.truck_id) || null
+    // bl_disp_0721: some trucks already live → start on the first one that is not (a backhaul starts on the live one: it is the booked truck)
+    : kindPreset !== 'backhaul' && trucks.some((t: any) => liveFor(d.posts, t.id)) ? trucks.find((t: any) => !liveFor(d.posts, t.id)) || null : null)) : null;
   const [kind, setKind] = useState<string>((existing && existing.post_kind) || kindPreset || 'empty');
   const [truckId, setTruckId] = useState<string>(existing && existing.truck_id ? existing.truck_id : first ? first.id : '');
   const [place, setPlace] = useState<Place>(() => {
@@ -534,7 +693,7 @@ function Full({ d, existing, kindPreset, preset, close, goFleet }: { d: FleetDat
           <MiniGhost title="Start fresh" onPress={() => { clearDraft(); openPostingForm(existing, kindPreset, preset); }} />
         </View>
       ) : null}
-      {preset ? (
+      {preset && Object.keys(preset).some((k) => k !== 'truck_id' && (preset as any)[k]) ? (
         <View style={{ marginBottom: 8, paddingVertical: 9, paddingHorizontal: 11, borderRadius: 10, backgroundColor: 'rgba(8,131,247,0.1)', borderWidth: 1, borderColor: 'rgba(8,131,247,0.35)' }}>
           <RowS style={{ marginTop: 0, fontSize: 13.44, lineHeight: 20.16 }}>🔔 Filled in from your board filters. Pick the truck and the dates, then post. Every new load that fits this post reaches you in the app and by email.</RowS>
         </View>
@@ -547,6 +706,20 @@ function Full({ d, existing, kindPreset, preset, close, goFleet }: { d: FleetDat
       <Select title="Which truck *" value={truckId} onChange={pickTruck}
         options={[['', 'Which truck? *'] as [string, string]].concat(trucks.map((t) => [String(t.id), 'Unit ' + (t.unit_no || '?') + (t.equipment ? ' · ' + t.equipment : '') + (t.vin ? ' · VIN …' + String(t.vin).slice(-6) : ' · no VIN')] as [string, string]))} />
       </Req>
+      {(() => {
+        // bl_disp_0721: one truck = one live post — say what happens to the post that is live now
+        const lv = !existing && truckId ? liveFor(d.posts, truckId) : null;
+        if (!lv) return null;
+        return (
+          <Note tone="gold">
+            <Text style={[noteTxt, { color: x('gold', '#fbbf24') }]}>
+              {kind === 'backhaul' && lv.post_kind !== 'backhaul'
+                ? 'Unit ' + (lv.unit_no || '?') + '’s “Empty in ' + placeTxt(lv) + '” availability closes when you post this — the truck is booked.'
+                : 'Unit ' + (lv.unit_no || '?') + ' is already live in ' + placeTxt(lv) + '. Posting this replaces that post.'}
+            </Text>
+          </Note>
+        );
+      })()}
       {t9 ? (
         <View style={{ gap: 4 }}>
           <Note tone="ok">

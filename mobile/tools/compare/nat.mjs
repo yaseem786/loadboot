@@ -32,6 +32,9 @@ if (process.env.ELD) RPC.carrier_eld_status = process.env.ELD === 'fail' ? [{ pr
   : [{ provider: 'generic', status: 'active', has_api_token: false }];
 // Premium pass (7 Dec 2026): prem = a brand-new carrier (0 trucks, 0 drivers, nothing verified), premb = an established one.
 const STRONG = [['lanes', 15], ['home_base', 15], ['equipment', 15], ['rate_floor', 10], ['home_time', 10], ['load_size', 10], ['facility', 10], ['weekends', 5], ['boards', 10]];
+// bl_disp_0720: AV=<state> → the Availability card's two answers (avail-states.mjs)
+if (process.env.LS) { const { LS } = await import('./live-states.mjs'); Object.assign(RPC, LS[process.env.LS]); }
+if (process.env.AV) { const { AVS } = await import('./avail-states.mjs'); [RPC.cc_my_availability_status, RPC.cc_my_availability_trucks] = AVS[process.env.AV]; }
 // Dashboard match card: `M=10|75|100|disp node nat.mjs dmatch <off|on>`
 if (mode === 'dmatch') {
   const M = process.env.M || '10'; const fill = M === '100' ? [0, 1, 2, 3, 4, 5, 6, 7, 8] : M === '75' ? [0, 1, 2, 3, 4, 5, 8] : M === 'disp' ? [0, 1, 2, 5] : [3];
@@ -159,6 +162,39 @@ if (/^ag/.test(mode)) await page.addInitScript(({ key, mode }) => { try { localS
 await page.goto('http://localhost:8081/' + (mode === 'agauth' ? 'agent-auth' : /^(reset|confirm)/.test(mode) ? mode.replace('bad', '') + RESET_HASH : /^inv(old|bad)?$/.test(mode) ? 'invite?t=' + INV_T + '&c=' + INV_C : ''), { waitUntil: 'load', timeout: 180000 });
 await page.waitForTimeout(mode === 'auth' ? 6000 : mode === 'smooth' ? 0 : 7000);
 const out = (n) => `nat/${n}-${theme}.png`;
+if (process.env.LS) {
+  // bl_disp_0721 live-post sheet + Fleet plan button (web twin: STEPS=./steps-ls.mjs node web.mjs premb off '#fleet')
+  const { PRESS, planShot, tileShot } = await import('./live-states.mjs'); const ls = process.env.LS; fs.mkdirSync('ls', { recursive: true });
+  await page.waitForTimeout(2500); await page.keyboard.press('Escape'); await page.waitForTimeout(400);
+  await page.getByText('Fleet', { exact: true }).last().click(); await page.waitForTimeout(3500);
+  await page.setViewportSize({ width: 360, height: 3200 }); await page.waitForTimeout(1500);
+  { const y = await page.getByText('FLEET PLAN', { exact: true }).first().evaluate((n) => n.getBoundingClientRect().top + window.scrollY);
+    await page.screenshot({ path: `ls/nat-plan-${ls}.png`, fullPage: true, clip: { x: 0, y: Math.max(0, y - 40), width: 360, height: 640 } }); }
+  if (ls === 'none') await tileShot(page, 'ls/nat-tiles.png');
+  await page.setViewportSize({ width: 360, height: 780 }); await page.waitForTimeout(800);
+  if (PRESS[ls]) {
+    await page.setViewportSize({ width: 360, height: 1100 }); await page.waitForTimeout(800);
+    await page.getByText(PRESS[ls], { exact: true }).first().click(); await page.waitForTimeout(2000);
+    await page.screenshot({ path: `ls/nat-sheet-${ls}.png` });
+    if (ls === 'one') { await page.getByText('Post backhaul', { exact: true }).last().click(); await page.waitForTimeout(2000); await page.screenshot({ path: 'ls/nat-backhaul.png' }); }
+  }
+  if (ls === 'some') {
+    await page.keyboard.press('Escape'); await page.waitForTimeout(600);
+    await page.getByLabel('Post', { exact: true }).last().click({ force: true }); await page.waitForTimeout(2500);
+    await page.screenshot({ path: 'ls/nat-quick-some.png' });
+  }
+  await browser.close(); process.exit(0);
+}
+if (process.env.AV) {
+  // bl_disp_0720 Availability card (web twin: STEPS=./steps-av.mjs node web.mjs premb <off|on> '#dashboard')
+  const { cardShot, LABEL } = await import('./avail-states.mjs'); const av = process.env.AV; fs.mkdirSync('av', { recursive: true });
+  await page.waitForTimeout(2500); await page.keyboard.press("Escape"); await page.waitForTimeout(400); await page.getByText("Dashboard", { exact: true }).last().click(); await page.waitForTimeout(2500); // back to the dashboard tab
+  await page.setViewportSize({ width: 360, height: 5200 }); await page.waitForTimeout(1500);
+  try { await cardShot(page, LABEL[av], `av/nat-${av}-${theme}.png`); } catch (e) { await page.setViewportSize({ width: 360, height: 1400 }); await page.screenshot({ path: `av/dbg-${av}.png` }); throw e; }
+  const x = page.getByLabel('Hide', { exact: true });
+  if (await x.count()) { await x.first().click(); await page.waitForTimeout(800); console.log('after X, label still shown:', await page.getByText(LABEL[av], { exact: true }).count()); }
+  await browser.close(); process.exit(0);
+}
 if (process.env.ACCTILE) {
   // Account page Health tile (bl_health_0711; web twin: steps40.mjs): the rating + band colour, then a tap opens Account Health
   await page.getByLabel('Menu').click(); await page.waitForTimeout(700);

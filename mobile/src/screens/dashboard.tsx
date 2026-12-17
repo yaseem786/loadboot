@@ -369,7 +369,7 @@ function Body({ d: all, reload }: { d: Data; reload: () => unknown }) {
         <StatTile label="Revenue this week" value={money(k.revenue_this_week ?? 0)} icon="finance" tone="amber" onPress={() => go('finance')} />
       </TourTarget>
 
-      <AvailabilityCard onChanged={reload} onPost={(k) => openPostingForm(null, k || 'empty')} />
+      <AvailabilityCard onChanged={reload} onPost={(k, tr) => openPostingForm(null, k || 'empty', tr ? { truck_id: tr } : null)} />
 
       {pending.length ? (
         <CpCard>

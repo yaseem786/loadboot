@@ -70,6 +70,10 @@ const IC: Record<string, string> = {
   chevD: 'M6 9l6 6 6-6',
   chevU: 'M18 15l-6-6-6 6',
   history: 'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2',
+  // bl_disp_0721: the live-post sheet's buttons
+  pause: 'M9 4v16M15 4v16',
+  trash: 'M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6',
+  undo: 'M9 14L4 9l5-5M4 9h11a5 5 0 010 10h-3',
   radio: 'M12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM16.2 7.8a6 6 0 0 1 0 8.4M7.8 16.2a6 6 0 0 1 0-8.4M19 5a10 10 0 0 1 0 14M5 19A10 10 0 0 1 5 5',
 };
 

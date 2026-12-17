@@ -378,7 +378,7 @@ export async function mountDriverAccess(host, opts) {
     } }, 'Invite all ' + uninvited.length + ' by email') : null;
     const kpi = (n, label, icon, tone) => h('div', { class: n && tone ? tone : '' }, [h('span', { class: 'cp-fl-kpi-ic' }, [ic(icon, 17, 2)]), h('div', null, [h('b', null, String(n)), h('span', null, label)])]);
     mount(host, [
-      h('div', { class: 'da-kpis cp-fl-kpis' }, [kpi(rows.length, 'Drivers', 'users', ''), kpi(joined, 'On the app', 'check', 'ok'), kpi(pending, 'Invite pending', 'mail', 'gold'), kpi(none, 'Not on the app', 'phone', 'bad')]),
+      h('div', { class: 'da-kpis cp-fl-kpis' }, [kpi(rows.length, 'Drivers', 'users', ''), kpi(joined, 'On the app', 'check', 'ok'), kpi(pending, 'Invite pending', 'mail', 'gold'), kpi(none, 'Not on app', 'phone', 'bad')]),
       bulk ? h('div', { style: 'margin:0 0 10px' }, bulk) : null,
       rows.length ? h('div', { class: 'cp-fl-drvs' }, rows.map(card)) : emptyRow('users', 'No drivers yet', 'Add your first driver, then invite them — their phone tracks the truck and proves each delivery.'),
     ].filter(Boolean));

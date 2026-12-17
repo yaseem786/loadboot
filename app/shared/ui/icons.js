@@ -83,6 +83,9 @@ const P = {
   // bl_ui_0392 — the Command Center's centre action button needs a plus; there was none in
   // this map, so icon('plus') drew an empty <svg> (the same silent blank bl_ui_0388 fixed).
   plus: '<path d="M12 5v14M5 12h14"/>',
+  // bl_disp_0721 — the live-post sheet (Delete post / Post backhaul)
+  trash: '<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/>',
+  undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>',
 };
 
 export function icon(name, size = 18) {

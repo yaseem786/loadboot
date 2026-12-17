@@ -1,5 +1,5 @@
 // The "Post your truck" form's switch: any screen opens it, <PostTruckHost /> (screens/post-truck.tsx) draws it.
-export type PostPreset = { origin?: string; radius?: string | number; dest?: string; equipment?: string; min_rpm?: string | number };
+export type PostPreset = { origin?: string; radius?: string | number; dest?: string; equipment?: string; min_rpm?: string | number; /** bl_disp_0720: "Post" on one truck */ truck_id?: string };
 export type Req = { n: number; k: 'quick' } | { n: number; k: 'full'; existing: any | null; kind?: string; preset?: PostPreset | null } | null;
 
 let cur: Req = null;

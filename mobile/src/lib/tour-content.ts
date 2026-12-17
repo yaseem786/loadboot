@@ -249,7 +249,7 @@ const DISPATCHER: TourStep[] = [
     text: 'The board is live. Where to first?',
     actions: [
       { label: 'Open the board', icon: 'search', route: '#loads' },
-      { label: 'Post a truck', icon: 'truck', route: '#loads' },
+      { label: 'Post availability', icon: 'truck', route: '#loads' },
       { label: 'Add a driver', icon: 'users', route: '#fleet' },
       { label: 'My loads', icon: 'route', route: '#trips' },
     ] },

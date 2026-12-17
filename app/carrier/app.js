@@ -31,7 +31,7 @@ import {
   carrierDashboard, myNotifications, markMyNotification, carrierLoadDetail, carrierDispatcherLoadDecide, carrierDispatcherPostSeen,
   tripEmergencyRequest, tripMyEmergencies,
   rateCounterparty, myRating, carrierRateableTrips, pocketMarkAllNotificationsRead,
-  postTruck, myTruckPostings, truckPostingMatches, updateTruckPosting, scanTruckMatches, confirmTruckPosting, myAvailabilityStatus, updateTruckPostingPlace, setTruckPostingAvailable,
+  postTruck, myTruckPostings, truckPostingMatches, updateTruckPosting, scanTruckMatches, confirmTruckPosting, myAvailabilityStatus, myAvailabilityTrucks, updateTruckPostingPlace, setTruckPostingAvailable,
   expenseAdd, expenseList, expenseDelete,
   iftaSet, iftaSummary, truckSetMaintenance, fleetMaintenance,
   fleetServiceAdd, fleetServiceList, fleetServiceDelete,
@@ -718,6 +718,10 @@ const ic = (name) => ({
   file: 'M6 2h9l5 5v15H6zM14 2v6h6M9 13h6M9 17h4',
   folder: 'M3 7a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z',
   pen: 'M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z',
+  // bl_disp_0721 — the live-post sheet's Pause / Delete / Post backhaul buttons
+  pause: 'M9 4v16M15 4v16',
+  trash: 'M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6',
+  undo: 'M9 14L4 9l5-5M4 9h11a5 5 0 010 10h-3',
   info: 'M12 22a10 10 0 100-20 10 10 0 000 20zM12 16v-5M12 8h.01',
   box: 'M21 8l-9-5-9 5v8l9 5 9-5V8zM3.3 7.8L12 13l8.7-5.2M12 22V13',
   chevR: 'M9 18l6-6-6-6',
@@ -2755,7 +2759,7 @@ async function appView(user) {
   // bl_ui_0393 — one short haptic on the centre action (Android/Chrome; iOS Safari has no
   // Vibration API and simply does nothing, which is why it is wrapped and never awaited).
   function tapBuzz() { try { if (navigator.vibrate) navigator.vibrate(8); } catch (_) {} }
-  const fabEl = () => h('button', { class: 'cp-fab', type: 'button', 'aria-label': 'Post your truck availability', onClick: () => { tapBuzz(); openAvailFromBar(); } }, [
+  const fabEl = () => h('button', { class: 'cp-fab', type: 'button', 'aria-label': 'Post your availability', onClick: () => { tapBuzz(); openAvailFromBar(); } }, [
     h('span', { class: 'cp-fab-in' }, icon('plus', 24)), h('span', null, 'Post'),
   ]);
   const sideNav = (mobile) => {
@@ -4478,10 +4482,14 @@ async function appView(user) {
     // 5 Sep 2026 — daily availability verdict (dispatcher working / paused / fleet needed) right under the KPIs.
     const availHostD = h('div');
     (async () => {
-      let st9 = null; try { st9 = await myAvailabilityStatus(); } catch (_) { st9 = null; }
+      let st9 = null, at9 = null;
+      try { [st9, at9] = await Promise.all([myAvailabilityStatus(), myAvailabilityTrucks().catch(() => null)]); } catch (_) { st9 = null; }
       if (!st9) return;
-      renderAvailabilityCard(availHostD, { h, status: st9, variant: 'dashboard', onboardingDone: onboardingDone(ov),
-        onPost: (k9) => openPostingForm(null, k9 || 'empty'),   // bl_avail_0394 — opens here, no trip to the board
+      renderAvailabilityCard(availHostD, { h, status: st9, trucks: at9, variant: 'dashboard', onboardingDone: onboardingDone(ov),
+        onPost: (k9, tr9) => openPostingForm(null, k9 || 'empty', tr9 ? { truck_id: tr9 } : null),   // bl_avail_0394 — opens here, no trip to the board
+        onEdit: async () => { let p9 = null; try { p9 = ((await myTruckPostings()) || []).find(x9 => x9.is_live && x9.status !== 'paused'); } catch (_) {} openPostingForm(p9 || null, 'empty'); },
+        onAddVin: (vin9) => { window.__lbFleetPrefill = { k: 'truck', row: { vin: vin9 } }; goFleet('truck'); },
+        onHealth: () => go('health'),
         onReactivate: () => { try { sessionStorage.setItem('lb:avail:kind', '__reactivate__'); } catch (_) {} go('loads'); },
         onConfirm: async () => {
           try { const ps9 = await myTruckPostings(); const live9 = (ps9 || []).filter(p9 => p9.is_live && p9.status !== 'paused');
@@ -4555,6 +4563,70 @@ async function appView(user) {
   // radius, floor; prefs; the last post) or ranking-only. This screen asks the three, shows the rest as one line, and
   // "More details" opens the full form (openPostingForm) prefilled with whatever was typed here. Same RPC, same row,
   // same gates (fleet, VIN, LB001-LB005) — this is a different front on the same posting engine, nothing new stored.
+  // ------------------------------------------------------------ bl_disp_0721 — a truck that already has a live post
+  // Owner, 17 Dec 2026: "Post your availability" on a truck that is already live shows the live post (where, until when,
+  // matches, time left) with every control — Still available / Edit / Post backhaul / Pause / Delete — never a second empty
+  // form. Native twin: LiveSheet in mobile/src/screens/post-truck.tsx.
+  const isLivePost = (r) => !!r && r.status === 'active' && !!r.is_live;
+  const liveFor = (posts, tid) => (posts || []).filter(r => r.truck_id === tid && isLivePost(r)).sort((a, b) => String(b.last_confirmed_at || '').localeCompare(String(a.last_confirmed_at || '')))[0] || null;
+  const lpHrs = (r) => (r.hours_left == null ? null : Math.max(0, Math.round(Number(r.hours_left))));
+  const lpSoon = (r) => !r.is_fresh || (lpHrs(r) != null && lpHrs(r) < 4);
+  const lpPlace = (r) => [r.origin_city, r.origin_state].filter(Boolean).join(', ') || r.origin || '—';
+  const lpMd = (iso) => { const d = new Date(String(iso || '').slice(0, 10) + 'T12:00:00'); return isNaN(d) ? String(iso || '') : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); };
+  const lpWin = (r) => (r.from && String(r.from) <= new Date().toISOString().slice(0, 10) ? 'Today' : lpMd(r.from)) + ' → ' + lpMd(r.to);
+  const lpAgo = (x) => (x == null ? '—' : +x < 1 ? 'Just now' : +x < 24 ? Math.round(+x) + ' h ago' : Math.round(+x / 24) + ' d ago');
+  const lpBtn = (ic, label, tone, fn) => h('button', { type: 'button', class: 'cp-btn ghost cp-lp-act' + (tone ? ' ' + tone : ''), onClick: fn }, [icon(ic, 16), h('span', null, label)]);
+  function liveRowEl(r, label, onOpen) {
+    return h('div', { class: 'cp-lp-row' }, [
+      h('span', { class: 'cp-lp-ok' }, [icon('check', 16)]),
+      h('div', { class: 'cp-lp-who' }, [h('b', null, (r.unit_no || 'Truck') + (r.post_kind === 'backhaul' ? ' · backhaul from ' : ' · ') + lpPlace(r)),
+        h('span', null, (lpHrs(r) == null ? 'Live' : lpHrs(r) + ' h left') + ' · ' + (+r.matches || 0) + ' matching load' + (+r.matches === 1 ? '' : 's'))]),
+      h('button', { type: 'button', class: 'cp-btn cp-btn-sm ghost', onClick: onOpen }, label || 'Open'),
+    ]);
+  }
+  function liveSheet(rows) {
+    let _c = null;
+    const shut = () => { try { _c && _c(); } catch (_) {} };
+    const done = async (fn, title, text) => {
+      try { await fn(); shut(); lbToast(text, 'ok', title); afterPostRefresh(); }
+      catch (e) { lbToast((e && e.message) || 'Could not save.', 'urgent', 'Not saved'); }
+    };
+    const one = (r) => {
+      const soon = lpSoon(r), m = +r.matches || 0, left = lpHrs(r);
+      const fact = (k, v) => h('div', { class: 'cp-lp-fact' }, [h('small', null, k), h('b', null, v)]);
+      return h('div', null, [
+        h('div', { class: 'cp-lp-hero' + (soon ? ' soon' : '') }, [
+          h('span', { class: 'cp-lp-chip' }, [h('i'), soon ? (r.is_fresh ? 'LIVE · ENDS IN ' + (left || 0) + ' H' : 'LIVE · CONFIRM TO KEEP IT') : 'LIVE · DISPATCHER WORKING IT']),
+          h('div', { class: 'cp-lp-t' }, '🚛 Unit ' + (r.unit_no || '?') + ((r.equipment || []).length ? ' · ' + r.equipment.join(', ') : '')),
+          h('div', { class: 'cp-lp-s' }, [(r.post_kind === 'backhaul' ? 'Delivers in ' : 'Empty in '), h('b', null, lpPlace(r)),
+            soon ? '. Still there? One tap keeps your dispatcher working it for another 24 h.' : ' · ' + (r.dest_pref ? 'toward ' + r.dest_pref : 'heading anywhere') + (r.radius ? ' · ' + r.radius + ' mi radius' : '') + (r.min_rpm ? ' · $' + Number(r.min_rpm).toFixed(2) + '/mi floor' : '')]),
+          soon ? null : h('div', { class: 'cp-lp-facts' }, [fact('Available', lpWin(r)), fact('Matching loads now', m + ' load' + (m === 1 ? '' : 's')), fact('Posted', lpAgo(r.hours_since_confirm)), fact('Stays live', left == null ? '—' : left < 1 ? 'Under 1 h' : left + ' h more')]),
+          h('div', { class: 'cp-lp-meter' }, [soon ? 'Live time left' : 'Live time left — tap “Still available” tomorrow to keep it on.',
+            h('div', { class: 'cp-lp-bar' }, [h('i', { style: 'width:' + Math.max(3, Math.min(100, ((left || 0) / 24) * 100)) + '%' })])]),
+        ]),
+        h('div', { class: 'cp-lp-btns' }, [
+          soon ? h('button', { type: 'button', class: 'cp-btn cp-lp-main', onClick: () => done(() => confirmTruckPosting(r.id), '✓ Still available', 'Confirmed for today — your dispatcher is working it.') }, [icon('check', 16), h('span', null, 'Still available — keep live')])
+            : m > 0 ? h('button', { type: 'button', class: 'cp-btn cp-lp-main', onClick: () => { shut(); go('loads'); } }, 'See the ' + m + ' matching load' + (m === 1 ? '' : 's')) : null,
+          h('div', { class: 'cp-lp-two' }, [soon ? lpBtn('pin', 'Moved city', '', () => { shut(); openPostingForm(r); }) : lpBtn('pen', 'Edit post', '', () => { shut(); openPostingForm(r); }),
+            lpBtn('undo', 'Post backhaul', '', () => { shut(); openPostingForm(null, 'backhaul', { truck_id: r.truck_id }); })]),
+          h('div', { class: 'cp-lp-two' }, [lpBtn('pause', 'Pause post', 'warn', () => done(() => setTruckPostingAvailable(r.id, false), 'Paused', 'Your dispatcher stops working this truck. Tap “Available again” when it is free.')),
+            lpBtn('trash', 'Delete post', 'danger', () => { if (!confirm('Delete this post? Unit ' + (r.unit_no || '?') + ' · ' + lpPlace(r) + ' stops showing to your dispatcher and brokers. This cannot be undone.')) return; done(() => updateTruckPosting(r.id, 'delete'), 'Deleted', 'The post is gone.'); })]),
+          h('div', { class: 'cp-row-s', style: 'text-align:center;margin-top:2px' }, m > 0 || soon ? 'Pause = stop for now, one tap brings it back. Delete = gone for good.' : 'No matching loads yet — you get an alert the moment one fits. Pause = stop for now · Delete = gone for good.'),
+        ]),
+      ]);
+    };
+    const host = h('div');
+    const showOne = (r) => { mount(host, [rows.length > 1 ? h('button', { type: 'button', class: 'cp-btn cp-btn-sm ghost', style: 'margin:0 0 8px', onClick: showAll }, '← All trucks') : null, one(r)]); };
+    const showAll = () => mount(host, [
+      h('div', { class: 'cp-lp-hero' }, [h('span', { class: 'cp-lp-chip' }, [h('i'), rows.length + ' OF ' + rows.length + ' LIVE']), h('div', { class: 'cp-lp-s' }, 'Your dispatcher is working every truck. Nothing else to post today.')]),
+      h('div', { style: 'display:flex;flex-direction:column;gap:8px;margin-top:10px' }, rows.map(r => liveRowEl(r, 'Open', () => showOne(r)))),
+      h('div', { class: 'cp-lp-two', style: 'margin-top:10px' }, [lpBtn('undo', 'Booked one? Post a backhaul', '', () => { shut(); openPostingForm(null, 'backhaul'); })]),
+      h('div', { class: 'cp-row-s', style: 'text-align:center;margin-top:8px' }, 'Posts stay live for 24 h. Tap “Still available” to keep one on.'),
+    ]);
+    if (rows.length === 1) showOne(rows[0]); else showAll();
+    _c = openModal(rows.length === 1 ? 'Availability is live' : 'All availability live', [host]);
+  }
+
   async function openQuickPost(kindPreset) {
     if (kindPreset === 'backhaul') { openPostingForm(null, 'backhaul'); return; }   // a backhaul needs the delivery city + direction: full form
     let fleet9 = [], drivers9 = [], posts9 = [];
@@ -4562,16 +4634,19 @@ async function appView(user) {
     fleet9 = (fleet9 || []).filter(t9 => String(t9.status || 'active') !== 'inactive');
     drivers9 = (drivers9 || []).filter(d9 => String(d9.status || 'active') !== 'inactive');
     if (!fleet9.length || !drivers9.length) {
-      const closeGate = openModal('Post your truck', [fleetGateBody({ h, status: { has_truck: fleet9.length > 0, has_driver: drivers9.length > 0 } })]);
+      const closeGate = openModal('Post your availability', [fleetGateBody({ h, status: { has_truck: fleet9.length > 0, has_driver: drivers9.length > 0 } })]);
       window.addEventListener('hashchange', () => { try { closeGate(); } catch (_) {} }, { once: true });
       return;
     }
     posts9 = Array.isArray(posts9) ? posts9 : ((posts9 && posts9.rows) || []);
     // Owner rule (8 Oct 2026): the FIRST post ever asks everything once (the full form), so the carrier's answers are
     // saved; from then on the daily post is the quick screen, and "More details" is how a saved answer gets changed.
-    if (!posts9.length) { lbToast('First post: tell us everything once \u2014 from tomorrow it is three taps.', 'action', 'Post your truck'); openPostingForm(null, 'empty'); return; }
+    if (!posts9.length) { lbToast('First post: tell us everything once \u2014 from tomorrow it is three taps.', 'action', 'Post your availability'); openPostingForm(null, 'empty'); return; }
     const lastOf = (tid) => posts9.filter(p9 => !tid || p9.truck_id === tid).sort((a9, b9) => String(b9.created_at || '').localeCompare(String(a9.created_at || '')))[0] || null;
-    let truck = fleet9.length === 1 ? fleet9[0] : (lastOf(null) && fleet9.find(t9 => t9.id === lastOf(null).truck_id)) || null;
+    // bl_disp_0721: every truck already live → show the live posts, not a second form; some live → start on one that is not
+    const live9 = fleet9.map(t9 => liveFor(posts9, t9.id)).filter(Boolean);
+    if (live9.length && live9.length === fleet9.length) { liveSheet(live9); return; }
+    let truck = fleet9.length === 1 ? fleet9[0] : live9.length ? (fleet9.find(t9 => !liveFor(posts9, t9.id)) || null) : (lastOf(null) && fleet9.find(t9 => t9.id === lastOf(null).truck_id)) || null;
     const todayISO = new Date().toISOString().slice(0, 10);
     const plus = (d) => new Date(Date.now() + d * 864e5).toISOString().slice(0, 10);
     const lbl = (txt) => h('div', { class: 'cp-row-t', style: 'margin:12px 0 6px' }, txt);
@@ -4605,7 +4680,12 @@ async function appView(user) {
     };
     const paint = () => {
       const v = vals(); const t9 = truck;
-      mount(truckHost, fleet9.length > 1 ? [lbl('Which truck?'), h('div', { style: 'display:flex;gap:6px;flex-wrap:wrap' }, fleet9.map(x9 => h('button', { type: 'button', class: 'cp-chip2' + (truck && truck.id === x9.id ? ' on' : ''), onClick: () => { truck = x9; prefillPlace(); paint(); } }, 'Unit ' + (x9.unit_no || '?') + (x9.equipment ? ' · ' + x9.equipment : ''))))] : null);
+      mount(truckHost, [live9.length ? h('div', { style: 'display:flex;flex-direction:column;gap:8px;margin-top:10px' }, live9.map(r9 => liveRowEl(r9, 'View', () => { try { _close && _close(); } catch (_) {} liveSheet([r9]); }))) : null,
+        fleet9.length > 1 ? lbl('Which truck?' + (live9.length ? '  ·  ' + (fleet9.length - live9.length) + ' of ' + fleet9.length + ' not live' : '')) : null,
+        fleet9.length > 1 ? h('div', { style: 'display:flex;gap:6px;flex-wrap:wrap' }, fleet9.map(x9 => { const lv9 = liveFor(posts9, x9.id);
+          return lv9 ? h('button', { type: 'button', class: 'cp-chip2 lp-live', onClick: () => { try { _close && _close(); } catch (_) {} liveSheet([lv9]); } }, '✓ ' + (x9.unit_no || '?') + ' · Live')
+            : h('button', { type: 'button', class: 'cp-chip2' + (truck && truck.id === x9.id ? ' on' : ''), onClick: () => { truck = x9; prefillPlace(); paint(); } }, 'Unit ' + (x9.unit_no || '?') + (x9.equipment ? ' · ' + x9.equipment : '')); })) : null]);
+      if (live9.length) post.textContent = 'Post availability' + (truck ? ' · ' + (truck.unit_no || 'truck') : '');
       mount(spec, [
         h('span', { style: 'color:var(--lbc-x-ink,#e2e8f0);font-weight:700' }, (t9 ? '🚛 Unit ' + (t9.unit_no || '?') : 'Truck') + (v.equipment.length ? ' · ' + v.equipment.join(', ') : '')),
         ' · ' + v.radius + ' mi radius' + (v.minRpm ? ' · $' + Number(v.minRpm).toFixed(2) + '/mi floor' : '') + (v.dest ? ' · toward ' + v.dest : ' · anywhere'),
@@ -4652,7 +4732,7 @@ async function appView(user) {
       }
     } }, 'Post availability');
     prefillPlace(); paint();
-    _close = openModal('Post your truck', [
+    _close = openModal('Post your availability', [
       spec,
       truckHost,
       lbl('Where is the truck?'), place.el || place.root || place,
@@ -4680,6 +4760,16 @@ async function appView(user) {
           window.addEventListener('hashchange', () => { try { closeGate(); } catch (_) {} }, { once: true });
           return;
         }
+        // bl_disp_0721: one truck = one live post. A new EMPTY post on a truck that is already live shows the live post.
+        let posts9 = [];
+        if (!existing) { try { const ps9 = await myTruckPostings(); posts9 = Array.isArray(ps9) ? ps9 : ((ps9 && ps9.rows) || []); } catch (_) {} }
+        if (!existing && (kindPreset || 'empty') !== 'backhaul') {
+          const tid9 = preset && preset.truck_id;
+          const one9 = tid9 ? liveFor(posts9, tid9) : null;
+          if (one9) { liveSheet([one9]); return; }
+          const all9 = fleet9.map(t9 => liveFor(posts9, t9.id));
+          if (!tid9 && all9.length && all9.every(Boolean)) { liveSheet(all9); return; }
+        }
 
         const kind = h('select', { class: 'cp-in' }, [
           h('option', { value: 'empty' }, 'Truck is EMPTY — post where it sits now'),
@@ -4691,7 +4781,18 @@ async function appView(user) {
         const pick = h('select', { class: 'cp-in' }, [h('option', { value: '' }, 'Which truck? *')]
           .concat(fleet9.map(t9 => h('option', { value: t9.id }, 'Unit ' + (t9.unit_no || '?') + (t9.equipment ? ' · ' + t9.equipment : '') + (t9.vin ? ' · VIN …' + String(t9.vin).slice(-6) : ' · no VIN')))));
         if (existing && existing.truck_id) pick.value = existing.truck_id;
+        else if (preset && preset.truck_id && fleet9.some(t9 => t9.id === preset.truck_id)) pick.value = preset.truck_id;   // bl_disp_0720: "Post" on one truck
         else if (fleet9.length === 1) pick.value = fleet9[0].id;
+        else if (kind.value !== 'backhaul' && fleet9.some(t9 => liveFor(posts9, t9.id))) { const f9 = fleet9.find(t9 => !liveFor(posts9, t9.id)); if (f9) pick.value = f9.id; }
+        // what happens to the truck's live post when this one is saved
+        const lpNote = h('div');
+        const paintLp = () => {
+          const lv9 = !existing && pick.value ? liveFor(posts9, pick.value) : null;
+          mount(lpNote, lv9 ? h('div', { class: 'cp-lp-note' }, kind.value === 'backhaul' && lv9.post_kind !== 'backhaul'
+            ? 'Unit ' + (lv9.unit_no || '?') + '’s “Empty in ' + lpPlace(lv9) + '” availability closes when you post this — the truck is booked.'
+            : 'Unit ' + (lv9.unit_no || '?') + ' is already live in ' + lpPlace(lv9) + '. Posting this replaces that post.') : null);
+        };
+        pick.addEventListener('change', paintLp); kind.addEventListener('change', paintLp);
 
         const place = buildPlacePicker({ h, cities: US_CITIES, withZip: true,
           value: existing ? { city: existing.origin_city, state: existing.origin_state, zip: existing.origin_zip, text: existing.origin } : (preset && preset.origin ? { text: preset.origin } : {}) });
@@ -4852,10 +4953,10 @@ async function appView(user) {
         fpWatch('availability', { kind: kind, truck: pick, radius: rad, from: from, to: to, eq: eq, rpm: rpm, hos: hos, notes: notes, auto: auto });
         const _closePT = openModal(existing ? (existing.status === 'paused' ? 'Available again — check and post' : 'Edit availability') : 'Post your availability', [
           reqNoteP9, draftHost9,
-          preset ? h('div', { class: 'cp-row-s', style: 'margin-bottom:8px;padding:9px 11px;border-radius:10px;background:rgba(8,131,247,.1);border:1px solid rgba(8,131,247,.35);font-size:.84rem;line-height:1.5' },
+          preset && Object.keys(preset).some(k9 => k9 !== 'truck_id' && preset[k9]) ? h('div', { class: 'cp-row-s', style: 'margin-bottom:8px;padding:9px 11px;border-radius:10px;background:rgba(8,131,247,.1);border:1px solid rgba(8,131,247,.35);font-size:.84rem;line-height:1.5' },
             '🔔 Filled in from your board filters. Pick the truck and the dates, then post. Every new load that fits this post reaches you in the app and by email.') : null,
           lbl('Situation'), kind,
-          lbl('Which truck *'), pick, specHost,
+          lbl('Which truck *'), pick, lpNote, specHost,
           lblOrg, place.el,
           lbl('How far I will drive to pick up (miles)'), rad,
           lblDest, destPick.el,
@@ -4868,6 +4969,7 @@ async function appView(user) {
           h('div', { style: 'height:8px' }), save]);
         paintKind();
         paintSpec();
+        paintLp();
         // Restore last, so paintSpec()'s truck defaults do not overwrite what they typed.
         setTimeout(() => {
           const m9 = draft9.restore();
@@ -5076,10 +5178,12 @@ async function appView(user) {
     // so the carrier reads the same "dispatcher working / paused" verdict here as on the Dashboard.
     const availHostL = h('div');
     const paintAvailL = async () => {
-      let st9 = null; try { st9 = await myAvailabilityStatus(); } catch (_) { st9 = null; }
+      let st9 = null, at9 = null;
+      try { [st9, at9] = await Promise.all([myAvailabilityStatus(), myAvailabilityTrucks().catch(() => null)]); } catch (_) { st9 = null; }
       if (!st9) { availHostL.innerHTML = ''; return; }
-      renderAvailabilityCard(availHostL, { h, status: st9, variant: 'board', onboardingDone: onboardingDone(ov),
-        onPost: (k9) => openPostingForm(null, k9),
+      renderAvailabilityCard(availHostL, { h, status: st9, trucks: at9, variant: 'board', onboardingDone: onboardingDone(ov),
+        onPost: (k9, tr9) => openPostingForm(null, k9, tr9 ? { truck_id: tr9 } : null),
+        onHealth: () => go('health'),
         onReactivate: () => { const p9 = (postings || []).find(x9 => x9.status === 'paused'); if (p9) openPostingForm(p9); else openPostingForm(null, 'empty'); },
         onConfirm: async () => {
           const live9 = (postings || []).filter(p9 => p9.is_live && p9.status !== 'paused');
@@ -5428,7 +5532,7 @@ async function appView(user) {
           h('button', { class: 'cp-btn cp-btn-sm ghost', onClick: () => go('rates') }, '\ud83d\udcc8 Market rates'),
           h('button', { class: 'cp-btn cp-btn-sm ghost', onClick: () => go('fleet') }, '\ud83d\ude9b Add your truck'),
         ]),
-        h('div', { class: 'cp-row-s', style: 'margin-top:14px;color:var(--lbc-x-ink3,#94a3b8)' }, '\u2b06 Post your truck above \u2014 matching loads auto-alert you, and your dispatcher sees exactly where you free up next.'),
+        h('div', { class: 'cp-row-s', style: 'margin-top:14px;color:var(--lbc-x-ink3,#94a3b8)' }, '\u2b06 Post your availability above \u2014 matching loads auto-alert you, and your dispatcher sees exactly where you free up next.'),
       ]);
     })()].filter(Boolean))); mount(content, h('div', null, [gpsBanner, capNudge, tabsBar, reqHost, availWrap].filter(Boolean))); return; }
     renderList = () => {
@@ -7704,7 +7808,7 @@ function tripStepper(status) {
     const eldCard9 = h('div', { class: 'cp-card' }, [cardHead([icon('gps',15),' ELD & telematics'], 'device GPS feeds your trips'), h('div', { class: 'cp-muted' }, 'Loading…')]);
     (async () => { try { const m9 = await import('./eld-connect.js'); await m9.mountEldCard(eldCard9, { toast: lbToast }); } catch (_) { mount(eldCard9, h('span')); } })();
     const assignCard9 = h('div', { class: 'cp-card' }, [cardHead('Fleet plan'), h('div', { class: 'cp-muted' }, 'Loading\u2026')]);
-    (async () => { try { const m9 = await import('./assign-optimizer.js'); await m9.renderAssignOptimizer(assignCard9, { goBoard: () => go('loads'), addTruck: () => truckForm(null), postTruck: () => openPostingForm(null, 'empty') }); } catch (_) { assignCard9.style.display = 'none'; } })();
+    (async () => { try { const m9 = await import('./assign-optimizer.js'); await m9.renderAssignOptimizer(assignCard9, { goBoard: () => go('loads'), addTruck: () => truckForm(null), postTruck: (tid9) => openPostingForm(null, 'empty', tid9 ? { truck_id: tid9 } : null), editPost: (r9) => openPostingForm(r9) }); } catch (_) { assignCard9.style.display = 'none'; } })();
     mount(content, h('div', null, [
       alertHost,
       assignCard9,

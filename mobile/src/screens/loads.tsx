@@ -283,7 +283,7 @@ export default function Loads() {
         ) : (
           <View>
             <Gate gate={data.gate} onFleet={() => openTruckForm(null)} />
-            <AvailabilityCard variant="board" onChanged={reload} onPost={(k) => openPostingForm(null, k)}
+            <AvailabilityCard variant="board" onChanged={reload} onPost={(k, tr) => openPostingForm(null, k, tr ? { truck_id: tr } : null)}
               onReactivate={() => { const pz = data.postings.find((r) => r.status === 'paused'); if (pz) openPostingForm(pz); else openPostingForm(null, 'empty'); }} />
             {/* with nothing posted, the availability card above already asks for the post: one card, not two */}
             {data.postings.length ? <TruckCard postings={data.postings} reload={reload} /> : null}
@@ -335,7 +335,7 @@ export default function Loads() {
                   <CpBtn size="sm" ghost title="📈 Market rates" onPress={() => go('rates')} />
                   <CpBtn size="sm" ghost title="🚛 Add your truck" onPress={() => go('fleet')} />
                 </View>
-                <RowS style={{ marginTop: 14, textAlign: 'center' }}>⬆ Post your truck above — matching loads auto-alert you, and your dispatcher sees exactly where you free up next.</RowS>
+                <RowS style={{ marginTop: 14, textAlign: 'center' }}>⬆ Post your availability above — matching loads auto-alert you, and your dispatcher sees exactly where you free up next.</RowS>
               </CpCard>
             ) : (
               <View ref={tourRefFor('loads-list')} collapsable={false} style={{ gap: 14 }}>

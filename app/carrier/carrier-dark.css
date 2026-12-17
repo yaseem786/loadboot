@@ -429,3 +429,8 @@ html[data-lbtheme="dark"] input[type="file"]:not([hidden])::file-selector-button
 .ob2-up + .ob2-up { border-top-color: rgba(255,255,255,.08); }
 .ob2-doc.ob2-bad { border-color: rgba(248,113,113,.75); box-shadow: 0 0 0 3px rgba(248,113,113,.16); }
 .ob2-doc-t, .ob2-up-t { color: #f1f5f9; }
+/* bl_disp_0721 — live-post sheet, dark */
+.cp-lp-fact,.cp-lp-meter,.cp-lp-row{background:rgba(255,255,255,.03)}
+.cp-lp-chip,.cp-lp-ok,.cp-chip2.lp-live{color:#4ade80}.cp-lp-hero.soon .cp-lp-chip{color:#fbbf24}
+.cp-btn.cp-lp-act.warn{color:#fbbf24}.cp-btn.cp-lp-act.danger{color:#f87171}
+.cp-lp-note{color:#fbbf24}.cp-fp-live{color:#bbf7d0}

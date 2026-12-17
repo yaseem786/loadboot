@@ -39,74 +39,193 @@ export function onboardingDone(ov) {
   return !!(ov && ov.compliance_ok) || ['submitted', 'docs_review', 'in_review', 'review', 'compliance_check', 'changes_requested', 'approved', 'active', 'completed'].indexOf(st) >= 0;
 }
 
-// opts: { h, status, variant: 'dashboard'|'board', onPost(kind), onConfirm(), busy, onboardingDone }
-export function renderAvailabilityCard(host, opts) {
-  const h = opts.h; const s = opts.status || {}; const variant = opts.variant || 'dashboard';
-  host.innerHTML = '';
-  const gap = fleetGap(s);
-  // "Setup needed" (no truck / no driver yet) waits until the onboarding steps are done: one thing at a time.
-  if (gap && opts.onboardingDone === false) return;
-  const live = Number(s.live || 0), fresh = Number(s.fresh || 0);
-  const hrs = s.hours_since_confirm;
+// ---------------------------------------------------------------------------------------------
+// bl_disp_0720 (owner plan 17 Dec 2026, preview approved "Plan bana do"): WHICH card, and when a ✕ is allowed.
+// availPlan() is the one rule book; mobile/src/screens/dash/availability.tsx carries a line-for-line copy.
+//   hold  bookings on hold (health_gate)            → hold card, no ✕
+//   H1    no truck / no driver                      → Setup needed, no ✕
+//   H4    a post is 24h+ unconfirmed, or 20h+ old   → Confirm today, no ✕
+//   H7    a truck is on a load with no backhaul     → ✕ for that trip (Dashboard only)
+//   H6    the carrier switched the truck(s) off     → ✕ for 7 days (Dashboard only)
+//   H5    nothing posted                            → no ✕, "Not working today" hides it until tomorrow
+//   HA    insurance lists VINs not in Fleet         → ✕ per VIN (Dashboard only)
+//   H3    some trucks posted, some not              → ✕ until tomorrow; per truck Post / Not today
+//   H2    every truck posted                        → ✕ until the posted set changes (Dashboard only)
+// A driver login never sees the card. at = cc_my_availability_trucks(); without it the card falls back to counts.
+// ---------------------------------------------------------------------------------------------
+export const AVAIL_DISMISS_KEY = 'lb:avail:x';
+const DAY_MS = 86400000;
+export function availDayKey(now) { const d = new Date(now); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+export function availEndOfDay(now) { const d = new Date(now); d.setHours(24, 0, 0, 0); return d.getTime(); }
+function shortDay(d) { try { return new Date(String(d).slice(0, 10) + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); } catch (_) { return ''; } }
+function cityOf(dest) { return String(dest || '').split(',')[0].trim(); }
 
-  let tone, title, body, actions;
-  if (gap) {
-    tone = { c: '#FC5305', bg: 'rgba(252,83,5,.08)', label: 'Setup needed' };
-    title = 'Post your availability — add your ' + gap + ' first';
-    body = 'We post trucks, not accounts. Add at least one truck and one driver under Fleet, then post where the truck is today.';
-    actions = [
-      (s.has_truck === false) ? h('button', { class: 'cp-btn cp-btn-sm', onClick: () => goFleet('truck') }, '+ Add truck') : null,
-      (s.has_driver === false) ? h('button', { class: 'cp-btn cp-btn-sm' + (s.has_truck === false ? ' ghost' : ''), onClick: () => goFleet('driver') }, '+ Add driver') : null,
-    ];
-  } else if (fresh > 0) {
-    tone = { c: 'var(--lbc-x-ok,#4ade80)', bg: 'rgba(74,222,128,.07)', label: 'Dispatcher working your loads' };
-    title = fresh + ' truck' + (fresh === 1 ? '' : 's') + ' posted · confirmed ' + agoText(hrs);
-    body = 'Your dispatcher is sourcing against this post right now. It expires ' + (hrs != null ? 'in ' + Math.max(0, 24 - hrs) + 'h' : 'in 24h') + ' — confirm again tomorrow morning, or post the backhaul as soon as you are booked.';
-    if (Number(s.paused || 0) > 0) body += ' ' + s.paused + ' other truck' + (Number(s.paused) === 1 ? ' is' : 's are') + ' switched off.';
-    actions = [
-      h('button', { class: 'cp-btn cp-btn-sm', 'data-lb': 'avail-post', onClick: () => opts.onPost && opts.onPost('empty') }, '+ Post another truck'),
-      h('button', { class: 'cp-btn cp-btn-sm ghost', onClick: () => opts.onPost && opts.onPost('backhaul') }, 'Booked — post backhaul'),
-    ];
-  } else if (Number(s.paused || 0) > 0 && live === 0) {
-    // The carrier switched the truck off themselves — say that, not "you forgot to post".
-    const np = Number(s.paused || 0);
-    tone = { c: 'var(--lbc-x-ink3,#94a3b8)', bg: 'rgba(148,163,184,.08)', label: 'You marked it not available' };
-    title = np + ' truck' + (np === 1 ? '' : 's') + ' switched off — dispatcher stopped';
-    body = 'Nothing is being sourced for you right now, by your own choice. When the truck frees up, tap Available: everything you posted last time comes back, and you only enter today’s dates.';
-    actions = [
-      h('button', { class: 'cp-btn cp-btn-sm', 'data-lb': 'avail-post', onClick: () => opts.onReactivate ? opts.onReactivate() : (opts.onPost && opts.onPost('empty')) }, 'Available again'),
-      h('button', { class: 'cp-btn cp-btn-sm ghost', onClick: () => opts.onPost && opts.onPost('backhaul') }, 'Booked — post backhaul'),
-    ];
-  } else if (live > 0) {
-    tone = { c: 'var(--lbc-x-gold,#fbbf24)', bg: 'rgba(251,191,36,.08)', label: 'Confirm today' };
-    title = 'Your post is ' + (hrs != null ? hrs + ' hours' : 'a day') + ' old — still right?';
-    body = 'Until you confirm, your dedicated dispatcher is paused on your loads. One tap if the truck is still there; update it if it moved.';
-    actions = [
-      h('button', { class: 'cp-btn cp-btn-sm', disabled: opts.busy ? 'disabled' : null, onClick: () => opts.onConfirm && opts.onConfirm() }, '✓ Still available today'),
-      h('button', { class: 'cp-btn cp-btn-sm ghost', 'data-lb': 'avail-post', onClick: () => opts.onPost && opts.onPost('empty') }, 'Truck moved — update'),
-    ];
-  } else {
-    tone = { c: '#FC5305', bg: 'rgba(252,83,5,.08)', label: 'Dispatcher paused' };
-    title = 'No availability posted today';
-    body = 'Your dedicated dispatcher is not working your loads right now — we only source for trucks we know are free. Tell us where the truck is (30 seconds), or where it delivers if you are booked and need a backhaul.';
-    actions = [
-      h('button', { class: 'cp-btn cp-btn-sm', 'data-lb': 'avail-post', onClick: () => opts.onPost && opts.onPost('empty') }, '+ Post availability'),
-      h('button', { class: 'cp-btn cp-btn-sm ghost', onClick: () => opts.onPost && opts.onPost('backhaul') }, 'Booked — need a backhaul'),
-    ];
+export function availPlan(s, at, dism, variant, now) {
+  s = s || {}; dism = dism || {}; now = now || Date.now();
+  const board = variant === 'board';
+  const today = availDayKey(now);
+  const off = (k) => Number(dism[k] || 0) > now;
+  if (at && at.role === 'driver') return null;
+  if (at && at.hold) {
+    return { kind: 'hold', tone: 'danger', label: 'Account Health · on hold', title: at.hold.title || 'New bookings are on hold',
+      body: 'New bookings are on hold, so your dispatcher is paused. Open Account Health to see why and what clears it. Loads already in transit go on.',
+      actions: [{ t: 'Open Account Health', a: 'health' }] };
   }
+  const gap = fleetGap(s);
+  if (gap) {
+    return { kind: 'setup', tone: 'orange', label: 'Setup needed', title: 'Post your availability — add your ' + gap + ' first',
+      body: 'We post trucks, not accounts. Add at least one truck and one driver under Fleet, then post where the truck is today.',
+      actions: [s.has_truck === false ? { t: '+ Add truck', a: 'add-truck' } : null,
+                s.has_driver === false ? { t: '+ Add driver', a: 'add-driver', ghost: s.has_truck === false } : null].filter(Boolean) };
+  }
+  const trucks = (at && Array.isArray(at.trucks)) ? at.trucks : [];
+  const live = Number(s.live || 0), fresh = Number(s.fresh || 0), paused = Number(s.paused || 0);
+  const hrs = s.hours_since_confirm;
+  const posted = trucks.filter((t) => t.posted);
+  const oldest = posted.reduce((m, t) => Math.max(m, Number(t.confirmed_h || 0)), -1);
+  if ((live > 0 && fresh === 0) || (fresh > 0 && (posted.length ? oldest >= 20 : (hrs != null && hrs >= 20)))) {
+    const h4 = fresh > 0 ? (posted.length ? oldest : hrs) : hrs;
+    return { kind: 'confirm', tone: 'gold', label: 'Confirm today',
+      title: fresh > 0 ? 'Your post expires in ' + Math.max(1, 24 - h4) + 'h — still right?' : 'Your post is ' + (h4 != null ? h4 + ' hours' : 'a day') + ' old — still right?',
+      body: fresh > 0 ? 'Confirm now so your dedicated dispatcher keeps working your loads. One tap if the truck is still there; update it if it moved.'
+                      : 'Until you confirm, your dedicated dispatcher is paused on your loads. One tap if the truck is still there; update it if it moved.',
+      actions: [{ t: '✓ Still available today', a: 'confirm' }, { t: 'Truck moved — update', a: 'post-empty', ghost: true }],
+      rule: 'Posts expire 24 hours after you last confirm them.' };
+  }
+  if (!board) {
+    const onLoad = trucks.find((t) => t.trip && !t.backhaul_posted && !off('h7:' + t.trip.id));
+    if (onLoad) {
+      const c = cityOf(onLoad.trip.destination);
+      return { kind: 'backhaul', tone: 'blue', label: 'On a load' + (onLoad.unit_no ? ' · ' + onLoad.unit_no : ''),
+        title: 'Delivering in ' + (onLoad.trip.destination || 'your drop city') + (onLoad.trip.delivery_date ? ' on ' + shortDay(onLoad.trip.delivery_date) : '') + '?',
+        body: 'Post the backhaul now so your dispatcher can line up the load back before you unload. Empty miles cost you money.',
+        actions: [{ t: 'Post backhaul' + (c ? ' from ' + c : ''), a: 'post-backhaul' }],
+        close: { keys: ['h7:' + onLoad.trip.id], until: now + 60 * DAY_MS } };
+    }
+  }
+  if (fresh === 0) {
+    if (paused > 0 && live === 0) {
+      if (board || off('h6')) return null;
+      return { kind: 'off', tone: 'grey', label: 'You marked it not available', title: paused + ' truck' + (paused === 1 ? '' : 's') + ' switched off — dispatcher stopped',
+        body: 'Nothing is being sourced for you right now, by your own choice. When the truck frees up, tap Available: everything you posted last time comes back, and you only enter today’s dates.',
+        actions: [{ t: 'Available again', a: 'reactivate' }], close: { keys: ['h6'], until: now + 7 * DAY_MS } };
+    }
+    if (trucks.length && trucks.every((t) => t.trip)) return null;   // every truck is on a load: H7 (or nothing) is the right card
+    if (off('h5:' + today)) return null;
+    return { kind: 'paused', tone: 'orange', label: 'Dispatcher paused', title: 'No availability posted today',
+      body: 'Your dedicated dispatcher is not working your loads right now — we only source for trucks we know are free. Tell us where the truck is (30 seconds), or where it delivers if you are booked and need a backhaul.',
+      actions: [{ t: '+ Post availability', a: 'post-empty' }, { t: 'Booked — need a backhaul', a: 'post-backhaul', ghost: true }],
+      link: { t: 'Not working today →', keys: ['h5:' + today], until: availEndOfDay(now) },
+      rule: 'Your dispatcher works only trucks posted in the last 24 hours.' };
+  }
+  if (!board) {
+    const extra = ((at && at.coi_extra) || []).filter((v) => v && v.vin && !off('ha:' + v.vin));
+    if (extra.length) {
+      const keys = extra.map((v) => 'ha:' + v.vin);
+      return { kind: 'insurance', tone: 'green', label: 'Insurance verified',
+        title: 'Your insurance lists ' + extra.length + ' more vehicle' + (extra.length === 1 ? '' : 's'),
+        body: (extra.length === 1 ? 'It is' : 'They are') + ' covered but not in your Fleet yet, so ' + (extra.length === 1 ? 'it' : 'they') + ' cannot be posted. Add the ones you run on LoadBoot — the VIN is filled in for you.',
+        rows: extra.map((v) => ({ t: v.vin, s: v.descr || '', btns: [{ t: 'Add truck', a: 'add-vin', vin: v.vin, primary: true }] })),
+        actions: [], link: { t: 'These are trailers / not used on LoadBoot', keys, until: now + 3650 * DAY_MS },
+        close: { keys, until: now + 3650 * DAY_MS } };
+    }
+  }
+  const unposted = (at && !(Number(at.unlinked_fresh || 0) > 0))
+    ? trucks.filter((t) => !t.posted && !t.paused && !t.trip && !off('nt:' + t.id + ':' + today)) : [];
+  if (unposted.length && !off('h3:' + today)) {
+    const total = trucks.filter((t) => !t.paused).length;
+    const names = posted.map((t) => t.unit_no).filter(Boolean);
+    if (board) {
+      return { kind: 'some', tone: 'green', label: 'Dispatcher working · ' + posted.length + ' of ' + total + ' trucks',
+        title: unposted.length + ' truck' + (unposted.length === 1 ? '' : 's') + ' with no availability today', body: '',
+        actions: [{ t: 'Post your availability', a: 'post-empty' }], close: { keys: ['h3:' + today], until: availEndOfDay(now) } };
+    }
+    return { kind: 'some', tone: 'green', label: 'Dispatcher working · ' + posted.length + ' of ' + total + ' trucks',
+      title: names.length ? 'Availability posted only for ' + names.join(', ') : 'Availability posted for ' + posted.length + ' truck' + (posted.length === 1 ? '' : 's'),
+      body: 'Your dispatcher is sourcing loads for ' + (names.length ? names.join(', ') : 'your posted trucks') + ' only. A truck with no availability posted gets no loads today.',
+      sub: 'No availability today',
+      rows: unposted.map((t) => ({ t: t.unit_no || 'Truck', s: t.equipment || '',
+        btns: [{ t: 'Post availability', a: 'post-truck', truck: t.id, primary: true }, { t: 'Not today', a: 'dismiss', keys: ['nt:' + t.id + ':' + today], until: availEndOfDay(now) }] })),
+      actions: [{ t: 'Booked — post backhaul', a: 'post-backhaul', ghost: true }],
+      close: { keys: ['h3:' + today], until: availEndOfDay(now) } };
+  }
+  if (board) return null;
+  const sig = 'h2:' + (posted.length ? posted.map((t) => t.id).sort().join(',') : String(fresh));
+  if (off(sig)) return null;
+  const names2 = posted.map((t) => t.unit_no).filter(Boolean);
+  let body2 = 'Your dispatcher is sourcing loads for ' + (names2.length ? names2.join(', ') : 'your truck') + ' right now. The post expires ' + (hrs != null ? 'in ' + Math.max(0, 24 - hrs) + 'h' : 'in 24h') + ' — confirm again tomorrow morning.';
+  if (paused > 0) body2 += ' ' + paused + ' other truck' + (paused === 1 ? ' is' : 's are') + ' switched off.';
+  return { kind: 'working', tone: 'green', label: 'Dispatcher working your loads',
+    title: 'Availability live · ' + fresh + ' truck' + (fresh === 1 ? '' : 's') + ' · confirmed ' + agoText(hrs), body: body2,
+    actions: [{ t: 'Booked — post backhaul', a: 'post-backhaul' }, { t: 'Edit this post', a: 'edit', ghost: true }],
+    rule: 'full', close: { keys: [sig], until: now + 365 * DAY_MS } };
+}
 
-  const card = h('div', { class: 'cp-card', 'data-lb': 'avail-card', style: 'border-left:4px solid ' + tone.c + ';background:' + tone.bg + (variant === 'board' ? ';margin-bottom:12px' : '') }, [
+export function availReadDismiss() { try { return JSON.parse(localStorage.getItem(AVAIL_DISMISS_KEY) || '{}') || {}; } catch (_) { return {}; } }
+export function availSaveDismiss(keys, until) {
+  const d = availReadDismiss(); const now = Date.now();
+  Object.keys(d).forEach((k) => { if (!(Number(d[k]) > now)) delete d[k]; });   // drop what has run out
+  (keys || []).forEach((k) => { d[k] = until; });
+  try { localStorage.setItem(AVAIL_DISMISS_KEY, JSON.stringify(d)); } catch (_) {}
+}
+
+// opts: { h, status, trucks (cc_my_availability_trucks), variant: 'dashboard'|'board', onboardingDone,
+//         onPost(kind, truckId?), onConfirm(), onReactivate(), onEdit(), onAddVin(vin), onHealth() }
+export function renderAvailabilityCard(host, opts) {
+  const h = opts.h; const variant = opts.variant || 'dashboard';
+  host.innerHTML = '';
+  const plan = availPlan(opts.status, opts.trucks, availReadDismiss(), variant, Date.now());
+  if (!plan) return null;
+  // "Setup needed" (no truck / no driver yet) waits until the onboarding steps are done: one thing at a time.
+  if (plan.kind === 'setup' && opts.onboardingDone === false) return null;
+  const redraw = () => renderAvailabilityCard(host, opts);
+  const hide = (keys, until) => { availSaveDismiss(keys, until); redraw(); };
+  const TONES = {
+    green: ['var(--lbc-x-ok,#4ade80)', 'rgba(74,222,128,.07)'], gold: ['var(--lbc-x-gold,#fbbf24)', 'rgba(251,191,36,.08)'],
+    orange: ['#FC5305', 'rgba(252,83,5,.08)'], grey: ['var(--lbc-x-ink3,#94a3b8)', 'rgba(148,163,184,.08)'],
+    blue: ['var(--lbc-x-link,#38bdf8)', 'rgba(56,189,248,.08)'], danger: ['var(--lbc-x-danger,#f87171)', 'rgba(248,113,113,.07)'],
+  };
+  const [c, bg] = TONES[plan.tone] || TONES.green;
+  const run = (b) => {
+    if (b.a === 'post-empty') opts.onPost && opts.onPost('empty');
+    else if (b.a === 'post-backhaul') opts.onPost && opts.onPost('backhaul');
+    else if (b.a === 'post-truck') opts.onPost && opts.onPost('empty', b.truck);
+    else if (b.a === 'confirm') opts.onConfirm && opts.onConfirm();
+    else if (b.a === 'reactivate') (opts.onReactivate ? opts.onReactivate() : (opts.onPost && opts.onPost('empty')));
+    else if (b.a === 'edit') (opts.onEdit ? opts.onEdit() : (opts.onPost && opts.onPost('empty')));
+    else if (b.a === 'add-truck') goFleet('truck');
+    else if (b.a === 'add-driver') goFleet('driver');
+    else if (b.a === 'add-vin') opts.onAddVin ? opts.onAddVin(b.vin) : goFleet('truck');
+    else if (b.a === 'health') opts.onHealth && opts.onHealth();
+    else if (b.a === 'dismiss') hide(b.keys, b.until);
+  };
+  const btn = (b) => h('button', { class: 'cp-btn cp-btn-sm' + (b.ghost ? ' ghost' : ''), 'data-lb': b.a === 'post-empty' ? 'avail-post' : null, onClick: () => run(b) }, b.t);
+  // one row per truck: name on top, then the two buttons side by side at equal height (owner, 17 Dec 2026: everything aligned)
+  const rows = (plan.rows || []).length ? h('div', { style: 'display:flex;flex-direction:column;gap:8px;margin-top:10px' }, plan.rows.map((r) =>
+    h('div', { style: 'border:1px solid rgba(148,163,184,.22);border-radius:12px;padding:10px;background:rgba(255,255,255,.55)' }, [
+      h('div', { style: 'display:flex;align-items:baseline;gap:6px;min-width:0' }, [h('b', { class: 'cp-row-t', style: 'font-size:.9rem;white-space:nowrap' }, r.t), r.s ? h('span', { class: 'cp-row-s', style: 'font-size:.78rem;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap' }, '· ' + r.s) : null]),
+      h('div', { style: 'display:flex;gap:8px;margin-top:8px' }, r.btns.map((b) => h('button', { class: 'cp-btn cp-btn-sm' + (b.primary ? '' : ' ghost'),
+        style: 'flex:' + (b.primary ? '1.4' : '1') + ' 1 0;min-width:0;min-height:38px;padding:0 10px;font-size:.84rem;display:flex;align-items:center;justify-content:center;white-space:nowrap', onClick: () => run(b) }, b.t))),
+    ]))) : null;
+  const card = h('div', { class: 'cp-card', 'data-lb': 'avail-card', style: 'position:relative;border-left:4px solid ' + c + ';background:' + bg + (variant === 'board' ? ';margin-bottom:12px' : '') }, [
+    plan.close ? h('button', { type: 'button', 'aria-label': 'Hide', title: 'Hide', onClick: () => hide(plan.close.keys, plan.close.until),
+      style: 'position:absolute;top:10px;right:10px;width:30px;height:30px;border-radius:50%;border:0;background:rgba(148,163,184,.16);color:var(--lbc-x-ink2,#cbd5e1);font-weight:800;cursor:pointer;line-height:30px;padding:0' }, '✕') : null,
     h('div', { style: 'display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap' }, [
-      h('div', { style: 'min-width:min(100%,260px);flex:1 1 260px' }, [   // 23 Sep 2026: real minimum so the buttons wrap under the text on phones instead of crushing it
-        h('div', { class: 'cp-row-s', style: 'color:' + tone.c + ';font-weight:800;letter-spacing:.02em;text-transform:uppercase;font-size:.72rem' }, tone.label),
-        h('div', { class: 'cp-row-t', style: 'margin-top:2px' }, title),
-        h('div', { class: 'cp-row-s', style: 'margin-top:4px;line-height:1.5' }, body),
+      h('div', { style: 'min-width:min(100%,260px);flex:1 1 260px;' + (plan.close ? 'padding-right:30px' : '') }, [   // 23 Sep 2026: real minimum so the buttons wrap under the text on phones instead of crushing it
+        h('div', { class: 'cp-row-s', style: 'color:' + c + ';font-weight:800;letter-spacing:.02em;text-transform:uppercase;font-size:.72rem' }, plan.label),
+        h('div', { class: 'cp-row-t', style: 'margin-top:2px' }, plan.title),
+        plan.body ? h('div', { class: 'cp-row-s', style: 'margin-top:4px;line-height:1.5' }, plan.body) : null,
+        plan.sub ? h('div', { class: 'cp-row-s', style: 'margin-top:10px;font-weight:800' }, plan.sub) : null,
+        rows,
       ]),
-      h('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;align-items:center;flex:0 1 auto;max-width:100%' }, actions.filter(Boolean)),
+      (plan.actions || []).length || plan.link ? h('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;align-items:center;flex:0 1 auto;max-width:100%' }, [
+        ...(plan.actions || []).map(btn),
+        plan.link ? h('button', { type: 'button', class: 'cp-btn cp-btn-sm ghost', style: 'border:0;background:none;color:var(--lbc-x-link,#38bdf8)', onClick: () => hide(plan.link.keys, plan.link.until) }, plan.link.t) : null,
+      ]) : null,
     ]),
-    h('div', { class: 'cp-row-s', style: 'margin-top:10px;padding-top:8px;border-top:1px solid rgba(148,163,184,.18);font-size:.78rem;color:var(--lbc-x-ink3,#94a3b8);line-height:1.5' }, [
-      h('span', { style: 'font-weight:800;color:var(--lbc-x-ink2,#cbd5e1)' }, 'The rule: '), AVAIL_RULE,
-    ]),
+    plan.rule ? h('div', { class: 'cp-row-s', style: 'margin-top:10px;padding-top:8px;border-top:1px solid rgba(148,163,184,.18);font-size:.78rem;color:var(--lbc-x-ink3,#94a3b8);line-height:1.5' }, [
+      h('span', { style: 'font-weight:800;color:var(--lbc-x-ink2,#cbd5e1)' }, plan.rule === 'full' ? 'The rule: ' : 'Rule: '), plan.rule === 'full' ? AVAIL_RULE : plan.rule,
+    ]) : null,
   ]);
   host.appendChild(card);
   return card;

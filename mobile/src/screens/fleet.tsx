@@ -20,7 +20,7 @@ import { onFleetSaved, openDriverForm, openTruckForm } from '@/lib/fleet-forms';
 import { ask, DriverAccess } from '@/screens/fleet/access';
 import { EldCard } from '@/screens/fleet/eld';
 import { Empty } from '@/screens/fleet/empty';
-import { DateField, openPostingForm } from '@/screens/post-truck';
+import { DateField, liveFor, onPosted, openPostingForm, placeTxt } from '@/screens/post-truck';
 import { useCp, w } from '@/theme/cp';
 
 type Row = Record<string, any>;
@@ -141,6 +141,7 @@ function TruckBadge() {
 function FleetPlan() {
   const { p, x, dark } = useCp();
   const { go } = useCarrier();
+  const [av, setAv] = useState<{ trucks: Row[]; posts: any[] } | null>(null);
   const [st, setSt] = useState<{ d?: Row; err?: string }>(() => {
     const v = peekRpc<Row>('carrier_fleet_plan', {});
     return v === undefined ? {} : { d: v || {} };
@@ -148,8 +149,14 @@ function FleetPlan() {
   useEffect(() => {
     let on = true;
     rpcCached<Row>('carrier_fleet_plan', {}).then((d) => on && setSt({ d: d || {} }), (e) => on && setSt({ err: errOf(e, 'Could not build the plan.') }));
+    // bl_disp_0721: which free trucks already have availability live (the button follows it: none / some / all)
+    const readAv = () => Promise.all([rpc<any>('cc_my_availability_trucks').catch(() => null), rpc<any>('cc_my_truck_postings').catch(() => [])])
+      .then(([at, ps]) => on && setAv({ trucks: (at && Array.isArray(at.trucks) ? at.trucks : []) as Row[], posts: Array.isArray(ps) ? ps : (ps && ps.rows) || [] }));
+    readAv();
+    const off = onPosted(readAv);
     return () => {
       on = false;
+      off();
     };
   }, []);
   const ok = (dark ? '#34d399' : x('ok', '#15803d')), blue = dark ? '#7CC0FF' : '#0A6FD6';
@@ -170,20 +177,55 @@ function FleetPlan() {
         <CpBtn title="+ Add truck" onPress={() => openTruckForm(null)} style={{ alignSelf: 'stretch', marginTop: 12 }} />
       </CpCard>
     );
-  if (!plan.length)
+  if (!plan.length) {
+    // bl_disp_0721 (owner, 17 Dec 2026): the button follows what is already posted — none / some / all of the free trucks
+    const freeT = av ? av.trucks.filter((t) => !t.trip && !t.paused) : [];
+    const liveT = av ? freeT.map((t) => liveFor(av.posts, t.id)).filter(Boolean) as Row[] : [];
+    const restT = av ? freeT.filter((t) => !liveFor(av.posts, t.id)) : [];
+    const known = !!av && freeT.length > 0;
+    const allLive = known && !restT.length;
+    const someLive = known && liveT.length > 0 && restT.length > 0;
+    const okLines = liveT.length ? (
+      <View style={{ gap: 6, marginTop: 12 }}>
+        {liveT.map((r) => (
+          <View key={String(r.id)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderColor: 'rgba(22,163,74,0.30)', backgroundColor: 'rgba(22,163,74,0.07)', borderRadius: 12, paddingVertical: 9, paddingHorizontal: 11 }}>
+            <Icon name="check" size={15} color={ok} sw={2.4} />
+            <Text style={{ flex: 1, fontFamily: w[400], fontSize: 13.2, lineHeight: 19, color: dark ? '#bbf7d0' : '#166534' }}>
+              <Text style={{ fontFamily: w[800] }}>{r.unit_no || 'Truck'}</Text>{' live in ' + placeTxt(r) + (r.hours_left != null ? ' · ' + Math.max(0, Math.round(+r.hours_left)) + ' h left' : '')}
+            </Text>
+          </View>
+        ))}
+      </View>
+    ) : null;
     return (
       <CpCard>
-        <PlanHead icon="pin" eyebrow="FLEET PLAN" title={free ? 'No matching loads right now' : 'Every truck is on a load'} />
+        <PlanHead icon="pin" eyebrow="FLEET PLAN" title={!free ? 'Every truck is on a load' : allLive ? 'Posted — waiting for a match' : 'No matching loads right now'} />
         <PlanSub>
-          {free
-            ? plural(free, 'truck is', 'trucks are') + ' free and nothing on the board fits yet. Post where each truck will be empty and matching loads alert you.'
-            : (T === 1 ? 'Your truck is' : 'All ' + T + ' trucks are') + ' busy. The next plan shows here as soon as one comes free.'}
+          {!free
+            ? (T === 1 ? 'Your truck is' : 'All ' + T + ' trucks are') + ' busy. The next plan shows here as soon as one comes free.'
+            : allLive
+              ? (liveT.length === 1 ? 'Your truck has availability posted' : 'Every free truck has availability posted') + ' and nothing on the board fits yet. Your dispatcher is on it, and you get an alert the moment a load matches.'
+              : someLive
+                ? liveT.length + ' of ' + freeT.length + ' free trucks have availability posted. Post the other' + (restT.length === 1 ? ' one' : 's') + ' so your dispatcher works ' + (restT.length === 1 ? 'it' : 'them') + ' too.'
+                : plural(free, 'truck is', 'trucks are') + ' free and none has availability posted. Your dispatcher only works trucks with availability posted — post where each will be empty.'}
         </PlanSub>
-        <PlanTiles tiles={[[String(T), 'Trucks'], [String(busy), 'On loads'], [String(free), 'Free', free > 0]]} />
+        <PlanTiles tiles={allLive || someLive ? [[String(T), 'Trucks'], [String(liveT.length), 'Posted', true], someLive ? [String(restT.length), 'Not posted'] : [String(busy), 'On loads']] : [[String(T), 'Trucks'], [String(busy), 'On loads'], [String(free), 'Free', free > 0]]} />
+        {okLines}
         <PlanHow title="How the plan picks a load" rows={HOW_PICKS} />
-        {free ? <CpBtn title="Post your truck" onPress={() => openPostingForm(null, 'empty')} style={{ alignSelf: 'stretch', marginTop: 12 }} /> : null}
+        {!free ? null : allLive ? (
+          <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
+            <CpBtn ghost icon="truck" title={liveT.length === 1 ? 'Open post' : 'Open posts'} onPress={() => openPostingForm(null, 'empty')} style={{ flex: 1, minHeight: 48 }} />
+            {liveT.length === 1 ? <CpBtn ghost icon="pen" title="Edit post" onPress={() => openPostingForm(liveT[0])} style={{ flex: 1, minHeight: 48 }} /> : null}
+          </View>
+        ) : someLive ? (
+          <CpBtn title={restT.length === 1 ? 'Post availability · ' + (restT[0].unit_no || 'truck') : 'Post availability · ' + restT.length + ' other trucks'}
+            onPress={() => openPostingForm(null, 'empty', restT.length === 1 ? { truck_id: String(restT[0].id) } : null)} style={{ alignSelf: 'stretch', marginTop: 12 }} />
+        ) : (
+          <CpBtn title={free > 1 ? 'Post availability · ' + free + ' trucks' : 'Post your availability'} onPress={() => openPostingForm(null, 'empty')} style={{ alignSelf: 'stretch', marginTop: 12 }} />
+        )}
       </CpCard>
     );
+  }
   const planned = +k.planned || plan.length, idle = +k.idle_after_plan || 0;
   return (
     <CpCard>
