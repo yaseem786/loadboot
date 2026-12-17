@@ -14,10 +14,23 @@ import { decodeVin, suggestKind, vinLine } from '../../shared/vin-kind.js';
 const FROM_AGENT = new Set(['agent', 'carrier_and_agent']);
 
 const VIN_RE = /(?:^|[^A-Z0-9])([A-HJ-NPR-Z0-9]{17})(?=[^A-Z0-9]|$)/g;
-export function pullVins(text) {
-  const t = String(text || '').toUpperCase().replace(/[-.]/g, '');
-  const out = []; let m; VIN_RE.lastIndex = 0;
-  while ((m = VIN_RE.exec(t))) if (!out.includes(m[1])) out.push(m[1]);
+// A VIN never holds I, O or Q, so the word "VIN" can never be part of one (strip it: "VIN1FV…" pastes).
+// Fallback when nothing is found: a VIN broken by spaces ("1FVA CWDT 2HHJ 04588"), or a 17-character
+// code typed with O/I/Q for 0/1/0 (OCR and hand-typing). `fixed` lists what was corrected so CC sees it.
+export function pullVins(text, info) {
+  const scan = (t) => { const out = []; let m; VIN_RE.lastIndex = 0;
+    while ((m = VIN_RE.exec(t))) if (!out.includes(m[1])) out.push(m[1]); return out; };
+  const base = String(text || '').toUpperCase().replace(/VIN/g, ' ').replace(/[-.]/g, '');
+  let out = scan(base);
+  for (const v of scan(base.split(/[\n,;]/).map((l) => l.replace(/[ \t]+/g, '')).join('\n'))) if (!out.includes(v)) out.push(v);
+  if (out.length) return out;
+  const fixed = [];
+  for (const tok of base.split(/[^A-Z0-9]+/)) {
+    if (tok.length !== 17 || !/[IOQ]/.test(tok)) continue;
+    const v = tok.replace(/[OQ]/g, '0').replace(/I/g, '1');
+    if (!out.includes(v)) { out.push(v); fixed.push(tok + ' → ' + v); }
+  }
+  if (info) info.fixed = fixed;
   return out;
 }
 
@@ -195,8 +208,14 @@ export async function openCoiReview(opts = {}) {
         el('div', { style: 'display:flex;gap:8px;margin-top:8px;align-items:flex-start' }, [
           el('div', { style: 'flex:1' }, paste),
           el('button', { type: 'button', class: 'lb-btn lb-btn-sm', onClick: () => {
-            const got = pullVins(paste.value); if (!got.length) { toast('No 17-character VIN found in that text.'); return; }
-            st.vins = Array.from(new Set(st.vins.concat(got))); paste.value = ''; draw(); } }, 'Pull VINs'),
+            const info = {}; const got = pullVins(paste.value, info);
+            if (!got.length) { toast('No 17-character VIN found in that text.', 'error'); return; }
+            const fresh = got.filter((v) => !st.vins.includes(v));
+            if (!fresh.length) { toast(got.length === 1 ? got[0] + ' is already on the list.' : 'All ' + got.length + ' VINs are already on the list.'); return; }
+            st.vins = st.vins.concat(fresh); paste.value = ''; draw();
+            const dup = got.length - fresh.length;
+            toast('Added ' + fresh.length + ' VIN' + (fresh.length === 1 ? '' : 's') + (dup ? ' · ' + dup + ' already listed' : '')
+              + (info.fixed && info.fixed.length ? ' · fixed O/I to 0/1: ' + info.fixed.join(', ') + ' — check it' : '') + '.', 'success'); } }, 'Pull VINs'),
         ]),
       ]) : null,
     ]);
