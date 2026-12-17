@@ -447,3 +447,24 @@ html[data-lbtheme="dark"] input[type="file"]:not([hidden])::file-selector-button
 .cp-trl-hint.ok{color:#86efac}.cp-trl-hint.warn{color:#fcd34d}
 .cp-trl-hk{background:rgba(255,255,255,.03);border-color:rgba(255,255,255,.1)}
 .cp-trl-hk.none{background:rgba(251,191,36,.07);border-color:rgba(251,191,36,.3)}.cp-trl-hk.none .cp-trl-ic{background:rgba(251,191,36,.12);color:#fcd34d}
+/* Post your availability — premium quick sheet (17 Dec 2026) */
+.cp-qp-hero{background:rgba(59,157,255,.10);border-color:rgba(59,157,255,.28)}
+.cp-qp-pill{color:#5fb0ff;background:rgba(59,157,255,.16)}
+.cp-qp-hero-t,.cp-qp-sec-t,.cp-qp-see-v b{color:#EAF1FB}
+.cp-qp-hero-s,.cp-qp-see-v{color:#b9c6db}
+.cp-qp-sec{background:rgba(255,255,255,.035);border-color:rgba(255,255,255,.1)}
+.cp-qp-sec-ic{background:rgba(59,157,255,.16);color:#5fb0ff}
+.cp-qp-sec-s,.cp-qp-drv,.cp-qp-see-k,.cp-qp-add-s{color:#8EA2C3}
+.cp-qp-tr{background:rgba(255,255,255,.03);border-color:rgba(255,255,255,.1)}
+.cp-qp-tr.on{border-color:#3b9dff;background:rgba(59,157,255,.08);box-shadow:0 0 0 3px rgba(59,157,255,.16)}
+.cp-qp-tr.live{border-color:rgba(74,222,128,.3);background:rgba(74,222,128,.05)}
+.cp-qp-tr.live .cp-trl-ic{background:rgba(74,222,128,.14);color:#4ade80}
+.cp-qp-tr.on .cp-trl-rd{border-color:#3b9dff;background:#3b9dff}
+.cp-qp-view{color:#5fb0ff}
+.cp-qp-drv{border-top-color:rgba(255,255,255,.07)}
+.cp-qp-see{background:rgba(255,255,255,.02);border-color:rgba(255,255,255,.1)}
+.cp-qp-end{border-top-color:rgba(255,255,255,.1)}
+.cp-qp-drv.none{border-top-color:rgba(251,191,36,.22);background:rgba(251,191,36,.06)}
+.cp-qp-drv-none{color:#fcd34d}
+/* the Availability card / insurance-VIN rows: the light page's white wash is a grey slab on dark (17 Dec 2026) */
+.cp-av-row{background:rgba(255,255,255,.04)!important}

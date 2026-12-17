@@ -1,6 +1,6 @@
 // The "Post your truck" form's switch: any screen opens it, <PostTruckHost /> (screens/post-truck.tsx) draws it.
 export type PostPreset = { origin?: string; radius?: string | number; dest?: string; equipment?: string; min_rpm?: string | number; /** bl_disp_0720: "Post" on one truck */ truck_id?: string };
-export type Req = { n: number; k: 'quick' } | { n: number; k: 'full'; existing: any | null; kind?: string; preset?: PostPreset | null } | null;
+export type Req = { n: number; k: 'quick'; /** start on this truck (back from Add driver / Add truck) */ truck?: string } | { n: number; k: 'full'; existing: any | null; kind?: string; preset?: PostPreset | null } | null;
 
 let cur: Req = null;
 let seq = 0;
@@ -17,9 +17,9 @@ export const subscribe = (f: () => void) => {
 };
 
 /** openQuickPost(kind) :4206 — a backhaul needs the delivery city + direction, so it goes to the full form */
-export function openQuickPost(kind?: string) {
+export function openQuickPost(kind?: string, truck?: string) {
   if (kind === 'backhaul') return openPostingForm(null, 'backhaul');
-  setReq({ n: ++seq, k: 'quick' });
+  setReq({ n: ++seq, k: 'quick', truck });
 }
 /** openPostingForm(existing, kindPreset, preset) :4313 */
 export function openPostingForm(existing?: any | null, kind?: string, preset?: PostPreset | null) {
