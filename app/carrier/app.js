@@ -4901,6 +4901,16 @@ async function appView(user) {
             ]));
             return;
           }
+          // bl_disp_0725: the trailer rides on the truck, not on the post — show which one is hooked and let them swap it
+          if (['Dry Van', 'Reefer', 'Flatbed', 'Step Deck', 'Conestoga', 'Tanker', 'Car Hauler', 'Hotshot'].includes(String(t9.equipment || ''))) {
+            const tv9 = String(t9.trailer_vin || '').trim().toUpperCase();
+            const trTxt = h('span', null, tv9 ? 'Trailer: VIN …' + tv9.slice(-6) : 'No trailer on this truck yet — brokers see the truck only.');
+            specHost.appendChild(h('div', { 'data-lb': 'post-trailer', style: 'display:flex;align-items:center;gap:8px;border:1px solid ' + (tv9 ? 'rgba(148,163,184,.3)' : 'rgba(251,191,36,.35)') + ';background:' + (tv9 ? 'rgba(148,163,184,.06)' : 'rgba(251,191,36,.07)') + ';border-radius:11px;padding:9px 12px;margin:0 0 4px;font-size:.83rem;line-height:1.5;color:' + (tv9 ? 'var(--lbc-x-ink2,#cbd5e1)' : 'var(--lbc-x-gold,#fcd34d)') }, [
+              h('div', { style: 'flex:1' }, [trTxt]),
+              h('button', { class: 'cp-btn cp-btn-sm ghost', onClick: () => { try { _closePT(); } catch (_) {} truckForm(t9); } }, tv9 ? 'Change' : 'Add trailer'),
+            ]));
+            if (tv9) carrierCoiTrailers().then((l9) => { const x9 = (Array.isArray(l9) ? l9 : []).find((r9) => String(r9.vin || '').toUpperCase() === tv9); if (x9 && x9.label) trTxt.textContent = 'Trailer: VIN …' + tv9.slice(-6) + ' · ' + x9.label; }).catch(() => {});
+          }
           // The certificate decides what we can dispatch, so say it before they post.
           try {
             const cv = await vinCoverage(t9.vin);

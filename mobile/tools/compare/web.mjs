@@ -104,7 +104,7 @@ const RPC = {
     terms: { scheduling: 'Appointment', pickup_window: '08:00-12:00', delivery_window: '09:00-15:00', reference: 'REF-1042', instructions: 'Check in at gate 3. No overnight parking.', tracking_note: 'Location tracking is on from booking until delivery.', accessorials: { detention_per_hr: 60, detention_free_hours: 2, tonu: 250 }, details: { load_size: 'Full', pallets: 22, cargo_value: 85000 } } },
   // ---- Post your truck (mode "post") ----
   cc_pocket_trucks: [
-    { id: 'tr1', unit_no: 'T-101', equipment: 'Dry Van', vin: '1FUJGLDR5CLBP8834', status: 'active', domicile_city: 'Dallas', domicile_state: 'TX', domicile_zip: '75201', max_radius_miles: 200, min_rpm: 2.5, payload_lbs: 44000, pallet_positions: 26, liftgate: true, dock_high: true },
+    { id: 'tr1', unit_no: 'T-101', equipment: 'Dry Van', vin: '1FUJGLDR5CLBP8834', trailer_vin: '1JJV532D8KL123456', status: 'active', domicile_city: 'Dallas', domicile_state: 'TX', domicile_zip: '75201', max_radius_miles: 200, min_rpm: 2.5, payload_lbs: 44000, pallet_positions: 26, liftgate: true, dock_high: true },
     { id: 'tr2', unit_no: 'T-202', equipment: 'Reefer', vin: null, status: 'active' },
   ],
   cc_pocket_truck_side_doors: { tr1: true },

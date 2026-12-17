@@ -608,6 +608,18 @@ function Full({ d, existing, kindPreset, preset, close, goFleet }: { d: FleetDat
       alive = false;
     };
   }, [vin]);
+  // bl_disp_0725: the trailer rides on the truck, not on the post — show which one is hooked (web twin: data-lb="post-trailer")
+  const pullsTr = !!t9 && ['Dry Van', 'Reefer', 'Flatbed', 'Step Deck', 'Conestoga', 'Tanker', 'Car Hauler', 'Hotshot'].includes(String(t9.equipment || ''));
+  const trv = pullsTr ? String(t9.trailer_vin || '').trim().toUpperCase() : '';
+  const [trLab, setTrLab] = useState<{ vin: string; label: string } | null>(null);
+  useEffect(() => {
+    if (!trv) return;
+    let alive = true;
+    rpc<any>('carrier_coi_trailers', {}).then((l) => { const x0 = (Array.isArray(l) ? l : []).find((r: any) => String(r.vin || '').toUpperCase() === trv); if (alive && x0 && x0.label) setTrLab({ vin: trv, label: String(x0.label) }); }, () => {});
+    return () => {
+      alive = false;
+    };
+  }, [trv]);
 
   const pickKind = (k: string) => {
     setKind(k);
@@ -738,6 +750,12 @@ function Full({ d, existing, kindPreset, preset, close, goFleet }: { d: FleetDat
             <Text style={[noteTxt, { color: x('ink3', '#94a3b8') }]}>{bits.length ? bits.join(' · ') : 'No capacity details on this truck yet — add them and you will match far more loads.'}</Text>
             {bits.length ? null : <CpBtn size="sm" ghost title="Add them now" onPress={() => { close(); openTruckForm(t9); }} style={{ marginTop: 6 }} />}
           </Note>
+          {vin && pullsTr ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderColor: trv ? 'rgba(148,163,184,0.3)' : 'rgba(251,191,36,0.35)', backgroundColor: trv ? 'rgba(148,163,184,0.06)' : 'rgba(251,191,36,0.07)', borderRadius: 11, paddingVertical: 9, paddingHorizontal: 12 }}>
+              <Text style={[noteTxt, { flex: 1, color: trv ? x('ink2', '#cbd5e1') : x('gold', '#fcd34d') }]}>{trv ? 'Trailer: VIN …' + trv.slice(-6) + (trLab && trLab.vin === trv ? ' · ' + trLab.label : '') : 'No trailer on this truck yet — brokers see the truck only.'}</Text>
+              <CpBtn size="sm" ghost title={trv ? 'Change' : 'Add trailer'} onPress={() => { close(); openTruckForm(t9); }} />
+            </View>
+          ) : null}
           {!vin ? (
             <Note tone="danger">
               <Text style={[noteTxt, { color: x('danger', '#fca5a5') }]}>This truck has no valid VIN on file — it cannot be posted until it does.</Text>
