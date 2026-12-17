@@ -8,6 +8,8 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 // Flow: user JWT → auth user id → dialer_token_context (service role; checks dialer on, dispatcher active, line
 // assigned) → create the on-demand telephony credential once (saved on the line) → POST …/token → return it.
 // v3: CORS preflight echoes the requested headers (newer supabase-js sends extra x-* headers; a fixed list blocked the POST).
+// v4 (bl_sp_0661): body { portal: 'support' } — the Call Support Portal. Same token, but the SIP credential belongs to the
+// support agent's seat (app_private.sp_agents), checked by sp_token_context instead of the dispatcher rules.
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
 const SVC = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
@@ -34,11 +36,12 @@ const tx = (path: string, body?: unknown) => fetch(TX + path, {
   body: body ? JSON.stringify(body) : undefined,
 });
 
-async function createCredential(ctx: { connection_id: string; name: string; line_id: string }) {
+async function createCredential(ctx: { connection_id: string; name: string; line_id?: string; agent_id?: string }) {
   const r = await tx("/telephony_credentials", { connection_id: ctx.connection_id, name: ctx.name });
   const j = await r.json().catch(() => ({}));
   if (!r.ok || !j?.data?.id) throw new Error("telnyx credential " + r.status + " " + JSON.stringify(j?.errors || "").slice(0, 300));
-  await rpc("dialer_line_set_credential", { p_line: ctx.line_id, p_credential_id: j.data.id, p_sip_username: j.data.sip_username });
+  if (ctx.agent_id) await rpc("sp_agent_set_credential", { p_user: ctx.agent_id, p_credential_id: j.data.id, p_sip_username: j.data.sip_username });
+  else await rpc("dialer_line_set_credential", { p_line: ctx.line_id, p_credential_id: j.data.id, p_sip_username: j.data.sip_username });
   return j.data.id as string;
 }
 
@@ -65,7 +68,7 @@ Deno.serve(async (req: Request) => {
       return json({ ok: true, claimed: t.ok, status: t.status });
     }
 
-    const ctx = await rpc("dialer_token_context", { p_user: user.id });
+    const ctx = await rpc(body?.portal === "support" ? "sp_token_context" : "dialer_token_context", { p_user: user.id });
     if (!ctx?.ok) return json({ error: ctx?.error || "not allowed" }, 403);
 
     let cred: string = ctx.credential_id || await createCredential(ctx);

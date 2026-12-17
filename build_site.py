@@ -10326,6 +10326,11 @@ if os.path.isdir(APP_SRC):
             # carrier app's /app/ service worker left investors stuck on the splash after a deploy.
             if url.startswith('/app/investor/'):
                 continue
+            # 12 Dec 2026: the Call Support Portal is never precached either. The shared /app/ worker (registered by the
+            # Command Center and the carrier app) served a cache-first copy of /app/staff/index.html and its scripts, so
+            # staff kept seeing the previous release after a deploy until every tab was closed.
+            if url.startswith('/app/staff/'):
+                continue
             _precache.append(url)
     _precache = sorted(set(_precache))
     _cc_shell = '/app/command-center/index.html'
