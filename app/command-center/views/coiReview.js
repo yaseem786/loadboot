@@ -150,10 +150,8 @@ export async function openCoiReview(opts = {}) {
     const seg = (k, label) => el('button', { type: 'button',
       onClick: () => { u.kind = u.kind === k && !u.auto ? null : k; u.auto = false; u.reset = false; if (k !== 'trailer') u.pair = null; draw(); },
       style: `border:1.5px solid ${u.kind === k ? C.blue : '#d5deea'};background:${u.kind === k ? '#f2f8ff' : '#fff'};color:${u.kind === k ? '#0a64c8' : '#334155'};border-radius:9px;padding:5px 11px;font:inherit;font-size:.78rem;font-weight:800;cursor:pointer` }, label);
-    const trucksOnCoi = st.vins.filter((x) => x !== v && unit(x).kind === 'truck');
-    const pairSel = u.kind === 'trailer' && trucksOnCoi.length ? el('select', { class: 'cc-input', style: 'max-width:230px;font-size:.74rem;padding:4px 6px',
-      onChange: (e) => { u.pair = e.currentTarget.value || null; } },
-      [el('option', { value: '' }, 'Runs with: not set')].concat(trucksOnCoi.map((x) => el('option', { value: x, selected: u.pair === x ? 'selected' : null }, 'Runs with ' + x.slice(-6) + (unit(x).decoded ? ' · ' + vinLine(unit(x).decoded, 'truck').replace(/^🚚 /, '') : ''))))) : null;
+    // "Runs with" (trailer → truck) removed 17 Dec 2026, owner: the certificate never says which truck pulls a trailer,
+    // trailers swap trucks, and nothing read it. The carrier pairs a trailer in Fleet → Edit truck.
     const savedTxt = u.reset ? 'Reset — back to "not decided" when you save'
       : u.saved ? (u.saved.source === 'carrier' ? 'Carrier said: ' : 'Saved: ') + u.saved.kind + (u.saved.by ? ' · ' + u.saved.by : '') + (u.saved.at ? ' · ' + fmtDate(u.saved.at) : '') : null;
     return el('div', { style: `border:1px solid ${C.line};border-radius:12px;padding:9px 11px;background:#fff` }, [
@@ -171,8 +169,8 @@ export async function openCoiReview(opts = {}) {
         u.loading ? 'Checking with NHTSA…'
           : u.decoded ? [el('b', null, vinLine(u.decoded, u.kind) || '—'), el('span', { style: `color:${sg.sure ? C.ok : C.warn}` }, ' · ' + (u.auto ? 'picked from NHTSA — confirm or change' : sg.why))]
           : el('span', { style: `color:${C.warn}` }, u.err || 'Not checked yet')),
-      pairSel || savedTxt ? el('div', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px' }, [
-        pairSel, savedTxt ? el('span', { style: `font-size:.7rem;color:${u.saved && u.saved.source === 'carrier' ? '#a85b00' : C.muted}` }, savedTxt) : null]) : null,
+      savedTxt ? el('div', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px' }, [
+        savedTxt ? el('span', { style: `font-size:.7rem;color:${u.saved && u.saved.source === 'carrier' ? '#a85b00' : C.muted}` }, savedTxt) : null]) : null,
     ]);
   }
 
@@ -296,7 +294,7 @@ export async function openCoiReview(opts = {}) {
         agentCopy: st.agentCopy, agent: agent.value.trim() || null, note: note.value.trim() || null,
         // bl_comp_0722: truck / trailer per VIN (kind null = not decided; reset = clear what was saved)
         units: st.mode === 'scheduled' ? st.vins.map((v) => { const u = unit(v);
-          return { vin: v, kind: u.kind || null, pair: u.kind === 'trailer' ? (u.pair || null) : null, reset: !!u.reset, decoded: u.decoded || null }; }) : null,
+          return { vin: v, kind: u.kind || null, pair: null, reset: !!u.reset, decoded: u.decoded || null }; }) : null,
       });
       const diff = [(r.vins_added || []).length ? '+' + r.vins_added.length + ' VIN' : null, (r.vins_removed || []).length ? '−' + r.vins_removed.length + ' VIN' : null,
         r.units_changed ? r.units_changed + ' truck/trailer change' + (r.units_changed === 1 ? '' : 's') : null].filter(Boolean).join(' · ');
