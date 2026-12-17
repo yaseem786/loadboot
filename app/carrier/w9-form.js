@@ -288,9 +288,9 @@ export function openW9Wizard(ctx, opts, onDone) {
         if (sig.value.trim().length < 3) { msg.textContent = 'Type your full name to sign.'; return; }
         btn.disabled = true; btn.textContent = 'Submitting…';
         try {
-          await carrierSubmitW9({ name: state.name, business_name: state.business, classification: state.cls, llc_class: (state.cls.indexOf('LLC') >= 0 && state.llc !== 'Select\u2026') ? state.llc : '', address: state.address, city_state_zip: state.csz, tin: state.tin, signer_name: sig.value.trim(), signed_date: today(), ref: REF });
+          const res9 = await carrierSubmitW9({ name: state.name, business_name: state.business, classification: state.cls, llc_class: (state.cls.indexOf('LLC') >= 0 && state.llc !== 'Select\u2026') ? state.llc : '', address: state.address, city_state_zip: state.csz, tin: state.tin, signer_name: sig.value.trim(), signed_date: today(), ref: REF });
           if (close) close();
-          if (ctx.toast) ctx.toast('W-9 completed — sent to the Command Center for review');
+          if (ctx.toast) ctx.toast(res9 === 'valid' ? 'W-9 sent for review — your approved W-9 stays in force, nothing is on hold' : 'W-9 completed — sent to the Command Center for review');
           try { sessionStorage.removeItem('lb_w9_draft'); } catch (_) {}
           if (onDone) onDone();
         } catch (e) {

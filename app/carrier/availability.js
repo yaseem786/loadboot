@@ -223,6 +223,14 @@ export function availSaveDismiss(keys, until) {
   Object.keys(d).forEach((k) => { if (!(Number(d[k]) > now)) delete d[k]; });   // drop what has run out
   (keys || []).forEach((k) => { d[k] = until; });
   try { localStorage.setItem(AVAIL_DISMISS_KEY, JSON.stringify(d)); } catch (_) {}
+  // bl_disp_0726: the account remembers it too, so the website and every phone agree
+  if ((keys || []).length) import('../shared/api.js').then((m) => m.carrierAvailDismiss(keys, until)).catch(() => {});
+}
+// the device's hidden keys merged with the account's (cc_my_availability_status().dismiss); the later "until" wins
+export function availMergeDismiss(local, server) {
+  const d = Object.assign({}, local || {});
+  Object.keys(server || {}).forEach((k) => { const v = Number(server[k]); if (!(Number(d[k]) >= v)) d[k] = v; });
+  return d;
 }
 
 // opts: { h, status, trucks (cc_my_availability_trucks), variant: 'dashboard'|'board', onboardingDone,
@@ -230,7 +238,7 @@ export function availSaveDismiss(keys, until) {
 export function renderAvailabilityCard(host, opts) {
   const h = opts.h; const variant = opts.variant || 'dashboard';
   host.innerHTML = '';
-  const plan = availPlan(opts.status, opts.trucks, availReadDismiss(), variant, Date.now());
+  const plan = availPlan(opts.status, opts.trucks, availMergeDismiss(availReadDismiss(), opts.status && opts.status.dismiss), variant, Date.now());
   if (!plan) return null;
   // "Setup needed" (no truck / no driver yet) waits until the onboarding steps are done: one thing at a time.
   if (plan.kind === 'setup' && opts.onboardingDone === false) return null;

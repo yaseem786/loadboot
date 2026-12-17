@@ -119,7 +119,7 @@ import { initBackNav, pushLayer, popLayer } from '../shared/backnav.js';
 import { haptic, showSkeleton, attachPullToRefresh, setAppBadge, countUp, attachSwipeAction } from '../shared/ux.js';
 // 5 Sep 2026 — daily truck availability card (Dashboard + Load Board) and the dispatcher rule copy.
 import { renderAvailabilityCard, onboardingDone, goFleet, expiryLine, fleetGateBody, buildPlacePicker, buildDestPicker, AVAIL_RULE, renderCoiMore } from './availability.js';
-import { carrierCoiVinKind } from '../shared/api.js';   // bl_comp_0723
+import { carrierCoiVinKind, carrierCoiTrailers } from '../shared/api.js';   // bl_comp_0723, bl_disp_0725
 import { showWhatsNew } from '../shared/whatsnew.js';
 import { glyph } from './glyphs.js';   // the native app's icons (drawer tiles)
 import { initInstallPrompt } from '../shared/installprompt.js';
@@ -4718,9 +4718,13 @@ async function appView(user) {
       ]);
     };
     const prefillPlace = () => {
-      const last = lastOf(truck && truck.id) || lastOf(null);
-      if (last && (last.origin_city || last.origin_state)) place.set({ city: last.origin_city || '', state: last.origin_state || '', zip: '', text: last.origin || '' });
+      // B7 (17 Dec 2026): this truck's own last post, else its home, and only then another truck's last post
+      // (T-305 never posted got Dallas from another truck instead of its Houston home)
+      const mine = truck ? lastOf(truck.id) : null; const any9 = lastOf(null);
+      const fromPost = (l9) => !!(l9 && (l9.origin_city || l9.origin_state));
+      if (fromPost(mine)) place.set({ city: mine.origin_city || '', state: mine.origin_state || '', zip: '', text: mine.origin || '' });
       else if (truck && truck.domicile_city) place.set({ city: truck.domicile_city, state: truck.domicile_state || '', zip: '' });
+      else if (fromPost(any9)) place.set({ city: any9.origin_city || '', state: any9.origin_state || '', zip: '', text: any9.origin || '' });
     };
     // "More details" = the full form, prefilled with everything typed here (preset is what openPostingForm already takes)
     function more() {
@@ -4745,12 +4749,12 @@ async function appView(user) {
           equipment: v.equipment, min_rpm: v.minRpm, notes: null, auto_request: false });
         fpDone('availability');
         try { _close && _close(); } catch (_) {}
-        lbToast((r && r.matches || 0) + ' matching load(s) on the board right now. Your dispatcher is working this post — it expires in 24h, confirm it again tomorrow.', 'ok', '🚛 Availability posted');
+        lbToast((r && r.matches || 0) + ' matching load(s) on the board right now. Your dispatcher is working this post — it expires in 24h, confirm it again tomorrow.' + (r && r.replaced ? ' Your earlier post for this truck was replaced' + (r.replaced > 1 ? ' (' + r.replaced + ')' : '') + '.' : ''), 'ok', '🚛 Availability posted');
         afterPostRefresh();
       } catch (e) {
         btn.disabled = false; btn.textContent = 'Post availability';
-        if (e && e.code === 'LB001') { lbToast('This truck is not on your certificate of insurance, so it cannot be posted for dispatch. Add the VIN to your policy schedule and upload the updated certificate — we verify it the same day.', 'urgent', 'Not on your insurance'); return; }
-        if (e && e.code === 'LB002') { lbToast('This truck has no valid VIN on file. Add it under Fleet first — brokers check the VIN before they release a load.', 'urgent', 'VIN required'); return; }
+        if (e && e.code === 'LB001') { const tr9 = /trailer/i.test((e && e.message) || ''); lbToast(tr9 ? e.message : 'This truck is not on your certificate of insurance, so it cannot be posted for dispatch. Add the VIN to your policy schedule and upload the updated certificate — we verify it the same day.', 'urgent', tr9 ? 'Trailer not ready' : 'Not on your insurance'); return; }
+        if (e && e.code === 'LB002') { const tr9 = /trailer/i.test((e && e.message) || ''); lbToast(tr9 ? e.message : 'This truck has no valid VIN on file. Add it under Fleet first — brokers check the VIN before they release a load.', 'urgent', tr9 ? 'Trailer not ready' : 'VIN required'); return; }
         if (e && e.code === 'LB006') { lbToast(e.message || 'Upload your insurance ID card or vehicle schedule under Documents so we can match this truck\'s VIN.', 'urgent', 'VIN needed from your insurance'); return; }   // bl_comp_0545
         if (e && (e.code === 'LB003' || e.code === 'LB004')) { try { _close && _close(); } catch (_) {} lbToast(e.message || 'Add your truck and driver under Fleet first.', 'urgent', 'Fleet needed'); setTimeout(() => goFleet(e.code === 'LB003' ? 'truck' : 'driver'), 900); return; }
         msg.textContent = (e && e.message) || 'Could not post.';
@@ -4951,12 +4955,12 @@ async function appView(user) {
             if (hosV !== '' && r && r.id) { try { await setPostingHos(r.id, Number(hosV), 'carrier'); } catch (_) {} }
             draft9.clear(); fpDone('availability');
             _closePT();
-            lbToast((r.matches || 0) + ' matching load(s) on the board right now. Your dispatcher is working this post — it expires in 24h, confirm it again tomorrow.' + (r.geocoded === false ? ' (Pinpointing your location — a minute.)' : ''), 'ok', bh ? '🚛 Backhaul posted' : '🚛 Availability posted');
+            lbToast((r.matches || 0) + ' matching load(s) on the board right now. Your dispatcher is working this post — it expires in 24h, confirm it again tomorrow.' + (r && r.replaced ? ' Your earlier post for this truck was replaced' + (r.replaced > 1 ? ' (' + r.replaced + ')' : '') + '.' : '') + (r.geocoded === false ? ' (Pinpointing your location — a minute.)' : ''), 'ok', bh ? '🚛 Backhaul posted' : '🚛 Availability posted');
             afterPostRefresh();
           } catch (e) {
             btn.disabled = false; btn.textContent = existing ? (existing.status === 'paused' ? 'Post availability' : 'Save changes') : (bh ? 'Post backhaul' : 'Post availability');
-            if (e && e.code === 'LB001') { lbToast('This truck is not on your certificate of insurance, so it cannot be posted for dispatch. Add the VIN to your policy schedule and upload the updated certificate — we verify it the same day.', 'urgent', 'Not on your insurance'); return; }
-            if (e && e.code === 'LB002') { lbToast('This truck has no valid VIN on file. Add it under Fleet first — brokers check the VIN before they release a load.', 'urgent', 'VIN required'); return; }
+            if (e && e.code === 'LB001') { const tr9 = /trailer/i.test((e && e.message) || ''); lbToast(tr9 ? e.message : 'This truck is not on your certificate of insurance, so it cannot be posted for dispatch. Add the VIN to your policy schedule and upload the updated certificate — we verify it the same day.', 'urgent', tr9 ? 'Trailer not ready' : 'Not on your insurance'); return; }
+            if (e && e.code === 'LB002') { const tr9 = /trailer/i.test((e && e.message) || ''); lbToast(tr9 ? e.message : 'This truck has no valid VIN on file. Add it under Fleet first — brokers check the VIN before they release a load.', 'urgent', tr9 ? 'Trailer not ready' : 'VIN required'); return; }
             if (e && e.code === 'LB006') { lbToast(e.message || 'Upload your insurance ID card or vehicle schedule under Documents so we can match this truck\'s VIN.', 'urgent', 'VIN needed from your insurance'); return; }   // bl_comp_0545
             if (e && (e.code === 'LB003' || e.code === 'LB004')) { _closePT(); lbToast(e.message || 'Add your truck and driver under Fleet first.', 'urgent', 'Fleet needed'); setTimeout(() => goFleet(e.code === 'LB003' ? 'truck' : 'driver'), 900); return; }
             if (e && e.code === 'LB005') { lbToast('Pick which truck you are posting.', 'urgent', 'Truck required'); return; }
@@ -4979,7 +4983,7 @@ async function appView(user) {
         const _closePT = openModal(existing ? (existing.status === 'paused' ? 'Available again — check and post' : 'Edit availability') : 'Post your availability', [
           reqNoteP9, draftHost9,
           preset && Object.keys(preset).some(k9 => k9 !== 'truck_id' && preset[k9]) ? h('div', { class: 'cp-row-s', style: 'margin-bottom:8px;padding:9px 11px;border-radius:10px;background:rgba(8,131,247,.1);border:1px solid rgba(8,131,247,.35);font-size:.84rem;line-height:1.5' },
-            '🔔 Filled in from your board filters. Pick the truck and the dates, then post. Every new load that fits this post reaches you in the app and by email.') : null,
+            (kindPreset === 'backhaul' && preset.origin ? '🔔 Filled in from your trip: this truck delivers in ' + preset.origin + '.' : '🔔 Filled in from your board filters.') + ' Pick the truck and the dates, then post. Every new load that fits this post reaches you in the app and by email.') : null,
           lbl('Situation'), kind,
           lbl('Which truck *'), pick, lpNote, specHost,
           lblOrg, place.el,
@@ -5005,6 +5009,7 @@ async function appView(user) {
   }
   // Always live, from the first render of the shell — no hook to wait for, nothing to clear.
   window.__lbOpenAvail = (kind9) => openPostingForm(null, kind9 || 'empty');
+  window.__lbOpenPost = (kind9, preset9) => openPostingForm(null, kind9, preset9 || null);   // bl_disp_0726: trip card "Post backhaul"
 
   async function loadLoads() {
     // \ud83d\udd12 LOCATION IS MANDATORY for the Load Board — real deadhead, geofenced check-ins,
@@ -6322,6 +6327,8 @@ function tripStepper(status) {
           } }, 'Request'),
         ])));
       } }, [icon('refresh',15),' Reloads']) : null;
+      // bl_disp_0726: booked and rolling — post the reload from where this trip ends (same as the app)
+      const backhaulBtn = (t.destination && (t.status === 'dispatched' || t.status === 'in_transit') && window.__lbOpenPost) ? h('button', { class: 'cp-btn cp-btn-sm ghost', onClick: () => window.__lbOpenPost('backhaul', { origin: String(t.destination) }) }, [icon('undo',15),' Post backhaul']) : null;
       const rateW = h('div');
       const rateBtn = canPod ? h('button', { class: 'cp-btn cp-btn-sm ghost', onClick: () => {
         if (rateW.firstChild) { rateW.innerHTML = ''; return; }
@@ -6723,7 +6730,7 @@ function tripStepper(status) {
           h('button', { class: 'cp-btn ghost', style: 'width:100%;margin-top:8px', onClick: () => { if (close9) close9(); go('support'); } }, '🎫 Open a support ticket'),
         ].filter(Boolean));
       } }, '📞 Contact');
-      const chips = h('div', { class: 'cp-trip-actions', style: 'margin-top:10px', 'data-tour': 'trip-actions' }, [confirm, start, deliver, loadDetBtn, dpackBtn, dwell, accBtn, pod, issue, emergency, contactBtn, cancelBtn].filter(Boolean));
+      const chips = h('div', { class: 'cp-trip-actions', style: 'margin-top:10px', 'data-tour': 'trip-actions' }, [confirm, start, deliver, loadDetBtn, dpackBtn, dwell, accBtn, pod, issue, emergency, backhaulBtn, contactBtn, cancelBtn].filter(Boolean));
       const moreW = h('div', { style: 'display:none' }, [h('div', { class: 'cp-trip-actions' }, [settleBtn, sheetBtn, rcBtn, packBtn, history, nav, share, live, assign, reloadBtn, rateBtn].filter(Boolean))]);
       const moreT = h('button', { class: 'cp-btn cp-btn-sm ghost', style: 'width:100%;margin-top:8px', onClick: (ev) => {
         const open = moreW.style.display !== 'none';
@@ -7348,13 +7355,47 @@ function tripStepper(status) {
       const trVin = h('input', { class: 'cp-in', placeholder: 'Trailer VIN (17 characters) — it is on your COI schedule', value: (t && t.trailer_vin) || '' });
       const tarps = check('Tarps on board', t && t.has_tarps);
       const chains = check('Chains & binders', t && t.has_chains);
-      const OPEN_DECK = ['Hotshot', 'Flatbed', 'Step Deck', 'Power Only', 'Conestoga'];
-      const trailerSec = h('div', { style: 'display:none' }, [
-        sec('The trailer', 'For open-deck work the trailer IS the capacity — every load board asks for this before your truck can be posted.'),
-        trType, row2(trLen, trVin),
+      // bl_disp_0725: Power Only pulls the customer's trailer, so it has no trailer of its own.
+      const OPEN_DECK = ['Hotshot', 'Flatbed', 'Step Deck', 'Conestoga'];
+      // Equipment that pulls its own trailer: posted with BOTH VINs, and both must be on the insurance.
+      const TRAILER_EQ = ['Dry Van', 'Reefer', 'Flatbed', 'Step Deck', 'Conestoga', 'Tanker', 'Car Hauler', 'Hotshot'];
+      // The trailer VIN is picked from the trailers on the carrier's certificate (carrier_coi_trailers); "another" types one.
+      const trPick = h('select', { class: 'cp-in' });
+      const trHint = h('div', { class: 'cp-row-s', style: 'margin:2px 0 8px' });
+      let coiTrailers = [];
+      const trSync = () => {
+        const v9 = trVin.value.trim().toUpperCase(); const hit = coiTrailers.find((x) => x.vin === v9);
+        trVin.style.display = (trPick.value === '__other' || !coiTrailers.length) ? '' : 'none';
+        trHint.textContent = !v9 ? 'Pick the trailer this truck pulls. It must be on your insurance, like the truck.'
+          : hit ? ('\u2713 On your insurance' + (hit.kind ? '' : ' \u2014 saving marks this VIN as a trailer') + (hit.used_by && hit.used_by !== unit.value.trim() ? ' \u00b7 also with ' + hit.used_by : ''))
+          : 'Not on the insurance we have. The truck cannot be posted with this trailer until your agent adds it and you re-upload the certificate.';
+      };
+      const fillTrPick = () => {
+        const cur = trVin.value.trim().toUpperCase();
+        const opts = [['', coiTrailers.length ? 'Pick the trailer from your insurance\u2026' : 'No trailer on your insurance yet']]
+          .concat(coiTrailers.map((x) => [x.vin, x.vin + (x.label ? ' \u00b7 ' + x.label : '') + (x.kind ? '' : ' \u00b7 not marked yet') + (x.used_by ? ' \u00b7 with ' + x.used_by : '')]))
+          .concat([['__other', 'Another trailer \u2014 type its VIN']]);
+        trPick.replaceChildren(...opts.map((o) => h('option', { value: o[0] }, o[1])));
+        trPick.value = !cur ? '' : (coiTrailers.some((x) => x.vin === cur) ? cur : '__other');
+        trSync();
+      };
+      trPick.addEventListener('change', () => { if (trPick.value !== '__other') trVin.value = trPick.value; trSync(); try { readyCheck(); } catch (_) {} });
+      trVin.addEventListener('input', trSync);
+      fillTrPick();
+      carrierCoiTrailers().then((r9) => { coiTrailers = Array.isArray(r9) ? r9 : []; fillTrPick(); }).catch(() => {});
+      const openDeckSec = h('div', null, [
+        trType, trLen,
         h('div', { style: 'display:grid;grid-template-columns:1fr 1fr;gap:0 12px' }, [tarps, chains]),
       ]);
-      const syncTrailer = () => { trailerSec.style.display = OPEN_DECK.indexOf(eq.value) >= 0 ? '' : 'none'; };
+      const trailerSec = h('div', { style: 'display:none' }, [
+        sec('The trailer', 'A truck that pulls a trailer is posted with both VINs, and both must be on your insurance. For open-deck work the trailer IS the capacity.'),
+        trPick, trVin, trHint,
+        openDeckSec,
+      ]);
+      const syncTrailer = () => {
+        trailerSec.style.display = TRAILER_EQ.indexOf(eq.value) >= 0 ? '' : 'none';
+        openDeckSec.style.display = OPEN_DECK.indexOf(eq.value) >= 0 ? '' : 'none';
+      };
       eq.addEventListener('change', syncTrailer); syncTrailer();
 
       // Posting readiness — the fields a dispatcher must have before this unit can go
@@ -7384,10 +7425,11 @@ function tripStepper(status) {
         if (!numOf(cLen) && !numOf(trLen)) missing.push('deck/cargo length');
         if (!(dZip.value.trim() || (dCity.value.trim() && dState.value.trim()))) missing.push('home base');
         if (OPEN_DECK.indexOf(eq.value) >= 0 && !trType.value) missing.push('trailer type');
+        if (TRAILER_EQ.indexOf(eq.value) >= 0 && !trVin.value.trim()) missing.push('the trailer VIN (from your insurance)');   // bl_disp_0725: a warning, not a block
         if (missing.length) { postReady.textContent = '\u26a0 Not posting-ready \u2014 load boards will ask for: ' + missing.join(', '); postReady.style.color = 'var(--lbc-x-gold,#fbbf24)'; }
         else { postReady.textContent = '\u2713 Posting-ready \u2014 this unit can go on a load board as-is.'; postReady.style.color = 'var(--lbc-x-ok,#4ade80)'; }
       };
-      [vin, payload, cLen, trLen, dZip, dCity, dState].forEach((el2) => el2.addEventListener('input', readyCheck));
+      [vin, payload, cLen, trLen, trVin, dZip, dCity, dState].forEach((el2) => el2.addEventListener('input', readyCheck));
       [eq, trType].forEach((el2) => el2.addEventListener('change', readyCheck));
 
       // --- temperature ---
@@ -7620,9 +7662,14 @@ function tripStepper(status) {
             hazmatPlacarded: hazmat._box.checked, twic: twic._box.checked, tsaSta: tsa._box.checked, bonded: bonded._box.checked,
             teamDriven: team._box.checked, minRpm: minRpm.value ? Number(minRpm.value) : null,
             maxRadiusMiles: numOf(radius), homeTime: homeTime.value || null, specNote: specNote.value.trim() || null,
-            trailerType: trType.value || null, trailerLenFt: numOf(trLen), trailerVin: trVin.value.trim().toUpperCase() || null,
+            trailerType: trType.value || null, trailerLenFt: numOf(trLen), trailerVin: TRAILER_EQ.indexOf(eq.value) >= 0 ? (trVin.value.trim().toUpperCase() || null) : null,
+            trailerClear: !(TRAILER_EQ.indexOf(eq.value) >= 0 && trVin.value.trim()),
             hasTarps: tarps._box.checked, hasChains: chains._box.checked,
           });
+          { // bl_disp_0725: a trailer picked from the insurance that was not marked yet is now known to be a trailer
+            const tv9 = trVin.value.trim().toUpperCase(); const hit9 = coiTrailers.find((x) => x.vin === tv9);
+            if (TRAILER_EQ.indexOf(eq.value) >= 0 && hit9 && !hit9.kind) { try { await carrierCoiVinKind(tv9, 'trailer'); } catch (_) {} }
+          }
           trucks = await pocketTrucks();
           const saved = t && t.id ? t : trucks.find(x => x.unit_no === unit.value.trim());
           if (saved && saved.id && (svc.value || insp.value)) { try { await truckSetMaintenance(saved.id, svc.value || null, insp.value || null); } catch (_) {} }

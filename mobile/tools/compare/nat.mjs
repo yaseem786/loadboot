@@ -376,8 +376,8 @@ if (/^confirm/.test(mode)) {
   await page.getByText('Hotshot', { exact: true }).click(); await page.waitForTimeout(500);
   await page.getByText('No temperature control').click(); await page.waitForTimeout(500);
   await page.getByText('Frozen', { exact: true }).click(); await page.waitForTimeout(500);
-  await page.getByText('Liftgate', { exact: true }).click(); await page.waitForTimeout(300);
-  await page.getByPlaceholder('Unit number *').fill('T-9');
+  await page.getByRole('checkbox', { name: 'Liftgate', exact: true }).click(); await page.waitForTimeout(300);
+  await tall('fleet-truck-hotshot-pre'); if (process.env.TRPICK) { await page.getByText(/^Pick the trailer from your insuranc/).first().click(); await page.waitForTimeout(800); await page.screenshot({ path: out('fleet-trpick') }); await browser.close(); process.exit(0); } await page.getByPlaceholder('Unit number *').fill('T-9');
   await page.getByPlaceholder('VIN (17 characters) *').fill('1FUJGLDR5CLBP8834'); await page.getByPlaceholder('Unit number *').focus(); await page.waitForTimeout(1200);
   await tall('fleet-truck-hotshot');
   await page.getByText('Save truck', { exact: true }).click(); await page.waitForTimeout(1000);
@@ -1078,6 +1078,7 @@ if (/^confirm/.test(mode)) {
   await page.mouse.click(309, 745); await page.waitForTimeout(400); // the dev-only error strip of the browser preview covers the bottom bar
   await page.getByText('My Loads').last().click(); await page.waitForTimeout(3500);
   await tall('trips-list');
+  if (process.env.BH) { const bb = page.getByText('Post backhaul', { exact: true }).first(); await bb.scrollIntoViewIfNeeded(); await bb.click(); await page.waitForTimeout(1800); await page.screenshot({ path: out('bh-form') }); await browser.close(); process.exit(0); } // bl_disp_0726
   const t = (txt, i = 0) => page.getByText(txt, { exact: false }).nth(i);
   await t('Documents & tools').click(); await page.waitForTimeout(300);
   await t('Arrive / depart').click(); await t('Report issue').click(); await t('Pay claims').click(); await page.waitForTimeout(1500);

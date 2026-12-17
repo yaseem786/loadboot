@@ -234,6 +234,14 @@ async function saveDismiss(keys: string[], until: number): Promise<Record<string
   Object.keys(d).forEach((k) => { if (!(Number(d[k]) > now)) delete d[k]; }); // drop what has run out
   keys.forEach((k) => { d[k] = until; });
   try { await AsyncStorage.setItem(AVAIL_DISMISS_KEY, JSON.stringify(d)); } catch {}
+  // bl_disp_0726: the account remembers it too, so the website and every phone agree
+  if (keys.length) rpc('carrier_avail_dismiss', { p_keys: keys, p_until: new Date(until).toISOString() }).catch(() => {});
+  return d;
+}
+/** the device's hidden keys merged with the account's (cc_my_availability_status().dismiss); the later "until" wins */
+export function mergeDismiss(local: Record<string, number>, server: Record<string, number> | null | undefined): Record<string, number> {
+  const d = { ...local };
+  Object.keys(server || {}).forEach((k) => { const v = Number((server as any)[k]); if (!(Number(d[k]) >= v)) d[k] = v; });
   return d;
 }
 
@@ -311,7 +319,7 @@ export function AvailabilityCard({ variant = 'dashboard', status, onPost, onReac
   };
   const hide = (keys: string[], until: number) => { saveDismiss(keys, until).then(setDism); };
 
-  const plan = availPlan(s, at, dism, variant, Date.now());
+  const plan = availPlan(s, at, mergeDismiss(dism, s && s.dismiss), variant, Date.now());
   if (!plan) return null;
   // "Setup needed" (no truck / no driver yet) waits until the onboarding steps are done: one thing at a time.
   if (plan.kind === 'setup' && !onboardingDone(ov)) return null;

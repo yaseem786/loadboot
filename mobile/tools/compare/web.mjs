@@ -19,6 +19,7 @@ const RPC = {
     notifications: { unread: 2, recent: [{ id: 'n1', payload: { title: 'New load offer', body: 'Dallas, TX → Atlanta, GA · $2,850', tone: 'action' } }, { id: 'n2', payload: { title: 'Document approved', body: 'Your W-9 passed review.', tone: 'success' } }] },
     active_trips: [{ origin: 'Dallas, TX', destination: 'Atlanta, GA', miles: 781, rate: 2850, status: 'planned' }] },
   cc_pocket_compliance: { requirements: [], mandatory_ok: false },
+  carrier_coi_trailers: [{ vin: '1JJV532D8KL123456', kind: 'trailer', label: '2019 Great Dane Champion', used_by: null }, { vin: '3ALACWDT6KDK17344', kind: null, label: '2019 Freightliner M2', used_by: null }], // bl_disp_0725 truck form picker
   cc_pocket_trips: [
     { id: 't1', load_id: 'L1', status: 'planned', origin: 'Dallas, TX', destination: 'Atlanta, GA', rate: 2850, miles: 781, scheduled_pickup: soon, scheduled_delivery: new Date(Date.now() + 30 * 3600e3).toISOString(), pickup_mode: 'appointment', pickup_lat: 32.78, pickup_lng: -96.8, delivery_lat: 33.75, delivery_lng: -84.39 },
     { id: 't2', load_id: 'L2', status: 'in_transit', origin: 'Houston, TX', destination: 'Phoenix, AZ', rate: 3900, pickup_mode: 'fcfs', scheduled_pickup: new Date(Date.now() - 20 * 3600e3).toISOString(), started_at: new Date(Date.now() - 19.5 * 3600e3).toISOString(), scheduled_delivery: new Date(Date.now() + 9 * 3600e3).toISOString() },

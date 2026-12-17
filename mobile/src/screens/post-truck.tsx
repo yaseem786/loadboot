@@ -177,6 +177,8 @@ function FleetGate({ trucks, drivers, onFleet }: { trucks: number; drivers: numb
 /** the server's refusals that get their own words (:4294-4297, :4478-4482); true = handled */
 function postError(e: any, close: () => void, goFleet: () => void): boolean {
   const code = e && e.code;
+  // bl_disp_0725: the trailer's own refusal carries its own words
+  if ((code === 'LB001' || code === 'LB002') && /trailer/i.test((e && e.message) || '')) { toast(e.message, 'urgent', 'Trailer not ready'); return true; }
   if (code === 'LB001') { toast('This truck is not on your certificate of insurance, so it cannot be posted for dispatch. Add the VIN to your policy schedule and upload the updated certificate — we verify it the same day.', 'urgent', 'Not on your insurance'); return true; }
   if (code === 'LB002') { toast('This truck has no valid VIN on file. Add it under Fleet first — brokers check the VIN before they release a load.', 'urgent', 'VIN required'); return true; }
   if (code === 'LB006') { toast((e && e.message) || 'Upload your insurance ID card or vehicle schedule under Documents so we can match this truck’s VIN.', 'urgent', 'VIN needed from your insurance'); return true; }
@@ -237,9 +239,13 @@ function Quick({ d, close, goFleet }: { d: FleetData; close: () => void; goFleet
   const { trucks, posts, dp } = d;
   const lastOf = (tid?: string | null) => posts.filter((r) => !tid || r.truck_id === tid).sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')))[0] || null;
   const placeFor = (t: any | null): Place => {
-    const last = lastOf(t && t.id) || lastOf(null);
-    if (last && (last.origin_city || last.origin_state)) return placeOf({ city: last.origin_city || '', state: last.origin_state || '', zip: '', text: last.origin || '' });
+    // B7 (17 Dec 2026): this truck's own last post, else its home, and only then another truck's last post
+    const fromPost = (l: any) => !!(l && (l.origin_city || l.origin_state));
+    const mine = t ? lastOf(t.id) : null;
+    if (fromPost(mine)) return placeOf({ city: mine.origin_city || '', state: mine.origin_state || '', zip: '', text: mine.origin || '' });
     if (t && t.domicile_city) return placeOf({ city: t.domicile_city, state: t.domicile_state || '', zip: '' });
+    const any = lastOf(null);
+    if (fromPost(any)) return placeOf({ city: any.origin_city || '', state: any.origin_state || '', zip: '', text: any.origin || '' });
     return placeOf({});
   };
   // bl_disp_0721: trucks already live are shown above, and the form starts on the first truck that is not
@@ -295,7 +301,7 @@ function Quick({ d, close, goFleet }: { d: FleetData; close: () => void; goFleet
       } });
       fpDone('availability');
       close();
-      toast(((r && r.matches) || 0) + ' matching load(s) on the board right now. Your dispatcher is working this post — it expires in 24h, confirm it again tomorrow.', 'success', '🚛 Availability posted');
+      toast(((r && r.matches) || 0) + ' matching load(s) on the board right now. Your dispatcher is working this post — it expires in 24h, confirm it again tomorrow.' + (r && r.replaced ? ' Your earlier post for this truck was replaced' + (r.replaced > 1 ? ' (' + r.replaced + ')' : '') + '.' : ''), 'success', '🚛 Availability posted');
       afterPost();
     } catch (e) {
       setBusy(false);
@@ -673,7 +679,7 @@ function Full({ d, existing, kindPreset, preset, close, goFleet }: { d: FleetDat
       // The posting engine does not take this field (bl_avail_0329) — set it after.
       if (hosV !== '' && r && r.id) await soft(rpc('cc_set_posting_hos', { p_id: r.id, p_hours: Number(hosV), p_source: 'carrier' }), null);
       close();
-      toast(((r && r.matches) || 0) + ' matching load(s) on the board right now. Your dispatcher is working this post — it expires in 24h, confirm it again tomorrow.' + (r && r.geocoded === false ? ' (Pinpointing your location — a minute.)' : ''), 'success', bh ? '🚛 Backhaul posted' : '🚛 Availability posted');
+      toast(((r && r.matches) || 0) + ' matching load(s) on the board right now. Your dispatcher is working this post — it expires in 24h, confirm it again tomorrow.' + (r && r.replaced ? ' Your earlier post for this truck was replaced' + (r.replaced > 1 ? ' (' + r.replaced + ')' : '') + '.' : '') + (r && r.geocoded === false ? ' (Pinpointing your location — a minute.)' : ''), 'success', bh ? '🚛 Backhaul posted' : '🚛 Availability posted');
       fpDone('availability');
       clearDraft();
       afterPost();
@@ -700,7 +706,7 @@ function Full({ d, existing, kindPreset, preset, close, goFleet }: { d: FleetDat
       ) : null}
       {preset && Object.keys(preset).some((k) => k !== 'truck_id' && (preset as any)[k]) ? (
         <View style={{ marginBottom: 8, paddingVertical: 9, paddingHorizontal: 11, borderRadius: 10, backgroundColor: 'rgba(8,131,247,0.1)', borderWidth: 1, borderColor: 'rgba(8,131,247,0.35)' }}>
-          <RowS style={{ marginTop: 0, fontSize: 13.44, lineHeight: 20.16 }}>🔔 Filled in from your board filters. Pick the truck and the dates, then post. Every new load that fits this post reaches you in the app and by email.</RowS>
+          <RowS style={{ marginTop: 0, fontSize: 13.44, lineHeight: 20.16 }}>{(kindPreset === 'backhaul' && preset.origin ? '🔔 Filled in from your trip: this truck delivers in ' + preset.origin + '.' : '🔔 Filled in from your board filters.') + ' Pick the truck and the dates, then post. Every new load that fits this post reaches you in the app and by email.'}</RowS>
         </View>
       ) : null}
       <Sec icon="truck" title="The truck" sub={'Empty now, or booked and needing a load back — then which unit.'}>
