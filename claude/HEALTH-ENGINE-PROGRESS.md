@@ -168,6 +168,11 @@ functions were identical on 15 Dec). After applying on prod: anon SECURITY DEFIN
   (active/paused, not demo, not closed) through `app_private.health_notify(org,'health.policy_notice',...)`, idem
   `health.policy_notice:v1:<org>`. Send it only AFTER the Netlify deploy is live (the email links to
   carrier-health-policy.html and the Account Health tab). `cc_email_can_send` checked for every address first.
+- **Done 17 Dec 2026:** web live on loadboot.com (policy page + Terms 15 Dec 2026 seen). Notice sent once: 221 carrier orgs in-app,
+  210 emails queued in `message_deliveries`, 11 refused by the suppression list (CC → Unsubscribes → Blocked sends). SMS turned
+  OFF on `health.policy_notice` before the send (owner approved email only). Native: Beta APK (runtime 5b36f202, main 9038173c)
+  sent to the owner; iOS dev build 8c1bbb3e. An OTA to the old 0c6a4009 APK is impossible (react-native-webview came with the
+  dispatcher merge).
 - Identity watch (0713) is live from today: staff work CC → Account Health → Work queue Identity rows within 1 business day.
 
 ## Next
