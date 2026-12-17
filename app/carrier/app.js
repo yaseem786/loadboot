@@ -736,6 +736,7 @@ const ic = (name) => ({
   pause: 'M9 4v16M15 4v16',
   trash: 'M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6',
   undo: 'M9 14L4 9l5-5M4 9h11a5 5 0 010 10h-3',
+  trailer: 'M2 5h14v11H2zM16 13h3.5L22 15.5V16h-6M6 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM12 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',   // bl_disp_0725
   info: 'M12 22a10 10 0 100-20 10 10 0 000 20zM12 16v-5M12 8h.01',
   box: 'M21 8l-9-5-9 5v8l9 5 9-5V8zM3.3 7.8L12 13l8.7-5.2M12 22V13',
   chevR: 'M9 18l6-6-6-6',
@@ -4904,12 +4905,14 @@ async function appView(user) {
           // bl_disp_0725: the trailer rides on the truck, not on the post — show which one is hooked and let them swap it
           if (['Dry Van', 'Reefer', 'Flatbed', 'Step Deck', 'Conestoga', 'Tanker', 'Car Hauler', 'Hotshot'].includes(String(t9.equipment || ''))) {
             const tv9 = String(t9.trailer_vin || '').trim().toUpperCase();
-            const trTxt = h('span', null, tv9 ? 'Trailer: VIN …' + tv9.slice(-6) : 'No trailer on this truck yet — brokers see the truck only.');
-            specHost.appendChild(h('div', { 'data-lb': 'post-trailer', style: 'display:flex;align-items:center;gap:8px;border:1px solid ' + (tv9 ? 'rgba(148,163,184,.3)' : 'rgba(251,191,36,.35)') + ';background:' + (tv9 ? 'rgba(148,163,184,.06)' : 'rgba(251,191,36,.07)') + ';border-radius:11px;padding:9px 12px;margin:0 0 4px;font-size:.83rem;line-height:1.5;color:' + (tv9 ? 'var(--lbc-x-ink2,#cbd5e1)' : 'var(--lbc-x-gold,#fcd34d)') }, [
-              h('div', { style: 'flex:1' }, [trTxt]),
+            const trName = h('span', { class: 'cp-trl-t' }, tv9 ? 'Trailer on file' : 'No trailer yet');
+            const trSub = h('span', { class: 'cp-trl-v' }, tv9 ? 'VIN \u2026' + tv9.slice(-6) : 'Brokers see the truck only.');
+            specHost.appendChild(h('div', { 'data-lb': 'post-trailer', class: 'cp-trl-hk' + (tv9 ? '' : ' none') }, [
+              h('span', { class: 'cp-trl-ic' }, [icon('trailer', 20)]),
+              h('span', { class: 'cp-trl-b' }, [h('span', { class: 'cp-trl-k' }, tv9 ? 'Trailer hooked' : 'Trailer'), trName, trSub]),
               h('button', { class: 'cp-btn cp-btn-sm ghost', onClick: () => { try { _closePT(); } catch (_) {} truckForm(t9); } }, tv9 ? 'Change' : 'Add trailer'),
             ]));
-            if (tv9) carrierCoiTrailers().then((l9) => { const x9 = (Array.isArray(l9) ? l9 : []).find((r9) => String(r9.vin || '').toUpperCase() === tv9); if (x9 && x9.label) trTxt.textContent = 'Trailer: VIN …' + tv9.slice(-6) + ' · ' + x9.label; }).catch(() => {});
+            if (tv9) carrierCoiTrailers().then((l9) => { const x9 = (Array.isArray(l9) ? l9 : []).find((r9) => String(r9.vin || '').toUpperCase() === tv9); if (x9 && x9.label) trName.textContent = x9.label; }).catch(() => {});
           }
           // The certificate decides what we can dispatch, so say it before they post.
           try {
@@ -7370,26 +7373,48 @@ function tripStepper(status) {
       // Equipment that pulls its own trailer: posted with BOTH VINs, and both must be on the insurance.
       const TRAILER_EQ = ['Dry Van', 'Reefer', 'Flatbed', 'Step Deck', 'Conestoga', 'Tanker', 'Car Hauler', 'Hotshot'];
       // The trailer VIN is picked from the trailers on the carrier's certificate (carrier_coi_trailers); "another" types one.
-      const trPick = h('select', { class: 'cp-in' });
-      const trHint = h('div', { class: 'cp-row-s', style: 'margin:2px 0 8px' });
+      // Premium picker (17 Dec 2026): one card per insured trailer — name, VIN, chips — then a dashed "another trailer" card.
+      const trList = h('div', { class: 'cp-trl', role: 'radiogroup', 'aria-label': 'Trailer' });
+      const trHint = h('div', { class: 'cp-trl-hint' });
       let coiTrailers = [];
+      let trSel = '';   // '' | a VIN from the list | '__other'
       const trSync = () => {
         const v9 = trVin.value.trim().toUpperCase(); const hit = coiTrailers.find((x) => x.vin === v9);
-        trVin.style.display = (trPick.value === '__other' || !coiTrailers.length) ? '' : 'none';
-        trHint.textContent = !v9 ? 'Pick the trailer this truck pulls. It must be on your insurance, like the truck.'
+        trVin.style.display = (trSel === '__other' || !coiTrailers.length) ? '' : 'none';
+        trHint.className = 'cp-trl-hint' + (v9 && !hit ? ' warn' : hit ? ' ok' : '');
+        trHint.textContent = !v9 ? (coiTrailers.length ? 'Pick the trailer this truck pulls. It must be on your insurance, like the truck.' : 'No trailer on your insurance yet. Type its VIN — it must be on your certificate before this truck can be posted.')
           : hit ? ('\u2713 On your insurance' + (hit.kind ? '' : ' \u2014 saving marks this VIN as a trailer') + (hit.used_by && hit.used_by !== unit.value.trim() ? ' \u00b7 also with ' + hit.used_by : ''))
           : 'Not on the insurance we have. The truck cannot be posted with this trailer until your agent adds it and you re-upload the certificate.';
       };
-      const fillTrPick = () => {
-        const cur = trVin.value.trim().toUpperCase();
-        const opts = [['', coiTrailers.length ? 'Pick the trailer from your insurance\u2026' : 'No trailer on your insurance yet']]
-          .concat(coiTrailers.map((x) => [x.vin, x.vin + (x.label ? ' \u00b7 ' + x.label : '') + (x.kind ? '' : ' \u00b7 not marked yet') + (x.used_by ? ' \u00b7 with ' + x.used_by : '')]))
-          .concat([['__other', 'Another trailer \u2014 type its VIN']]);
-        trPick.replaceChildren(...opts.map((o) => h('option', { value: o[0] }, o[1])));
-        trPick.value = !cur ? '' : (coiTrailers.some((x) => x.vin === cur) ? cur : '__other');
+      const trCard = (val, title, vin, chips, other) => {
+        const on = trSel === val;
+        return h('button', { type: 'button', role: 'radio', 'aria-checked': on ? 'true' : 'false', class: 'cp-trl-c' + (on ? ' on' : '') + (other ? ' other' : ''), onClick: () => {
+          trSel = on && !other ? '' : val;
+          if (trSel !== '__other') trVin.value = trSel; else if (coiTrailers.some((x) => x.vin === trVin.value.trim().toUpperCase())) trVin.value = '';
+          paintTr(); try { readyCheck(); } catch (_) {}
+          if (trSel === '__other') setTimeout(() => { try { trVin.focus(); } catch (_) {} }, 30);
+        } }, [
+          h('span', { class: 'cp-trl-ic' }, [icon(other ? 'plus' : 'trailer', 20)]),
+          h('span', { class: 'cp-trl-b' }, [
+            h('span', { class: 'cp-trl-t' }, title),
+            vin ? h('span', { class: 'cp-trl-v' }, vin) : null,
+            chips && chips.length ? h('span', { class: 'cp-trl-chips' }, chips.map((c) => h('span', { class: 'cp-trl-chip ' + c[0] }, c[1]))) : null,
+          ]),
+          h('span', { class: 'cp-trl-rd' }),
+        ]);
+      };
+      const paintTr = () => {
+        const kids = coiTrailers.map((x) => trCard(x.vin, x.label || 'Trailer on your insurance', x.vin,
+          [['ok', '\u2713 On your insurance']].concat(x.kind ? [] : [['warn', 'Not marked yet']]).concat(x.used_by && x.used_by !== unit.value.trim() ? [['mut', 'With ' + x.used_by]] : [])));
+        kids.push(trCard('__other', coiTrailers.length ? 'Another trailer' : 'Type the trailer VIN', null, null, true));
+        trList.replaceChildren(...kids);
         trSync();
       };
-      trPick.addEventListener('change', () => { if (trPick.value !== '__other') trVin.value = trPick.value; trSync(); try { readyCheck(); } catch (_) {} });
+      const fillTrPick = () => {
+        const cur = trVin.value.trim().toUpperCase();
+        trSel = !cur ? (coiTrailers.length ? '' : '__other') : (coiTrailers.some((x) => x.vin === cur) ? cur : '__other');
+        paintTr();
+      };
       trVin.addEventListener('input', trSync);
       fillTrPick();
       carrierCoiTrailers().then((r9) => { coiTrailers = Array.isArray(r9) ? r9 : []; fillTrPick(); }).catch(() => {});
@@ -7399,7 +7424,7 @@ function tripStepper(status) {
       ]);
       const trailerSec = h('div', { style: 'display:none' }, [
         sec('The trailer', 'A truck that pulls a trailer is posted with both VINs, and both must be on your insurance. For open-deck work the trailer IS the capacity.'),
-        trPick, trVin, trHint,
+        trList, trVin, trHint,
         openDeckSec,
       ]);
       const syncTrailer = () => {

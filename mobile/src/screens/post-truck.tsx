@@ -517,7 +517,7 @@ function LiveSheet({ rows, close, go }: { rows: any[]; close: () => void; go: (k
 }
 
 function Full({ d, existing, kindPreset, preset, close, goFleet }: { d: FleetData; existing: any | null; kindPreset?: string; preset: PostPreset | null; close: () => void; goFleet: () => void }) {
-  const { p, x } = useCp();
+  const { p, x, dark: dk } = useCp();
   const { trucks, dp } = d;
   // the only truck is picked for them, and fills its own defaults; bl_disp_0720: "Post" on one truck picks that truck
   const first = !existing ? (trucks.length === 1 ? trucks[0] : (preset && preset.truck_id ? trucks.find((t: any) => t.id === preset.truck_id) || null
@@ -751,8 +751,16 @@ function Full({ d, existing, kindPreset, preset, close, goFleet }: { d: FleetDat
             {bits.length ? null : <CpBtn size="sm" ghost title="Add them now" onPress={() => { close(); openTruckForm(t9); }} style={{ marginTop: 6 }} />}
           </Note>
           {vin && pullsTr ? (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderColor: trv ? 'rgba(148,163,184,0.3)' : 'rgba(251,191,36,0.35)', backgroundColor: trv ? 'rgba(148,163,184,0.06)' : 'rgba(251,191,36,0.07)', borderRadius: 11, paddingVertical: 9, paddingHorizontal: 12 }}>
-              <Text style={[noteTxt, { flex: 1, color: trv ? x('ink2', '#cbd5e1') : x('gold', '#fcd34d') }]}>{trv ? 'Trailer: VIN …' + trv.slice(-6) + (trLab && trLab.vin === trv ? ' · ' + trLab.label : '') : 'No trailer on this truck yet — brokers see the truck only.'}</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderRadius: 14, paddingVertical: 11, paddingHorizontal: 12,
+              borderColor: trv ? (dk ? 'rgba(255,255,255,0.1)' : p.line) : dk ? 'rgba(251,191,36,0.3)' : 'rgba(217,119,6,0.35)', backgroundColor: trv ? (dk ? 'rgba(255,255,255,0.03)' : '#F9FBFD') : 'rgba(251,191,36,0.07)' }}>
+              <View style={{ width: 42, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: trv ? (dk ? 'rgba(59,157,255,0.14)' : 'rgba(8,131,247,0.1)') : dk ? 'rgba(251,191,36,0.12)' : 'rgba(217,119,6,0.12)' }}>
+                <Icon name="trailer" size={20} color={trv ? (dk ? '#7cc0ff' : '#0868C9') : x('gold', '#92400E')} />
+              </View>
+              <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                <Text style={{ fontFamily: w[800], fontSize: 10.6, letterSpacing: 0.85, color: x('ink3', '#5F6B7A') }}>{trv ? 'TRAILER HOOKED' : 'TRAILER'}</Text>
+                <Text style={{ fontFamily: w[800], fontSize: 15.2, lineHeight: 19.8, color: x('ink', p.ink) }}>{trv ? (trLab && trLab.vin === trv ? trLab.label : 'Trailer on file') : 'No trailer yet'}</Text>
+                <Text style={{ fontFamily: trv ? (Platform.OS === 'ios' ? 'Menlo' : 'monospace') : w[400], fontSize: 12.5, letterSpacing: trv ? 0.5 : 0, color: x('ink3', '#5F6B7A') }}>{trv ? 'VIN …' + trv.slice(-6) : 'Brokers see the truck only.'}</Text>
+              </View>
               <CpBtn size="sm" ghost title={trv ? 'Change' : 'Add trailer'} onPress={() => { close(); openTruckForm(t9); }} />
             </View>
           ) : null}

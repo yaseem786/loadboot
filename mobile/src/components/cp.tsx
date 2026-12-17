@@ -74,6 +74,7 @@ const IC: Record<string, string> = {
   pause: 'M9 4v16M15 4v16',
   trash: 'M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6',
   undo: 'M9 14L4 9l5-5M4 9h11a5 5 0 010 10h-3',
+  trailer: 'M2 5h14v11H2zM16 13h3.5L22 15.5V16h-6M6 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM12 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',   // bl_disp_0725
   radio: 'M12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM16.2 7.8a6 6 0 0 1 0 8.4M7.8 16.2a6 6 0 0 1 0-8.4M19 5a10 10 0 0 1 0 14M5 19A10 10 0 0 1 5 5',
 };
 
