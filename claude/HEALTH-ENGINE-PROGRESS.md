@@ -173,6 +173,9 @@ functions were identical on 15 Dec). After applying on prod: anon SECURITY DEFIN
   OFF on `health.policy_notice` before the send (owner approved email only). Native: Beta APK (runtime 5b36f202, main 9038173c)
   sent to the owner; iOS dev build 8c1bbb3e. An OTA to the old 0c6a4009 APK is impossible (react-native-webview came with the
   dispatcher merge).
+- **Fleet too, 17 Dec 2026 (owner: "sub complete karo"):** `bl_fleet_0710` applied on prod (anon list still the same 36 names),
+  `claude/zealous-keller-tcgvkw` merged to main `6fcf5ef0` (one Netlify build, live), Beta OTA group `83940a8a` (runtime 5b36f202,
+  reaches only the new APK). No health/fleet branch has commits left outside main.
 - Identity watch (0713) is live from today: staff work CC → Account Health → Work queue Identity rows within 1 business day.
 
 ## Next
