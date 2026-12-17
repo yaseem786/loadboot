@@ -16,7 +16,7 @@ import {
   pocketSetConsent, pocketPostLocation, tripSetDriving, pocketRaiseIssue, pocketMyIssues, pocketAnnouncements,
   pocketReportIssue, pocketDisputeInvoice, publicLoadOpportunities, pocketUploadPod, pocketTripPods, pocketTripDocs, requestPacketCopies,
   prefsSaveSection, pocketDrivers, pocketUpsertDriver, pocketTrucks, pocketUpsertTruck, pocketTruckDrivers, pocketSetTruckDriver, coiVehicles, vinCoverage, fleetFmcsaCheck, setLegalOwner, truckLoadingProfiles, pocketTeam, pocketSetMember, carrierInviteDriver, myCapacity,
-  pocketFleetAlerts, pocketStatement, pocketTripTimeline, pocketMyExceptions, pocketAssignTrip, pocketAdvanceTrip,
+  pocketFleetAlerts, pocketStatement, pocketTripTimeline, pocketMyExceptions, pocketAssignTrip, pocketAdvanceTrip, pocketRemoveTruck, pocketRemoveDriver,
   carrierUploadDocument, carrierListDocuments, carrierReplaceDocument, fmcsaVerify, carrierAgreementSignature, carrierW9,
   emergencyContacts, emergencyContactAdd, emergencyContactDelete, driverEmergencyContacts, reportTripIncident, myTripIncidents,
   pocketGetProfile, pocketSaveProfile, pocketSubmitOnboarding,
@@ -6718,9 +6718,12 @@ function tripStepper(status) {
         return;
       }
       let _tripTruckDrivers = {}; pocketTruckDrivers().then((m) => { _tripTruckDrivers = m || {}; }).catch(() => {});
-      const dSel = h('select', { class: 'cp-in' }, [h('option', { value: '' }, 'No change / unassigned')].concat(drivers.map(d => h('option', { value: d.id }, d.name))));
+      // bl_fleet_0710: a driver whose license or DOT medical card has expired is listed but cannot be chosen (the server refuses too)
+      const today9 = new Date().toISOString().slice(0, 10);
+      const dBad9 = (d) => (d.license_exp && String(d.license_exp).slice(0, 10) < today9) ? 'license expired' : (d.medical_exp && String(d.medical_exp).slice(0, 10) < today9) ? 'medical card expired' : '';
+      const dSel = h('select', { class: 'cp-in' }, [h('option', { value: '' }, 'No change / unassigned')].concat(drivers.map(d => dBad9(d) ? h('option', { value: d.id, disabled: 'disabled' }, d.name + ' — ' + dBad9(d)) : h('option', { value: d.id }, d.name))));
       const tSel = h('select', { class: 'cp-in' }, [h('option', { value: '' }, 'No change / unassigned')].concat(trucks.map(tr => h('option', { value: tr.id }, 'Unit ' + tr.unit_no + (tr.equipment ? ' · ' + tr.equipment : '')))));
-      tSel.onchange = () => { const dv = _tripTruckDrivers[tSel.value]; if (dv && !dSel.value && [...dSel.options].some((o) => o.value === dv)) dSel.value = dv; };   // bl_fleet_0592: the truck's own driver is the default
+      tSel.onchange = () => { const dv = _tripTruckDrivers[tSel.value]; if (dv && !dSel.value && [...dSel.options].some((o) => o.value === dv && !o.disabled)) dSel.value = dv; };   // bl_fleet_0592: the truck's own driver is the default
       // bl_drv_0345a: who is at the wheel decides whose phone reports the truck (owner phone is refused otherwise).
       const whoMe = h('input', { type: 'radio', name: 'lb-who', value: 'me' }), whoDrv = h('input', { type: 'radio', name: 'lb-who', value: 'driver' });
       (t.driven_by_owner ? whoMe : whoDrv).checked = true;
@@ -6729,9 +6732,10 @@ function tripStepper(status) {
         h('label', null, [whoMe, h('span', null, [h('b', null, 'Me — I’m driving this load myself'), h('small', null, 'Your phone reports the truck (owner-operator)')])]),
       ]);
       const save = h('button', { class: 'cp-btn cp-btn-sm', onClick: async (ev) => {
-        ev.currentTarget.disabled = true; ev.currentTarget.textContent = 'Saving…';
+        const btnA9 = ev.currentTarget;   // null after an await — keep the button itself
+        btnA9.disabled = true; btnA9.textContent = 'Saving…';
         try { await pocketAssignTrip({ trip: t.id, driver: dSel.value || null, truck: tSel.value || null }); try { await tripSetDriving(t.id, whoMe.checked); } catch (_) {} _notDriving.delete(t.id); loadTrips(); }
-        catch (e) { ev.currentTarget.disabled = false; ev.currentTarget.textContent = 'Save'; alert((e && e.message) || 'Could not assign.'); }
+        catch (e) { btnA9.disabled = false; btnA9.textContent = 'Save'; lbToast((e && e.message) || 'Could not assign.', 'urgent', 'Not assigned'); }
       } }, 'Save');
       openModal('Assign driver / truck', [h('label', { class: 'cp-row-s' }, 'Who is driving?'), who, h('label', { class: 'cp-row-s' }, 'Driver'), dSel, h('label', { class: 'cp-row-s' }, 'Truck'), tSel, save]);
     }
@@ -7051,6 +7055,7 @@ function tripStepper(status) {
       const lexp = h('input', { class: 'cp-in', type: 'date', value: (d && d.license_exp) || '' });
       const mexp = h('input', { class: 'cp-in', type: 'date', value: (d && d.medical_exp) || '' });
       const save = h('button', { class: 'cp-btn cp-btn-sm', onClick: async (ev) => {
+        const btnD9 = ev.currentTarget;   // ev.currentTarget is null after an await — the old catch threw and no error ever showed
         if (!name.value.trim()) { lbToast('A driver needs a name — it is what the broker packet and the HOS clock are matched on.', 'urgent', 'Driver name required'); lbReq([name]); return; }
         if (!lbFutureDate(lexp, 'License expiry') || !lbFutureDate(mexp, 'Medical expiry')) return;
         // FMCSA sanity — catches typos and fake entries at the door:
@@ -7061,7 +7066,7 @@ function tripStepper(status) {
           if (mx9 > max9) { alert('DOT medical certificates are valid for a MAXIMUM of 24 months (FMCSA rule) \u2014 an expiry more than 2 years out cannot be real. Check the med card date.'); return; } }
         if (lexp.value) { const lx9 = new Date(lexp.value); const lmax9 = new Date(); lmax9.setFullYear(lmax9.getFullYear() + 10);
           if (lx9 > lmax9) { alert('License expiry more than 10 years out looks like a typo \u2014 check the card.'); return; } }
-        ev.currentTarget.disabled = true; ev.currentTarget.textContent = 'Saving…';
+        btnD9.disabled = true; btnD9.textContent = 'Saving…';
         try {
           await pocketUpsertDriver({ id: d && d.id, name: name.value.trim(), phone: phone.value.trim(), email: email.value.trim(), licenseNo: lic.value.trim(), licenseState: st.value.trim().toUpperCase(), licenseExp: lexp.value || null, medicalExp: mexp.value || null });
           drivers = await pocketDrivers(); _daMounted = false; renderDrivers(); renderTrucks();
@@ -7069,11 +7074,24 @@ function tripStepper(status) {
           fpDone('driver');
           try { closeD9(); } catch (_) {}
           lbToast('\ud83d\udc64 Driver saved \u2014 valid license & medical unlock booking.', 'ok', 'Fleet updated');
-        } catch (e) { ev.currentTarget.disabled = false; ev.currentTarget.textContent = 'Save'; alert((e && e.message) || 'Could not save.'); }
+        } catch (e) {
+          btnD9.disabled = false; btnD9.textContent = 'Save';
+          // bl_fleet_0710: the server now makes the same checks + refuses a license # that is already on another driver
+          if (e && e.code === '23505') { lbToast(e.message, 'urgent', 'This driver is already added'); return; }
+          if (e && e.code === '22023' && /BAD_/.test(e.hint || '')) { lbToast(e.message, 'urgent', 'Check the driver details'); lbReq(e.hint === 'BAD_DATE' ? [lexp, mexp] : e.hint === 'BAD_STATE' ? [st] : [lic]); return; }
+          alert((e && e.message) || 'Could not save.');
+        }
       } }, 'Save');
+      // bl_fleet_0710: take this driver off the account (only when editing one that is on file)
+      const rmD9 = (d && d.id) ? h('button', { class: 'cp-btn cp-btn-sm ghost', 'data-lb': 'remove-driver', style: 'margin-top:10px;width:100%;color:#dc2626;border-color:rgba(220,38,38,.35)', onClick: async (ev) => {
+        if (!confirm('Remove ' + (d.name || 'this driver') + ' from your fleet? They can no longer be put on a trip, and their app access ends. Past trips keep their name.')) return;
+        const b9 = ev.currentTarget; b9.disabled = true;
+        try { await pocketRemoveDriver(d.id); drivers = await pocketDrivers(); _daMounted = false; renderDrivers(); renderTrucks(); try { draftD9.clear(); } catch (_) {} try { closeD9(); } catch (_) {} lbToast((d.name || 'Driver') + ' removed from your fleet.', 'ok', 'Fleet updated'); }
+        catch (e) { b9.disabled = false; lbToast((e && e.message) || 'Could not remove.', 'urgent', 'Not removed'); }
+      } }, 'Remove driver from fleet') : null;
       const reqNote9 = h('div', { class: 'cp-row-s', style: 'margin-bottom:8px;font-size:.8rem;color:var(--lbc-x-ink3,#94a3b8)' }, 'Fields marked * are required.');
       const draftHostD9 = h('div');
-      const closeD9 = openModal((d && d.id ? 'Edit driver' : 'Add driver'), [reqNote9, draftHostD9, name, phone, email, h('div', { class: 'cp-formrow2' }, [lic, st]), h('label', { class: 'cp-row-s' }, 'License expiry'), lexp, h('label', { class: 'cp-row-s' }, 'Medical expiry'), mexp, save]);
+      const closeD9 = openModal((d && d.id ? 'Edit driver' : 'Add driver'), [reqNote9, draftHostD9, name, phone, email, h('div', { class: 'cp-formrow2' }, [lic, st]), h('label', { class: 'cp-row-s' }, 'License expiry'), lexp, h('label', { class: 'cp-row-s' }, 'Medical expiry'), mexp, save, rmD9]);
       const dkeyD9 = 'driver:' + ((d && d.id) || 'new');
       const draftD9 = attachDraft(dkeyD9, { name: name, phone: phone, email: email, lic: lic, st: st, lexp: lexp, mexp: mexp },
         { ttlMinutes: 60 * 24 * 7 });
@@ -7389,6 +7407,7 @@ function tripStepper(status) {
           return { el, title: 'Check ' + (el ? label9(el) : 'the numbers'), msg: (el ? label9(el) : 'One of the number fields') + ' has "' + (v || '?') + '", which this field does not accept. Use whole numbers only (for example 5 instead of 5.1), with no units or commas, then press Save again.' };
         }
         if (c === '22003') return { title: 'A number is too large', msg: 'One of the numbers is bigger than any real truck would have — check payload (lb), sizes (inches) and deck length (ft), then press Save again.' };
+        if (c === '23505' && e.hint === 'DUP_VIN') return { el: vin, title: 'This truck is already added', msg: m };   // bl_fleet_0710
         if (c === '23505') return { el: unit, title: 'Unit number already used', msg: 'You already have a truck with unit number "' + unit.value.trim() + '". Give this truck its own unit number, or edit the existing truck instead.' };
         if (c === '23502') { const col = (m.match(/column "([a-z_]+)"/) || [])[1]; const el = byCol(col); return { el, title: 'Missing: ' + (el ? label9(el) : col || 'a required field'), msg: (el ? label9(el) : 'A required field') + ' is required. Fill it in and press Save again.' }; }
         if (c === '23514') { const col = F9.map((x) => x[2]).find((k) => m.indexOf(k) >= 0); const el = byCol(col); return { el, title: 'Check ' + (el ? label9(el) : 'the values'), msg: (el ? label9(el) + ' has a value that is not allowed.' : 'One of the values is outside what a real truck can have.') + ' Please check it and press Save again.' }; }
@@ -7549,6 +7568,13 @@ function tripStepper(status) {
       // ~30 fields. Losing them to a phone call is the fastest way to make someone give up on
       // the fleet tab, so the whole modal is drafted to this device for 7 days.
       const draftHostT9 = h('div');
+      // bl_fleet_0710: take this truck off the account (only when editing one that is on file)
+      const rmT9 = (t && t.id) ? h('button', { class: 'cp-btn cp-btn-sm ghost', 'data-lb': 'remove-truck', style: 'margin-top:10px;width:100%;color:#dc2626;border-color:rgba(220,38,38,.35)', onClick: async (ev) => {
+        if (!confirm('Remove unit ' + (t.unit_no || '') + ' from your fleet? It can no longer be put on a trip or posted. Past trips keep it.')) return;
+        const b9 = ev.currentTarget; b9.disabled = true;
+        try { await pocketRemoveTruck(t.id); trucks = await pocketTrucks(); renderTrucks(); try { closeT9(); } catch (_) {} lbToast('Unit ' + (t.unit_no || '') + ' removed from your fleet.', 'ok', 'Fleet updated'); }
+        catch (e) { b9.disabled = false; lbToast((e && e.message) || 'Could not remove.', 'urgent', 'Not removed'); }
+      } }, 'Remove truck from fleet') : null;
       const bodyT9 = h('div', null, [reqNoteT9, draftHostT9,
         sec('The truck', 'Unit number is how we call it out on a dispatch sheet.'),
         row2(unit, plate), eq,
@@ -7572,7 +7598,7 @@ function tripStepper(status) {
         sec('Maintenance'),
         h('label', { class: 'cp-row-s' }, 'Next service due'), svc,
         h('label', { class: 'cp-row-s' }, 'Annual inspection expires'), insp,
-        h('div', { style: 'height:10px' }), postReady, save,
+        h('div', { style: 'height:10px' }), postReady, save, rmT9,
       ]);
       const closeT9 = openModal((t && t.id ? 'Edit truck' : 'Add truck'), [bodyT9]);
       const dkeyT9 = 'truck:' + ((t && t.id) || 'new');

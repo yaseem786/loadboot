@@ -25,7 +25,7 @@ export const markPrefsDirty = () => {
 export async function rpc<T = any>(name: string, args?: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase.rpc(name, args ?? {});
   // the server's own refusal codes (LB001…) travel with the error, like the web's rpc()
-  if (error) throw Object.assign(new Error(error.message), { code: error.code });
+  if (error) throw Object.assign(new Error(error.message), { code: error.code, hint: error.hint });
   return data as T;
 }
 
