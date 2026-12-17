@@ -42,7 +42,7 @@ function agoText(hours: number | null | undefined) {
 // bl_disp_0720 (owner plan 17 Dec 2026, preview approved "Plan bana do"): WHICH card, and when a ✕ is allowed.
 // availPlan() is a line-for-line copy of availPlan() in app/carrier/availability.js — change both together.
 //   hold → no ✕ · H1 setup → no ✕ · H4 confirm (24h+ unconfirmed or 20h+ old) → no ✕ · H7 on a load, no backhaul → ✕ per trip
-//   H6 switched off → ✕ 7 days · H5 nothing posted → "Not working today" · HA insured VINs not in Fleet → ✕ per VIN
+//   H6 switched off → ✕ 7 days · H5 nothing posted → "Not working today" · HA insured TRUCK VINs not in Fleet → ✕ 7 days (bl_comp_0723)
 //   H3 some trucks not posted → ✕ until tomorrow, per truck Post / Not today · H2 all posted → ✕ until the set changes
 // H7, H6, HA and H2 are Dashboard only. A driver login never sees the card.
 // ---------------------------------------------------------------------------------------------
@@ -51,7 +51,7 @@ const DAY_MS = 86400000;
 type Btn = { t: string; a: string; ghost?: boolean; primary?: boolean; truck?: string; vin?: string; keys?: string[]; until?: number };
 export type AvailPlan = {
   kind: string; tone: 'green' | 'gold' | 'orange' | 'grey' | 'blue' | 'danger'; label: string; title: string; body: string;
-  actions: Btn[]; rows?: { t: string; s?: string; btns: Btn[] }[]; sub?: string; rule?: string;
+  actions: Btn[]; rows?: { t: string; s?: string; d?: string; btns: Btn[] }[]; sub?: string; rule?: string;
   link?: { t: string; keys: string[]; until: number }; close?: { keys: string[]; until: number };
 } | null;
 export function availDayKey(now: number) { const d = new Date(now); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
@@ -118,15 +118,13 @@ export function availPlan(s: any, at: any, dism: Record<string, number>, variant
       rule: 'Your dispatcher works only trucks posted in the last 24 hours.' };
   }
   if (!board) {
-    const extra = ((at && at.coi_extra) || []).filter((v: any) => v && v.vin && !off('ha:' + v.vin));
+    // bl_comp_0723: only TRUCKS on the insurance are asked to be added; an undecided VIN gets "truck or trailer?",
+    // answered on the server (carrier_coi_vin_kind). Trailers never come here. ✕ hides it for 7 days on this phone.
+    const extra = coiMore(at).filter((v: any) => !off('ha:' + v.vin));
     if (extra.length) {
       const keys = extra.map((v: any) => 'ha:' + v.vin);
-      return { kind: 'insurance', tone: 'green', label: 'Insurance verified',
-        title: 'Your insurance lists ' + extra.length + ' more vehicle' + (extra.length === 1 ? '' : 's'),
-        body: (extra.length === 1 ? 'It is' : 'They are') + ' covered but not in your Fleet yet, so ' + (extra.length === 1 ? 'it' : 'they') + ' cannot be posted. Add the ones you run on LoadBoot — the VIN is filled in for you.',
-        rows: extra.map((v: any) => ({ t: v.vin, s: v.descr || '', btns: [{ t: 'Add truck', a: 'add-vin', vin: v.vin, primary: true }] })),
-        actions: [], link: { t: 'These are trailers / not used on LoadBoot', keys, until: now + 3650 * DAY_MS },
-        close: { keys, until: now + 3650 * DAY_MS } };
+      return { kind: 'insurance', tone: 'green', label: 'Insurance verified', ...coiMoreText(extra),
+        rows: extra.map(coiRow), actions: [], close: { keys, until: now + 7 * DAY_MS } };
     }
   }
   const unposted = at && !(Number(at.unlinked_fresh || 0) > 0)
@@ -158,6 +156,73 @@ export function availPlan(s: any, at: any, dism: Record<string, number>, variant
     title: 'Availability live · ' + fresh + ' truck' + (fresh === 1 ? '' : 's') + ' · confirmed ' + agoText(hrs), body: body2,
     actions: [{ t: 'Booked — post backhaul', a: 'post-backhaul' }, { t: 'Edit this post', a: 'edit', ghost: true }],
     rule: 'full', close: { keys: [sig], until: now + 365 * DAY_MS } };
+}
+
+// ---------------------------------------------------------------------------------------------
+// bl_comp_0723 — "your insurance lists N more trucks": a line-for-line copy of coiMore / coiMoreText / coiRow in
+// app/carrier/availability.js. Same words and buttons on the Dashboard card, the live sheet and the Fleet plan.
+// ---------------------------------------------------------------------------------------------
+export function coiMore(at: any): any[] {
+  return ((at && at.coi_extra) || []).filter((v: any) => v && v.vin && v.kind !== 'trailer');
+}
+export function coiMoreText(extra: any[]): { title: string; body: string } {
+  const n = extra.length, one = n === 1, ask = extra.some((v: any) => !v.kind);
+  return ask
+    ? { title: 'Your insurance lists ' + n + ' more vehicle' + (one ? '' : 's'),
+        body: 'Covered but not in your Fleet yet. Tell us what ' + (one ? 'it is' : 'each one is') + ': a truck is added with its VIN filled in; a trailer is just noted, nothing else to do.' }
+    : { title: 'Your insurance lists ' + n + ' more truck' + (one ? '' : 's'),
+        body: (one ? 'It is' : 'They are') + ' covered but not in your Fleet yet, so ' + (one ? 'it' : 'they') + ' cannot be posted. Add ' + (one ? 'it' : 'the ones you run on LoadBoot') + ' — the VIN is filled in for you.' };
+}
+export function coiRow(v: any): { t: string; s?: string; d?: string; btns: Btn[] } {
+  return { t: v.vin, d: v.label ? v.label + (v.kind === 'truck' ? ' · truck' : ' · truck or trailer?') : v.descr || (v.kind ? '' : 'Truck or trailer?'),
+    btns: v.kind === 'truck' ? [{ t: 'Add truck', a: 'add-vin', vin: v.vin, primary: true }]
+      : [{ t: 'Truck · add it', a: 'vin-truck', vin: v.vin, primary: true }, { t: 'It’s a trailer', a: 'vin-trailer', vin: v.vin }] };
+}
+/** saves the answer on the server; a truck then opens Add truck with the VIN filled in */
+export async function coiAnswer(b: Btn, after?: (vin: string, kind: string) => void, leave?: () => void) {
+  const k = b.a === 'vin-trailer' ? 'trailer' : 'truck';
+  try { await rpc('carrier_coi_vin_kind', { p_vin: b.vin, p_kind: k }); }
+  catch (e) { toast((e as Error)?.message || 'Could not save.', 'urgent', 'Not saved'); return; }
+  if (k === 'truck') { leave?.(); openTruckForm({ vin: b.vin }); }
+  else toast('Noted as a trailer. It stays covered — nothing to add or post for it.', 'success', 'Trailer ' + String(b.vin).slice(-6));
+  after?.(String(b.vin), k);
+}
+/** the block for the live sheet and the Fleet plan (web: renderCoiMore). Reads cc_my_availability_trucks itself unless `at` is given. */
+export function CoiMore({ at: atIn, style, onLeave }: { at?: any; style?: any; onLeave?: () => void }) {
+  const { p, x } = useCp();
+  const [at, setAt] = useState<any>(() => (atIn !== undefined ? atIn : peekRpc('cc_my_availability_trucks') ?? null));
+  useEffect(() => {
+    if (atIn !== undefined) { setAt(atIn); return; }
+    rpcCached('cc_my_availability_trucks').then((v) => setAt(v || null), () => {});
+  }, [atIn]);
+  const extra = coiMore(at);
+  if (!extra.length) return null;
+  const tx = coiMoreText(extra);
+  const ok = x('ok', '#4ade80');
+  const after = (vin: string, kind: string) => setAt((a: any) => ({ ...a, coi_extra: ((a && a.coi_extra) || []).map((v: any) => (v.vin === vin ? { ...v, kind } : v)) }));
+  return (
+    <View style={[{ marginTop: 12, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(74,222,128,0.35)', borderLeftWidth: 4, borderLeftColor: ok, backgroundColor: 'rgba(74,222,128,0.07)', padding: 12 }, style]}>
+      <RowS style={{ marginTop: 0, color: ok, fontFamily: w[800], letterSpacing: 0.23, textTransform: 'uppercase', fontSize: 11.52 }}>Insurance verified</RowS>
+      <RowT style={{ marginTop: 2 }}>{tx.title}</RowT>
+      <RowS style={{ marginTop: 4, lineHeight: 18.72 }}>{tx.body}</RowS>
+      <View style={{ gap: 7, marginTop: 10 }}>
+        {extra.map(coiRow).map((r) => (
+          <View key={r.t} style={{ borderWidth: 1, borderColor: 'rgba(148,163,184,0.22)', borderRadius: 12, padding: 10, backgroundColor: 'rgba(255,255,255,0.55)' }}>
+            <RowT style={{ fontSize: 14 }}>
+              {r.t}
+              {r.s ? <Text style={{ fontFamily: w[400], fontSize: 12.5, color: p.ink2 }}>{'  · ' + r.s}</Text> : null}
+            </RowT>
+            {r.d ? <RowS style={{ marginTop: 2, fontSize: 12.8 }}>{r.d}</RowS> : null}
+            <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+              {r.btns.map((b) => (
+                <CpBtn key={b.t} size="sm" title={b.t} ghost={!b.primary} onPress={() => (b.a === 'add-vin' ? (onLeave?.(), openTruckForm({ vin: b.vin })) : coiAnswer(b, after, onLeave))} style={{ flex: b.primary ? 1.4 : 1, minHeight: 38, borderRadius: 10 }} />
+              ))}
+            </View>
+          </View>
+        ))}
+      </View>
+    </View>
+  );
 }
 
 async function readDismiss(): Promise<Record<string, number>> {
@@ -261,6 +326,7 @@ export function AvailabilityCard({ variant = 'dashboard', status, onPost, onReac
     else if (b.a === 'add-truck') fleet('truck');
     else if (b.a === 'add-driver') fleet('driver');
     else if (b.a === 'add-vin') openTruckForm({ vin: b.vin });
+    else if (b.a === 'vin-truck' || b.a === 'vin-trailer') coiAnswer(b, (vin, kind) => setAt((a: any) => ({ ...a, coi_extra: ((a && a.coi_extra) || []).map((v: any) => (v.vin === vin ? { ...v, kind } : v)) })));   // bl_comp_0723
     else if (b.a === 'health') go('health');
     else if (b.a === 'dismiss' && b.keys) hide(b.keys, b.until || Date.now() + DAY_MS);
   };
@@ -298,6 +364,7 @@ export function AvailabilityCard({ variant = 'dashboard', status, onPost, onReac
                   {r.t}
                   {r.s ? <Text style={{ fontFamily: w[400], fontSize: 12.5, color: p.ink2 }}>{'  · ' + r.s}</Text> : null}
                 </RowT>
+                {r.d ? <RowS style={{ marginTop: 2, fontSize: 12.8 }}>{r.d}</RowS> : null}
                 <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
                   {r.btns.map((b) => (
                     <CpBtn key={b.t} size="sm" title={b.t} ghost={!b.primary} onPress={() => run(b)} style={{ flex: b.primary ? 1.4 : 1, minHeight: 38, borderRadius: 10 }} />

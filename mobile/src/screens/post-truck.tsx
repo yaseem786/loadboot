@@ -17,7 +17,7 @@ import { rpc, useCarrier } from '@/lib/carrier';
 import { fpDone, useFpWatch } from '@/lib/form-progress';
 import { openDriverForm, openTruckForm } from '@/lib/fleet-forms';
 import { afterPost, current, onPosted, openPostingForm, openQuickPost, setReq as set, subscribe, type PostPreset } from '@/lib/post-truck';
-import { AVAIL_RULE, fleetGap } from '@/screens/dash/availability';
+import { AVAIL_RULE, CoiMore, coiMore, fleetGap } from '@/screens/dash/availability';
 import { useCp, w } from '@/theme/cp';
 
 export { onPosted, openPostingForm, openQuickPost, type PostPreset };
@@ -484,6 +484,10 @@ function LiveOne({ r, close, go }: { r: any; close: () => void; go: (k: string) 
 function LiveSheet({ rows, close, go }: { rows: any[]; close: () => void; go: (k: string) => void }) {
   const { p, x } = useCp();
   const [one, setOne] = useState<any | null>(rows.length === 1 ? rows[0] : null);
+  // bl_comp_0723: "Nothing else to post today" only when the insurance lists no other truck (web: liveSheet in app.js)
+  const [at, setAt] = useState<any>(undefined);
+  useEffect(() => { let on = true; rpc<any>('cc_my_availability_trucks').then((v) => on && setAt(v || null), () => on && setAt(null)); return () => { on = false; }; }, []);
+  const more = at ? coiMore(at).length : 0;
   if (one) return (
     <Sheet title="Availability is live" onClose={close}>
       {rows.length > 1 ? <MiniGhost title="← All trucks" onPress={() => setOne(null)} style={{ alignSelf: 'flex-start', marginBottom: 8 }} /> : null}
@@ -494,8 +498,9 @@ function LiveSheet({ rows, close, go }: { rows: any[]; close: () => void; go: (k
     <Sheet title="All availability live" onClose={close}>
       <View style={{ borderRadius: 16, padding: 14, backgroundColor: 'rgba(22,163,74,0.08)', borderWidth: 1, borderColor: 'rgba(22,163,74,0.28)' }}>
         <Text style={{ fontFamily: w[800], fontSize: 11, letterSpacing: 0.6, color: x('ok', '#4ade80') }}>{rows.length + ' OF ' + rows.length + ' LIVE'}</Text>
-        <Text style={{ fontFamily: w[400], fontSize: 13, lineHeight: 19.5, color: p.ink2, marginTop: 4 }}>Your dispatcher is working every truck. Nothing else to post today.</Text>
+        <Text style={{ fontFamily: w[400], fontSize: 13, lineHeight: 19.5, color: p.ink2, marginTop: 4 }}>{more ? 'Your dispatcher is working every truck in your Fleet.' : 'Your dispatcher is working every truck. Nothing else to post today.'}</Text>
       </View>
+      {at ? <CoiMore at={at} onLeave={close} /> : null}
       <View style={{ gap: 8, marginTop: 10 }}>{rows.map((r) => <LiveRow key={String(r.id)} r={r} onOpen={() => setOne(r)} />)}</View>
       <View style={{ flexDirection: 'row', marginTop: 10 }}>
         <ActBtn icon="undo" title="Booked one? Post a backhaul" onPress={() => openPostingForm(null, 'backhaul')} />

@@ -203,6 +203,8 @@ export const confirmTruckPosting = (id) => rpc('cc_confirm_truck_posting', { p_i
 export const myAvailabilityStatus = () => rpc('cc_my_availability_status');
 // bl_disp_0720 (17 Dec 2026) — per truck: posted / paused / on a load / backhaul, insured VINs not in Fleet, booking hold.
 export const myAvailabilityTrucks = () => rpc('cc_my_availability_trucks');
+// bl_comp_0723: the carrier says a VIN on their insurance is a truck or a trailer (a reviewer's answer wins)
+export const carrierCoiVinKind = (vin, kind) => rpc('carrier_coi_vin_kind', { p_vin: vin, p_kind: kind });
 export const updateTruckPostingPlace = (id, p) => rpc('cc_update_truck_posting_place', { p_id: id, p: p ?? {} });
 // bl_avail_0322 — carrier's own "Not available / Available" toggle on a posting.
 export const setTruckPostingAvailable = (id, available) => rpc('cc_set_truck_posting_available', { p_id: id, p_available: !!available });

@@ -69,7 +69,9 @@ export async function renderAssignOptimizer(host, opts) {
         : tile(T, 'Trucks') + tile(busy, 'On loads') + tile(free, 'Free', free ? 'ok' : '')) + '</div>'
       + liveT.map((r) => '<div class="cp-fp-live">' + svg('check', 15, 2.4) + '<span><b>' + esc(r.unit_no || 'Truck') + '</b> live in ' + esc(place(r)) + (r.hours_left != null ? ' · ' + Math.max(0, Math.round(+r.hours_left)) + ' h left' : '') + '</span></div>').join('')
       + HOW;
-    if (!free || !opts.postTruck) return;
+    // bl_comp_0723: insured trucks that are not in Fleet yet — same block as the Dashboard (opts.coiMore renders it)
+    const coiTail = () => { if (opts.coiMore && at) { const b = opts.coiMore(at); if (b) host.appendChild(b); } };
+    if (!free || !opts.postTruck) { coiTail(); return; }
     if (allLive) {
       const two = document.createElement('div'); two.className = 'cp-fp-two';
       const b1 = document.createElement('button'); b1.type = 'button'; b1.className = 'cp-btn ghost'; b1.innerHTML = svg('truck', 16, 2) + '<span>' + (liveT.length === 1 ? 'Open post' : 'Open posts') + '</span>'; b1.onclick = () => opts.postTruck(); two.appendChild(b1);
@@ -77,6 +79,7 @@ export async function renderAssignOptimizer(host, opts) {
       host.appendChild(two);
     } else if (someLive) btn(restT.length === 1 ? 'Post availability · ' + (restT[0].unit_no || 'truck') : 'Post availability · ' + restT.length + ' other trucks', () => opts.postTruck(restT.length === 1 ? restT[0].id : null));
     else btn(free > 1 ? 'Post availability · ' + free + ' trucks' : 'Post your availability', () => opts.postTruck());
+    coiTail();
     return;
   }
   // 3) a plan
@@ -103,6 +106,7 @@ export async function renderAssignOptimizer(host, opts) {
   html += '</div><div class="cp-fl-fine cp-fp-fine">Read-only plan. First acceptance on the board wins, and the plan is rebuilt on every visit as the board moves.</div>';
   host.innerHTML = html;
   host.querySelectorAll('.cp-fp-open').forEach((b) => { b.onclick = () => { const a = plan[+b.getAttribute('data-i')]; if (opts.goBoard) opts.goBoard(a && a.load_id); else location.hash = '#loads'; }; });
+  if (opts.coiMore) { try { const at = await myAvailabilityTrucks(); const b = opts.coiMore(at); if (b) host.appendChild(b); } catch (_) {} }   // bl_comp_0723
 }
 
 // Fleet optimization — real per-truck utilization + top lanes from delivered trips (carrier_fleet_optimization).

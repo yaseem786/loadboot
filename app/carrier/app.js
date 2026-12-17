@@ -118,7 +118,8 @@ import { initTelemetry } from '../shared/telemetry.js';
 import { initBackNav, pushLayer, popLayer } from '../shared/backnav.js';
 import { haptic, showSkeleton, attachPullToRefresh, setAppBadge, countUp, attachSwipeAction } from '../shared/ux.js';
 // 5 Sep 2026 — daily truck availability card (Dashboard + Load Board) and the dispatcher rule copy.
-import { renderAvailabilityCard, onboardingDone, goFleet, expiryLine, fleetGateBody, buildPlacePicker, buildDestPicker, AVAIL_RULE } from './availability.js';
+import { renderAvailabilityCard, onboardingDone, goFleet, expiryLine, fleetGateBody, buildPlacePicker, buildDestPicker, AVAIL_RULE, renderCoiMore } from './availability.js';
+import { carrierCoiVinKind } from '../shared/api.js';   // bl_comp_0723
 import { showWhatsNew } from '../shared/whatsnew.js';
 import { glyph } from './glyphs.js';   // the native app's icons (drawer tiles)
 import { initInstallPrompt } from '../shared/installprompt.js';
@@ -399,6 +400,19 @@ function alert(msg) { try { lbToast(String(msg == null ? 'Something went wrong.'
 /* ---- Saved loads (favorites) — 2026-08 audit: DAT/Truckstop table-stakes ---- */
 function _lbFavs() { try { return new Set(JSON.parse(localStorage.getItem('lb_fav_loads') || '[]')); } catch (_) { return new Set(); } }
 function lbFavToggle(id) { const s9 = _lbFavs(); const k9 = String(id); const on9 = !s9.has(k9); if (on9) s9.add(k9); else s9.delete(k9); try { localStorage.setItem('lb_fav_loads', JSON.stringify(Array.from(s9).slice(-200))); } catch (_) {} return on9; }
+// bl_comp_0723 — the two answers to "your insurance lists N more vehicles" (Dashboard card, live sheet, Fleet plan):
+// a truck opens Add truck with the VIN filled in; a trailer is saved on the server and the row goes away.
+function coiKindOpts() {
+  return {
+    onAddVin: (vin9) => { window.__lbFleetPrefill = { k: 'truck', row: { vin: vin9 } }; goFleet('truck'); },
+    onVinKind: async (vin9, kind9) => {
+      try { await carrierCoiVinKind(vin9, kind9); }
+      catch (e9) { lbToast((e9 && e9.message) || 'Could not save.', 'urgent', 'Not saved'); throw e9; }
+      if (kind9 === 'trailer') lbToast('Noted as a trailer. It stays covered — nothing to add or post for it.', 'ok', 'Trailer ' + String(vin9).slice(-6));
+    },
+  };
+}
+
 function lbToast(msg, tone, title) {
   const t = toneOf(tone || 'urgent');
   try { haptic(tone === 'success' ? 'success' : tone === 'action' ? 'tap' : 'warn'); } catch (_) {}
@@ -4488,7 +4502,7 @@ async function appView(user) {
       renderAvailabilityCard(availHostD, { h, status: st9, trucks: at9, variant: 'dashboard', onboardingDone: onboardingDone(ov),
         onPost: (k9, tr9) => openPostingForm(null, k9 || 'empty', tr9 ? { truck_id: tr9 } : null),   // bl_avail_0394 — opens here, no trip to the board
         onEdit: async () => { let p9 = null; try { p9 = ((await myTruckPostings()) || []).find(x9 => x9.is_live && x9.status !== 'paused'); } catch (_) {} openPostingForm(p9 || null, 'empty'); },
-        onAddVin: (vin9) => { window.__lbFleetPrefill = { k: 'truck', row: { vin: vin9 } }; goFleet('truck'); },
+        onAddVin: coiKindOpts().onAddVin, onVinKind: coiKindOpts().onVinKind,   // bl_comp_0723
         onHealth: () => go('health'),
         onReactivate: () => { try { sessionStorage.setItem('lb:avail:kind', '__reactivate__'); } catch (_) {} go('loads'); },
         onConfirm: async () => {
@@ -4617,8 +4631,19 @@ async function appView(user) {
     };
     const host = h('div');
     const showOne = (r) => { mount(host, [rows.length > 1 ? h('button', { type: 'button', class: 'cp-btn cp-btn-sm ghost', style: 'margin:0 0 8px', onClick: showAll }, '← All trucks') : null, one(r)]); };
+    // bl_comp_0723: "Nothing else to post today" only when the insurance lists no other truck; otherwise the same
+    // "your insurance lists N more trucks" block as the Dashboard (native twin: LiveSheet in post-truck.tsx)
+    const heroS = h('div', { class: 'cp-lp-s' }, 'Your dispatcher is working every truck in your Fleet.');
+    const coiHost = h('div');
+    myAvailabilityTrucks().then((at9) => {
+      const o9 = coiKindOpts(); const add9 = o9.onAddVin; o9.onAddVin = (v9) => { shut(); add9(v9); };
+      const box9 = renderCoiMore(h, at9, o9);
+      heroS.textContent = box9.style.display === 'none' ? 'Your dispatcher is working every truck. Nothing else to post today.' : 'Your dispatcher is working every truck in your Fleet.';
+      mount(coiHost, [box9]);
+    }).catch(() => { heroS.textContent = 'Your dispatcher is working every truck. Nothing else to post today.'; });
     const showAll = () => mount(host, [
-      h('div', { class: 'cp-lp-hero' }, [h('span', { class: 'cp-lp-chip' }, [h('i'), rows.length + ' OF ' + rows.length + ' LIVE']), h('div', { class: 'cp-lp-s' }, 'Your dispatcher is working every truck. Nothing else to post today.')]),
+      h('div', { class: 'cp-lp-hero' }, [h('span', { class: 'cp-lp-chip' }, [h('i'), rows.length + ' OF ' + rows.length + ' LIVE']), heroS]),
+      coiHost,
       h('div', { style: 'display:flex;flex-direction:column;gap:8px;margin-top:10px' }, rows.map(r => liveRowEl(r, 'Open', () => showOne(r)))),
       h('div', { class: 'cp-lp-two', style: 'margin-top:10px' }, [lpBtn('undo', 'Booked one? Post a backhaul', '', () => { shut(); openPostingForm(null, 'backhaul'); })]),
       h('div', { class: 'cp-row-s', style: 'text-align:center;margin-top:8px' }, 'Posts stay live for 24 h. Tap “Still available” to keep one on.'),
@@ -7808,7 +7833,7 @@ function tripStepper(status) {
     const eldCard9 = h('div', { class: 'cp-card' }, [cardHead([icon('gps',15),' ELD & telematics'], 'device GPS feeds your trips'), h('div', { class: 'cp-muted' }, 'Loading…')]);
     (async () => { try { const m9 = await import('./eld-connect.js'); await m9.mountEldCard(eldCard9, { toast: lbToast }); } catch (_) { mount(eldCard9, h('span')); } })();
     const assignCard9 = h('div', { class: 'cp-card' }, [cardHead('Fleet plan'), h('div', { class: 'cp-muted' }, 'Loading\u2026')]);
-    (async () => { try { const m9 = await import('./assign-optimizer.js'); await m9.renderAssignOptimizer(assignCard9, { goBoard: () => go('loads'), addTruck: () => truckForm(null), postTruck: (tid9) => openPostingForm(null, 'empty', tid9 ? { truck_id: tid9 } : null), editPost: (r9) => openPostingForm(r9) }); } catch (_) { assignCard9.style.display = 'none'; } })();
+    (async () => { try { const m9 = await import('./assign-optimizer.js'); await m9.renderAssignOptimizer(assignCard9, { coiMore: (at9) => renderCoiMore(h, at9, coiKindOpts()), goBoard: () => go('loads'), addTruck: () => truckForm(null), postTruck: (tid9) => openPostingForm(null, 'empty', tid9 ? { truck_id: tid9 } : null), editPost: (r9) => openPostingForm(r9) }); } catch (_) { assignCard9.style.display = 'none'; } })();
     mount(content, h('div', null, [
       alertHost,
       assignCard9,

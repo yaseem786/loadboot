@@ -96,6 +96,17 @@ begin
   end if;
   execute replace(v_def, p_anchor, p_new);
 end $$;
+-- two anchors that only compile together
+create or replace function pg_temp.lb_patch2(p_fn regprocedure, p_a1 text, p_b1 text, p_a2 text, p_b2 text)
+returns void language plpgsql as $$
+declare v_def text := pg_get_functiondef(p_fn); v_n int;
+begin
+  v_n := (length(v_def) - length(replace(v_def, p_a1, ''))) / greatest(length(p_a1), 1);
+  if v_n <> 1 then raise exception 'bl_comp_0722: anchor 1 found % time(s) in %', v_n, p_fn; end if;
+  v_n := (length(v_def) - length(replace(v_def, p_a2, ''))) / greatest(length(p_a2), 1);
+  if v_n <> 1 then raise exception 'bl_comp_0722: anchor 2 found % time(s) in %', v_n, p_fn; end if;
+  execute replace(replace(v_def, p_a1, p_b1), p_a2, p_b2);
+end $$;
 
 -- ---------------------------------------------------------------- 2b. the other two wipers use the diff
 select pg_temp.lb_patch('public.cc_set_coi_coverage(uuid,text,text[],uuid,date,text)'::regprocedure,
@@ -126,7 +137,7 @@ $b$  -- bl_comp_0722: diff, never wipe
             p_document, null);$b$);
 
 -- ---------------------------------------------------------------- 4. one decision, one in-app notice
-select pg_temp.lb_patch('app_private.compliance_decision_notify(uuid,text,text,text,date,uuid)'::regprocedure,
+select pg_temp.lb_patch2('app_private.compliance_decision_notify(uuid,text,text,text,date,uuid)'::regprocedure,
 $a$    begin
       insert into app_private.notifications(recipient_role, recipient_user, channel, template_key, payload, status, sent_at)$a$,
 $b$    begin
@@ -134,9 +145,7 @@ $b$    begin
       if not exists (select 1 from app_private.notifications x
                       where x.recipient_user = m.uid and x.channel = 'in_app'
                         and x.template_key = 'document.reviewed.' || p_status and x.payload->>'dedupe' = v_key) then
-      insert into app_private.notifications(recipient_role, recipient_user, channel, template_key, payload, status, sent_at)$b$);
-
-select pg_temp.lb_patch('app_private.compliance_decision_notify(uuid,text,text,text,date,uuid)'::regprocedure,
+      insert into app_private.notifications(recipient_role, recipient_user, channel, template_key, payload, status, sent_at)$b$,
 $a$          'url', '/app/carrier/#documents'), 'sent', now());$a$,
 $b$          'url', '/app/carrier/#documents', 'dedupe', v_key), 'sent', now());
       end if;$b$);
@@ -317,11 +326,8 @@ begin
     raise exception 'The certificate is % — it cannot be approved.', v_status using errcode='22023';
   end if;
 
-  -- Agent copy. First decision: as before. Re-save (bl_comp_0722): never a second request for the same certificate.
-  v_ask := coalesce(p_agent_copy, true)
-           and (not v_quiet
-                or (not coalesce(v_prev.agent_copy_pending, false) and v_prev.agent_copy_verified_at is null
-                    and v_prev.agent_copy_requested_at is null));
+  -- Agent copy. First decision: as before. Re-save (bl_comp_0722): never sends a request - quiet means quiet.
+  v_ask := coalesce(p_agent_copy, true) and not v_quiet;
   if v_ask then
     v_due := current_date + p_days;
     update app_private.carrier_compliance
