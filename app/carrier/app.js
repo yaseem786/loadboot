@@ -7247,6 +7247,10 @@ function tripStepper(status) {
 
       const readyCheck = () => {
         const missing = [];
+        { // a fake VIN is not posting-ready either: boards and insurers check it (same test Save uses)
+          const vn = vin.value.trim().toUpperCase();
+          if (!/^[A-HJ-NPR-Z0-9]{17}$/.test(vn) || /^\d{17}$/.test(vn)) missing.push('a real 17-character VIN');
+        }
         if (!numOf(payload)) missing.push('payload');
         if (!numOf(cLen) && !numOf(trLen)) missing.push('deck/cargo length');
         if (!(dZip.value.trim() || (dCity.value.trim() && dState.value.trim()))) missing.push('home base');
@@ -7254,7 +7258,7 @@ function tripStepper(status) {
         if (missing.length) { postReady.textContent = '\u26a0 Not posting-ready \u2014 load boards will ask for: ' + missing.join(', '); postReady.style.color = 'var(--lbc-x-gold,#fbbf24)'; }
         else { postReady.textContent = '\u2713 Posting-ready \u2014 this unit can go on a load board as-is.'; postReady.style.color = 'var(--lbc-x-ok,#4ade80)'; }
       };
-      [payload, cLen, trLen, dZip, dCity, dState].forEach((el2) => el2.addEventListener('input', readyCheck));
+      [vin, payload, cLen, trLen, dZip, dCity, dState].forEach((el2) => el2.addEventListener('input', readyCheck));
       [eq, trType].forEach((el2) => el2.addEventListener('change', readyCheck));
 
       // --- temperature ---
@@ -7347,10 +7351,13 @@ function tripStepper(status) {
         }
       };
       const checkCoi = async (v) => {
-        if (!/^[A-HJ-NPR-Z0-9]{17}$/.test(v)) { coiInfo.innerHTML = ''; coiState = null; return; }
+        // a fake VIN (wrong shape, or all digits — the same test Save uses) gets no insurance verdict at all
+        if (!/^[A-HJ-NPR-Z0-9]{17}$/.test(v) || /^\d{17}$/.test(v)) { coiInfo.innerHTML = ''; coiState = null; return; }
         try { paintCoi(await vinCoverage(v)); } catch (_) { coiInfo.innerHTML = ''; }
       };
       vin.addEventListener('blur', () => checkCoi(vin.value.trim().toUpperCase()));
+      // a changed VIN drops the old verdict at once: a green box must never stand next to a different VIN
+      vin.addEventListener('input', () => { coiInfo.innerHTML = ''; coiState = null; vinInfo.textContent = ''; });
       if (t && t.vin) checkCoi(String(t.vin).toUpperCase());
 
       // bl_fleet_0610 — REQUIRED vs OPTIONAL, by equipment. Required = what every load board (DAT, Truckstop)
@@ -7442,6 +7449,7 @@ function tripStepper(status) {
         const vin9 = vin.value.trim().toUpperCase();
         if (vin9) {
           if (!/^[A-HJ-NPR-Z0-9]{17}$/.test(vin9) || /^\d{17}$/.test(vin9)) {
+            coiInfo.innerHTML = ''; coiState = null;
             vinInfo.textContent = '✕ Not a real VIN — 17 characters, letters AND digits (no I, O, Q). Copy it from the door-jamb sticker or registration.';
             vinInfo.style.color = 'var(--lbc-x-danger,#f87171)';
             alert('⚠ “' + vin9 + '” is not a valid VIN.\n\nA real VIN is exactly 17 characters and mixes letters and digits (never I, O or Q). It’s on the door-jamb sticker, dash plate, title and registration. Fake VINs fail verification and can pause your account.');

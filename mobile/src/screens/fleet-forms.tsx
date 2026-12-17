@@ -314,7 +314,8 @@ function TruckForm({ t, close }: { t: any | null; close: () => void }) {
 
   // Live insurance match (checkCoi :6895) — on leaving the VIN field, and once for a truck that already has one
   const checkCoi = async (vin: string): Promise<Coi> => {
-    if (!/^[A-HJ-NPR-Z0-9]{17}$/.test(vin)) { setCoi(null); return null; }
+    // a fake VIN (wrong shape, or all digits — the same test Save uses) gets no insurance verdict at all
+    if (!/^[A-HJ-NPR-Z0-9]{17}$/.test(vin) || /^\d{17}$/.test(vin)) { setCoi(null); return null; }
     try {
       const r = await rpc<Coi>('cc_vin_coverage', { p_vin: vin });
       setCoi(r);
@@ -360,6 +361,10 @@ function TruckForm({ t, close }: { t: any | null; close: () => void }) {
 
   // readyCheck :6789 — advisory, never blocking
   const notReady: string[] = [];
+  { // a fake VIN is not posting-ready either: boards and insurers check it (same test Save uses)
+    const vn = v.vin.trim().toUpperCase();
+    if (!/^[A-HJ-NPR-Z0-9]{17}$/.test(vn) || /^\d{17}$/.test(vn)) notReady.push('a real 17-character VIN');
+  }
   if (!numOf(v.payload)) notReady.push('payload');
   if (!numOf(v.cLen) && !numOf(v.trLen)) notReady.push('deck/cargo length');
   if (!homeOk) notReady.push('home base');
@@ -421,6 +426,7 @@ function TruckForm({ t, close }: { t: any | null; close: () => void }) {
       let coiNow: Coi = coi;
       if (vin) {
         if (!/^[A-HJ-NPR-Z0-9]{17}$/.test(vin) || /^\d{17}$/.test(vin)) {
+          setCoi(null); // never leave an earlier VIN's insurance box next to a fake one
           setVinInfo({ t: '✕ Not a real VIN — 17 characters, letters AND digits (no I, O, Q). Copy it from the door-jamb sticker or registration.', c: 'danger' });
           return alertToast('⚠ “' + vin + '” is not a valid VIN.\n\nA real VIN is exactly 17 characters and mixes letters and digits (never I, O or Q). It’s on the door-jamb sticker, dash plate, title and registration. Fake VINs fail verification and can pause your account.');
         }
@@ -595,7 +601,7 @@ function TruckForm({ t, close }: { t: any | null; close: () => void }) {
 
         </Sec>
         <Sec icon="shield" title="VIN and insurance" sub={'We check the VIN against U.S. DOT and against your certificate of insurance as you type.'}>
-        <Field placeholder={ph('vin')} value={v.vin} autoCapitalize="characters" autoCorrect={false} onChangeText={(s) => set({ vin: s })} onBlur={() => checkCoi(v.vin.trim().toUpperCase())} style={[{ height: 48 }, ring('vin')]} />
+        <Field placeholder={ph('vin')} value={v.vin} autoCapitalize="characters" autoCorrect={false} onChangeText={(s) => { set({ vin: s }); setCoi(null); setVinInfo(null); }} onBlur={() => checkCoi(v.vin.trim().toUpperCase())} style={[{ height: 48 }, ring('vin')]} />
         {hint(vinInfo)}
         <View style={coi ? null : { display: 'none' }}>
           {coi && coi.state === 'covered' ? box(x('ok', '#4ade80'), 'rgba(74,222,128,0.07)', '✓ This VIN is on your certificate of insurance', coi.mode === 'any_auto' ? 'Your policy covers any auto, so every truck you add is dispatchable.' : 'Cleared for dispatch.') : null}
