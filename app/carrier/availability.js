@@ -48,7 +48,7 @@ export function onboardingDone(ov) {
 //   H7    a truck is on a load with no backhaul     → ✕ for that trip (Dashboard only)
 //   H6    the carrier switched the truck(s) off     → ✕ for 7 days (Dashboard only)
 //   H5    nothing posted                            → no ✕, "Not working today" hides it until tomorrow
-//   HA    insurance lists VINs not in Fleet         → ✕ per VIN (Dashboard only)
+//   HA    insurance lists TRUCK VINs not in Fleet   → ✕ 7 days (Dashboard only); undecided VINs: truck or trailer? (bl_comp_0723)
 //   H3    some trucks posted, some not              → ✕ until tomorrow; per truck Post / Not today
 //   H2    every truck posted                        → ✕ until the posted set changes (Dashboard only)
 // A driver login never sees the card. at = cc_my_availability_trucks(); without it the card falls back to counts.
@@ -119,15 +119,14 @@ export function availPlan(s, at, dism, variant, now) {
       rule: 'Your dispatcher works only trucks posted in the last 24 hours.' };
   }
   if (!board) {
-    const extra = ((at && at.coi_extra) || []).filter((v) => v && v.vin && !off('ha:' + v.vin));
+    // bl_comp_0723: only TRUCKS on the insurance are asked to be added. A VIN nobody has decided yet gets one question
+    // (truck or trailer?), answered on the server (carrier_coi_vin_kind) so every phone, the website and CC see it.
+    // Trailers never come here (the server leaves them out). ✕ hides the card for 7 days on this device only.
+    const extra = coiMore(at).filter((v) => !off('ha:' + v.vin));
     if (extra.length) {
       const keys = extra.map((v) => 'ha:' + v.vin);
-      return { kind: 'insurance', tone: 'green', label: 'Insurance verified',
-        title: 'Your insurance lists ' + extra.length + ' more vehicle' + (extra.length === 1 ? '' : 's'),
-        body: (extra.length === 1 ? 'It is' : 'They are') + ' covered but not in your Fleet yet, so ' + (extra.length === 1 ? 'it' : 'they') + ' cannot be posted. Add the ones you run on LoadBoot — the VIN is filled in for you.',
-        rows: extra.map((v) => ({ t: v.vin, s: v.descr || '', btns: [{ t: 'Add truck', a: 'add-vin', vin: v.vin, primary: true }] })),
-        actions: [], link: { t: 'These are trailers / not used on LoadBoot', keys, until: now + 3650 * DAY_MS },
-        close: { keys, until: now + 3650 * DAY_MS } };
+      return Object.assign({ kind: 'insurance', tone: 'green', label: 'Insurance verified' }, coiMoreText(extra),
+        { rows: extra.map(coiRow), actions: [], close: { keys, until: now + 7 * DAY_MS } });
     }
   }
   const unposted = (at && !(Number(at.unlinked_fresh || 0) > 0))
@@ -161,20 +160,85 @@ export function availPlan(s, at, dism, variant, now) {
     rule: 'full', close: { keys: [sig], until: now + 365 * DAY_MS } };
 }
 
+// ---------------------------------------------------------------------------------------------
+// bl_comp_0723 — "your insurance lists N more trucks". The same words and buttons on the Dashboard card, the
+// "All availability live" sheet and the Fleet plan (native twin in mobile/src/screens/dash/availability.tsx).
+//   kind 'truck' → Add truck (VIN filled in) · kind null → "Truck · add it" / "Trailer" · trailers: never shown
+// ---------------------------------------------------------------------------------------------
+export function coiMore(at) {
+  return ((at && at.coi_extra) || []).filter((v) => v && v.vin && v.kind !== 'trailer');
+}
+export function coiMoreText(extra) {
+  const n = extra.length, one = n === 1, ask = extra.some((v) => !v.kind);
+  return ask
+    ? { title: 'Your insurance lists ' + n + ' more vehicle' + (one ? '' : 's'),
+        body: 'Covered but not in your Fleet yet. Tell us what ' + (one ? 'it is' : 'each one is') + ': a truck is added with its VIN filled in; a trailer is just noted, nothing else to do.' }
+    : { title: 'Your insurance lists ' + n + ' more truck' + (one ? '' : 's'),
+        body: (one ? 'It is' : 'They are') + ' covered but not in your Fleet yet, so ' + (one ? 'it' : 'they') + ' cannot be posted. Add ' + (one ? 'it' : 'the ones you run on LoadBoot') + ' — the VIN is filled in for you.' };
+}
+export function coiRow(v) {
+  return { t: v.vin, d: v.label ? v.label + (v.kind === 'truck' ? ' · truck' : ' · truck or trailer?') : v.descr || (v.kind ? '' : 'Truck or trailer?'),
+    btns: v.kind === 'truck' ? [{ t: 'Add truck', a: 'add-vin', vin: v.vin, primary: true }]
+      : [{ t: 'Truck · add it', a: 'vin-truck', vin: v.vin, primary: true }, { t: 'It’s a trailer', a: 'vin-trailer', vin: v.vin }] };
+}
+// The two answers. onVinKind(vin, kind) saves on the server (and shows its own error); then a truck opens Add truck.
+export async function coiAnswer(b, opts, after) {
+  const k = b.a === 'vin-trailer' ? 'trailer' : 'truck';
+  if (opts.onVinKind) { try { await opts.onVinKind(b.vin, k); } catch (_) { return; } }
+  if (k === 'truck') { if (opts.onAddVin) opts.onAddVin(b.vin); else goFleet('truck'); }
+  if (after) after(b.vin, k);
+}
+// A compact block for the live sheet and the Fleet plan. opts: { onAddVin, onVinKind }. null when there is nothing to ask.
+export function renderCoiMore(h, at, opts) {
+  at = at || {}; opts = opts || {};
+  const box = h('div');
+  const draw = () => {
+    box.innerHTML = '';
+    const extra = coiMore(at);
+    if (!extra.length) { box.style.display = 'none'; return; }
+    box.style.display = '';
+    const tx = coiMoreText(extra);
+    box.appendChild(h('div', { 'data-lb': 'coi-more', style: 'margin-top:12px;border:1px solid rgba(74,222,128,.35);border-left:4px solid var(--lbc-x-ok,#4ade80);background:rgba(74,222,128,.07);border-radius:14px;padding:12px' }, [
+      h('div', { class: 'cp-row-s', style: 'color:var(--lbc-x-ok,#4ade80);font-weight:800;letter-spacing:.02em;text-transform:uppercase;font-size:.72rem;margin:0' }, 'Insurance verified'),
+      h('div', { class: 'cp-row-t', style: 'margin-top:2px' }, tx.title),
+      h('div', { class: 'cp-row-s', style: 'margin-top:4px;line-height:1.5' }, tx.body),
+      h('div', { style: 'display:flex;flex-direction:column;gap:8px;margin-top:10px' }, extra.map(coiRow).map((r) =>
+        h('div', { style: 'border:1px solid rgba(148,163,184,.22);border-radius:12px;padding:10px;background:rgba(255,255,255,.55)' }, [
+          h('b', { class: 'cp-row-t', style: 'font-size:.9rem;white-space:nowrap' }, r.t),
+          r.d ? h('div', { class: 'cp-row-s', style: 'font-size:.8rem;margin:2px 0 0' }, r.d) : null,
+          h('div', { style: 'display:flex;gap:8px;margin-top:8px' }, r.btns.map((b) => h('button', { type: 'button', class: 'cp-btn cp-btn-sm' + (b.primary ? '' : ' ghost'),
+            style: 'flex:' + (b.primary ? '1.4' : '1') + ' 1 0;min-width:0;min-height:38px;padding:0 10px;font-size:.84rem;display:flex;align-items:center;justify-content:center;white-space:nowrap',
+            onClick: () => (b.a === 'add-vin' ? (opts.onAddVin ? opts.onAddVin(b.vin) : goFleet('truck'))
+              : coiAnswer(b, opts, (vin, k) => { const v = (at.coi_extra || []).find((x) => x.vin === vin); if (v) v.kind = k; draw(); })) }, b.t))),
+        ]))),
+    ]));
+  };
+  draw();
+  return box;
+}
+
 export function availReadDismiss() { try { return JSON.parse(localStorage.getItem(AVAIL_DISMISS_KEY) || '{}') || {}; } catch (_) { return {}; } }
 export function availSaveDismiss(keys, until) {
   const d = availReadDismiss(); const now = Date.now();
   Object.keys(d).forEach((k) => { if (!(Number(d[k]) > now)) delete d[k]; });   // drop what has run out
   (keys || []).forEach((k) => { d[k] = until; });
   try { localStorage.setItem(AVAIL_DISMISS_KEY, JSON.stringify(d)); } catch (_) {}
+  // bl_disp_0726: the account remembers it too, so the website and every phone agree
+  if ((keys || []).length) import('../shared/api.js').then((m) => m.carrierAvailDismiss(keys, until)).catch(() => {});
+}
+// the device's hidden keys merged with the account's (cc_my_availability_status().dismiss); the later "until" wins
+export function availMergeDismiss(local, server) {
+  const d = Object.assign({}, local || {});
+  Object.keys(server || {}).forEach((k) => { const v = Number(server[k]); if (!(Number(d[k]) >= v)) d[k] = v; });
+  return d;
 }
 
 // opts: { h, status, trucks (cc_my_availability_trucks), variant: 'dashboard'|'board', onboardingDone,
-//         onPost(kind, truckId?), onConfirm(), onReactivate(), onEdit(), onAddVin(vin), onHealth() }
+//         onPost(kind, truckId?), onConfirm(), onReactivate(), onEdit(), onAddVin(vin), onVinKind(vin, kind), onHealth() }
 export function renderAvailabilityCard(host, opts) {
   const h = opts.h; const variant = opts.variant || 'dashboard';
   host.innerHTML = '';
-  const plan = availPlan(opts.status, opts.trucks, availReadDismiss(), variant, Date.now());
+  const plan = availPlan(opts.status, opts.trucks, availMergeDismiss(availReadDismiss(), opts.status && opts.status.dismiss), variant, Date.now());
   if (!plan) return null;
   // "Setup needed" (no truck / no driver yet) waits until the onboarding steps are done: one thing at a time.
   if (plan.kind === 'setup' && opts.onboardingDone === false) return null;
@@ -196,6 +260,8 @@ export function renderAvailabilityCard(host, opts) {
     else if (b.a === 'add-truck') goFleet('truck');
     else if (b.a === 'add-driver') goFleet('driver');
     else if (b.a === 'add-vin') opts.onAddVin ? opts.onAddVin(b.vin) : goFleet('truck');
+    else if (b.a === 'vin-truck' || b.a === 'vin-trailer') coiAnswer(b, opts, (vin, k) => {   // bl_comp_0723
+      const v = ((opts.trucks && opts.trucks.coi_extra) || []).find((x) => x.vin === vin); if (v) v.kind = k; redraw(); });
     else if (b.a === 'health') opts.onHealth && opts.onHealth();
     else if (b.a === 'dismiss') hide(b.keys, b.until);
   };
@@ -204,6 +270,7 @@ export function renderAvailabilityCard(host, opts) {
   const rows = (plan.rows || []).length ? h('div', { style: 'display:flex;flex-direction:column;gap:8px;margin-top:10px' }, plan.rows.map((r) =>
     h('div', { style: 'border:1px solid rgba(148,163,184,.22);border-radius:12px;padding:10px;background:rgba(255,255,255,.55)' }, [
       h('div', { style: 'display:flex;align-items:baseline;gap:6px;min-width:0' }, [h('b', { class: 'cp-row-t', style: 'font-size:.9rem;white-space:nowrap' }, r.t), r.s ? h('span', { class: 'cp-row-s', style: 'font-size:.78rem;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap' }, '· ' + r.s) : null]),
+      r.d ? h('div', { class: 'cp-row-s', style: 'font-size:.8rem;margin:2px 0 0' }, r.d) : null,   // bl_comp_0723: what the vehicle is, on its own line
       h('div', { style: 'display:flex;gap:8px;margin-top:8px' }, r.btns.map((b) => h('button', { class: 'cp-btn cp-btn-sm' + (b.primary ? '' : ' ghost'),
         style: 'flex:' + (b.primary ? '1.4' : '1') + ' 1 0;min-width:0;min-height:38px;padding:0 10px;font-size:.84rem;display:flex;align-items:center;justify-content:center;white-space:nowrap', onClick: () => run(b) }, b.t))),
     ]))) : null;

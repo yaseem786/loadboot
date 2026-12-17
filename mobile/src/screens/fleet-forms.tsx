@@ -228,7 +228,49 @@ function DriverForm({ d, close }: { d: any | null; close: () => void }) {
 // ------------------------------------------------------------------ truck (:6680)
 const EQUIP = ['', 'Dry Van', 'Reefer', 'Flatbed', 'Step Deck', 'Hotshot', 'Power Only', 'Box Truck', 'Cargo Van', 'Sprinter Van'];
 const VAN = ['Cargo Van', 'Sprinter Van'];
-const OPEN_DECK = ['Hotshot', 'Flatbed', 'Step Deck', 'Power Only', 'Conestoga'];
+// bl_disp_0725: Power Only pulls the customer's trailer, so it has no trailer of its own.
+const OPEN_DECK = ['Hotshot', 'Flatbed', 'Step Deck', 'Conestoga'];
+// Equipment that pulls its own trailer: posted with BOTH VINs, and both must be on the insurance.
+const TRAILER_EQ = ['Dry Van', 'Reefer', 'Flatbed', 'Step Deck', 'Conestoga', 'Tanker', 'Car Hauler', 'Hotshot'];
+type CoiTrailer = { vin: string; kind: string | null; label: string | null; used_by: string | null };
+
+// Premium trailer picker (17 Dec 2026): one card per insured trailer — name, VIN, chips — then a dashed "another trailer" card.
+// Web twin: .cp-trl in app/carrier/app.js truckForm() + carrier.css.
+function TrailerPicker({ list, value, unit, onPick }: { list: CoiTrailer[]; value: string; unit: string; onPick: (v: string) => void }) {
+  const { p, x, dark } = useCp();
+  const blue = dark ? '#3b9dff' : '#0883F7';
+  const chip = (tone: 'ok' | 'warn' | 'mut', t: string) => {
+    const c = { ok: dark ? ['rgba(74,222,128,0.12)', '#86efac'] : ['rgba(22,163,74,0.1)', '#166534'], warn: dark ? ['rgba(251,191,36,0.12)', '#fcd34d'] : ['rgba(217,119,6,0.12)', '#92400E'], mut: dark ? ['rgba(255,255,255,0.08)', '#cbd5e1'] : ['rgba(100,116,139,0.12)', '#4B5A6E'] }[tone];
+    return <View key={t} style={{ backgroundColor: c[0], borderRadius: 999, paddingVertical: 4, paddingHorizontal: 8 }}><Text style={{ fontFamily: w[700], fontSize: 11.2, lineHeight: 13, color: c[1] }}>{t}</Text></View>;
+  };
+  const card = (val: string, title: string, vin: string | null, chips: ReactNode[], other?: boolean) => {
+    const on = value === val;
+    return (
+      <Pressable key={val} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={title} onPress={() => onPick(on && !other ? '' : val)}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1.5, borderStyle: other && !on ? 'dashed' : 'solid',
+          borderColor: on ? blue : dark ? 'rgba(255,255,255,0.1)' : p.line, backgroundColor: on ? (dark ? 'rgba(59,157,255,0.08)' : 'rgba(8,131,247,0.05)') : other ? 'transparent' : dark ? 'rgba(255,255,255,0.03)' : '#FFFFFF',
+          boxShadow: on ? '0 0 0 3px ' + (dark ? 'rgba(59,157,255,0.16)' : 'rgba(8,131,247,0.13)') : undefined }}>
+        <View style={{ width: 42, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: other ? (dark ? 'rgba(255,255,255,0.06)' : 'rgba(100,116,139,0.1)') : dark ? 'rgba(59,157,255,0.14)' : 'rgba(8,131,247,0.1)' }}>
+          <Icon name={other ? 'plus' : 'trailer'} size={20} color={other ? x('ink3', '#5F6B7A') : dark ? '#7cc0ff' : '#0868C9'} />
+        </View>
+        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+          <Text style={{ fontFamily: w[800], fontSize: 15.2, lineHeight: 19.8, color: x('ink', p.ink) }}>{title}</Text>
+          {vin ? <Text style={{ fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace', fontSize: 12.5, letterSpacing: 0.5, color: x('ink3', '#5F6B7A') }}>{vin}</Text> : null}
+          {chips.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5, marginTop: 4 }}>{chips}</View> : null}
+        </View>
+        <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: on ? blue : dark ? 'rgba(255,255,255,0.25)' : '#c4cfdc', backgroundColor: on ? blue : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+          {on ? <Icon name="check" size={13} color="#FFFFFF" sw={3} /> : null}
+        </View>
+      </Pressable>
+    );
+  };
+  return (
+    <View accessibilityRole="radiogroup" style={{ gap: 8, marginTop: 4, marginBottom: 6 }}>
+      {list.map((t) => card(t.vin, t.label || 'Trailer on your insurance', t.vin, [chip('ok', '✓ On your insurance')].concat(t.kind ? [] : [chip('warn', 'Not marked yet')]).concat(t.used_by && t.used_by !== unit ? [chip('mut', 'With ' + t.used_by)] : [])))}
+      {card('__other', list.length ? 'Another trailer' : 'Type the trailer VIN', null, [], true)}
+    </View>
+  );
+}
 const VANBOX = ['Dry Van', 'Reefer', 'Box Truck', 'Cargo Van', 'Sprinter Van'];
 // GVWR is the whole loaded weight, so payload is always a good deal less.
 const GVWR_CEIL: Record<string, number> = { 'class 1': 6000, 'class 2a': 8500, 'class 2b': 10000, 'class 2h': 10000, 'class 2': 10000, 'class 3': 14000, 'class 4': 16000, 'class 5': 19500, 'class 6': 26000, 'class 7': 33000, 'class 8': 80000 };
@@ -309,6 +351,22 @@ function TruckForm({ t, close }: { t: any | null; close: () => void }) {
 
   const van = VAN.includes(v.eq);
   const openDeck = OPEN_DECK.includes(v.eq);
+  const pullsTrailer = TRAILER_EQ.includes(v.eq);
+  // bl_disp_0725: the trailer is picked from the trailers on the certificate; "another" types one
+  const [coiTrailers, setCoiTrailers] = useState<CoiTrailer[]>([]);
+  const [trOther, setTrOther] = useState(false);
+  useEffect(() => {
+    let live = true;
+    rpc<CoiTrailer[]>('carrier_coi_trailers').then((r) => { if (live) setCoiTrailers(Array.isArray(r) ? r : []); }).catch(() => {});
+    return () => { live = false; };
+  }, []);
+  const trVinNow = v.trVin.trim().toUpperCase();
+  const trHit = coiTrailers.find((x) => x.vin === trVinNow);
+  const trPickVal = trOther || (trVinNow && !trHit) || !coiTrailers.length ? '__other' : trVinNow;
+  const trTyping = trPickVal === '__other' || !coiTrailers.length;
+  const trHint = !trVinNow ? 'Pick the trailer this truck pulls. It must be on your insurance, like the truck.'
+    : trHit ? '✓ On your insurance' + (trHit.kind ? '' : ' — saving marks this VIN as a trailer') + (trHit.used_by && trHit.used_by !== v.unit.trim() ? ' · also with ' + trHit.used_by : '')
+    : 'Not on the insurance we have. The truck cannot be posted with this trailer until your agent adds it and you re-upload the certificate.';
   const sideDoorShown = !['side', 'none', 'curtain'].includes(v.doorType);
   const hasTemp = v.tempCtl !== 'none';
 
@@ -369,6 +427,7 @@ function TruckForm({ t, close }: { t: any | null; close: () => void }) {
   if (!numOf(v.cLen) && !numOf(v.trLen)) notReady.push('deck/cargo length');
   if (!homeOk) notReady.push('home base');
   if (openDeck && !v.trType) notReady.push('trailer type');
+  if (pullsTrailer && !v.trVin.trim()) notReady.push('the trailer VIN (from your insurance)'); // bl_disp_0725: a warning, not a block
 
   const hintC = (c: 'ok' | 'gold' | 'danger') => (c === 'ok' ? x('ok', '#4ade80') : c === 'gold' ? x('gold', '#fbbf24') : x('danger', '#f87171'));
 
@@ -467,11 +526,16 @@ function TruckForm({ t, close }: { t: any | null; close: () => void }) {
             hazmat_placarded: v.hazmat, twic: v.twic, tsa_sta: v.tsa, bonded: v.bonded,
             team_driven: v.team, min_rpm: v.minRpm ? Number(v.minRpm) : null, max_radius_miles: numOf(v.radius),
             home_time: v.homeTime || null, spec_note: v.specNote.trim() || null,
-            trailer_type: v.trType || null, trailer_len_ft: numOf(v.trLen), trailer_vin: v.trVin.trim().toUpperCase() || null,
+            trailer_type: v.trType || null, trailer_len_ft: numOf(v.trLen), trailer_vin: pullsTrailer ? v.trVin.trim().toUpperCase() || null : null,
+            trailer_clear: !(pullsTrailer && v.trVin.trim()), // bl_disp_0725: an emptied trailer VIN is removed
             has_tarps: v.tarps, has_chains: v.chains,
             has_side_door: sideDoorShown ? v.sideDoor : v.doorType === 'side', // bl_fleet_0511
           },
         });
+        // bl_disp_0725: a trailer picked from the insurance that was not marked yet is now known to be a trailer
+        if (pullsTrailer && trHit && !trHit.kind) {
+          try { await rpc('carrier_coi_vin_kind', { p_vin: trHit.vin, p_kind: 'trailer' }); } catch {}
+        }
         if (v.svc || v.insp) {
           try {
             const id = t && t.id ? t.id : ((await rpc<any[]>('cc_pocket_trucks')) || []).find((r) => r.unit_no === v.unit.trim())?.id;
@@ -639,12 +703,24 @@ function TruckForm({ t, close }: { t: any | null; close: () => void }) {
         <View style={{ flexDirection: 'row' }}>{inp('lgCap')}</View>
 
         </Sec>
-        {openDeck ? (
+        {pullsTrailer ? (
           <>
-            <Sec icon="ship" title="The trailer" sub={'For open-deck work the trailer IS the capacity — every load board asks for this before your truck can be posted.'}>
-            <Select title="Trailer type" value={v.trType} onChange={(s) => set({ trType: s })} options={[['', 'Trailer type…'], ['gooseneck', 'Gooseneck'], ['bumper_pull', 'Bumper pull'], ['deckover', 'Deckover'], ['lowboy', 'Lowboy'], ['none', 'No trailer — deck on chassis']]} style={[{ height: 48 }, ring('trType')]} />
-            {row(inp('trLen'), inp('trVin'))}
-            {grid(check('tarps', 'Tarps on board', true), check('chains', 'Chains & binders', true))}
+            <Sec icon="ship" title="The trailer" sub={'A truck that pulls a trailer is posted with both VINs, and both must be on your insurance. For open-deck work the trailer IS the capacity.'}>
+            <TrailerPicker
+              list={coiTrailers}
+              value={trPickVal}
+              unit={v.unit.trim()}
+              onPick={(s) => { if (s === '__other') { setTrOther(true); if (coiTrailers.some((t) => t.vin === trVinNow)) set({ trVin: '' }); } else { setTrOther(false); set({ trVin: s }); } }}
+            />
+            {trTyping ? <View style={{ flexDirection: 'row', marginTop: 8 }}>{inp('trVin')}</View> : null}
+            <Text style={{ fontFamily: w[400], fontSize: 12.8, lineHeight: 19.2, marginTop: 4, marginBottom: 10, marginHorizontal: 2, color: trVinNow && !trHit ? x('gold', '#fbbf24') : trHit ? x('ok', '#166534') : x('ink3', '#94a3b8') }}>{trHint}</Text>
+            {openDeck ? (
+              <>
+                <Select title="Trailer type" value={v.trType} onChange={(s) => set({ trType: s })} options={[['', 'Trailer type…'], ['gooseneck', 'Gooseneck'], ['bumper_pull', 'Bumper pull'], ['deckover', 'Deckover'], ['lowboy', 'Lowboy'], ['none', 'No trailer — deck on chassis']]} style={[{ height: 48 }, ring('trType')]} />
+                <View style={{ flexDirection: 'row' }}>{inp('trLen')}</View>
+                {grid(check('tarps', 'Tarps on board', true), check('chains', 'Chains & binders', true))}
+              </>
+            ) : null}
             </Sec>
           </>
         ) : null}

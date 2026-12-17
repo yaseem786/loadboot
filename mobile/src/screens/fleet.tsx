@@ -22,6 +22,7 @@ import { EldCard } from '@/screens/fleet/eld';
 import { Empty } from '@/screens/fleet/empty';
 import { DateField, liveFor, onPosted, openPostingForm, placeTxt } from '@/screens/post-truck';
 import { useCp, w } from '@/theme/cp';
+import { CoiMore } from '@/screens/dash/availability';   // bl_comp_0723
 
 type Row = Record<string, any>;
 const soft = <T,>(q: Promise<T>, fb: T): Promise<T> => q.then((v) => (v == null ? fb : v), () => fb);
@@ -141,7 +142,7 @@ function TruckBadge() {
 function FleetPlan() {
   const { p, x, dark } = useCp();
   const { go } = useCarrier();
-  const [av, setAv] = useState<{ trucks: Row[]; posts: any[] } | null>(null);
+  const [av, setAv] = useState<{ trucks: Row[]; posts: any[]; at?: any } | null>(null);
   const [st, setSt] = useState<{ d?: Row; err?: string }>(() => {
     const v = peekRpc<Row>('carrier_fleet_plan', {});
     return v === undefined ? {} : { d: v || {} };
@@ -151,7 +152,7 @@ function FleetPlan() {
     rpcCached<Row>('carrier_fleet_plan', {}).then((d) => on && setSt({ d: d || {} }), (e) => on && setSt({ err: errOf(e, 'Could not build the plan.') }));
     // bl_disp_0721: which free trucks already have availability live (the button follows it: none / some / all)
     const readAv = () => Promise.all([rpc<any>('cc_my_availability_trucks').catch(() => null), rpc<any>('cc_my_truck_postings').catch(() => [])])
-      .then(([at, ps]) => on && setAv({ trucks: (at && Array.isArray(at.trucks) ? at.trucks : []) as Row[], posts: Array.isArray(ps) ? ps : (ps && ps.rows) || [] }));
+      .then(([at, ps]) => on && setAv({ trucks: (at && Array.isArray(at.trucks) ? at.trucks : []) as Row[], posts: Array.isArray(ps) ? ps : (ps && ps.rows) || [], at }));
     readAv();
     const off = onPosted(readAv);
     return () => {
@@ -223,6 +224,8 @@ function FleetPlan() {
         ) : (
           <CpBtn title={free > 1 ? 'Post availability · ' + free + ' trucks' : 'Post your availability'} onPress={() => openPostingForm(null, 'empty')} style={{ alignSelf: 'stretch', marginTop: 12 }} />
         )}
+        {/* bl_comp_0723: insured trucks not in Fleet yet — same block as the Dashboard (web: assign-optimizer.js coiTail) */}
+        {av ? <CoiMore at={av.at || null} /> : null}
       </CpCard>
     );
   }
@@ -289,6 +292,7 @@ function FleetPlan() {
         })}
       </View>
       <Text style={{ fontFamily: w[400], fontSize: 12.16, lineHeight: 18.2, color: p.ink2, marginTop: 10 }}>Read-only plan. First acceptance on the board wins, and the plan is rebuilt on every visit as the board moves.</Text>
+      <CoiMore at={av ? av.at || null : undefined} />
     </CpCard>
   );
 }

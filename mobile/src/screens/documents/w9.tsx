@@ -386,10 +386,10 @@ export function W9Wizard({ carrier, onClose, onDone }: { carrier: string; onClos
       setBusy(true);
       setMsg('');
       try {
-        await rpc('cc_carrier_submit_w9', { p: { name: st.name, business_name: st.business, classification: st.cls, llc_class: st.cls.indexOf('LLC') >= 0 && st.llc !== 'Select…' ? st.llc : '', address: st.address, city_state_zip: st.csz, tin: st.tin, signer_name: sig, signed_date: today(), ref: REF } });
+        const res9 = await rpc('cc_carrier_submit_w9', { p: { name: st.name, business_name: st.business, classification: st.cls, llc_class: st.cls.indexOf('LLC') >= 0 && st.llc !== 'Select…' ? st.llc : '', address: st.address, city_state_zip: st.csz, tin: st.tin, signer_name: sig, signed_date: today(), ref: REF } });
         onClose();
         setTimeout(() => (DRAFT.v = null), 0); // after the last redraw has saved it
-        toast('W-9 completed — sent to the Command Center for review', 'success', 'W-9');
+        toast(res9 === 'valid' ? 'W-9 sent for review — your approved W-9 stays in force, nothing is on hold' : 'W-9 completed — sent to the Command Center for review', 'success', 'W-9');
         onDone();
       } catch (e) {
         setBusy(false);

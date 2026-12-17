@@ -1159,6 +1159,7 @@ export function renderCarrier360(host, orgId) {
             catch (e2) { toast(humanizeError(e2)); b2.disabled = false; } } }, '\u2713 Approve \u00b7 agent copy pending (14d)') : null;
           const dr = openDrawer('Verify: ' + r.name, el('div', { class: 'cc-form' }, [
             el('div', { class: 'cc-field' }, [el('span', null, 'Status'), st]),
+            r.replacement_waiting ? el('div', { class: 'cc-sub', style: 'background:#e8f2ff;color:#0a3d7a;border-radius:10px;padding:8px 10px' }, 'A new W-9 is waiting (View executed shows it). valid = it replaces the approved one. rejected = only the new one is rejected: the approved W-9 stays in force, nothing goes on hold, the carrier gets an in-app notice with your note.') : null,
             el('div', { class: 'cc-field' }, [el('span', null, 'Expiry date (from the document)'), ex]),
             el('div', { class: 'cc-field' }, [el('span', null, 'Note'), nt, ntCount]),
             isCoi9 ? el('div', { class: 'cc-field' }, [el('span', null, 'Insurance agent (only for "agent copy pending")'), ag9]) : null,
@@ -1208,7 +1209,10 @@ export function renderCarrier360(host, orgId) {
           ].filter(Boolean));
         } }, '\u2699 Actions') : '';
         return el('div', { style: 'display:flex;gap:9px;align-items:center;justify-content:space-between;padding:9px 0;border-bottom:1px solid #eef2f7' }, [
-          el('div', { style: 'min-width:0' }, [el('b', { style: 'font-size:.88rem' }, r.name), el('div', { class: 'cc-sub' }, (r.mandatory ? 'Required' : 'Optional') + exp + (r.note ? ' · ' + r.note : '')), smsLine(r.key)]),
+          el('div', { style: 'min-width:0' }, [el('b', { style: 'font-size:.88rem' }, r.name),
+            // bl_comp_0724: a newer W-9 waits; the approved one stays in force until you decide
+            r.replacement_waiting ? el('span', { class: 'cc-pill', style: 'margin-left:6px;background:#e8f2ff;color:#0a64c8', title: 'Verify → valid = the new W-9 replaces the approved one. Verify → rejected = only the new one is rejected; the approved W-9 stays in force and the carrier gets an in-app notice with your reason.' }, 'New W-9 to review') : null,
+            el('div', { class: 'cc-sub' }, (r.mandatory ? 'Required' : 'Optional') + exp + (r.note ? ' · ' + r.note : '')), smsLine(r.key)]),
           el('div', { style: 'display:flex;gap:6px;align-items:center;flex:none' }, [el('span', { class: 'cc-pill cc-pill-' + tone }, r.status),
             (r.status !== 'valid') ? el('button', { class: 'cc-chip-btn', title: 'Email + in-app reminder for THIS document (6h cooldown)', onClick: async (ev) => { const b9 = ev.currentTarget; b9.disabled = true;
               try { const r9 = await ccOnboardingRemind(orgId, r.name || r.key); b9.textContent = '✓ Sent'; toast('Reminder sent' + (r9 && r9.sent_to ? ' to ' + r9.sent_to : '') + ' — premium email + in-app, for: ' + (r.name || r.key)); }

@@ -17,6 +17,7 @@ import { FadeIn, SkelCard } from '@/components/skeleton';
 import { ensureLive, errMsg, fmtT, hereNow, isActive, liveTrip, onLive, postLoc, stopLive, toggleLive, type Trip } from '@/lib/my-loads';
 import { clearTripIntent, onTripIntent, tripIntent, type TripIntent } from '@/lib/trip-intent';
 import { DetailSheet } from '@/screens/loads';
+import { openPostingForm } from '@/lib/post-truck';   // bl_disp_0726: backhaul prompt on the trip card
 import {
   Act, AssignSheet, CancelSheet, ClaimsPanel, ContactSheet, DeliveryDocsSheet, DispatchSheetSheet, DpackSheet, DwellPanel, EmergencySheet, Grid, HistorySheet, IssuePanel, PodPanel, RatePanel, RcSheet,
   ReloadsPanel, SettleSheet, StartSheet,
@@ -474,6 +475,7 @@ function TripCard({ t, slim, first, reload, open, ask, showAt }: { t: Trip; slim
           {canPod ? <Act icon="docs" label="Proof of delivery" onPress={() => tog('pod')} /> : null}
           {active ? <Act icon="alert" label="Report issue" onPress={() => tog('issue')} /> : null}
           {active ? <Act label="🚨 Emergency" line="#dc2626" color={x('danger', '#dc2626')} onPress={pop('emergency')} /> : null}
+          {t.destination && (t.status === 'dispatched' || t.status === 'in_transit') ? <Act icon="undo" label="Post backhaul" onPress={() => openPostingForm(null, 'backhaul', { origin: String(t.destination) })} /> : null}
           <Act label="📞 Contact" onPress={() => open({ k: 'contact' })} />
           {t.status === 'planned' || t.status === 'dispatched' ? <Act label="✕ Cancel load" color={x('danger', '#f87171')} onPress={pop('cancel')} /> : null}
         </Grid>

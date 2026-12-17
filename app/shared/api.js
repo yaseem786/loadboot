@@ -203,6 +203,10 @@ export const confirmTruckPosting = (id) => rpc('cc_confirm_truck_posting', { p_i
 export const myAvailabilityStatus = () => rpc('cc_my_availability_status');
 // bl_disp_0720 (17 Dec 2026) — per truck: posted / paused / on a load / backhaul, insured VINs not in Fleet, booking hold.
 export const myAvailabilityTrucks = () => rpc('cc_my_availability_trucks');
+// bl_comp_0723: the carrier says a VIN on their insurance is a truck or a trailer (a reviewer's answer wins)
+export const carrierCoiVinKind = (vin, kind) => rpc('carrier_coi_vin_kind', { p_vin: vin, p_kind: kind });
+export const carrierCoiTrailers = () => rpc('carrier_coi_trailers');
+export const carrierAvailDismiss = (keys, untilMs) => rpc('carrier_avail_dismiss', { p_keys: keys, p_until: new Date(untilMs).toISOString() });   // bl_disp_0726   // bl_disp_0725: the truck form's trailer picker
 export const updateTruckPostingPlace = (id, p) => rpc('cc_update_truck_posting_place', { p_id: id, p: p ?? {} });
 // bl_avail_0322 — carrier's own "Not available / Available" toggle on a posting.
 export const setTruckPostingAvailable = (id, available) => rpc('cc_set_truck_posting_available', { p_id: id, p_available: !!available });
@@ -1326,6 +1330,7 @@ export const pocketUpsertTruck = (o = {}) => rpc('cc_pocket_upsert_truck', { p: 
   team_driven: o.teamDriven ?? null, min_rpm: o.minRpm ?? null, max_radius_miles: o.maxRadiusMiles ?? null,
   home_time: o.homeTime ?? null, spec_note: o.specNote ?? null,
   trailer_type: o.trailerType ?? null, trailer_len_ft: o.trailerLenFt ?? null, trailer_vin: o.trailerVin ?? null,
+  ...(o.trailerClear ? { trailer_clear: true } : {}),   // bl_disp_0725: an emptied trailer VIN is removed
   has_tarps: o.hasTarps ?? null, has_chains: o.hasChains ?? null,
   has_side_door: o.hasSideDoor ?? null,   // bl_fleet_0511
 } });

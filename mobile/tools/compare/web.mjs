@@ -19,6 +19,7 @@ const RPC = {
     notifications: { unread: 2, recent: [{ id: 'n1', payload: { title: 'New load offer', body: 'Dallas, TX → Atlanta, GA · $2,850', tone: 'action' } }, { id: 'n2', payload: { title: 'Document approved', body: 'Your W-9 passed review.', tone: 'success' } }] },
     active_trips: [{ origin: 'Dallas, TX', destination: 'Atlanta, GA', miles: 781, rate: 2850, status: 'planned' }] },
   cc_pocket_compliance: { requirements: [], mandatory_ok: false },
+  carrier_coi_trailers: [{ vin: '1JJV532D8KL123456', kind: 'trailer', label: '2019 Great Dane Champion', used_by: null }, { vin: '3ALACWDT6KDK17344', kind: null, label: '2019 Freightliner M2', used_by: null }], // bl_disp_0725 truck form picker
   cc_pocket_trips: [
     { id: 't1', load_id: 'L1', status: 'planned', origin: 'Dallas, TX', destination: 'Atlanta, GA', rate: 2850, miles: 781, scheduled_pickup: soon, scheduled_delivery: new Date(Date.now() + 30 * 3600e3).toISOString(), pickup_mode: 'appointment', pickup_lat: 32.78, pickup_lng: -96.8, delivery_lat: 33.75, delivery_lng: -84.39 },
     { id: 't2', load_id: 'L2', status: 'in_transit', origin: 'Houston, TX', destination: 'Phoenix, AZ', rate: 3900, pickup_mode: 'fcfs', scheduled_pickup: new Date(Date.now() - 20 * 3600e3).toISOString(), started_at: new Date(Date.now() - 19.5 * 3600e3).toISOString(), scheduled_delivery: new Date(Date.now() + 9 * 3600e3).toISOString() },
@@ -103,7 +104,7 @@ const RPC = {
     terms: { scheduling: 'Appointment', pickup_window: '08:00-12:00', delivery_window: '09:00-15:00', reference: 'REF-1042', instructions: 'Check in at gate 3. No overnight parking.', tracking_note: 'Location tracking is on from booking until delivery.', accessorials: { detention_per_hr: 60, detention_free_hours: 2, tonu: 250 }, details: { load_size: 'Full', pallets: 22, cargo_value: 85000 } } },
   // ---- Post your truck (mode "post") ----
   cc_pocket_trucks: [
-    { id: 'tr1', unit_no: 'T-101', equipment: 'Dry Van', vin: '1FUJGLDR5CLBP8834', status: 'active', domicile_city: 'Dallas', domicile_state: 'TX', domicile_zip: '75201', max_radius_miles: 200, min_rpm: 2.5, payload_lbs: 44000, pallet_positions: 26, liftgate: true, dock_high: true },
+    { id: 'tr1', unit_no: 'T-101', equipment: 'Dry Van', vin: '1FUJGLDR5CLBP8834', trailer_vin: '1JJV532D8KL123456', status: 'active', domicile_city: 'Dallas', domicile_state: 'TX', domicile_zip: '75201', max_radius_miles: 200, min_rpm: 2.5, payload_lbs: 44000, pallet_positions: 26, liftgate: true, dock_high: true },
     { id: 'tr2', unit_no: 'T-202', equipment: 'Reefer', vin: null, status: 'active' },
   ],
   cc_pocket_truck_side_doors: { tr1: true },

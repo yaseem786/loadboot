@@ -17,7 +17,7 @@ import { rpc, useCarrier } from '@/lib/carrier';
 import { fpDone, useFpWatch } from '@/lib/form-progress';
 import { openDriverForm, openTruckForm } from '@/lib/fleet-forms';
 import { afterPost, current, onPosted, openPostingForm, openQuickPost, setReq as set, subscribe, type PostPreset } from '@/lib/post-truck';
-import { AVAIL_RULE, fleetGap } from '@/screens/dash/availability';
+import { AVAIL_RULE, CoiMore, coiMore, fleetGap } from '@/screens/dash/availability';
 import { useCp, w } from '@/theme/cp';
 
 export { onPosted, openPostingForm, openQuickPost, type PostPreset };
@@ -177,6 +177,8 @@ function FleetGate({ trucks, drivers, onFleet }: { trucks: number; drivers: numb
 /** the server's refusals that get their own words (:4294-4297, :4478-4482); true = handled */
 function postError(e: any, close: () => void, goFleet: () => void): boolean {
   const code = e && e.code;
+  // bl_disp_0725: the trailer's own refusal carries its own words
+  if ((code === 'LB001' || code === 'LB002') && /trailer/i.test((e && e.message) || '')) { toast(e.message, 'urgent', 'Trailer not ready'); return true; }
   if (code === 'LB001') { toast('This truck is not on your certificate of insurance, so it cannot be posted for dispatch. Add the VIN to your policy schedule and upload the updated certificate — we verify it the same day.', 'urgent', 'Not on your insurance'); return true; }
   if (code === 'LB002') { toast('This truck has no valid VIN on file. Add it under Fleet first — brokers check the VIN before they release a load.', 'urgent', 'VIN required'); return true; }
   if (code === 'LB006') { toast((e && e.message) || 'Upload your insurance ID card or vehicle schedule under Documents so we can match this truck’s VIN.', 'urgent', 'VIN needed from your insurance'); return true; }
@@ -237,9 +239,13 @@ function Quick({ d, close, goFleet }: { d: FleetData; close: () => void; goFleet
   const { trucks, posts, dp } = d;
   const lastOf = (tid?: string | null) => posts.filter((r) => !tid || r.truck_id === tid).sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')))[0] || null;
   const placeFor = (t: any | null): Place => {
-    const last = lastOf(t && t.id) || lastOf(null);
-    if (last && (last.origin_city || last.origin_state)) return placeOf({ city: last.origin_city || '', state: last.origin_state || '', zip: '', text: last.origin || '' });
+    // B7 (17 Dec 2026): this truck's own last post, else its home, and only then another truck's last post
+    const fromPost = (l: any) => !!(l && (l.origin_city || l.origin_state));
+    const mine = t ? lastOf(t.id) : null;
+    if (fromPost(mine)) return placeOf({ city: mine.origin_city || '', state: mine.origin_state || '', zip: '', text: mine.origin || '' });
     if (t && t.domicile_city) return placeOf({ city: t.domicile_city, state: t.domicile_state || '', zip: '' });
+    const any = lastOf(null);
+    if (fromPost(any)) return placeOf({ city: any.origin_city || '', state: any.origin_state || '', zip: '', text: any.origin || '' });
     return placeOf({});
   };
   // bl_disp_0721: trucks already live are shown above, and the form starts on the first truck that is not
@@ -295,7 +301,7 @@ function Quick({ d, close, goFleet }: { d: FleetData; close: () => void; goFleet
       } });
       fpDone('availability');
       close();
-      toast(((r && r.matches) || 0) + ' matching load(s) on the board right now. Your dispatcher is working this post — it expires in 24h, confirm it again tomorrow.', 'success', '🚛 Availability posted');
+      toast(((r && r.matches) || 0) + ' matching load(s) on the board right now. Your dispatcher is working this post — it expires in 24h, confirm it again tomorrow.' + (r && r.replaced ? ' Your earlier post for this truck was replaced' + (r.replaced > 1 ? ' (' + r.replaced + ')' : '') + '.' : ''), 'success', '🚛 Availability posted');
       afterPost();
     } catch (e) {
       setBusy(false);
@@ -484,6 +490,10 @@ function LiveOne({ r, close, go }: { r: any; close: () => void; go: (k: string) 
 function LiveSheet({ rows, close, go }: { rows: any[]; close: () => void; go: (k: string) => void }) {
   const { p, x } = useCp();
   const [one, setOne] = useState<any | null>(rows.length === 1 ? rows[0] : null);
+  // bl_comp_0723: "Nothing else to post today" only when the insurance lists no other truck (web: liveSheet in app.js)
+  const [at, setAt] = useState<any>(undefined);
+  useEffect(() => { let on = true; rpc<any>('cc_my_availability_trucks').then((v) => on && setAt(v || null), () => on && setAt(null)); return () => { on = false; }; }, []);
+  const more = at ? coiMore(at).length : 0;
   if (one) return (
     <Sheet title="Availability is live" onClose={close}>
       {rows.length > 1 ? <MiniGhost title="← All trucks" onPress={() => setOne(null)} style={{ alignSelf: 'flex-start', marginBottom: 8 }} /> : null}
@@ -494,8 +504,9 @@ function LiveSheet({ rows, close, go }: { rows: any[]; close: () => void; go: (k
     <Sheet title="All availability live" onClose={close}>
       <View style={{ borderRadius: 16, padding: 14, backgroundColor: 'rgba(22,163,74,0.08)', borderWidth: 1, borderColor: 'rgba(22,163,74,0.28)' }}>
         <Text style={{ fontFamily: w[800], fontSize: 11, letterSpacing: 0.6, color: x('ok', '#4ade80') }}>{rows.length + ' OF ' + rows.length + ' LIVE'}</Text>
-        <Text style={{ fontFamily: w[400], fontSize: 13, lineHeight: 19.5, color: p.ink2, marginTop: 4 }}>Your dispatcher is working every truck. Nothing else to post today.</Text>
+        <Text style={{ fontFamily: w[400], fontSize: 13, lineHeight: 19.5, color: p.ink2, marginTop: 4 }}>{more ? 'Your dispatcher is working every truck in your Fleet.' : 'Your dispatcher is working every truck. Nothing else to post today.'}</Text>
       </View>
+      {at ? <CoiMore at={at} onLeave={close} /> : null}
       <View style={{ gap: 8, marginTop: 10 }}>{rows.map((r) => <LiveRow key={String(r.id)} r={r} onOpen={() => setOne(r)} />)}</View>
       <View style={{ flexDirection: 'row', marginTop: 10 }}>
         <ActBtn icon="undo" title="Booked one? Post a backhaul" onPress={() => openPostingForm(null, 'backhaul')} />
@@ -506,7 +517,7 @@ function LiveSheet({ rows, close, go }: { rows: any[]; close: () => void; go: (k
 }
 
 function Full({ d, existing, kindPreset, preset, close, goFleet }: { d: FleetData; existing: any | null; kindPreset?: string; preset: PostPreset | null; close: () => void; goFleet: () => void }) {
-  const { p, x } = useCp();
+  const { p, x, dark: dk } = useCp();
   const { trucks, dp } = d;
   // the only truck is picked for them, and fills its own defaults; bl_disp_0720: "Post" on one truck picks that truck
   const first = !existing ? (trucks.length === 1 ? trucks[0] : (preset && preset.truck_id ? trucks.find((t: any) => t.id === preset.truck_id) || null
@@ -597,6 +608,18 @@ function Full({ d, existing, kindPreset, preset, close, goFleet }: { d: FleetDat
       alive = false;
     };
   }, [vin]);
+  // bl_disp_0725: the trailer rides on the truck, not on the post — show which one is hooked (web twin: data-lb="post-trailer")
+  const pullsTr = !!t9 && ['Dry Van', 'Reefer', 'Flatbed', 'Step Deck', 'Conestoga', 'Tanker', 'Car Hauler', 'Hotshot'].includes(String(t9.equipment || ''));
+  const trv = pullsTr ? String(t9.trailer_vin || '').trim().toUpperCase() : '';
+  const [trLab, setTrLab] = useState<{ vin: string; label: string } | null>(null);
+  useEffect(() => {
+    if (!trv) return;
+    let alive = true;
+    rpc<any>('carrier_coi_trailers', {}).then((l) => { const x0 = (Array.isArray(l) ? l : []).find((r: any) => String(r.vin || '').toUpperCase() === trv); if (alive && x0 && x0.label) setTrLab({ vin: trv, label: String(x0.label) }); }, () => {});
+    return () => {
+      alive = false;
+    };
+  }, [trv]);
 
   const pickKind = (k: string) => {
     setKind(k);
@@ -668,7 +691,7 @@ function Full({ d, existing, kindPreset, preset, close, goFleet }: { d: FleetDat
       // The posting engine does not take this field (bl_avail_0329) — set it after.
       if (hosV !== '' && r && r.id) await soft(rpc('cc_set_posting_hos', { p_id: r.id, p_hours: Number(hosV), p_source: 'carrier' }), null);
       close();
-      toast(((r && r.matches) || 0) + ' matching load(s) on the board right now. Your dispatcher is working this post — it expires in 24h, confirm it again tomorrow.' + (r && r.geocoded === false ? ' (Pinpointing your location — a minute.)' : ''), 'success', bh ? '🚛 Backhaul posted' : '🚛 Availability posted');
+      toast(((r && r.matches) || 0) + ' matching load(s) on the board right now. Your dispatcher is working this post — it expires in 24h, confirm it again tomorrow.' + (r && r.replaced ? ' Your earlier post for this truck was replaced' + (r.replaced > 1 ? ' (' + r.replaced + ')' : '') + '.' : '') + (r && r.geocoded === false ? ' (Pinpointing your location — a minute.)' : ''), 'success', bh ? '🚛 Backhaul posted' : '🚛 Availability posted');
       fpDone('availability');
       clearDraft();
       afterPost();
@@ -695,7 +718,7 @@ function Full({ d, existing, kindPreset, preset, close, goFleet }: { d: FleetDat
       ) : null}
       {preset && Object.keys(preset).some((k) => k !== 'truck_id' && (preset as any)[k]) ? (
         <View style={{ marginBottom: 8, paddingVertical: 9, paddingHorizontal: 11, borderRadius: 10, backgroundColor: 'rgba(8,131,247,0.1)', borderWidth: 1, borderColor: 'rgba(8,131,247,0.35)' }}>
-          <RowS style={{ marginTop: 0, fontSize: 13.44, lineHeight: 20.16 }}>🔔 Filled in from your board filters. Pick the truck and the dates, then post. Every new load that fits this post reaches you in the app and by email.</RowS>
+          <RowS style={{ marginTop: 0, fontSize: 13.44, lineHeight: 20.16 }}>{(kindPreset === 'backhaul' && preset.origin ? '🔔 Filled in from your trip: this truck delivers in ' + preset.origin + '.' : '🔔 Filled in from your board filters.') + ' Pick the truck and the dates, then post. Every new load that fits this post reaches you in the app and by email.'}</RowS>
         </View>
       ) : null}
       <Sec icon="truck" title="The truck" sub={'Empty now, or booked and needing a load back — then which unit.'}>
@@ -727,6 +750,20 @@ function Full({ d, existing, kindPreset, preset, close, goFleet }: { d: FleetDat
             <Text style={[noteTxt, { color: x('ink3', '#94a3b8') }]}>{bits.length ? bits.join(' · ') : 'No capacity details on this truck yet — add them and you will match far more loads.'}</Text>
             {bits.length ? null : <CpBtn size="sm" ghost title="Add them now" onPress={() => { close(); openTruckForm(t9); }} style={{ marginTop: 6 }} />}
           </Note>
+          {vin && pullsTr ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderRadius: 14, paddingVertical: 11, paddingHorizontal: 12,
+              borderColor: trv ? (dk ? 'rgba(255,255,255,0.1)' : p.line) : dk ? 'rgba(251,191,36,0.3)' : 'rgba(217,119,6,0.35)', backgroundColor: trv ? (dk ? 'rgba(255,255,255,0.03)' : '#F9FBFD') : 'rgba(251,191,36,0.07)' }}>
+              <View style={{ width: 42, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: trv ? (dk ? 'rgba(59,157,255,0.14)' : 'rgba(8,131,247,0.1)') : dk ? 'rgba(251,191,36,0.12)' : 'rgba(217,119,6,0.12)' }}>
+                <Icon name="trailer" size={20} color={trv ? (dk ? '#7cc0ff' : '#0868C9') : x('gold', '#92400E')} />
+              </View>
+              <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                <Text style={{ fontFamily: w[800], fontSize: 10.6, letterSpacing: 0.85, color: x('ink3', '#5F6B7A') }}>{trv ? 'TRAILER HOOKED' : 'TRAILER'}</Text>
+                <Text style={{ fontFamily: w[800], fontSize: 15.2, lineHeight: 19.8, color: x('ink', p.ink) }}>{trv ? (trLab && trLab.vin === trv ? trLab.label : 'Trailer on file') : 'No trailer yet'}</Text>
+                <Text style={{ fontFamily: trv ? (Platform.OS === 'ios' ? 'Menlo' : 'monospace') : w[400], fontSize: 12.5, letterSpacing: trv ? 0.5 : 0, color: x('ink3', '#5F6B7A') }}>{trv ? 'VIN …' + trv.slice(-6) : 'Brokers see the truck only.'}</Text>
+              </View>
+              <CpBtn size="sm" ghost title={trv ? 'Change' : 'Add trailer'} onPress={() => { close(); openTruckForm(t9); }} />
+            </View>
+          ) : null}
           {!vin ? (
             <Note tone="danger">
               <Text style={[noteTxt, { color: x('danger', '#fca5a5') }]}>This truck has no valid VIN on file — it cannot be posted until it does.</Text>
