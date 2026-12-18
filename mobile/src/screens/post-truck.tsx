@@ -803,6 +803,9 @@ function OtherTrucks({ d, at, close, go }: { d: FleetData; at: any; close: () =>
   const ins = coiMore(at).filter((v: any) => kinds[v.vin] !== 'trailer');
   if (!rest.length && !ins.length) return null;
   const stOf = (id: string) => (at && Array.isArray(at.trucks) ? at.trucks.find((r: any) => r.id === id) : null) || null;
+  // owner, 18 Dec 2026: a truck that can be posted now goes first, then one on a load (backhaul), then the locked ones
+  const rank = (t: any) => (qpBlock(t, cov[t.id]) ? 2 : (stOf(t.id) || {}).trip ? 1 : 0);
+  rest.sort((a, b) => rank(a) - rank(b));
   // owner, 18 Dec 2026: the live truck stays on top; under it the Fleet trucks with no availability posted,
   // then the insurance VINs never added to Fleet - two sections, each with its one action (web: otherTrucksEl)
   const sec = (tone: 'warn' | 'blue') => ({ gap: 8, marginTop: 14, padding: 12, borderRadius: 16, borderWidth: 1,

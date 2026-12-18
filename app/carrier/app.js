@@ -4636,6 +4636,10 @@ async function appView(user) {
       // the VINs on the insurance that were never added to Fleet (bl_comp_0723), as their own rows
       const ins9 = coiMore(at9);
       if (!rest9.length && !ins9.length) return;
+      // owner, 18 Dec 2026: a truck that can be posted now goes first, then one on a load (backhaul), then the locked ones
+      const st9 = (id) => (at9 && Array.isArray(at9.trucks) ? at9.trucks.find((r9) => r9.id === id) : null) || {};
+      const rk9 = (t9) => (qpBlock(t9, cov9[t9.id]) ? 2 : st9(t9.id).trip ? 1 : 0);
+      rest9.sort((a, b) => rk9(a) - rk9(b));
       const o9 = coiKindOpts(); o9.onAddVin = (x9) => later(() => { window.__lbFleetPrefill = { k: 'truck', row: { vin: x9, _then: (id9) => openQuickPost('empty', id9 || undefined) } }; goFleet('truck'); });
       const chip = (tone, txt) => h('span', { class: 'cp-trl-chip ' + tone }, txt);
       const later = (fn) => { shut(); setTimeout(fn, 350); };
