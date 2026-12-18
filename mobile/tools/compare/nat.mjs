@@ -171,6 +171,12 @@ if (process.env.QP) {
   await page.waitForTimeout(2500); await page.keyboard.press('Escape'); await page.waitForTimeout(400);
   await page.setViewportSize({ width: 360, height: 2300 }); await page.waitForTimeout(800);
   await fab(); await sheetShot(page, `qp/nat-sheet-${q}-${theme}.png`);
+  if (q === 'coi') {   // the live truck's card → "Availability is live", with the trucks that are not live under it (18 Dec 2026)
+    await page.getByLabel('Unit T-303', { exact: true }).first().click(); await page.waitForTimeout(2500);
+    await sheetShot(page, `qp/nat-live-${theme}.png`);
+    await page.getByText(/MORE TRUCKS NOT LIVE/).last().scrollIntoViewIfNeeded(); await page.waitForTimeout(800);
+    await page.screenshot({ path: `qp/nat-live2-${theme}.png` });
+  }
   if (theme === 'off' && q === 'plain') {
     await page.getByLabel('Driver on Unit T-307', { exact: true }).first().click(); await page.waitForTimeout(1200);
     await page.screenshot({ path: 'qp/nat-driver-list.png', clip: { x: 0, y: 1300, width: 360, height: 1000 } });

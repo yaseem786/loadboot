@@ -17,7 +17,8 @@ const P = { id: 'p1', truck_id: 'tr1', unit_no: 'T-303', origin: 'Dallas, TX', o
 const AT = (extra) => ({ role: 'owner', unlinked_fresh: 0, coi_extra: extra, hold: null,
   trucks: TR.map((t) => ({ id: t.id, unit_no: t.unit_no, equipment: t.equipment, vin: t.vin, posted: t.id === 'tr1', live: t.id === 'tr1', paused: false, confirmed_h: t.id === 'tr1' ? 3 : null, backhaul_posted: false, trip: TRIP[t.id] || null })) });
 const base = {
-  cc_pocket_trucks: TR, cc_my_truck_postings: [P],
+  // T-305 posted before (expired yesterday) = "Not posted today"; T-307 never posted = "Never posted"
+  cc_pocket_trucks: TR, cc_my_truck_postings: [P, { ...P, id: 'p0', truck_id: 'tr2', unit_no: 'T-305', origin: 'Houston, TX', origin_city: 'Houston', status: 'expired', is_live: false, is_fresh: false, hours_left: 0, matches: 0, from: day(-2), to: day(-1), created_at: day(-2) }],
   cc_pocket_drivers: [{ id: 'd1', name: 'Marcus Reed', status: 'active' }, { id: 'd2', name: 'Dana Ortiz', status: 'active' }, { id: 'd3', name: 'Lee Park', status: 'active' }],
   cc_pocket_truck_drivers: { tr1: 'd1', tr2: 'd2' },
   cc_pocket_set_truck_driver: { ok: true, driver_name: 'Lee Park' },

@@ -11,6 +11,14 @@ export default async function (page, mode, theme) {
   await page.setViewportSize({ width: 360, height: 2300 });
   await open();
   await page.screenshot({ path: `qp/web-sheet-${q}-${theme}.png` });
+  // the live truck's card → "Availability is live", with the trucks that are not live under it (18 Dec 2026)
+  if (q === 'coi') {
+    await page.locator('[data-lb="qp-truck"] .cp-qp-top').first().click(); await page.waitForTimeout(2500);
+    await page.screenshot({ path: `qp/web-live-${theme}.png` });
+    await page.locator('[data-lb="lp-other"]').first().scrollIntoViewIfNeeded(); await page.waitForTimeout(600);
+    await page.screenshot({ path: `qp/web-live2-${theme}.png` });
+    return;
+  }
   if (theme !== 'off' || q !== 'plain') return;
   // a driver picked on the truck with none → the server call, the "now on" labels redraw
   const sel = page.locator('select[aria-label="Driver on Unit T-307"]');

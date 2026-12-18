@@ -4599,6 +4599,69 @@ async function appView(user) {
       h('button', { type: 'button', class: 'cp-btn cp-btn-sm ghost', onClick: onOpen }, label || 'Open'),
     ]);
   }
+  // the truck's VIN against the insurance (cc_coi_vehicles coverage). Native twin: qpCov()
+  function qpCov(t9, c9) {
+    if (!t9.vin) return ['warn', 'No VIN yet'];
+    const v9 = '\u2026' + String(t9.vin).slice(-6);
+    if (c9 === 'covered') return ['ok', '\u2713 Insured \u00b7 ' + v9];
+    if (c9 === 'not_covered') return ['bad', 'Not insured \u00b7 ' + v9];
+    if (c9 === 'coi_vins_pending') return ['warn', 'Insurance pending \u00b7 ' + v9];
+    if (c9 === 'no_coi') return ['warn', 'No insurance on file'];
+    return ['mut', v9];
+  }
+  // what a truck that is NOT live is doing now: on a load / switched off / never posted / not posted today. Native twin: qpNow()
+  function qpNow(t9, ps9, s9) {
+    if (s9 && s9.trip) return ['blue', 'On a load' + (s9.trip.destination ? ' \u00b7 to ' + String(s9.trip.destination).split(',')[0] : '')];
+    if (s9 && s9.paused) return ['mut', 'Switched off'];
+    if (!(ps9 || []).some((r9) => r9.truck_id === t9.id)) return ['warn', 'Never posted'];
+    return ['warn', 'Not posted today'];
+  }
+  // why a truck cannot be posted, the same rule cc_post_truck enforces (assert_vin_dispatchable: LB002 / LB001 / LB006). Native twin: qpBlock()
+  function qpBlock(t9, c9) {
+    if (!t9.vin || String(t9.vin).length !== 17) return ['Add its VIN to post this truck', 'Brokers check the VIN before they release a load.', 'Add VIN', 'vin'];
+    if (c9 === 'not_covered') return ['Not on your insurance \u2014 it can\u2019t be posted', 'Ask your agent to add this VIN to the policy, then upload the new certificate.', 'Upload insurance', 'docs'];
+    if (c9 === 'coi_vins_pending') return ['Your insurance VINs are pending', 'Upload the vehicle schedule or ID card so we can match this VIN.', 'Upload insurance', 'docs'];
+    return null;
+  }
+  // "Availability is live" also lists the trucks that are NOT live, so the next one is posted from here (owner, 18 Dec 2026).
+  // Native twin: OtherTrucks in post-truck.tsx
+  function otherTrucksEl(shut, top) {
+    const host = h('div', { 'data-lb': 'lp-other' });
+    Promise.all([pocketTrucks().catch(() => []), myTruckPostings().catch(() => []), myAvailabilityTrucks().catch(() => null), coiVehicles().catch(() => null)]).then(([tr9, ps9, at9, cv9]) => {
+      ps9 = Array.isArray(ps9) ? ps9 : ((ps9 && ps9.rows) || []);
+      const cov9 = {}; ((cv9 && cv9.trucks) || []).forEach((r9) => { if (r9 && r9.id) cov9[r9.id] = r9.coverage; });
+      const rest9 = (tr9 || []).filter((t9) => String(t9.status || 'active') !== 'inactive' && !liveFor(ps9, t9.id));
+      // the VINs on the insurance that were never added to Fleet (bl_comp_0723), as their own rows
+      const ins9 = coiMore(at9);
+      if (!rest9.length && !ins9.length) return;
+      const o9 = coiKindOpts(); o9.onAddVin = (x9) => later(() => { window.__lbFleetPrefill = { k: 'truck', row: { vin: x9, _then: (id9) => openQuickPost('empty', id9 || undefined) } }; goFleet('truck'); });
+      const chip = (tone, txt) => h('span', { class: 'cp-trl-chip ' + tone }, txt);
+      const later = (fn) => { shut(); setTimeout(fn, 350); };
+      const n9 = rest9.length + ins9.length;
+      mount(host, h('div', { class: 'cp-lp-other' + (top ? ' top' : '') }, [
+        h('span', { class: 'cp-lp-other-k' }, [h('i'), n9 + ' MORE ' + (n9 === 1 ? 'TRUCK' : 'TRUCKS') + ' NOT LIVE']),
+        h('div', { class: 'cp-lp-other-s' }, 'Your dispatcher works only posted trucks. Post the next one from here.'),
+        ...rest9.map((t9) => {
+          const s9 = at9 && Array.isArray(at9.trucks) ? at9.trucks.find((r9) => r9.id === t9.id) : null;
+          const blk9 = qpBlock(t9, cov9[t9.id]); const ins9 = qpCov(t9, cov9[t9.id]);
+          const now9 = qpNow(t9, ps9, s9);
+          const btn9 = blk9 ? h('button', { type: 'button', class: 'cp-btn cp-btn-sm ghost', onClick: () => later(() => (blk9[3] === 'docs' ? go('documents') : (window.__lbFleetPrefill = { k: 'truck', row: t9 }, goFleet('truck')))) }, [icon(blk9[3] === 'docs' ? 'upload' : 'pen', 15), h('span', null, blk9[3] === 'docs' ? 'Insurance' : 'Add VIN')])
+            : s9 && s9.trip ? h('button', { type: 'button', class: 'cp-btn cp-btn-sm ghost', onClick: () => { shut(); openPostingForm(null, 'backhaul', { truck_id: t9.id }); } }, [icon('undo', 15), h('span', null, 'Backhaul')])
+            : h('button', { type: 'button', class: 'cp-btn cp-btn-sm', 'data-lb': 'lp-other-post', onClick: () => { shut(); openQuickPost('empty', t9.id); } }, [icon('plus', 15), h('span', null, 'Post')]);
+          return h('div', { class: 'cp-lp-ot' + (blk9 ? ' blk' : '') }, [
+            h('span', { class: 'cp-trl-ic' }, [icon('truck', 18)]),
+            h('span', { class: 'cp-trl-b' }, [h('span', { class: 'cp-trl-t' }, 'Unit ' + (t9.unit_no || '?') + (t9.equipment ? ' \u00b7 ' + t9.equipment : '')),
+              h('span', { class: 'cp-lp-ot-row' }, [h('span', { class: 'cp-trl-chips' }, [chip(now9[0], now9[1]), chip(ins9[0], ins9[1])]), btn9])])]);
+        }),
+        ...ins9.map((v9) => h('div', { class: 'cp-lp-ot', 'data-lb': 'lp-other-coi' }, [
+          h('span', { class: 'cp-trl-ic' }, [icon('truck', 18)]),
+          h('span', { class: 'cp-trl-b' }, [h('span', { class: 'cp-trl-t' }, v9.label || ('VIN \u2026' + String(v9.vin).slice(-6))),
+            h('span', { class: 'cp-lp-ot-row' }, [h('span', { class: 'cp-trl-chips' }, [chip('warn', 'Not in Fleet'), chip('ok', '\u2713 Insured \u00b7 \u2026' + String(v9.vin).slice(-6))]),
+              h('button', { type: 'button', class: 'cp-btn cp-btn-sm', onClick: () => (v9.kind === 'truck' ? o9.onAddVin(v9.vin) : coiAnswer({ a: 'vin-truck', vin: v9.vin }, o9)) }, [icon('plus', 15), h('span', null, 'Add truck')])])])])),
+      ]));
+    }).catch(() => {});
+    return host;
+  }
   function liveSheet(rows) {
     let _c = null;
     const shut = () => { try { _c && _c(); } catch (_) {} };
@@ -4631,16 +4694,13 @@ async function appView(user) {
       ]);
     };
     const host = h('div');
-    const showOne = (r) => { mount(host, [rows.length > 1 ? h('button', { type: 'button', class: 'cp-btn cp-btn-sm ghost', style: 'margin:0 0 8px', onClick: showAll }, '← All trucks') : null, one(r)]); };
+    const showOne = (r) => { mount(host, [rows.length > 1 ? h('button', { type: 'button', class: 'cp-btn cp-btn-sm ghost', style: 'margin:0 0 8px', onClick: showAll }, '← All trucks') : null, otherTrucksEl(shut, true), one(r)]); };
     // bl_comp_0723: "Nothing else to post today" only when the insurance lists no other truck; otherwise the same
     // "your insurance lists N more trucks" block as the Dashboard (native twin: LiveSheet in post-truck.tsx)
     const heroS = h('div', { class: 'cp-lp-s' }, 'Your dispatcher is working every truck in your Fleet.');
-    const coiHost = h('div');
+    const coiHost = otherTrucksEl(shut);   // all trucks live: only the insurance's not-added VINs can show here
     myAvailabilityTrucks().then((at9) => {
-      const o9 = coiKindOpts(); const add9 = o9.onAddVin; o9.onAddVin = (v9) => { shut(); setTimeout(() => add9(v9), 350); };   // after the sheet's history step
-      const box9 = renderCoiMore(h, at9, o9);
-      heroS.textContent = box9.style.display === 'none' ? 'Your dispatcher is working every truck. Nothing else to post today.' : 'Your dispatcher is working every truck in your Fleet.';
-      mount(coiHost, [box9]);
+      heroS.textContent = coiMore(at9).length ? 'Your dispatcher is working every truck in your Fleet.' : 'Your dispatcher is working every truck. Nothing else to post today.';
     }).catch(() => { heroS.textContent = 'Your dispatcher is working every truck. Nothing else to post today.'; });
     const showAll = () => mount(host, [
       h('div', { class: 'cp-lp-hero' }, [h('span', { class: 'cp-lp-chip' }, [h('i'), rows.length + ' OF ' + rows.length + ' LIVE']), heroS]),
@@ -4715,16 +4775,6 @@ async function appView(user) {
       return sel;
     };
     let st9 = null; const cov9 = {};
-    // the truck's VIN against the insurance (cc_coi_vehicles coverage). Native twin: qpCov()
-    const qpCov = (t9, c9) => {
-      if (!t9.vin) return ['warn', 'No VIN yet'];
-      const v9 = '\u2026' + String(t9.vin).slice(-6);
-      if (c9 === 'covered') return ['ok', '\u2713 Insured \u00b7 ' + v9];
-      if (c9 === 'not_covered') return ['bad', 'Not insured \u00b7 ' + v9];
-      if (c9 === 'coi_vins_pending') return ['warn', 'Insurance pending \u00b7 ' + v9];
-      if (c9 === 'no_coi') return ['warn', 'No insurance on file'];
-      return ['mut', v9];
-    };
     // the strip on top of an insurance-only card (native twin: QpBand)
     const band9 = (tone9, t9, r9) => h('span', { class: 'cp-qp-band ' + tone9, 'data-lb': 'qp-state' }, [h('i'), h('span', { class: 'cp-qp-band-t' }, t9), h('span', { class: 'cp-qp-band-r' }, r9)]);
     // a VIN the insurance lists that is not in Fleet: its own card in the list, so a covered-but-never-posted truck shows (owner, 18 Dec 2026). Native twin: QpCoi
@@ -4745,22 +4795,28 @@ async function appView(user) {
           b9.primary ? [icon('plus', 15), h('span', null, b9.t)] : b9.t))),
       ]);
     };
+    if (truck && qpBlock(truck)) truck = fleet9.find((t9) => !liveFor(posts9, t9.id) && !qpBlock(t9)) || null;
     const truckCard = (t9) => {
       const lv9 = liveFor(posts9, t9.id); const on9 = !lv9 && truck && truck.id === t9.id;
       const chip = (tone, txt) => h('span', { class: 'cp-trl-chip ' + tone }, txt);
       const ins9 = qpCov(t9, cov9[t9.id]); const left9 = lv9 ? lpHrs(lv9) : null;
-      return h('div', { class: 'cp-qp-tr' + (on9 ? ' on' : '') + (lv9 ? ' live' : ''), 'data-lb': 'qp-truck' }, [
-        h('button', { type: 'button', class: 'cp-qp-top', role: lv9 ? null : 'radio', 'aria-checked': lv9 ? null : String(!!on9), 'aria-label': 'Unit ' + (t9.unit_no || '?'),
-          onClick: () => { if (lv9) { shut(); liveSheet([lv9]); } else { truck = t9; prefillPlace(); paint(); } } }, [
+      // a truck the server would refuse is not a choice here (owner, 18 Dec 2026): locked, with the reason and its fix
+      const blk9 = lv9 ? null : qpBlock(t9, cov9[t9.id]);
+      return h('div', { class: 'cp-qp-tr' + (on9 ? ' on' : '') + (lv9 ? ' live' : '') + (blk9 ? ' blk' : ''), 'data-lb': 'qp-truck' }, [
+        h('button', { type: 'button', class: 'cp-qp-top', role: lv9 ? null : 'radio', 'aria-checked': lv9 ? null : String(!!on9), 'aria-disabled': blk9 ? 'true' : null, 'aria-label': 'Unit ' + (t9.unit_no || '?') + (blk9 ? ', ' + blk9[0] : ''),
+          onClick: () => { if (blk9) return; if (lv9) { shut(); liveSheet([lv9]); } else { truck = t9; prefillPlace(); paint(); } } }, [
           h('span', { class: 'cp-qp-main' }, [
             h('span', { class: 'cp-trl-ic' }, [icon(lv9 ? 'check' : 'truck', 20)]),
             h('span', { class: 'cp-trl-b' }, [h('span', { class: 'cp-trl-t' }, 'Unit ' + (t9.unit_no || '?') + (t9.equipment ? ' \u00b7 ' + t9.equipment : '')), h('span', { class: 'cp-trl-chips' }, [
               lv9 ? chip('ok', '\u2713 Live' + (left9 != null ? ' \u00b7 ' + left9 + ' h left' : '')) : null,
-              lv9 ? chip('mut', '\ud83d\udccd ' + lpPlace(lv9)) : null,
+              lv9 ? chip('mut', '\ud83d\udccd ' + lpPlace(lv9)) : (() => { const n9 = qpNow(t9, posts9, st9 && Array.isArray(st9.trucks) ? st9.trucks.find((r9) => r9.id === t9.id) : null); return chip(n9[0], n9[1]); })(),
               chip(ins9[0], ins9[1])].filter(Boolean))]),
-            lv9 ? h('span', { class: 'cp-qp-view' }, 'View \u203a') : h('span', { class: 'cp-trl-rd' }, on9 ? [icon('check', 13)] : []),
+            lv9 ? h('span', { class: 'cp-qp-view' }, 'View \u203a') : blk9 ? h('span', { class: 'cp-qp-lock' }, [icon('lock', 13)]) : h('span', { class: 'cp-trl-rd' }, on9 ? [icon('check', 13)] : []),
           ]),
         ]),
+        blk9 ? h('div', { class: 'cp-qp-blk', 'data-lb': 'qp-blocked' }, [
+          h('div', { class: 'cp-qp-blk-b' }, [h('b', null, blk9[0]), h('span', null, blk9[1])]),
+          h('button', { type: 'button', class: 'cp-btn cp-btn-sm ghost', onClick: () => (blk9[3] === 'docs' ? (shut(), setTimeout(() => go('documents'), 350)) : shutTo('truck', t9)) }, [icon(blk9[3] === 'docs' ? 'upload' : 'pen', 15), h('span', null, blk9[2])])]) : null,
         td9[t9.id] ? h('div', { class: 'cp-qp-drv' }, [icon('user', 16), h('span', { class: 'cp-qp-drv-k' }, 'Driver'), driverSel(t9)])
           // no driver on this truck: say so, and put "+ Add driver" right there (owner, 17 Dec 2026)
           : h('div', { class: 'cp-qp-drv none', 'data-lb': 'qp-no-driver' }, [
@@ -4856,7 +4912,12 @@ async function appView(user) {
     const addHost = h('div');
     const back9 = (id9) => openQuickPost('empty', id9 || undefined);
     const addTruck = () => shutTo('truck', { _then: back9 });
-    coiVehicles().then((c9) => { ((c9 && c9.trucks) || []).forEach((r9) => { if (r9 && r9.id) cov9[r9.id] = r9.coverage; }); paint(); }).catch(() => {});
+    coiVehicles().then((c9) => {
+      ((c9 && c9.trucks) || []).forEach((r9) => { if (r9 && r9.id) cov9[r9.id] = r9.coverage; });
+      // the picked truck turned out not postable (not on the insurance): move to the first one that is
+      if (truck && qpBlock(truck, cov9[truck.id])) { truck = fleet9.find((t9) => !liveFor(posts9, t9.id) && !qpBlock(t9, cov9[t9.id])) || null; if (truck) prefillPlace(); }
+      paint();
+    }).catch(() => {});
     // the insurance-only VINs sit in the truck list itself (coiCard); the end of the sheet is always "+ Add another truck"
     myAvailabilityTrucks().then((at9) => { st9 = at9 || null; paint(); }).catch(() => {}).then(() => mount(addHost, addTruckCard(addTruck)));
     prefillPlace(); paint();

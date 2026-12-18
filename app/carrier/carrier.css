@@ -1670,7 +1670,30 @@ div.lb-req-on{border-radius:12px;box-shadow:0 0 0 2px rgba(220,38,38,.55),0 0 0 
 .cp-qp-band-r{flex:none;font-size:.72rem;font-weight:700;letter-spacing:0;white-space:nowrap}
 .cp-qp-band.warn{color:#92400E;background:rgba(251,191,36,.12);border-bottom-color:rgba(217,119,6,.18)}
 .cp-trl-chip.bad{background:rgba(220,38,38,.09);color:#991B1B}
+.cp-trl-chip.blue{background:rgba(8,131,247,.1);color:#0868C9}
+/* "Availability is live": the trucks that are not live, each with its own Post button (18 Dec 2026) */
+.cp-lp-other{margin-top:14px;padding-top:12px;border-top:1px solid #E3E8EF;display:grid;gap:8px}
+.cp-lp-other-s{font-size:.78rem;line-height:1.45;color:#4B5A6E;margin-top:-2px}
+.cp-lp-other.top{margin:0 0 14px;padding:12px;border:1px solid rgba(217,119,6,.22);border-radius:16px;background:#FFFBEB}
+.cp-lp-other-k{justify-self:start;display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:99px;background:rgba(217,119,6,.12);color:#92400E;font-size:.66rem;font-weight:800;letter-spacing:.06em}
+.cp-lp-other-k i{width:7px;height:7px;border-radius:50%;background:#B45309}
+.cp-lp-ot{display:flex;align-items:flex-start;gap:12px;padding:11px 12px;border:1px solid #E3E8EF;border-radius:14px;background:#fff}
+.cp-lp-other>*{min-width:0}
+.cp-lp-ot .cp-trl-t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cp-lp-ot-row{display:grid;gap:9px;margin-top:2px}.cp-lp-ot-row .cp-trl-chips{min-width:0;margin-top:0}
+.cp-lp-ot .cp-trl-ic{width:38px;height:38px;border-radius:11px}
+.cp-lp-ot.blk .cp-trl-ic{background:rgba(100,116,139,.1);color:#5F6B7A}
+.cp-lp-ot .cp-trl-chip{white-space:nowrap}
+.cp-lp-ot .cp-btn{width:100%;height:38px;min-height:38px;margin:0;padding:0 12px;border-radius:11px;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
 .cp-qp-tr .cp-trl-chip{white-space:nowrap}
+.cp-qp-tr.blk .cp-qp-top{cursor:default}
+.cp-qp-tr.blk .cp-trl-ic{background:rgba(100,116,139,.1);color:#5F6B7A}
+.cp-qp-lock{flex:none;align-self:center;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:rgba(220,38,38,.09);color:#991B1B}
+.cp-qp-blk{display:grid;gap:9px;padding:10px 14px;border-top:1px solid rgba(220,38,38,.16);background:rgba(220,38,38,.07)}
+.cp-qp-blk-b{display:grid;gap:2px}
+.cp-qp-blk-b b{font-weight:800;font-size:.8rem;line-height:1.35;color:#991B1B}
+.cp-qp-blk-b span{font-size:.75rem;line-height:1.4;color:#5F6B7A}
+.cp-qp-blk .cp-btn{width:100%;height:40px;min-height:40px;margin:0;padding:0 12px;border-radius:11px;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
 .cp-qp-coi-acts{display:flex;gap:8px;padding:0 14px 12px}
 .cp-qp-coi-acts .cp-btn{flex:1 1 0;min-width:0;height:40px;min-height:40px;margin:0;padding:0 10px;border-radius:11px;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;font-size:.84rem}
 .cp-qp-seg{display:flex;gap:4px;padding:4px;border-radius:14px;background:#EEF2F7;border:1px solid #E2E8F0}
