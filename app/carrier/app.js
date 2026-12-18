@@ -118,7 +118,7 @@ import { initTelemetry } from '../shared/telemetry.js';
 import { initBackNav, pushLayer, popLayer } from '../shared/backnav.js';
 import { haptic, showSkeleton, attachPullToRefresh, setAppBadge, countUp, attachSwipeAction } from '../shared/ux.js';
 // 5 Sep 2026 — daily truck availability card (Dashboard + Load Board) and the dispatcher rule copy.
-import { renderAvailabilityCard, onboardingDone, goFleet, expiryLine, fleetGateBody, buildPlacePicker, buildDestPicker, AVAIL_RULE, renderCoiMore } from './availability.js';
+import { renderAvailabilityCard, onboardingDone, goFleet, expiryLine, fleetGateBody, buildPlacePicker, buildDestPicker, AVAIL_RULE, renderCoiMore, coiMore, coiRow, coiAnswer } from './availability.js';
 import { carrierCoiVinKind, carrierCoiTrailers } from '../shared/api.js';   // bl_comp_0723, bl_disp_0725
 import { showWhatsNew } from '../shared/whatsnew.js';
 import { glyph } from './glyphs.js';   // the native app's icons (drawer tiles)
@@ -4714,19 +4714,52 @@ async function appView(user) {
       });
       return sel;
     };
+    let st9 = null; const cov9 = {};
+    // the truck's VIN against the insurance (cc_coi_vehicles coverage). Native twin: qpCov()
+    const qpCov = (t9, c9) => {
+      if (!t9.vin) return ['warn', 'No VIN yet'];
+      const v9 = '\u2026' + String(t9.vin).slice(-6);
+      if (c9 === 'covered') return ['ok', '\u2713 Insured \u00b7 ' + v9];
+      if (c9 === 'not_covered') return ['bad', 'Not insured \u00b7 ' + v9];
+      if (c9 === 'coi_vins_pending') return ['warn', 'Insurance pending \u00b7 ' + v9];
+      if (c9 === 'no_coi') return ['warn', 'No insurance on file'];
+      return ['mut', v9];
+    };
+    // the strip on top of an insurance-only card (native twin: QpBand)
+    const band9 = (tone9, t9, r9) => h('span', { class: 'cp-qp-band ' + tone9, 'data-lb': 'qp-state' }, [h('i'), h('span', { class: 'cp-qp-band-t' }, t9), h('span', { class: 'cp-qp-band-r' }, r9)]);
+    // a VIN the insurance lists that is not in Fleet: its own card in the list, so a covered-but-never-posted truck shows (owner, 18 Dec 2026). Native twin: QpCoi
+    const coiCard = (v9) => {
+      const r9 = coiRow(v9); const o9 = coiKindOpts(); o9.onAddVin = (x9) => shutTo('truck', { vin: x9, _then: back9 });
+      return h('div', { class: 'cp-qp-tr ins', 'data-lb': 'qp-coi-truck' }, [
+        h('div', { class: 'cp-qp-top', style: 'cursor:default' }, [
+          band9('warn', 'ON INSURANCE \u00b7 NOT IN FLEET', 'Not posted'),
+          h('span', { class: 'cp-qp-main' }, [
+            h('span', { class: 'cp-trl-ic' }, [icon('truck', 20)]),
+            h('span', { class: 'cp-trl-b' }, [h('span', { class: 'cp-trl-t' }, v9.label || ('VIN \u2026' + String(v9.vin).slice(-6))), h('span', { class: 'cp-trl-chips' }, [
+              h('span', { class: 'cp-trl-chip ok' }, '\u2713 On insurance'), h('span', { class: 'cp-trl-chip mut' }, 'VIN \u2026' + String(v9.vin).slice(-6)),
+              v9.kind ? null : h('span', { class: 'cp-trl-chip warn' }, 'Truck or trailer?')].filter(Boolean))]),
+          ]),
+        ]),
+        h('div', { class: 'cp-qp-coi-acts' }, r9.btns.map((b9) => h('button', { type: 'button', class: 'cp-btn cp-btn-sm' + (b9.primary ? '' : ' ghost'),
+          onClick: () => (b9.a === 'add-vin' ? o9.onAddVin(b9.vin) : coiAnswer(b9, o9, (vin9, k9) => { const x9 = ((st9 && st9.coi_extra) || []).find((y9) => y9.vin === vin9); if (x9) x9.kind = k9; if (k9 === 'trailer') paint(); })) },
+          b9.primary ? [icon('plus', 15), h('span', null, b9.t)] : b9.t))),
+      ]);
+    };
     const truckCard = (t9) => {
-      const lv9 = liveFor(posts9, t9.id); const on9 = !lv9 && truck && truck.id === t9.id; const left9 = lv9 ? lpHrs(lv9) : null;
+      const lv9 = liveFor(posts9, t9.id); const on9 = !lv9 && truck && truck.id === t9.id;
       const chip = (tone, txt) => h('span', { class: 'cp-trl-chip ' + tone }, txt);
+      const ins9 = qpCov(t9, cov9[t9.id]); const left9 = lv9 ? lpHrs(lv9) : null;
       return h('div', { class: 'cp-qp-tr' + (on9 ? ' on' : '') + (lv9 ? ' live' : ''), 'data-lb': 'qp-truck' }, [
         h('button', { type: 'button', class: 'cp-qp-top', role: lv9 ? null : 'radio', 'aria-checked': lv9 ? null : String(!!on9), 'aria-label': 'Unit ' + (t9.unit_no || '?'),
           onClick: () => { if (lv9) { shut(); liveSheet([lv9]); } else { truck = t9; prefillPlace(); paint(); } } }, [
-          h('span', { class: 'cp-trl-ic' }, [icon(lv9 ? 'check' : 'truck', 20)]),
-          h('span', { class: 'cp-trl-b' }, [h('span', { class: 'cp-trl-t' }, 'Unit ' + (t9.unit_no || '?')), h('span', { class: 'cp-trl-chips' }, [
-            lv9 ? chip('ok', '\u2713 Live' + (left9 != null ? ' \u00b7 ' + left9 + ' h left' : '')) : null,
-            lv9 ? chip('mut', lpPlace(lv9)) : null,
-            t9.equipment ? chip('mut', t9.equipment) : null,
-            lv9 ? null : t9.vin ? chip('mut', 'VIN \u2026' + String(t9.vin).slice(-6)) : chip('warn', 'No VIN yet')].filter(Boolean))]),
-          lv9 ? h('span', { class: 'cp-qp-view' }, 'View \u203a') : h('span', { class: 'cp-trl-rd' }, on9 ? [icon('check', 13)] : []),
+          h('span', { class: 'cp-qp-main' }, [
+            h('span', { class: 'cp-trl-ic' }, [icon(lv9 ? 'check' : 'truck', 20)]),
+            h('span', { class: 'cp-trl-b' }, [h('span', { class: 'cp-trl-t' }, 'Unit ' + (t9.unit_no || '?') + (t9.equipment ? ' \u00b7 ' + t9.equipment : '')), h('span', { class: 'cp-trl-chips' }, [
+              lv9 ? chip('ok', '\u2713 Live' + (left9 != null ? ' \u00b7 ' + left9 + ' h left' : '')) : null,
+              lv9 ? chip('mut', '\ud83d\udccd ' + lpPlace(lv9)) : null,
+              chip(ins9[0], ins9[1])].filter(Boolean))]),
+            lv9 ? h('span', { class: 'cp-qp-view' }, 'View \u203a') : h('span', { class: 'cp-trl-rd' }, on9 ? [icon('check', 13)] : []),
+          ]),
         ]),
         td9[t9.id] ? h('div', { class: 'cp-qp-drv' }, [icon('user', 16), h('span', { class: 'cp-qp-drv-k' }, 'Driver'), driverSel(t9)])
           // no driver on this truck: say so, and put "+ Add driver" right there (owner, 17 Dec 2026)
@@ -4738,19 +4771,24 @@ async function appView(user) {
       ]);
     };
     // 2. where — state → city (the one real question); prefilled from the last post, else the truck's parking spot
-    const place = buildPlacePicker({ h, cities: US_CITIES, withZip: false, value: {} });
+    // ZIP too (owner, 18 Dec 2026): optional, it gives the dispatcher the exact deadhead
+    const place = buildPlacePicker({ h, cities: US_CITIES, withZip: true, value: {} });
     // 3. when — chips; "Pick dates" reveals the two date inputs
     const from = h('input', { class: 'cp-in', type: 'date', min: todayISO, value: todayISO });
     const to = h('input', { class: 'cp-in', type: 'date', min: todayISO, value: plus(1) });
     const dateWrap = h('div', { style: 'display:none;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px' }, [from, to]);
     let when = 'today';
-    const chip = (v, txt, sub) => h('button', { type: 'button', class: 'cp-chip2' + (when === v ? ' on' : ''), 'data-when': v, onClick: (ev) => {
-      when = v; ev.currentTarget.parentNode.querySelectorAll('.cp-chip2').forEach(x => x.classList.toggle('on', x.getAttribute('data-when') === v));
+    const md9 = (iso) => new Date(iso + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    // Dec 18\u201319, or Dec 31 \u2013 Jan 1 across a month
+    const rng9 = (a9, b9) => a9.slice(0, 7) === b9.slice(0, 7) ? md9(a9) + '\u2013' + Number(b9.slice(8)) : md9(a9) + ' \u2013 ' + md9(b9);
+    const chip = (v, txt, sub) => h('button', { type: 'button', role: 'radio', 'aria-checked': String(when === v), class: 'cp-qp-seg-b' + (when === v ? ' on' : ''), 'data-when': v, onClick: (ev) => {
+      when = v; ev.currentTarget.parentNode.querySelectorAll('.cp-qp-seg-b').forEach(x => { const o = x.getAttribute('data-when') === v; x.classList.toggle('on', o); x.setAttribute('aria-checked', String(o)); });
       if (v === 'today') { from.value = todayISO; to.value = plus(1); dateWrap.style.display = 'none'; }
       else if (v === 'tomorrow') { from.value = plus(1); to.value = plus(2); dateWrap.style.display = 'none'; }
       else { dateWrap.style.display = 'grid'; from.focus(); }
-    } }, [txt, sub ? h('span', { style: 'display:block;font-size:.7rem;opacity:.75;font-weight:600' }, sub) : null].filter(Boolean));
-    const whenRow = h('div', { class: 'cp-qp-when' }, [chip('today', 'Today', 'until tomorrow'), chip('tomorrow', 'Tomorrow', 'all day'), chip('pick', 'Pick dates', 'any days')]);
+    } }, [h('b', null, txt), h('small', null, sub)]);
+    // one segmented control, the real dates under each (owner, 18 Dec 2026). Native twin: WhenSeg
+    const whenRow = h('div', { class: 'cp-qp-seg', role: 'radiogroup', 'data-lb': 'qp-when' }, [chip('today', 'Today', rng9(todayISO, plus(1))), chip('tomorrow', 'Tomorrow', rng9(plus(1), plus(2))), chip('pick', 'Pick dates', 'Your dates')]);
     // what rides along (from the truck / prefs / last post) — tap = full form
     const spec = h('div', { class: 'cp-qp-see-v' });
     const msg = h('div', { class: 'cp-err cp-qp-msg', style: 'margin-top:10px' });
@@ -4764,7 +4802,7 @@ async function appView(user) {
     const paint = () => {
       const v = vals(); const t9 = truck;
       truckTitle.textContent = 'Which truck?' + (live9.length ? '  \u00b7  ' + (fleet9.length - live9.length) + ' of ' + fleet9.length + ' not live' : '');
-      mount(truckHost, fleet9.map(truckCard));
+      mount(truckHost, fleet9.map(truckCard).concat(coiMore(st9).map(coiCard)));
       post.textContent = 'Post availability' + (truck && fleet9.length > 1 ? ' \u00b7 ' + (truck.unit_no || 'truck') : '');
       mount(spec, [
         h('b', null, (t9 ? '🚛 Unit ' + (t9.unit_no || '?') : 'Truck') + (v.equipment.length ? ' · ' + v.equipment.join(', ') : '')),
@@ -4776,7 +4814,7 @@ async function appView(user) {
       // (T-305 never posted got Dallas from another truck instead of its Houston home)
       const mine = truck ? lastOf(truck.id) : null; const any9 = lastOf(null);
       const fromPost = (l9) => !!(l9 && (l9.origin_city || l9.origin_state));
-      if (fromPost(mine)) place.set({ city: mine.origin_city || '', state: mine.origin_state || '', zip: '', text: mine.origin || '' });
+      if (fromPost(mine)) place.set({ city: mine.origin_city || '', state: mine.origin_state || '', zip: mine.origin_zip || '', text: mine.origin || '' });
       else if (truck && truck.domicile_city) place.set({ city: truck.domicile_city, state: truck.domicile_state || '', zip: '' });
       else if (fromPost(any9)) place.set({ city: any9.origin_city || '', state: any9.origin_state || '', zip: '', text: any9.origin || '' });
     };
@@ -4798,7 +4836,7 @@ async function appView(user) {
       if (to.value < todayISO) { msg.textContent = 'That window has already passed — pick today or later.'; return; }
       const v = vals(); const btn = ev.currentTarget; btn.disabled = true; btn.textContent = 'Posting…';
       try {
-        const r = await postTruck({ origin: pl.text || [pl.city, pl.state].filter(Boolean).join(', '), origin_city: pl.city, origin_state: pl.state, origin_zip: null,
+        const r = await postTruck({ origin: pl.text || [pl.city, pl.state].filter(Boolean).join(', '), origin_city: pl.city, origin_state: pl.state, origin_zip: pl.zip || null,
           post_kind: 'empty', dest_pref: v.dest, truck_id: truck.id, radius_miles: v.radius, available_from: from.value, available_to: to.value,
           equipment: v.equipment, min_rpm: v.minRpm, notes: null, auto_request: false });
         fpDone('availability');
@@ -4818,12 +4856,9 @@ async function appView(user) {
     const addHost = h('div');
     const back9 = (id9) => openQuickPost('empty', id9 || undefined);
     const addTruck = () => shutTo('truck', { _then: back9 });
-    myAvailabilityTrucks().then((at9) => {
-      const o9 = coiKindOpts(); o9.onAddVin = (v9) => shutTo('truck', { vin: v9, _then: back9 });
-      const box9 = renderCoiMore(h, at9, o9);
-      mount(addHost, box9.style.display === 'none' ? addTruckCard(addTruck) : box9);
-      if (box9.style.display !== 'none') box9.firstChild && (box9.firstChild.style.marginTop = '0');
-    }).catch(() => mount(addHost, addTruckCard(addTruck)));
+    coiVehicles().then((c9) => { ((c9 && c9.trucks) || []).forEach((r9) => { if (r9 && r9.id) cov9[r9.id] = r9.coverage; }); paint(); }).catch(() => {});
+    // the insurance-only VINs sit in the truck list itself (coiCard); the end of the sheet is always "+ Add another truck"
+    myAvailabilityTrucks().then((at9) => { st9 = at9 || null; paint(); }).catch(() => {}).then(() => mount(addHost, addTruckCard(addTruck)));
     prefillPlace(); paint();
     _close = openModal('Post your availability', [
       h('div', { class: 'cp-qp-hero' }, [
@@ -4832,14 +4867,18 @@ async function appView(user) {
         h('div', { class: 'cp-qp-hero-s' }, 'Your dedicated dispatcher works it for 24 hours and you get every matching load.'),
       ]),
       sec('truck', truckTitle, 'Pick the truck, and who drives it.', [truckHost], 'qp-trucks'),
-      sec('pin', 'Where is the truck?', 'The city it is empty in now.', [place.el || place.root || place]),
+      sec('pin', 'Where is the truck?', 'The city it is empty in now — add the ZIP for the exact deadhead.', [place.el || place.root || place]),
       sec('clock', 'Available', 'Posts stay live for 24 hours.', [whenRow, dateWrap]),
       h('div', { class: 'cp-qp-see' }, [h('div', { class: 'cp-qp-see-k' }, 'YOUR DISPATCHER WILL SEE'), spec,
         h('button', { type: 'button', class: 'cp-btn cp-btn-sm ghost cp-qp-mini', style: 'align-self:flex-start', onClick: more }, 'More details')]),
       msg, post,
       h('div', { class: 'cp-row-s', style: 'margin-top:8px;text-align:center;font-size:.77rem' }, 'Posted trucks expire after 24 h — tap “Still available” tomorrow to keep it live.'),
       h('div', { class: 'cp-qp-end' }, [addHost,
-        h('button', { type: 'button', class: 'cp-btn cp-btn-sm ghost cp-qp-mini', style: 'margin:4px auto 0;display:block', onClick: () => { shut(); openPostingForm(null, 'backhaul'); } }, 'Booked? Post a backhaul →')]),
+        // a full card button, not a footnote (owner, 18 Dec 2026). Native twin: BackhaulCard
+        h('button', { type: 'button', class: 'cp-trl-c other cp-qp-bh', 'data-lb': 'qp-backhaul', onClick: () => { shut(); openPostingForm(null, 'backhaul'); } }, [
+          h('span', { class: 'cp-trl-ic' }, [icon('undo', 19)]),
+          h('span', { class: 'cp-trl-b' }, [h('span', { class: 'cp-trl-t' }, 'Booked already? Post a backhaul'), h('span', { class: 'cp-qp-add-s' }, 'Post where the load delivers and your dispatcher lines up the trip back.')]),
+          h('span', { class: 'cp-qp-chev' }, [icon('chevR', 18)])])]),
     ], { noFocus: true });
   }
   /** the dashed "+ Add another truck" card at the end of Post your availability (native: AddTruckCard in post-truck.tsx) */

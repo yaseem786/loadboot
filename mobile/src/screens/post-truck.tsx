@@ -17,7 +17,7 @@ import { rpc, useCarrier } from '@/lib/carrier';
 import { fpDone, useFpWatch } from '@/lib/form-progress';
 import { afterFleetSave, openDriverForm, openTruckForm } from '@/lib/fleet-forms';
 import { afterPost, current, onPosted, openPostingForm, openQuickPost, setReq as set, subscribe, type PostPreset } from '@/lib/post-truck';
-import { AVAIL_RULE, CoiMore, coiMore, fleetGap } from '@/screens/dash/availability';
+import { AVAIL_RULE, CoiMore, coiAnswer, coiMore, coiRow, fleetGap } from '@/screens/dash/availability';
 import { useCp, w } from '@/theme/cp';
 
 export { onPosted, openPostingForm, openQuickPost, type PostPreset };
@@ -75,7 +75,7 @@ function PlacePicker({ value: pl, onChange, withZip, cityPlaceholder }: { value:
       <Select title="State" value={pl.state} options={STATE_OPTS} onChange={(v) => onChange({ ...pl, state: v, citySel: '', cityTxt: '' })} />
       <Select title="City" value={pl.citySel} options={cityOpts} onChange={(v) => { setPicked(v === OTHER); onChange({ ...pl, citySel: v, cityTxt: v === OTHER ? pl.cityTxt : '' }); }} />
       {pl.citySel === OTHER ? <Field autoFocus={picked} placeholder={cityPlaceholder || 'City name (e.g. Laredo)'} value={pl.cityTxt} onChangeText={(v) => onChange({ ...pl, cityTxt: v })} /> : null}
-      {withZip ? <Field keyboardType="number-pad" maxLength={5} placeholder="ZIP (optional, e.g. 75201) — exact deadhead" value={pl.zip} onChangeText={(v) => onChange({ ...pl, zip: v.replace(/\D/g, '').slice(0, 5) })} /> : null}
+      {withZip ? <Field keyboardType="number-pad" maxLength={5} placeholder="ZIP code (optional)" value={pl.zip} onChangeText={(v) => onChange({ ...pl, zip: v.replace(/\D/g, '').slice(0, 5) })} /> : null}
     </View>
   );
 }
@@ -134,14 +134,14 @@ export function DateField({ value, onChange, label, style, past }: { value: stri
 }
 
 /** .cp-chip2 (carrier.css :259, carrier-dark.css :57) */
-export function Chip2({ on, onPress, children, sub, style, center }: { on: boolean; onPress: () => void; children: ReactNode; sub?: string; style?: object; /** centre both lines */ center?: boolean }) {
+export function Chip2({ on, onPress, children, sub, style }: { on: boolean; onPress: () => void; children: ReactNode; sub?: string; style?: object }) {
   const { dark } = useCp();
   const fg = on ? '#FFFFFF' : dark ? '#b9c6db' : '#475569';
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} onPress={onPress}
       style={[{ minHeight: 44, justifyContent: 'center', borderRadius: 999, borderWidth: 1, paddingVertical: 7, paddingHorizontal: 12, backgroundColor: on ? '#0883F7' : dark ? 'rgba(255,255,255,0.05)' : '#f1f5f9', borderColor: on ? '#0883F7' : dark ? 'rgba(255,255,255,0.12)' : '#e2e8f2' }, style]}>
-      <Text numberOfLines={1} style={{ fontFamily: w[600], fontSize: 13.12, color: fg, textAlign: center ? 'center' : undefined }}>{children}</Text>
-      {sub ? <Text numberOfLines={1} style={{ fontFamily: w[600], fontSize: 11.2, color: fg, opacity: 0.75, textAlign: center ? 'center' : undefined }}>{sub}</Text> : null}
+      <Text style={{ fontFamily: w[600], fontSize: 13.12, color: fg }}>{children}</Text>
+      {sub ? <Text style={{ fontFamily: w[600], fontSize: 11.2, color: fg, opacity: 0.75 }}>{sub}</Text> : null}
     </Pressable>
   );
 }
@@ -242,10 +242,32 @@ export function PostTruckHost() {
 const ADD_DRIVER = '__add_driver__';
 const ADD_TRUCK = '__add_truck__';
 
-function QpChip({ tone, t }: { tone: 'ok' | 'warn' | 'mut'; t: string }) {
+type QpTone = 'ok' | 'warn' | 'mut' | 'bad' | 'blue';
+function QpChip({ tone, t }: { tone: QpTone; t: string }) {
   const { dark } = useCp();
-  const c = { ok: dark ? ['rgba(74,222,128,0.12)', '#86efac'] : ['rgba(22,163,74,0.1)', '#166534'], warn: dark ? ['rgba(251,191,36,0.12)', '#fcd34d'] : ['rgba(217,119,6,0.12)', '#92400E'], mut: dark ? ['rgba(255,255,255,0.08)', '#cbd5e1'] : ['rgba(100,116,139,0.12)', '#4B5A6E'] }[tone];
-  return <View style={{ backgroundColor: c[0], borderRadius: 999, paddingVertical: 4, paddingHorizontal: 8 }}><Text style={{ fontFamily: w[700], fontSize: 11.2, lineHeight: 13, color: c[1] }}>{t}</Text></View>;
+  const c = qpTone(tone, dark);
+  return <View style={{ backgroundColor: c[0], borderRadius: 999, paddingVertical: 4, paddingHorizontal: 8 }}><Text numberOfLines={1} style={{ fontFamily: w[700], fontSize: 11.2, lineHeight: 13, color: c[1] }}>{t}</Text></View>;
+}
+
+/** chip / band colours: [background, text, band background, band line] */
+function qpTone(tone: QpTone, dark: boolean): [string, string, string, string] {
+  return ({
+    ok: dark ? ['rgba(74,222,128,0.12)', '#86efac', 'rgba(74,222,128,0.10)', 'rgba(74,222,128,0.22)'] : ['rgba(22,163,74,0.1)', '#166534', 'rgba(22,163,74,0.09)', 'rgba(22,163,74,0.18)'],
+    warn: dark ? ['rgba(251,191,36,0.12)', '#fcd34d', 'rgba(251,191,36,0.09)', 'rgba(251,191,36,0.2)'] : ['rgba(217,119,6,0.12)', '#92400E', 'rgba(251,191,36,0.12)', 'rgba(217,119,6,0.18)'],
+    bad: dark ? ['rgba(248,113,113,0.13)', '#fca5a5', 'rgba(248,113,113,0.1)', 'rgba(248,113,113,0.22)'] : ['rgba(220,38,38,0.09)', '#991B1B', 'rgba(220,38,38,0.07)', 'rgba(220,38,38,0.16)'],
+    blue: dark ? ['rgba(59,157,255,0.14)', '#7cc0ff', 'rgba(59,157,255,0.11)', 'rgba(59,157,255,0.24)'] : ['rgba(8,131,247,0.1)', '#0868C9', 'rgba(8,131,247,0.08)', 'rgba(8,131,247,0.18)'],
+    mut: dark ? ['rgba(255,255,255,0.08)', '#cbd5e1', 'rgba(255,255,255,0.05)', 'rgba(255,255,255,0.1)'] : ['rgba(100,116,139,0.12)', '#4B5A6E', 'rgba(100,116,139,0.08)', 'rgba(100,116,139,0.16)'],
+  } as Record<QpTone, [string, string, string, string]>)[tone];
+}
+/** the truck's VIN against the certificate of insurance (cc_coi_vehicles().trucks[].coverage). Web twin: qpCov() in app.js */
+export function qpCov(t: any, cov: string | undefined): { tone: QpTone; t: string } {
+  if (!t.vin) return { tone: 'warn', t: 'No VIN yet' };
+  const v = '…' + String(t.vin).slice(-6);
+  if (cov === 'covered') return { tone: 'ok', t: '✓ Insured · ' + v };
+  if (cov === 'not_covered') return { tone: 'bad', t: 'Not insured · ' + v };
+  if (cov === 'coi_vins_pending') return { tone: 'warn', t: 'Insurance pending · ' + v };
+  if (cov === 'no_coi') return { tone: 'warn', t: 'No insurance on file' };
+  return { tone: 'mut', t: v };
 }
 
 /** the driver choices for one truck: the ones on another truck say so (picking them moves them), and the last one adds a driver */
@@ -260,35 +282,49 @@ export function driverOpts(t: any, drivers: any[], td: Record<string, string>, t
   );
 }
 
-function QpTruck({ t, on, live, driverId, opts, busy, onPick, onDriver }: { t: any; on: boolean; live: any | null; driverId: string; opts: [string, string][]; busy: boolean; onPick: () => void; onDriver: (v: string) => void }) {
+/** the strip on top of an insurance-only card (QpCoi). Web twin: band9() */
+function QpBand({ tone, t, r }: { tone: QpTone; t: string; r: string }) {
+  const { dark } = useCp();
+  const c = qpTone(tone, dark);
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 7, paddingHorizontal: 14, backgroundColor: c[2], borderBottomWidth: 1, borderBottomColor: c[3] }}>
+      <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: c[1] }} />
+      <Text numberOfLines={1} style={{ flex: 1, fontFamily: w[800], fontSize: 10.6, letterSpacing: 0.7, color: c[1] }}>{t}</Text>
+      <Text numberOfLines={1} style={{ fontFamily: w[700], fontSize: 11.5, color: c[1] }}>{r}</Text>
+    </View>
+  );
+}
+
+function QpTruck({ t, on, live, cov, driverId, opts, busy, onPick, onDriver }: { t: any; on: boolean; live: any | null; cov?: string; driverId: string; opts: [string, string][]; busy: boolean; onPick: () => void; onDriver: (v: string) => void }) {
   const { p, x, dark } = useCp();
   const blue = dark ? '#3b9dff' : '#0883F7';
   const left = live ? hrsLeft(live) : null;
+  const ins = qpCov(t, cov);
   return (
-    <View style={{ borderRadius: 16, borderWidth: 1.5, borderColor: on ? blue : live ? (dark ? 'rgba(74,222,128,0.3)' : 'rgba(22,163,74,0.3)') : dark ? 'rgba(255,255,255,0.1)' : p.line,
-      backgroundColor: on ? (dark ? 'rgba(59,157,255,0.08)' : 'rgba(8,131,247,0.05)') : live ? (dark ? 'rgba(74,222,128,0.05)' : 'rgba(22,163,74,0.05)') : dark ? 'rgba(255,255,255,0.03)' : '#FFFFFF',
+    <View style={{ borderRadius: 16, borderWidth: 1.5, overflow: 'hidden', borderColor: on ? blue : live ? (dark ? 'rgba(74,222,128,0.3)' : 'rgba(22,163,74,0.3)') : dark ? 'rgba(255,255,255,0.1)' : p.line,
+      backgroundColor: on ? (dark ? 'rgba(59,157,255,0.08)' : 'rgba(8,131,247,0.04)') : dark ? 'rgba(255,255,255,0.03)' : '#FFFFFF',
       boxShadow: on ? '0 0 0 3px ' + (dark ? 'rgba(59,157,255,0.16)' : 'rgba(8,131,247,0.13)') : undefined }}>
-      <Pressable accessibilityRole={live ? 'button' : 'radio'} accessibilityState={live ? undefined : { checked: on }} accessibilityLabel={'Unit ' + (t.unit_no || '?')} onPress={onPick}
-        style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 12, paddingBottom: 11, paddingHorizontal: 14 }}>
-        <View style={{ width: 42, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: live ? (dark ? 'rgba(74,222,128,0.14)' : 'rgba(22,163,74,0.12)') : dark ? 'rgba(59,157,255,0.14)' : 'rgba(8,131,247,0.1)' }}>
-          <Icon name={live ? 'check' : 'truck'} size={20} color={live ? x('ok', '#16a34a') : dark ? '#7cc0ff' : '#0868C9'} sw={live ? 2.4 : 1.8} />
-        </View>
-        <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-          <Text style={{ fontFamily: w[800], fontSize: 15.2, lineHeight: 19.8, color: x('ink', p.ink) }}>{'Unit ' + (t.unit_no || '?')}</Text>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 }}>
-            {live ? <QpChip tone="ok" t={'✓ Live' + (left != null ? ' · ' + left + ' h left' : '')} /> : null}
-            {live ? <QpChip tone="mut" t={placeTxt(live)} /> : null}
-            {t.equipment ? <QpChip tone="mut" t={t.equipment} /> : null}
-            {live ? null : t.vin ? <QpChip tone="mut" t={'VIN …' + String(t.vin).slice(-6)} /> : <QpChip tone="warn" t="No VIN yet" />}
+      <Pressable accessibilityRole={live ? 'button' : 'radio'} accessibilityState={live ? undefined : { checked: on }} accessibilityLabel={'Unit ' + (t.unit_no || '?')} onPress={onPick}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 12, paddingBottom: 11, paddingHorizontal: 14 }}>
+          <View style={{ width: 42, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: live ? (dark ? 'rgba(74,222,128,0.14)' : 'rgba(22,163,74,0.12)') : dark ? 'rgba(59,157,255,0.14)' : 'rgba(8,131,247,0.1)' }}>
+            <Icon name={live ? 'check' : 'truck'} size={20} color={live ? x('ok', '#16a34a') : dark ? '#7cc0ff' : '#0868C9'} sw={live ? 2.4 : 1.8} />
           </View>
-        </View>
-        {live ? (
-          <Text style={{ fontFamily: w[800], fontSize: 13, color: blue }}>View ›</Text>
-        ) : (
-          <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: on ? blue : dark ? 'rgba(255,255,255,0.25)' : '#c4cfdc', backgroundColor: on ? blue : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
-            {on ? <Icon name="check" size={13} color="#FFFFFF" sw={3} /> : null}
+          <View style={{ flex: 1, minWidth: 0, gap: 5 }}>
+            <Text style={{ fontFamily: w[800], fontSize: 15.2, lineHeight: 19.8, color: x('ink', p.ink) }}>{'Unit ' + (t.unit_no || '?') + (t.equipment ? ' · ' + t.equipment : '')}</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 }}>
+              {live ? <QpChip tone="ok" t={'✓ Live' + (left != null ? ' · ' + left + ' h left' : '')} /> : null}
+              {live ? <QpChip tone="mut" t={'📍 ' + placeTxt(live)} /> : null}
+              <QpChip tone={ins.tone} t={ins.t} />
+            </View>
           </View>
-        )}
+          {live ? (
+            <Text style={{ fontFamily: w[800], fontSize: 13, color: blue }}>View ›</Text>
+          ) : (
+            <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: on ? blue : dark ? 'rgba(255,255,255,0.25)' : '#c4cfdc', backgroundColor: on ? blue : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+              {on ? <Icon name="check" size={13} color="#FFFFFF" sw={3} /> : null}
+            </View>
+          )}
+        </View>
       </Pressable>
       {driverId ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9, borderTopWidth: 1, borderTopColor: dark ? 'rgba(255,255,255,0.07)' : 'rgba(15,23,42,0.07)', paddingVertical: 9, paddingHorizontal: 14 }}>
@@ -320,6 +356,36 @@ function QpTruck({ t, on, live, driverId, opts, busy, onPick, onDriver }: { t: a
   );
 }
 
+/** a VIN the insurance lists that is not in Fleet: its own card in the truck list, so a covered truck that was never posted shows (owner, 18 Dec 2026). Web twin: coiCard */
+function QpCoi({ v, onBtn }: { v: any; onBtn: (b: any) => void }) {
+  const { p, x, dark } = useCp();
+  const r = coiRow(v);
+  const v6 = 'VIN …' + String(v.vin).slice(-6);
+  return (
+    <View style={{ borderRadius: 16, borderWidth: 1.5, overflow: 'hidden', borderColor: dark ? 'rgba(255,255,255,0.1)' : p.line, backgroundColor: dark ? 'rgba(255,255,255,0.03)' : '#FFFFFF' }}>
+      <QpBand tone="warn" t="ON INSURANCE · NOT IN FLEET" r="Not posted" />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 12, paddingBottom: 10, paddingHorizontal: 14 }}>
+        <View style={{ width: 42, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: dark ? 'rgba(59,157,255,0.14)' : 'rgba(8,131,247,0.1)' }}>
+          <Icon name="truck" size={20} color={dark ? '#7cc0ff' : '#0868C9'} sw={1.8} />
+        </View>
+        <View style={{ flex: 1, minWidth: 0, gap: 5 }}>
+          <Text style={{ fontFamily: w[800], fontSize: 15.2, lineHeight: 19.8, color: x('ink', p.ink) }}>{v.label || v6}</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 }}>
+            <QpChip tone="ok" t="✓ On insurance" />
+            <QpChip tone="mut" t={v6} />
+            {v.kind ? null : <QpChip tone="warn" t="Truck or trailer?" />}
+          </View>
+        </View>
+      </View>
+      <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 14, paddingBottom: 12 }}>
+        {r.btns.map((b) => (
+          <CpBtn key={b.a} size="sm" ghost={!b.primary} icon={b.primary ? 'plus' : undefined} title={b.t} onPress={() => onBtn(b)} style={{ flex: 1, height: 40, minHeight: 40, paddingVertical: 0, borderRadius: 11 }} />
+        ))}
+      </View>
+    </View>
+  );
+}
+
 /** the dashed "+ Add another truck" card at the end of the sheet (web: data-lb="qp-add-truck") */
 export function AddTruckCard({ onPress, first }: { onPress: () => void; first?: boolean }) {
   const { p, x, dark } = useCp();
@@ -338,6 +404,50 @@ export function AddTruckCard({ onPress, first }: { onPress: () => void; first?: 
   );
 }
 
+/** Today / Tomorrow / Pick dates: one segmented control, the real dates under each (owner, 18 Dec 2026). Web twin: .cp-qp-seg */
+function WhenSeg({ when, onPick }: { when: 'today' | 'tomorrow' | 'pick'; onPick: (k: 'today' | 'tomorrow' | 'pick') => void }) {
+  const { p, x, dark } = useCp();
+  const blue = dark ? '#7cc0ff' : '#0868C9';
+  // Dec 18–19, or Dec 31 – Jan 1 across a month
+  const rng = (a: string, b: string) => (a.slice(0, 7) === b.slice(0, 7) ? mdTxt(a) + '–' + Number(b.slice(8)) : mdTxt(a) + ' – ' + mdTxt(b));
+  const segs = [['today', 'Today', rng(isoDay(0), isoDay(1))], ['tomorrow', 'Tomorrow', rng(isoDay(1), isoDay(2))], ['pick', 'Pick dates', 'Your dates']] as const;
+  return (
+    <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', gap: 4, padding: 4, borderRadius: 14, backgroundColor: dark ? 'rgba(255,255,255,0.05)' : '#EEF2F7', borderWidth: 1, borderColor: dark ? 'rgba(255,255,255,0.08)' : '#E2E8F0' }}>
+      {segs.map(([k, t, sub]) => {
+        const on = when === k;
+        return (
+          <Pressable key={k} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={t + ', ' + sub} onPress={() => onPick(k)}
+            style={{ flex: 1, minHeight: 54, borderRadius: 11, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, gap: 2,
+              backgroundColor: on ? (dark ? 'rgba(59,157,255,0.18)' : '#FFFFFF') : 'transparent', borderWidth: 1, borderColor: on ? (dark ? 'rgba(59,157,255,0.45)' : 'rgba(8,131,247,0.35)') : 'transparent',
+              boxShadow: on && !dark ? '0px 2px 6px rgba(15,23,42,0.10)' : undefined }}>
+            <Text numberOfLines={1} style={{ fontFamily: w[800], fontSize: 14, color: on ? blue : x('ink', p.ink) }}>{t}</Text>
+            <Text numberOfLines={1} style={{ fontFamily: w[600], fontSize: 11.5, color: on ? blue : x('ink3', '#5F6B7A'), opacity: on ? 0.9 : 1 }}>{sub}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/** "Booked already? Post a backhaul" — a full card button, not a footnote (owner, 18 Dec 2026). Web twin: .cp-qp-bh */
+function BackhaulCard({ onPress }: { onPress: () => void }) {
+  const { p, x, dark } = useCp();
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel="Booked already? Post a backhaul" onPress={onPress}
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1,
+        borderColor: pressed ? '#0883F7' : dark ? 'rgba(255,255,255,0.12)' : p.line, backgroundColor: dark ? 'rgba(255,255,255,0.03)' : '#FFFFFF' })}>
+      <View style={{ width: 42, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: dark ? 'rgba(167,139,250,0.14)' : 'rgba(124,58,237,0.09)' }}>
+        <Icon name="undo" size={19} color={dark ? '#c4b5fd' : '#6D28D9'} />
+      </View>
+      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+        <Text style={{ fontFamily: w[800], fontSize: 15.2, lineHeight: 19.8, color: x('ink', p.ink) }}>Booked already? Post a backhaul</Text>
+        <Text style={{ fontFamily: w[400], fontSize: 12.3, lineHeight: 17, color: x('ink3', '#5F6B7A') }}>Post where the load delivers and your dispatcher lines up the trip back.</Text>
+      </View>
+      <Icon name="chevR" size={18} color={x('ink3', '#5F6B7A')} />
+    </Pressable>
+  );
+}
+
 function Quick({ d, truckId, close, goFleet }: { d: FleetData; truckId?: string; close: () => void; goFleet: () => void }) {
   const { p, x, dark } = useCp();
   const { trucks, posts, dp, drivers } = d;
@@ -346,7 +456,7 @@ function Quick({ d, truckId, close, goFleet }: { d: FleetData; truckId?: string;
     // B7 (17 Dec 2026): this truck's own last post, else its home, and only then another truck's last post
     const fromPost = (l: any) => !!(l && (l.origin_city || l.origin_state));
     const mine = t ? lastOf(t.id) : null;
-    if (fromPost(mine)) return placeOf({ city: mine.origin_city || '', state: mine.origin_state || '', zip: '', text: mine.origin || '' });
+    if (fromPost(mine)) return placeOf({ city: mine.origin_city || '', state: mine.origin_state || '', zip: mine.origin_zip || '', text: mine.origin || '' });
     if (t && t.domicile_city) return placeOf({ city: t.domicile_city, state: t.domicile_state || '', zip: '' });
     const any = lastOf(null);
     if (fromPost(any)) return placeOf({ city: any.origin_city || '', state: any.origin_state || '', zip: '', text: any.origin || '' });
@@ -366,6 +476,9 @@ function Quick({ d, truckId, close, goFleet }: { d: FleetData; truckId?: string;
   // bl_comp_0723: the trucks the insurance lists that are not in Fleet yet (undefined = still reading)
   const [at, setAt] = useState<any>(undefined);
   useEffect(() => { let on = true; rpc<any>('cc_my_availability_trucks').then((v) => on && setAt(v || null), () => on && setAt(null)); return () => { on = false; }; }, []);
+  // each truck's VIN against the insurance (bl_comp_0723 vin_coverage_state): the chip on every truck card
+  const [cov, setCov] = useState<Record<string, string>>({});
+  useEffect(() => { let on = true; rpc<any>('cc_coi_vehicles').then((v) => { if (!on || !v) return; const m: Record<string, string> = {}; (v.trucks || []).forEach((r: any) => { if (r && r.id) m[r.id] = r.coverage; }); setCov(m); }, () => {}); return () => { on = false; }; }, []);
   // required answers a refused Post found empty; an answer leaves the list by itself once it is given
   const [flag, setFlag] = useState<Flags>(NO_FLAGS);
   const plNow = placeGet(place);
@@ -417,7 +530,8 @@ function Quick({ d, truckId, close, goFleet }: { d: FleetData; truckId?: string;
     }
     setSaving('');
   };
-  const addTruck = () => { close(); openTruckForm(null, (id) => openQuickPost('empty', id || undefined)); };
+  const backTo = (id: string | null) => openQuickPost('empty', id || undefined);
+  const addTruck = () => { close(); openTruckForm(null, backTo); };
   const post = async () => {
     setMsg('');
     const pl = placeGet(place);
@@ -432,7 +546,7 @@ function Quick({ d, truckId, close, goFleet }: { d: FleetData; truckId?: string;
     setBusy(true);
     try {
       const r = await rpc<any>('cc_post_truck', { p: {
-        origin: pl.text || [pl.city, pl.state].filter(Boolean).join(', '), origin_city: pl.city, origin_state: pl.state, origin_zip: null,
+        origin: pl.text || [pl.city, pl.state].filter(Boolean).join(', '), origin_city: pl.city, origin_state: pl.state, origin_zip: pl.zip || null,
         post_kind: 'empty', dest_pref: v.dest, truck_id: truck.id, radius_miles: v.radius, available_from: from, available_to: to,
         equipment: v.equipment, min_rpm: v.minRpm, notes: null, auto_request: false,
       } });
@@ -447,7 +561,6 @@ function Quick({ d, truckId, close, goFleet }: { d: FleetData; truckId?: string;
     }
   };
   const blue = dark ? '#5fb0ff' : '#0883F7';
-  const extra = at ? coiMore(at).length : 0;
 
   return (
     <Sheet title="Post your availability" onClose={close}>
@@ -466,27 +579,27 @@ function Quick({ d, truckId, close, goFleet }: { d: FleetData; truckId?: string;
             {trucks.map((t) => {
               const lv = liveFor(posts, t.id);
               return (
-                <QpTruck key={String(t.id)} t={t} live={lv} on={!lv && !!truck && truck.id === t.id} driverId={td[t.id] || ''} opts={driverOpts(t, drivers, td, trucks)} busy={saving === t.id}
+                <QpTruck key={String(t.id)} t={t} live={lv} cov={cov[t.id]} on={!lv && !!truck && truck.id === t.id} driverId={td[t.id] || ''} opts={driverOpts(t, drivers, td, trucks)} busy={saving === t.id}
                   onPick={() => (lv ? openPostingForm(null, 'empty', { truck_id: t.id }) : (setTruck(t), setPlace(placeFor(t))))} onDriver={(val) => setDriver(t, val)} />
               );
             })}
+            {coiMore(at).map((cv: any) => (
+              <QpCoi key={'coi-' + cv.vin} v={cv} onBtn={(b) => (b.a === 'add-vin' ? (close(), openTruckForm({ vin: b.vin }, backTo))
+                : coiAnswer(b, (vin, k) => setAt((a: any) => ({ ...a, coi_extra: ((a && a.coi_extra) || []).map((y: any) => (y.vin === vin ? { ...y, kind: k } : y)) })), close, backTo))} />
+            ))}
           </View>
         </Req>
       </Sec>
 
-      <Sec icon="pin" title="Where is the truck?" sub="The city it is empty in now.">
+      <Sec icon="pin" title="Where is the truck?" sub="The city it is empty in now — add the ZIP for the exact deadhead.">
         <Req f={live} k="place" text="Required — pick the state, then the city">
-          <PlacePicker value={place} onChange={setPlace} />
+          {/* ZIP too (owner, 18 Dec 2026): optional, it gives the dispatcher the exact deadhead */}
+          <PlacePicker value={place} onChange={setPlace} withZip />
         </Req>
       </Sec>
 
       <Sec icon="clock" title="Available" sub="Posts stay live for 24 hours.">
-        {/* three equal chips on one line, each with a second line, text centred (owner, 17 Dec 2026) */}
-        <View style={{ flexDirection: 'row', gap: 6 }}>
-          {([['today', 'Today', 'until tomorrow'], ['tomorrow', 'Tomorrow', 'all day'], ['pick', 'Pick dates', 'any days']] as const).map(([k, t, sub]) => (
-            <Chip2 key={k} on={when === k} onPress={() => pickWhen(k)} sub={sub} center style={{ flex: 1, minHeight: 52, paddingHorizontal: 4, alignItems: 'center' }}>{t}</Chip2>
-          ))}
-        </View>
+        <WhenSeg when={when} onPick={pickWhen} />
         {when === 'pick' ? (
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <DateField label="Available from" value={from} onChange={setFrom} style={{ flex: 1 }} />
@@ -509,8 +622,9 @@ function Quick({ d, truckId, close, goFleet }: { d: FleetData; truckId?: string;
       <RowS style={{ marginTop: 8, textAlign: 'center', fontSize: 12.3 }}>Posted trucks expire after 24 h — tap “Still available” tomorrow to keep it live.</RowS>
 
       <View style={{ marginTop: 14, paddingTop: 12, borderTopWidth: 1, borderTopColor: p.line, gap: 8 }}>
-        {extra ? <CoiMore at={at} onLeave={close} then={(id) => openQuickPost('empty', id || undefined)} style={{ marginTop: 0 }} /> : at !== undefined ? <AddTruckCard onPress={addTruck} /> : null}
-        <MiniGhost title="Booked? Post a backhaul →" onPress={() => openPostingForm(null, 'backhaul')} style={{ alignSelf: 'center', marginTop: 4 }} />
+        {/* the insurance-only VINs sit in the truck list itself (QpCoi); the end of the sheet is always "+ Add another truck" */}
+        {at !== undefined ? <AddTruckCard onPress={addTruck} /> : null}
+        <BackhaulCard onPress={() => openPostingForm(null, 'backhaul')} />
       </View>
     </Sheet>
   );

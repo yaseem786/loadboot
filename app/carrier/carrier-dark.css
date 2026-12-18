@@ -468,3 +468,13 @@ html[data-lbtheme="dark"] input[type="file"]:not([hidden])::file-selector-button
 .cp-qp-drv-none{color:#fcd34d}
 /* the Availability card / insurance-VIN rows: the light page's white wash is a grey slab on dark (17 Dec 2026) */
 .cp-av-row{background:rgba(255,255,255,.04)!important}
+/* 18 Dec 2026: insurance-only strip, insurance chip, segmented dates, backhaul card */
+.cp-qp-band.warn{color:#fcd34d;background:rgba(251,191,36,.09);border-bottom-color:rgba(251,191,36,.2)}
+.cp-trl-chip.bad{background:rgba(248,113,113,.13);color:#fca5a5}
+.cp-qp-seg{background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.08)}
+.cp-qp-seg-b{color:#EAF1FB}.cp-qp-seg-b small{color:#8EA2C3}
+.cp-qp-seg-b:hover{background:rgba(255,255,255,.05)}
+.cp-qp-seg-b.on{background:rgba(59,157,255,.18);border-color:rgba(59,157,255,.45);box-shadow:none;color:#7cc0ff}.cp-qp-seg-b.on small{color:#7cc0ff}
+.cp-trl-c.cp-qp-bh{background:rgba(255,255,255,.03);border-color:rgba(255,255,255,.12)}
+.cp-trl-c.cp-qp-bh .cp-trl-ic{background:rgba(167,139,250,.14);color:#c4b5fd}
+.cp-qp-chev{color:#8EA2C3}
