@@ -67,7 +67,7 @@ test('actual document insert includes AI verdict and propagates DB refusal',asyn
  error={message:'denied'};await assert.rejects(m.namespace.carrierUploadDocument({type:'coi',aiVerdict:verdict}),/denied/);
 });
 test('all actual precheck upload paths pass their verdict',async()=>{
- const source=await read('app/carrier/app.js');const hits=[...source.matchAll(/const pv9 = await lbCheckUpload\(/g)];assert.equal(hits.length,6);
+ const source=await read('app/carrier/app.js');const hits=[...source.matchAll(/const pv9 = await lbCheckUpload\(/g)];assert.equal(hits.length,7);
  for(const h of hits){const rest=source.slice(h.index);const args=rest.match(/await carrierUploadDocument\((\{[^}]+\})\)/)[1];assert.match(args,/aiVerdict: pv9/);}
 });
 test('generated workers wait for explicit activation and delegate share handling',async()=>{
