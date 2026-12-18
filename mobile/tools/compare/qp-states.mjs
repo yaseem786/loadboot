@@ -7,6 +7,7 @@ const TR = [
   { id: 'tr2', unit_no: 'T-305', equipment: 'Reefer', vin: '1FUJGLDR5CLBP8834', status: 'active', domicile_city: 'Houston', domicile_state: 'TX', max_radius_miles: 300, min_rpm: 2.8 },
   { id: 'tr3', unit_no: 'T-307', equipment: 'Dry Van', vin: null, status: 'active', domicile_city: 'Austin', domicile_state: 'TX' },
   { id: 'tr4', unit_no: 'T-309', equipment: 'Dry Van', vin: '3AKJHHDR7LSLM2210', status: 'active', domicile_city: 'Fort Worth', domicile_state: 'TX' },
+  { id: 'tr5', unit_no: 'T-311', equipment: 'Flatbed', vin: '1XKYD49X6KJ331107', status: 'active', domicile_city: 'Waco', domicile_state: 'TX' },
 ];
 // 18 Dec 2026: each card's state band + insurance chip. tr4 is on a load; coverage from cc_coi_vehicles
 const TRIP = { tr4: { id: 'trip4', status: 'in_transit', destination: 'Memphis, TN', delivery_date: day(1) } };

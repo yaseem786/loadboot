@@ -1672,9 +1672,9 @@ div.lb-req-on{border-radius:12px;box-shadow:0 0 0 2px rgba(220,38,38,.55),0 0 0 
 .cp-trl-chip.bad{background:rgba(220,38,38,.09);color:#991B1B}
 .cp-trl-chip.blue{background:rgba(8,131,247,.1);color:#0868C9}
 /* "Availability is live": the trucks that are not live, each with its own Post button (18 Dec 2026) */
-.cp-lp-other{margin-top:14px;padding-top:12px;border-top:1px solid #E3E8EF;display:grid;gap:8px}
+.cp-lp-other{margin-top:14px;padding:12px;border:1px solid rgba(217,119,6,.22);border-radius:16px;background:#FFFBEB;display:grid;gap:8px}
 .cp-lp-other-s{font-size:.78rem;line-height:1.45;color:#4B5A6E;margin-top:-2px}
-.cp-lp-other.top{margin:0 0 14px;padding:12px;border:1px solid rgba(217,119,6,.22);border-radius:16px;background:#FFFBEB}
+.cp-lp-other.blue{border-color:rgba(8,131,247,.2);background:#F0F7FF}.cp-lp-other.blue .cp-lp-other-k{background:rgba(8,131,247,.1);color:#0868C9}.cp-lp-other.blue .cp-lp-other-k i{background:#0883F7}
 .cp-lp-other-k{justify-self:start;display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:99px;background:rgba(217,119,6,.12);color:#92400E;font-size:.66rem;font-weight:800;letter-spacing:.06em}
 .cp-lp-other-k i{width:7px;height:7px;border-radius:50%;background:#B45309}
 .cp-lp-ot{display:flex;align-items:flex-start;gap:12px;padding:11px 12px;border:1px solid #E3E8EF;border-radius:14px;background:#fff}

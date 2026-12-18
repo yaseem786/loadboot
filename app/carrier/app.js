@@ -4625,7 +4625,9 @@ async function appView(user) {
   }
   // "Availability is live" also lists the trucks that are NOT live, so the next one is posted from here (owner, 18 Dec 2026).
   // Native twin: OtherTrucks in post-truck.tsx
-  function otherTrucksEl(shut, top) {
+  // owner, 18 Dec 2026: under the live truck - Fleet trucks with no availability posted, then the insurance VINs
+  // never added to Fleet, as two sections (native twin: OtherTrucks in post-truck.tsx)
+  function otherTrucksEl(shut) {
     const host = h('div', { 'data-lb': 'lp-other' });
     Promise.all([pocketTrucks().catch(() => []), myTruckPostings().catch(() => []), myAvailabilityTrucks().catch(() => null), coiVehicles().catch(() => null)]).then(([tr9, ps9, at9, cv9]) => {
       ps9 = Array.isArray(ps9) ? ps9 : ((ps9 && ps9.rows) || []);
@@ -4637,28 +4639,29 @@ async function appView(user) {
       const o9 = coiKindOpts(); o9.onAddVin = (x9) => later(() => { window.__lbFleetPrefill = { k: 'truck', row: { vin: x9, _then: (id9) => openQuickPost('empty', id9 || undefined) } }; goFleet('truck'); });
       const chip = (tone, txt) => h('span', { class: 'cp-trl-chip ' + tone }, txt);
       const later = (fn) => { shut(); setTimeout(fn, 350); };
-      const n9 = rest9.length + ins9.length;
-      mount(host, h('div', { class: 'cp-lp-other' + (top ? ' top' : '') }, [
-        h('span', { class: 'cp-lp-other-k' }, [h('i'), n9 + ' MORE ' + (n9 === 1 ? 'TRUCK' : 'TRUCKS') + ' NOT LIVE']),
+      mount(host, [rest9.length ? h('div', { class: 'cp-lp-other warn' }, [
+        h('span', { class: 'cp-lp-other-k' }, [h('i'), rest9.length + ' IN FLEET \u00b7 AVAILABILITY NOT POSTED']),
         h('div', { class: 'cp-lp-other-s' }, 'Your dispatcher works only posted trucks. Post the next one from here.'),
         ...rest9.map((t9) => {
           const s9 = at9 && Array.isArray(at9.trucks) ? at9.trucks.find((r9) => r9.id === t9.id) : null;
           const blk9 = qpBlock(t9, cov9[t9.id]); const ins9 = qpCov(t9, cov9[t9.id]);
           const now9 = qpNow(t9, ps9, s9);
           const btn9 = blk9 ? h('button', { type: 'button', class: 'cp-btn cp-btn-sm ghost', onClick: () => later(() => (blk9[3] === 'docs' ? go('documents') : (window.__lbFleetPrefill = { k: 'truck', row: t9 }, goFleet('truck')))) }, [icon(blk9[3] === 'docs' ? 'upload' : 'pen', 15), h('span', null, blk9[3] === 'docs' ? 'Insurance' : 'Add VIN')])
-            : s9 && s9.trip ? h('button', { type: 'button', class: 'cp-btn cp-btn-sm ghost', onClick: () => { shut(); openPostingForm(null, 'backhaul', { truck_id: t9.id }); } }, [icon('undo', 15), h('span', null, 'Backhaul')])
-            : h('button', { type: 'button', class: 'cp-btn cp-btn-sm', 'data-lb': 'lp-other-post', onClick: () => { shut(); openQuickPost('empty', t9.id); } }, [icon('plus', 15), h('span', null, 'Post')]);
+            : s9 && s9.trip ? h('button', { type: 'button', class: 'cp-btn cp-btn-sm ghost', onClick: () => { shut(); openPostingForm(null, 'backhaul', { truck_id: t9.id }); } }, [icon('undo', 15), h('span', null, 'Post backhaul')])
+            : h('button', { type: 'button', class: 'cp-btn cp-btn-sm', 'data-lb': 'lp-other-post', onClick: () => { shut(); openQuickPost('empty', t9.id); } }, [icon('plus', 15), h('span', null, 'Post availability')]);
           return h('div', { class: 'cp-lp-ot' + (blk9 ? ' blk' : '') }, [
             h('span', { class: 'cp-trl-ic' }, [icon('truck', 18)]),
             h('span', { class: 'cp-trl-b' }, [h('span', { class: 'cp-trl-t' }, 'Unit ' + (t9.unit_no || '?') + (t9.equipment ? ' \u00b7 ' + t9.equipment : '')),
               h('span', { class: 'cp-lp-ot-row' }, [h('span', { class: 'cp-trl-chips' }, [chip(now9[0], now9[1]), chip(ins9[0], ins9[1])]), btn9])])]);
-        }),
+        })]) : null,
+        ins9.length ? h('div', { class: 'cp-lp-other blue' }, [
+        h('span', { class: 'cp-lp-other-k' }, [h('i'), ins9.length + ' ON YOUR INSURANCE \u00b7 NOT IN FLEET']),
+        h('div', { class: 'cp-lp-other-s' }, 'Your insurance lists ' + (ins9.length === 1 ? 'this VIN' : 'these VINs') + '. Add the truck, then post its availability.'),
         ...ins9.map((v9) => h('div', { class: 'cp-lp-ot', 'data-lb': 'lp-other-coi' }, [
           h('span', { class: 'cp-trl-ic' }, [icon('truck', 18)]),
           h('span', { class: 'cp-trl-b' }, [h('span', { class: 'cp-trl-t' }, v9.label || ('VIN \u2026' + String(v9.vin).slice(-6))),
             h('span', { class: 'cp-lp-ot-row' }, [h('span', { class: 'cp-trl-chips' }, [chip('warn', 'Not in Fleet'), chip('ok', '\u2713 Insured \u00b7 \u2026' + String(v9.vin).slice(-6))]),
-              h('button', { type: 'button', class: 'cp-btn cp-btn-sm', onClick: () => (v9.kind === 'truck' ? o9.onAddVin(v9.vin) : coiAnswer({ a: 'vin-truck', vin: v9.vin }, o9)) }, [icon('plus', 15), h('span', null, 'Add truck')])])])])),
-      ]));
+              h('button', { type: 'button', class: 'cp-btn cp-btn-sm', onClick: () => (v9.kind === 'truck' ? o9.onAddVin(v9.vin) : coiAnswer({ a: 'vin-truck', vin: v9.vin }, o9)) }, [icon('plus', 15), h('span', null, 'Add this truck')])])])]))]) : null]);
     }).catch(() => {});
     return host;
   }
@@ -4694,7 +4697,7 @@ async function appView(user) {
       ]);
     };
     const host = h('div');
-    const showOne = (r) => { mount(host, [rows.length > 1 ? h('button', { type: 'button', class: 'cp-btn cp-btn-sm ghost', style: 'margin:0 0 8px', onClick: showAll }, '← All trucks') : null, otherTrucksEl(shut, true), one(r)]); };
+    const showOne = (r) => { mount(host, [rows.length > 1 ? h('button', { type: 'button', class: 'cp-btn cp-btn-sm ghost', style: 'margin:0 0 8px', onClick: showAll }, '← All trucks') : null, one(r), otherTrucksEl(shut)]); };
     // bl_comp_0723: "Nothing else to post today" only when the insurance lists no other truck; otherwise the same
     // "your insurance lists N more trucks" block as the Dashboard (native twin: LiveSheet in post-truck.tsx)
     const heroS = h('div', { class: 'cp-lp-s' }, 'Your dispatcher is working every truck in your Fleet.');
@@ -4704,10 +4707,10 @@ async function appView(user) {
     }).catch(() => { heroS.textContent = 'Your dispatcher is working every truck. Nothing else to post today.'; });
     const showAll = () => mount(host, [
       h('div', { class: 'cp-lp-hero' }, [h('span', { class: 'cp-lp-chip' }, [h('i'), rows.length + ' OF ' + rows.length + ' LIVE']), heroS]),
-      coiHost,
       h('div', { style: 'display:flex;flex-direction:column;gap:8px;margin-top:10px' }, rows.map(r => liveRowEl(r, 'Open', () => showOne(r)))),
       h('div', { class: 'cp-lp-two', style: 'margin-top:10px' }, [lpBtn('undo', 'Booked one? Post a backhaul', '', () => { shut(); openPostingForm(null, 'backhaul'); })]),
       h('div', { class: 'cp-row-s', style: 'text-align:center;margin-top:8px' }, 'Posts stay live for 24 h. Tap “Still available” to keep one on.'),
+      coiHost,
     ]);
     if (rows.length === 1) showOne(rows[0]); else showAll();
     _c = openModal(rows.length === 1 ? 'Availability is live' : 'All availability live', [host]);

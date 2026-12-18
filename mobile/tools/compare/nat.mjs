@@ -174,7 +174,7 @@ if (process.env.QP) {
   if (q === 'coi') {   // the live truck's card → "Availability is live", with the trucks that are not live under it (18 Dec 2026)
     await page.getByLabel('Unit T-303', { exact: true }).first().click(); await page.waitForTimeout(2500);
     await sheetShot(page, `qp/nat-live-${theme}.png`);
-    await page.getByText(/MORE TRUCKS NOT LIVE/).last().scrollIntoViewIfNeeded(); await page.waitForTimeout(800);
+    await page.getByText(/AVAILABILITY NOT POSTED/).last().scrollIntoViewIfNeeded(); await page.waitForTimeout(800);
     await page.screenshot({ path: `qp/nat-live2-${theme}.png` });
   }
   if (theme === 'off' && q === 'plain') {
