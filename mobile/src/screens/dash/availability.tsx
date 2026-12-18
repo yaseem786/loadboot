@@ -8,7 +8,7 @@ import { Pressable, Text, View } from 'react-native';
 
 import { CpBtn, RowS, RowT } from '@/components/cp';
 import { tourRefFor } from '@/lib/tour-targets';
-import { onFleetSaved, openDriverForm, openTruckForm } from '@/lib/fleet-forms';
+import { onFleetSaved, openDriverForm, openTruckForm, type FleetThen } from '@/lib/fleet-forms';
 import { toast } from '@/components/toast';
 import { notYet } from '@/components/shell';
 import { onPosted, openPostingForm } from '@/lib/post-truck';
@@ -179,17 +179,17 @@ export function coiRow(v: any): { t: string; s?: string; d?: string; btns: Btn[]
       : [{ t: 'Truck · add it', a: 'vin-truck', vin: v.vin, primary: true }, { t: 'It’s a trailer', a: 'vin-trailer', vin: v.vin }] };
 }
 /** saves the answer on the server; a truck then opens Add truck with the VIN filled in */
-export async function coiAnswer(b: Btn, after?: (vin: string, kind: string) => void, leave?: () => void) {
+export async function coiAnswer(b: Btn, after?: (vin: string, kind: string) => void, leave?: () => void, then?: FleetThen) {
   const k = b.a === 'vin-trailer' ? 'trailer' : 'truck';
   try { await rpc('carrier_coi_vin_kind', { p_vin: b.vin, p_kind: k }); }
   catch (e) { toast((e as Error)?.message || 'Could not save.', 'urgent', 'Not saved'); return; }
-  if (k === 'truck') { leave?.(); openTruckForm({ vin: b.vin }); }
+  if (k === 'truck') { leave?.(); openTruckForm({ vin: b.vin }, then); }
   else toast('Noted as a trailer. It stays covered — nothing to add or post for it.', 'success', 'Trailer ' + String(b.vin).slice(-6));
   after?.(String(b.vin), k);
 }
 /** the block for the live sheet and the Fleet plan (web: renderCoiMore). Reads cc_my_availability_trucks itself unless `at` is given. */
-export function CoiMore({ at: atIn, style, onLeave }: { at?: any; style?: any; onLeave?: () => void }) {
-  const { p, x } = useCp();
+export function CoiMore({ at: atIn, style, onLeave, then }: { at?: any; style?: any; onLeave?: () => void; /** after the truck is saved (the quick post opens again) */ then?: FleetThen }) {
+  const { p, x, dark } = useCp();
   const [at, setAt] = useState<any>(() => (atIn !== undefined ? atIn : peekRpc('cc_my_availability_trucks') ?? null));
   useEffect(() => {
     if (atIn !== undefined) { setAt(atIn); return; }
@@ -207,7 +207,7 @@ export function CoiMore({ at: atIn, style, onLeave }: { at?: any; style?: any; o
       <RowS style={{ marginTop: 4, lineHeight: 18.72 }}>{tx.body}</RowS>
       <View style={{ gap: 7, marginTop: 10 }}>
         {extra.map(coiRow).map((r) => (
-          <View key={r.t} style={{ borderWidth: 1, borderColor: 'rgba(148,163,184,0.22)', borderRadius: 12, padding: 10, backgroundColor: 'rgba(255,255,255,0.55)' }}>
+          <View key={r.t} style={{ borderWidth: 1, borderColor: 'rgba(148,163,184,0.22)', borderRadius: 12, padding: 10, backgroundColor: dark ? 'rgba(255,255,255,0.04)' : 'rgba(255,255,255,0.55)' }}>
             <RowT style={{ fontSize: 14 }}>
               {r.t}
               {r.s ? <Text style={{ fontFamily: w[400], fontSize: 12.5, color: p.ink2 }}>{'  · ' + r.s}</Text> : null}
@@ -215,7 +215,7 @@ export function CoiMore({ at: atIn, style, onLeave }: { at?: any; style?: any; o
             {r.d ? <RowS style={{ marginTop: 2, fontSize: 12.8 }}>{r.d}</RowS> : null}
             <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
               {r.btns.map((b) => (
-                <CpBtn key={b.t} size="sm" title={b.t} ghost={!b.primary} onPress={() => (b.a === 'add-vin' ? (onLeave?.(), openTruckForm({ vin: b.vin })) : coiAnswer(b, after, onLeave))} style={{ flex: b.primary ? 1.4 : 1, minHeight: 38, borderRadius: 10 }} />
+                <CpBtn key={b.t} size="sm" title={b.t} ghost={!b.primary} onPress={() => (b.a === 'add-vin' ? (onLeave?.(), openTruckForm({ vin: b.vin }, then)) : coiAnswer(b, after, onLeave, then))} style={{ flex: b.primary ? 1.4 : 1, minHeight: 38, borderRadius: 10 }} />
               ))}
             </View>
           </View>
@@ -266,7 +266,7 @@ const TONE: Record<string, [string, string, string]> = {
 };
 
 export function AvailabilityCard({ variant = 'dashboard', status, onPost, onReactivate, onFleet, onChanged }: AvailabilityCardProps) {
-  const { p, x } = useCp();
+  const { p, x, dark } = useCp();
   const { go, ov } = useCarrier();
   const [own, setOwn] = useState<any>(() => peekRpc('cc_my_availability_status') ?? null);
   const [at, setAt] = useState<any>(() => peekRpc('cc_my_availability_trucks') ?? null);
@@ -366,7 +366,7 @@ export function AvailabilityCard({ variant = 'dashboard', status, onPost, onReac
         {plan.rows && plan.rows.length ? (
           <View style={{ width: '100%', gap: 7 }}>
             {plan.rows.map((r) => (
-              <View key={r.t} style={{ borderWidth: 1, borderColor: 'rgba(148,163,184,0.22)', borderRadius: 12, padding: 10, backgroundColor: 'rgba(255,255,255,0.55)' }}>
+              <View key={r.t} style={{ borderWidth: 1, borderColor: 'rgba(148,163,184,0.22)', borderRadius: 12, padding: 10, backgroundColor: dark ? 'rgba(255,255,255,0.04)' : 'rgba(255,255,255,0.55)' }}>
                 {/* one row per truck: name on top, then the two buttons side by side at equal height (owner, 17 Dec 2026) */}
                 <RowT style={{ fontSize: 14 }}>
                   {r.t}

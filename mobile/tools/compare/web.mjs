@@ -685,6 +685,8 @@ if (mode === 'premb' || mode === 'premn') {
 }
 // bl_disp_0720: AV=<state> → the Availability card's two answers (avail-states.mjs)
 if (process.env.LS) { const { LS } = await import('./live-states.mjs'); Object.assign(RPC, LS[process.env.LS]); }
+// Post your availability premium sheet (17 Dec 2026): QP=coi|plain (qp-states.mjs)
+if (process.env.QP) { const { QP } = await import('./qp-states.mjs'); Object.assign(RPC, QP[process.env.QP]); }
 if (process.env.AV) { const { AVS } = await import('./avail-states.mjs'); [RPC.cc_my_availability_status, RPC.cc_my_availability_trucks] = AVS[process.env.AV]; }
 // W=1280 for a laptop-width run; OUT=before|ref picks the screenshot folder a steps file may read from process.env.OUT
 const W = +(process.env.W || 360);

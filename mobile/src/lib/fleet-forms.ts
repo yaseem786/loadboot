@@ -3,7 +3,10 @@
 import { toast } from '@/components/toast';
 import { rpc } from '@/lib/carrier';
 
-export type FleetReq = { n: number; k: 'driver' | 'truck'; row: any | null } | null;
+/** `then` runs after a NEW driver / truck is saved, with its id (null if it could not be read): the sheet the carrier
+ *  came from (Post your availability, the posting form) puts the driver on the truck and opens itself again. */
+export type FleetThen = (id: string | null) => void;
+export type FleetReq = { n: number; k: 'driver' | 'truck'; row: any | null; then?: FleetThen } | null;
 
 let cur: FleetReq = null;
 let seq = 0;
@@ -21,8 +24,8 @@ export const subscribeFleet = (f: () => void) => {
 export const currentFleet = () => cur;
 
 /** driverForm(d) in app/carrier/app.js :6626 */
-export function openDriverForm(d?: any | null) {
-  setFleetReq({ n: ++seq, k: 'driver', row: d || null });
+export function openDriverForm(d?: any | null, then?: FleetThen) {
+  setFleetReq({ n: ++seq, k: 'driver', row: d || null, then });
 }
 /**
  * A NEW truck is refused by the server until the certificate of insurance is verified (fleet_truck_coi_gate, LB004).
@@ -44,8 +47,8 @@ export function coiTruckBlock(comp: any): { title: string; msg: string } | null 
 
 let coiAsking = false;
 /** truckForm(t) :6680 */
-export function openTruckForm(t?: any | null) {
-  const open = () => setFleetReq({ n: ++seq, k: 'truck', row: t || null });
+export function openTruckForm(t?: any | null, then?: FleetThen) {
+  const open = () => setFleetReq({ n: ++seq, k: 'truck', row: t || null, then });
   if (t && t.id) return open(); // editing a truck that is already on file
   if (coiAsking) return;
   coiAsking = true;

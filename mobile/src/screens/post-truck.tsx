@@ -15,9 +15,9 @@ import { toast } from '@/components/toast';
 import { US_CITIES, US_STATES } from '@/data/us-places';
 import { rpc, useCarrier } from '@/lib/carrier';
 import { fpDone, useFpWatch } from '@/lib/form-progress';
-import { openDriverForm, openTruckForm } from '@/lib/fleet-forms';
+import { afterFleetSave, openDriverForm, openTruckForm } from '@/lib/fleet-forms';
 import { afterPost, current, onPosted, openPostingForm, openQuickPost, setReq as set, subscribe, type PostPreset } from '@/lib/post-truck';
-import { AVAIL_RULE, CoiMore, coiMore, fleetGap } from '@/screens/dash/availability';
+import { AVAIL_RULE, coiAnswer, coiMore, coiRow, fleetGap } from '@/screens/dash/availability';
 import { useCp, w } from '@/theme/cp';
 
 export { onPosted, openPostingForm, openQuickPost, type PostPreset };
@@ -26,15 +26,16 @@ const DRAFT = 'lb:draft:avail:'; // PREFIX + key in shared/ui/formDraft.js
 const soft = <T,>(pr: Promise<T>, fb: T) => pr.catch(() => fb);
 const isoDay = (plus = 0) => new Date(Date.now() + plus * 864e5).toISOString().slice(0, 10);
 
-type FleetData = { trucks: any[]; drivers: any[]; posts: any[]; dp: Record<string, any> | null };
+type FleetData = { trucks: any[]; drivers: any[]; posts: any[]; dp: Record<string, any> | null; /** truck id → driver id (bl_fleet_0592) */ td: Record<string, string> };
 async function readFleet(): Promise<FleetData> {
-  const [trucks, sd, drivers, posts, dp] = await Promise.all([
+  const [trucks, sd, drivers, posts, dp, td] = await Promise.all([
     soft(rpc<any[]>('cc_pocket_trucks'), []), soft(rpc<Record<string, boolean> | null>('cc_pocket_truck_side_doors'), null), // pocketTrucks() in shared/api.js :1241
     soft(rpc<any[]>('cc_pocket_drivers'), []), soft(rpc<any>('cc_my_truck_postings'), []), soft(rpc<Record<string, any> | null>('cc_get_dispatch_prefs'), null),
+    soft(rpc<Record<string, string> | null>('cc_pocket_truck_drivers'), null),
   ]);
   const act = (r: any) => String((r && r.status) || 'active') !== 'inactive';
   const ts = (Array.isArray(trucks) ? trucks : []).filter(act).map((t) => (sd && sd[t.id] !== undefined ? { ...t, has_side_door: sd[t.id] } : t));
-  return { trucks: ts, drivers: (Array.isArray(drivers) ? drivers : []).filter(act), posts: Array.isArray(posts) ? posts : (posts && posts.rows) || [], dp: dp || null };
+  return { trucks: ts, drivers: (Array.isArray(drivers) ? drivers : []).filter(act), posts: Array.isArray(posts) ? posts : (posts && posts.rows) || [], dp: dp || null, td: td && typeof td === 'object' ? td : {} };
 }
 
 // ------------------------------------------------------------------ place picker (buildPlacePicker :137)
@@ -74,7 +75,7 @@ function PlacePicker({ value: pl, onChange, withZip, cityPlaceholder }: { value:
       <Select title="State" value={pl.state} options={STATE_OPTS} onChange={(v) => onChange({ ...pl, state: v, citySel: '', cityTxt: '' })} />
       <Select title="City" value={pl.citySel} options={cityOpts} onChange={(v) => { setPicked(v === OTHER); onChange({ ...pl, citySel: v, cityTxt: v === OTHER ? pl.cityTxt : '' }); }} />
       {pl.citySel === OTHER ? <Field autoFocus={picked} placeholder={cityPlaceholder || 'City name (e.g. Laredo)'} value={pl.cityTxt} onChangeText={(v) => onChange({ ...pl, cityTxt: v })} /> : null}
-      {withZip ? <Field keyboardType="number-pad" maxLength={5} placeholder="ZIP (optional, e.g. 75201) — exact deadhead" value={pl.zip} onChangeText={(v) => onChange({ ...pl, zip: v.replace(/\D/g, '').slice(0, 5) })} /> : null}
+      {withZip ? <Field keyboardType="number-pad" maxLength={5} placeholder="ZIP code (optional)" value={pl.zip} onChangeText={(v) => onChange({ ...pl, zip: v.replace(/\D/g, '').slice(0, 5) })} /> : null}
     </View>
   );
 }
@@ -214,6 +215,7 @@ export function PostTruckHost() {
   if (!req || !fleet || fleet.n !== req.n) return null; // like the web, nothing shows until the fleet has been read
   const close = () => set(null);
   const goFleet = () => { close(); go('fleet'); };
+  const goDocs = () => { close(); go('documents'); };
   const d = fleet.d;
   if (!d.trucks.length || !d.drivers.length)
     return (
@@ -227,36 +229,300 @@ export function PostTruckHost() {
     const tid = req.k === 'full' && req.preset ? req.preset.truck_id : undefined;
     const one = tid ? liveFor(d.posts, tid) : null;
     const all = d.trucks.map((t) => liveFor(d.posts, t.id));
-    if (one) return <LiveSheet key={req.n} rows={[one]} close={close} go={go} />;
-    if (!tid && all.length && all.every(Boolean)) return <LiveSheet key={req.n} rows={all} close={close} go={go} />;
+    if (one) return <LiveSheet key={req.n} rows={[one]} d={d} close={close} go={go} />;
+    if (!tid && all.length && all.every(Boolean)) return <LiveSheet key={req.n} rows={all} d={d} close={close} go={go} />;
   }
-  return req.k === 'quick' ? <Quick key={req.n} d={d} close={close} goFleet={goFleet} /> : <Full key={req.n} d={d} existing={req.existing} kindPreset={req.kind} preset={req.preset || null} close={close} goFleet={goFleet} />;
+  return req.k === 'quick' ? <Quick key={req.n} d={d} truckId={req.truck} close={close} goFleet={goFleet} goDocs={goDocs} /> : <Full key={req.n} d={d} existing={req.existing} kindPreset={req.kind} preset={req.preset || null} close={close} goFleet={goFleet} />;
 }
 
 // ------------------------------------------------------------------ quick post (:4206)
-function Quick({ d, close, goFleet }: { d: FleetData; close: () => void; goFleet: () => void }) {
-  const { p, x } = useCp();
-  const { trucks, posts, dp } = d;
+// Premium pass (owner, 17 Dec 2026): each truck is a card with its driver on it (bl_fleet_0592: one driver per truck, picking
+// one who is on another truck moves them; "+ Add a new driver" opens the form and comes back here), three steps, and at the
+// end the trucks the insurance lists that are not in Fleet yet (bl_comp_0723), else "+ Add another truck".
+// Web twin: openQuickPost() in app/carrier/app.js (data-lb="qp-…"). Change both together.
+const ADD_DRIVER = '__add_driver__';
+const ADD_TRUCK = '__add_truck__';
+
+type QpTone = 'ok' | 'warn' | 'mut' | 'bad' | 'blue';
+function QpChip({ tone, t }: { tone: QpTone; t: string }) {
+  const { dark } = useCp();
+  const c = qpTone(tone, dark);
+  return <View style={{ backgroundColor: c[0], borderRadius: 999, paddingVertical: 4, paddingHorizontal: 8 }}><Text numberOfLines={1} style={{ fontFamily: w[700], fontSize: 11.2, lineHeight: 13, color: c[1] }}>{t}</Text></View>;
+}
+
+/** chip / band colours: [background, text, band background, band line] */
+function qpTone(tone: QpTone, dark: boolean): [string, string, string, string] {
+  return ({
+    ok: dark ? ['rgba(74,222,128,0.12)', '#86efac', 'rgba(74,222,128,0.10)', 'rgba(74,222,128,0.22)'] : ['rgba(22,163,74,0.1)', '#166534', 'rgba(22,163,74,0.09)', 'rgba(22,163,74,0.18)'],
+    warn: dark ? ['rgba(251,191,36,0.12)', '#fcd34d', 'rgba(251,191,36,0.09)', 'rgba(251,191,36,0.2)'] : ['rgba(217,119,6,0.12)', '#92400E', 'rgba(251,191,36,0.12)', 'rgba(217,119,6,0.18)'],
+    bad: dark ? ['rgba(248,113,113,0.13)', '#fca5a5', 'rgba(248,113,113,0.1)', 'rgba(248,113,113,0.22)'] : ['rgba(220,38,38,0.09)', '#991B1B', 'rgba(220,38,38,0.07)', 'rgba(220,38,38,0.16)'],
+    blue: dark ? ['rgba(59,157,255,0.14)', '#7cc0ff', 'rgba(59,157,255,0.11)', 'rgba(59,157,255,0.24)'] : ['rgba(8,131,247,0.1)', '#0868C9', 'rgba(8,131,247,0.08)', 'rgba(8,131,247,0.18)'],
+    mut: dark ? ['rgba(255,255,255,0.08)', '#cbd5e1', 'rgba(255,255,255,0.05)', 'rgba(255,255,255,0.1)'] : ['rgba(100,116,139,0.12)', '#4B5A6E', 'rgba(100,116,139,0.08)', 'rgba(100,116,139,0.16)'],
+  } as Record<QpTone, [string, string, string, string]>)[tone];
+}
+/** the truck's VIN against the certificate of insurance (cc_coi_vehicles().trucks[].coverage). Web twin: qpCov() in app.js */
+export function qpCov(t: any, cov: string | undefined): { tone: QpTone; t: string } {
+  if (!t.vin) return { tone: 'warn', t: 'No VIN yet' };
+  const v = '…' + String(t.vin).slice(-6);
+  if (cov === 'covered') return { tone: 'ok', t: '✓ Insured · ' + v };
+  if (cov === 'not_covered') return { tone: 'bad', t: 'Not insured · ' + v };
+  if (cov === 'coi_vins_pending') return { tone: 'warn', t: 'Insurance pending · ' + v };
+  if (cov === 'no_coi') return { tone: 'warn', t: 'No insurance on file' };
+  return { tone: 'mut', t: v };
+}
+
+/** what a truck that is NOT live is doing now: on a load / switched off / never posted / not posted today. Web twin: qpNow() */
+export function qpNow(t: any, posts: any[], st: any | null): { tone: QpTone; t: string } {
+  if (st && st.trip) return { tone: 'blue', t: 'On a load' + (st.trip.destination ? ' · to ' + String(st.trip.destination).split(',')[0] : '') };
+  if (st && st.paused) return { tone: 'mut', t: 'Switched off' };
+  if (!posts.some((r) => r.truck_id === t.id)) return { tone: 'warn', t: 'Never posted' };
+  return { tone: 'warn', t: 'Not posted today' };
+}
+
+/** why this truck cannot be posted, the same rule cc_post_truck enforces (assert_vin_dispatchable: no valid VIN = LB002,
+ *  not on the insurance = LB001, insurance VINs pending = LB006); null = it can be posted. Web twin: qpBlock() in app.js */
+export function qpBlock(t: any, cov: string | undefined): { t: string; s: string; btn: string; fix: 'vin' | 'docs' } | null {
+  if (!t.vin || String(t.vin).length !== 17) return { t: 'Add its VIN to post this truck', s: 'Brokers check the VIN before they release a load.', btn: 'Add VIN', fix: 'vin' };
+  if (cov === 'not_covered') return { t: 'Not on your insurance — it can’t be posted', s: 'Ask your agent to add this VIN to the policy, then upload the new certificate.', btn: 'Upload insurance', fix: 'docs' };
+  if (cov === 'coi_vins_pending') return { t: 'Your insurance VINs are pending', s: 'Upload the vehicle schedule or ID card so we can match this VIN.', btn: 'Upload insurance', fix: 'docs' };
+  return null;
+}
+
+/** the driver choices for one truck: the ones on another truck say so (picking them moves them), and the last one adds a driver */
+export function driverOpts(t: any, drivers: any[], td: Record<string, string>, trucks: any[]): [string, string][] {
+  const unitOf = (tid: string) => (trucks.find((r) => r.id === tid) || {}).unit_no;
+  return ([['', 'No driver set']] as [string, string][]).concat(
+    drivers.map((dr) => {
+      const other = Object.keys(td).find((k) => td[k] === dr.id && k !== t.id);
+      return [String(dr.id), (dr.name || 'Driver') + (other && unitOf(other) ? ' · now on ' + unitOf(other) : '')] as [string, string];
+    }),
+    [[ADD_DRIVER, '+ Add a new driver']],
+  );
+}
+
+/** the strip on top of an insurance-only card (QpCoi). Web twin: band9() */
+function QpBand({ tone, t, r }: { tone: QpTone; t: string; r: string }) {
+  const { dark } = useCp();
+  const c = qpTone(tone, dark);
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 7, paddingHorizontal: 14, backgroundColor: c[2], borderBottomWidth: 1, borderBottomColor: c[3] }}>
+      <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: c[1] }} />
+      <Text numberOfLines={1} style={{ flex: 1, fontFamily: w[800], fontSize: 10.6, letterSpacing: 0.7, color: c[1] }}>{t}</Text>
+      <Text numberOfLines={1} style={{ fontFamily: w[700], fontSize: 11.5, color: c[1] }}>{r}</Text>
+    </View>
+  );
+}
+
+function QpTruck({ t, on, live, now, cov, driverId, opts, busy, onPick, onDriver, onFix }: { t: any; on: boolean; live: any | null; now: { tone: QpTone; t: string } | null; cov?: string; driverId: string; opts: [string, string][]; busy: boolean; onPick: () => void; onDriver: (v: string) => void; onFix: (fix: 'vin' | 'docs') => void }) {
+  const { p, x, dark } = useCp();
+  const blue = dark ? '#3b9dff' : '#0883F7';
+  const left = live ? hrsLeft(live) : null;
+  const ins = qpCov(t, cov);
+  // a truck the server would refuse is not a choice here (owner, 18 Dec 2026): locked, with the reason and its fix
+  const blk = live ? null : qpBlock(t, cov);
+  const bad = qpTone('bad', dark);
+  return (
+    <View style={{ borderRadius: 16, borderWidth: 1.5, overflow: 'hidden', borderColor: on ? blue : live ? (dark ? 'rgba(74,222,128,0.3)' : 'rgba(22,163,74,0.3)') : dark ? 'rgba(255,255,255,0.1)' : p.line,
+      backgroundColor: on ? (dark ? 'rgba(59,157,255,0.08)' : 'rgba(8,131,247,0.04)') : dark ? 'rgba(255,255,255,0.03)' : '#FFFFFF',
+      boxShadow: on ? '0 0 0 3px ' + (dark ? 'rgba(59,157,255,0.16)' : 'rgba(8,131,247,0.13)') : undefined }}>
+      <Pressable accessibilityRole={live ? 'button' : 'radio'} accessibilityState={live ? undefined : { checked: on, disabled: !!blk }} accessibilityLabel={'Unit ' + (t.unit_no || '?') + (blk ? ', ' + blk.t : '')} onPress={blk ? undefined : onPick}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 12, paddingBottom: 11, paddingHorizontal: 14 }}>
+          <View style={{ width: 42, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: live ? (dark ? 'rgba(74,222,128,0.14)' : 'rgba(22,163,74,0.12)') : blk ? (dark ? 'rgba(255,255,255,0.06)' : 'rgba(100,116,139,0.1)') : dark ? 'rgba(59,157,255,0.14)' : 'rgba(8,131,247,0.1)' }}>
+            <Icon name={live ? 'check' : 'truck'} size={20} color={live ? x('ok', '#16a34a') : blk ? (dark ? '#8EA2C3' : '#5F6B7A') : dark ? '#7cc0ff' : '#0868C9'} sw={live ? 2.4 : 1.8} />
+          </View>
+          <View style={{ flex: 1, minWidth: 0, gap: 5 }}>
+            <Text style={{ fontFamily: w[800], fontSize: 15.2, lineHeight: 19.8, color: x('ink', p.ink) }}>{'Unit ' + (t.unit_no || '?') + (t.equipment ? ' · ' + t.equipment : '')}</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 }}>
+              {live ? <QpChip tone="ok" t={'✓ Live' + (left != null ? ' · ' + left + ' h left' : '')} /> : null}
+              {live ? <QpChip tone="mut" t={'📍 ' + placeTxt(live)} /> : now ? <QpChip tone={now.tone} t={now.t} /> : null}
+              <QpChip tone={ins.tone} t={ins.t} />
+            </View>
+          </View>
+          {live ? (
+            <Text style={{ fontFamily: w[800], fontSize: 13, color: blue }}>View ›</Text>
+          ) : blk ? (
+            <View style={{ width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: bad[0] }}>
+              <Icon name="lock" size={13} color={bad[1]} sw={2.2} />
+            </View>
+          ) : (
+            <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: on ? blue : dark ? 'rgba(255,255,255,0.25)' : '#c4cfdc', backgroundColor: on ? blue : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+              {on ? <Icon name="check" size={13} color="#FFFFFF" sw={3} /> : null}
+            </View>
+          )}
+        </View>
+      </Pressable>
+      {blk ? (
+        <View style={{ borderTopWidth: 1, borderTopColor: bad[3], backgroundColor: bad[2], paddingVertical: 10, paddingHorizontal: 14, gap: 9 }}>
+          <View style={{ gap: 2 }}>
+            <Text style={{ fontFamily: w[800], fontSize: 12.8, lineHeight: 17, color: bad[1] }}>{blk.t}</Text>
+            <Text style={{ fontFamily: w[400], fontSize: 12, lineHeight: 16.5, color: dark ? '#b9c6db' : '#5F6B7A' }}>{blk.s}</Text>
+          </View>
+          <CpBtn size="sm" ghost icon={blk.fix === 'docs' ? 'upload' : 'pen'} title={blk.btn} onPress={() => onFix(blk.fix)} style={{ alignSelf: 'stretch', height: 40, minHeight: 40, paddingVertical: 0, borderRadius: 11 }} />
+        </View>
+      ) : null}
+      {driverId ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9, borderTopWidth: 1, borderTopColor: dark ? 'rgba(255,255,255,0.07)' : 'rgba(15,23,42,0.07)', paddingVertical: 9, paddingHorizontal: 14 }}>
+          <Icon name="user" size={16} color={(dark ? '#8EA2C3' : '#5F6B7A')} sw={2} />
+          <Text style={{ fontFamily: w[700], fontSize: 12.5, color: (dark ? '#8EA2C3' : '#5F6B7A') }}>Driver</Text>
+          {/* a permanent holder: the picker's own sheet never mounts as a card's direct child (iPhone unmount crash, 9 Dec 2026) */}
+          <View collapsable={false} style={{ flex: 1, opacity: busy ? 0.6 : 1 }} pointerEvents={busy ? 'none' : 'auto'}>
+            <Select title={'Driver on Unit ' + (t.unit_no || '?')} value={driverId} options={opts} onChange={onDriver} bold style={{ height: 40 }} />
+          </View>
+        </View>
+      ) : (
+        // no driver on this truck: say so, and put "+ Add driver" right there (owner, 17 Dec 2026)
+        <View style={{ borderTopWidth: 1, borderTopColor: dark ? 'rgba(251,191,36,0.22)' : 'rgba(217,119,6,0.2)', backgroundColor: dark ? 'rgba(251,191,36,0.06)' : 'rgba(251,191,36,0.07)', borderBottomLeftRadius: 14, borderBottomRightRadius: 14, paddingVertical: 10, paddingHorizontal: 14, gap: 8 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Icon name="user" size={16} color={(dark ? '#fcd34d' : '#92400E')} sw={2} />
+            <Text style={{ fontFamily: w[800], fontSize: 12.8, color: (dark ? '#fcd34d' : '#92400E') }}>No driver on this truck yet</Text>
+          </View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, opacity: busy ? 0.6 : 1 }} pointerEvents={busy ? 'none' : 'auto'}>
+            {opts.length > 2 ? (
+              <View collapsable={false} style={{ flex: 1 }}>
+                <Select title={'Driver on Unit ' + (t.unit_no || '?')} value="" options={[['', 'Choose…'] as [string, string]].concat(opts.slice(1, -1))} onChange={onDriver} bold style={{ height: 40, borderRadius: 11 }} />
+              </View>
+            ) : null}
+            <CpBtn size="sm" icon="plus" title="Add driver" onPress={() => onDriver(ADD_DRIVER)} style={{ flex: 1, height: 40, minHeight: 40, paddingVertical: 0, borderRadius: 11 }} />
+          </View>
+        </View>
+      )}
+    </View>
+  );
+}
+
+/** a VIN the insurance lists that is not in Fleet: its own card in the truck list, so a covered truck that was never posted shows (owner, 18 Dec 2026). Web twin: coiCard */
+function QpCoi({ v, onBtn }: { v: any; onBtn: (b: any) => void }) {
+  const { p, x, dark } = useCp();
+  const r = coiRow(v);
+  const v6 = 'VIN …' + String(v.vin).slice(-6);
+  return (
+    <View style={{ borderRadius: 16, borderWidth: 1.5, overflow: 'hidden', borderColor: dark ? 'rgba(255,255,255,0.1)' : p.line, backgroundColor: dark ? 'rgba(255,255,255,0.03)' : '#FFFFFF' }}>
+      <QpBand tone="warn" t="ON INSURANCE · NOT IN FLEET" r="Not posted" />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 12, paddingBottom: 10, paddingHorizontal: 14 }}>
+        <View style={{ width: 42, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: dark ? 'rgba(59,157,255,0.14)' : 'rgba(8,131,247,0.1)' }}>
+          <Icon name="truck" size={20} color={dark ? '#7cc0ff' : '#0868C9'} sw={1.8} />
+        </View>
+        <View style={{ flex: 1, minWidth: 0, gap: 5 }}>
+          <Text style={{ fontFamily: w[800], fontSize: 15.2, lineHeight: 19.8, color: x('ink', p.ink) }}>{v.label || v6}</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 }}>
+            <QpChip tone="ok" t="✓ On insurance" />
+            <QpChip tone="mut" t={v6} />
+            {v.kind ? null : <QpChip tone="warn" t="Truck or trailer?" />}
+          </View>
+        </View>
+      </View>
+      <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 14, paddingBottom: 12 }}>
+        {r.btns.map((b) => (
+          <CpBtn key={b.a} size="sm" ghost={!b.primary} icon={b.primary ? 'plus' : undefined} title={b.t} onPress={() => onBtn(b)} style={{ flex: 1, height: 40, minHeight: 40, paddingVertical: 0, borderRadius: 11 }} />
+        ))}
+      </View>
+    </View>
+  );
+}
+
+/** the dashed "+ Add another truck" card at the end of the sheet (web: data-lb="qp-add-truck") */
+export function AddTruckCard({ onPress, first }: { onPress: () => void; first?: boolean }) {
+  const { p, x, dark } = useCp();
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={first ? 'Add a truck' : 'Add another truck'} onPress={onPress}
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1.5, borderStyle: 'dashed',
+        borderColor: pressed ? '#0883F7' : dark ? 'rgba(255,255,255,0.16)' : '#c4cfdc', backgroundColor: 'transparent' })}>
+      <View style={{ width: 42, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: dark ? 'rgba(255,255,255,0.06)' : 'rgba(100,116,139,0.1)' }}>
+        <Icon name="plus" size={20} color={x('ink3', '#5F6B7A')} />
+      </View>
+      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+        <Text style={{ fontFamily: w[800], fontSize: 15.2, lineHeight: 19.8, color: x('ink', p.ink) }}>{first ? '+ Add a truck' : '+ Add another truck'}</Text>
+        <Text style={{ fontFamily: w[400], fontSize: 12.3, lineHeight: 17, color: x('ink3', '#5F6B7A') }}>Unit, VIN and equipment. It can be posted once its VIN is on your insurance.</Text>
+      </View>
+    </Pressable>
+  );
+}
+
+/** Today / Tomorrow / Pick dates: one segmented control, the real dates under each (owner, 18 Dec 2026). Web twin: .cp-qp-seg */
+function WhenSeg({ when, onPick }: { when: 'today' | 'tomorrow' | 'pick'; onPick: (k: 'today' | 'tomorrow' | 'pick') => void }) {
+  const { p, x, dark } = useCp();
+  const blue = dark ? '#7cc0ff' : '#0868C9';
+  // Dec 18–19, or Dec 31 – Jan 1 across a month
+  const rng = (a: string, b: string) => (a.slice(0, 7) === b.slice(0, 7) ? mdTxt(a) + '–' + Number(b.slice(8)) : mdTxt(a) + ' – ' + mdTxt(b));
+  const segs = [['today', 'Today', rng(isoDay(0), isoDay(1))], ['tomorrow', 'Tomorrow', rng(isoDay(1), isoDay(2))], ['pick', 'Pick dates', 'Your dates']] as const;
+  return (
+    <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', gap: 4, padding: 4, borderRadius: 14, backgroundColor: dark ? 'rgba(255,255,255,0.05)' : '#EEF2F7', borderWidth: 1, borderColor: dark ? 'rgba(255,255,255,0.08)' : '#E2E8F0' }}>
+      {segs.map(([k, t, sub]) => {
+        const on = when === k;
+        return (
+          <Pressable key={k} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={t + ', ' + sub} onPress={() => onPick(k)}
+            style={{ flex: 1, minHeight: 54, borderRadius: 11, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, gap: 2,
+              backgroundColor: on ? (dark ? 'rgba(59,157,255,0.18)' : '#FFFFFF') : 'transparent', borderWidth: 1, borderColor: on ? (dark ? 'rgba(59,157,255,0.45)' : 'rgba(8,131,247,0.35)') : 'transparent',
+              boxShadow: on && !dark ? '0px 2px 6px rgba(15,23,42,0.10)' : undefined }}>
+            <Text numberOfLines={1} style={{ fontFamily: w[800], fontSize: 14, color: on ? blue : x('ink', p.ink) }}>{t}</Text>
+            <Text numberOfLines={1} style={{ fontFamily: w[600], fontSize: 11.5, color: on ? blue : x('ink3', '#5F6B7A'), opacity: on ? 0.9 : 1 }}>{sub}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/** "Booked already? Post a backhaul" — a full card button, not a footnote (owner, 18 Dec 2026). Web twin: .cp-qp-bh */
+function BackhaulCard({ onPress }: { onPress: () => void }) {
+  const { p, x, dark } = useCp();
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel="Booked already? Post a backhaul" onPress={onPress}
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1,
+        borderColor: pressed ? '#0883F7' : dark ? 'rgba(255,255,255,0.12)' : p.line, backgroundColor: dark ? 'rgba(255,255,255,0.03)' : '#FFFFFF' })}>
+      <View style={{ width: 42, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: dark ? 'rgba(167,139,250,0.14)' : 'rgba(124,58,237,0.09)' }}>
+        <Icon name="undo" size={19} color={dark ? '#c4b5fd' : '#6D28D9'} />
+      </View>
+      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+        <Text style={{ fontFamily: w[800], fontSize: 15.2, lineHeight: 19.8, color: x('ink', p.ink) }}>Booked already? Post a backhaul</Text>
+        <Text style={{ fontFamily: w[400], fontSize: 12.3, lineHeight: 17, color: x('ink3', '#5F6B7A') }}>Post where the load delivers and your dispatcher lines up the trip back.</Text>
+      </View>
+      <Icon name="chevR" size={18} color={x('ink3', '#5F6B7A')} />
+    </Pressable>
+  );
+}
+
+function Quick({ d, truckId, close, goFleet, goDocs }: { d: FleetData; truckId?: string; close: () => void; goFleet: () => void; goDocs: () => void }) {
+  const { p, x, dark } = useCp();
+  const { trucks, posts, dp, drivers } = d;
   const lastOf = (tid?: string | null) => posts.filter((r) => !tid || r.truck_id === tid).sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')))[0] || null;
   const placeFor = (t: any | null): Place => {
     // B7 (17 Dec 2026): this truck's own last post, else its home, and only then another truck's last post
     const fromPost = (l: any) => !!(l && (l.origin_city || l.origin_state));
     const mine = t ? lastOf(t.id) : null;
-    if (fromPost(mine)) return placeOf({ city: mine.origin_city || '', state: mine.origin_state || '', zip: '', text: mine.origin || '' });
+    if (fromPost(mine)) return placeOf({ city: mine.origin_city || '', state: mine.origin_state || '', zip: mine.origin_zip || '', text: mine.origin || '' });
     if (t && t.domicile_city) return placeOf({ city: t.domicile_city, state: t.domicile_state || '', zip: '' });
     const any = lastOf(null);
     if (fromPost(any)) return placeOf({ city: any.origin_city || '', state: any.origin_state || '', zip: '', text: any.origin || '' });
     return placeOf({});
   };
-  // bl_disp_0721: trucks already live are shown above, and the form starts on the first truck that is not
+  // bl_disp_0721: trucks already live are marked, and the form starts on the first truck that is not
   const liveRows = trucks.map((t) => liveFor(posts, t.id)).filter(Boolean) as any[];
-  const [truck, setTruck] = useState<any | null>(() => (trucks.length === 1 ? trucks[0] : liveRows.length ? trucks.find((t) => !liveFor(posts, t.id)) || null : (lastOf(null) && trucks.find((t) => t.id === lastOf(null).truck_id)) || null));
+  const [truck, setTruck] = useState<any | null>(() => {
+    const t0 = (truckId && trucks.find((t) => t.id === truckId && !liveFor(posts, t.id))) || (trucks.length === 1 ? trucks[0] : liveRows.length ? trucks.find((t) => !liveFor(posts, t.id)) || null : (lastOf(null) && trucks.find((t) => t.id === lastOf(null).truck_id)) || null);
+    return t0 && qpBlock(t0, undefined) ? trucks.find((t) => !liveFor(posts, t.id) && !qpBlock(t, undefined)) || null : t0;
+  });
   const [place, setPlace] = useState<Place>(() => placeFor(truck));
   const [when, setWhen] = useState<'today' | 'tomorrow' | 'pick'>('today');
   const [from, setFrom] = useState(isoDay(0));
   const [to, setTo] = useState(isoDay(1));
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
+  const [td, setTd] = useState<Record<string, string>>(d.td || {});
+  const [saving, setSaving] = useState('');
+  // bl_comp_0723: the trucks the insurance lists that are not in Fleet yet (undefined = still reading)
+  const [at, setAt] = useState<any>(undefined);
+  useEffect(() => { let on = true; rpc<any>('cc_my_availability_trucks').then((v) => on && setAt(v || null), () => on && setAt(null)); return () => { on = false; }; }, []);
+  // each truck's VIN against the insurance (bl_comp_0723 vin_coverage_state): the chip on every truck card
+  const [cov, setCov] = useState<Record<string, string>>({});
+  const stOf = (id: string) => (at && Array.isArray(at.trucks) ? at.trucks.find((r: any) => r.id === id) : null) || null;
+  const truckNow = useRef<any>(null);
+  truckNow.current = truck;
+  useEffect(() => { let on = true; rpc<any>('cc_coi_vehicles').then((v) => { if (!on || !v) return; const m: Record<string, string> = {}; (v.trucks || []).forEach((r: any) => { if (r && r.id) m[r.id] = r.coverage; }); setCov(m);
+    // the picked truck turned out not postable (not on the insurance): move to the first one that is
+    const cur = truckNow.current;
+    if (cur && qpBlock(cur, m[cur.id])) { const nt = trucks.find((t) => !liveFor(posts, t.id) && !qpBlock(t, m[t.id])) || null; setTruck(nt); if (nt) setPlace(placeFor(nt)); }
+  }, () => {}); return () => { on = false; }; }, []);
   // required answers a refused Post found empty; an answer leaves the list by itself once it is given
   const [flag, setFlag] = useState<Flags>(NO_FLAGS);
   const plNow = placeGet(place);
@@ -279,8 +545,37 @@ function Quick({ d, close, goFleet }: { d: FleetData; close: () => void; goFleet
   // "More details" = the full form, prefilled with everything typed here
   const more = () => {
     const pl = placeGet(place);
-    openPostingForm(null, 'empty', { origin: pl.text || [pl.city, pl.state].filter(Boolean).join(', '), radius: v.radius, dest: v.dest || '', equipment: v.equipment[0] || '', min_rpm: v.minRpm || '' });
+    openPostingForm(null, 'empty', { origin: pl.text || [pl.city, pl.state].filter(Boolean).join(', '), radius: v.radius, dest: v.dest || '', equipment: v.equipment[0] || '', min_rpm: v.minRpm || '', truck_id: truck ? truck.id : undefined });
   };
+  // the driver on a truck (Fleet's own call): one driver per truck — picking one who is on another truck moves them
+  const setDriver = async (t: any, now: string) => {
+    if (now === ADD_DRIVER) {
+      close();
+      openDriverForm(null, async (id) => {
+        if (id) { try { await rpc('cc_pocket_set_truck_driver', { p_truck: t.id, p_driver: id }); } catch {} }
+        openQuickPost('empty', t.id);
+      });
+      return;
+    }
+    setSaving(t.id);
+    try {
+      const r = await rpc<any>('cc_pocket_set_truck_driver', { p_truck: t.id, p_driver: now || null });
+      setTd((m) => {
+        const o = { ...m };
+        Object.keys(o).forEach((k) => { if (now && o[k] === now) delete o[k]; });
+        if (now) o[t.id] = now;
+        else delete o[t.id];
+        return o;
+      });
+      toast(now ? ((r && r.driver_name) || 'Driver') + ' is now on Unit ' + t.unit_no + '.' : 'Unit ' + t.unit_no + ' has no driver set.', 'success', 'Fleet updated');
+      afterFleetSave();
+    } catch (e) {
+      toast((e as Error)?.message || 'Could not save the driver.', 'urgent', 'Not saved');
+    }
+    setSaving('');
+  };
+  const backTo = (id: string | null) => openQuickPost('empty', id || undefined);
+  const addTruck = () => { close(); openTruckForm(null, backTo); };
   const post = async () => {
     setMsg('');
     const pl = placeGet(place);
@@ -295,7 +590,7 @@ function Quick({ d, close, goFleet }: { d: FleetData; close: () => void; goFleet
     setBusy(true);
     try {
       const r = await rpc<any>('cc_post_truck', { p: {
-        origin: pl.text || [pl.city, pl.state].filter(Boolean).join(', '), origin_city: pl.city, origin_state: pl.state, origin_zip: null,
+        origin: pl.text || [pl.city, pl.state].filter(Boolean).join(', '), origin_city: pl.city, origin_state: pl.state, origin_zip: pl.zip || null,
         post_kind: 'empty', dest_pref: v.dest, truck_id: truck.id, radius_miles: v.radius, available_from: from, available_to: to,
         equipment: v.equipment, min_rpm: v.minRpm, notes: null, auto_request: false,
       } });
@@ -309,63 +604,72 @@ function Quick({ d, close, goFleet }: { d: FleetData; close: () => void; goFleet
       setMsg((e as Error)?.message || 'Could not post.');
     }
   };
-  const lbl = (t: string) => <RowT style={{ marginTop: 12, marginBottom: -6 }}>{t}</RowT>;
+  const blue = dark ? '#5fb0ff' : '#0883F7';
 
   return (
     <Sheet title="Post your availability" onClose={close}>
-      <View style={{ marginTop: 4, gap: 6 }}>
-        <Text style={{ fontFamily: w[400], fontSize: 12.48, lineHeight: 19.97, color: p.ink2 }}>
-          <Text style={{ fontFamily: w[700], color: x('ink', '#e2e8f0') }}>{(truck ? '🚛 Unit ' + (truck.unit_no || '?') : 'Truck') + (v.equipment.length ? ' · ' + v.equipment.join(', ') : '')}</Text>
-          {' · ' + v.radius + ' mi radius' + (v.minRpm ? ' · $' + Number(v.minRpm).toFixed(2) + '/mi floor' : '') + (v.dest ? ' · toward ' + v.dest : ' · anywhere') + ' —'}
+      <View style={{ borderRadius: 16, padding: 14, backgroundColor: dark ? 'rgba(59,157,255,0.10)' : 'rgba(8,131,247,0.06)', borderWidth: 1, borderColor: dark ? 'rgba(59,157,255,0.28)' : 'rgba(8,131,247,0.2)' }}>
+        <View style={{ flexDirection: 'row', alignSelf: 'flex-start', alignItems: 'center', gap: 6, borderRadius: 99, paddingVertical: 3, paddingHorizontal: 9, backgroundColor: dark ? 'rgba(59,157,255,0.16)' : 'rgba(8,131,247,0.12)' }}>
+          <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: blue }} />
+          <Text style={{ fontFamily: w[800], fontSize: 11, letterSpacing: 0.6, color: blue }}>{liveRows.length ? liveRows.length + ' OF ' + trucks.length + ' TRUCKS LIVE' : 'DAILY POST · 30 SECONDS'}</Text>
+        </View>
+        <Text style={{ fontFamily: w[800], fontSize: 17, lineHeight: 22, color: p.ink, marginTop: 8 }}>Where is your truck free today?</Text>
+        <Text style={{ fontFamily: w[400], fontSize: 13, lineHeight: 19.5, color: p.ink2, marginTop: 3 }}>Your dedicated dispatcher works it for 24 hours and you get every matching load.</Text>
+      </View>
+
+      <Sec icon="truck" title={'Which truck?' + (liveRows.length ? '  ·  ' + (trucks.length - liveRows.length) + ' of ' + trucks.length + ' not live' : '')} sub="Pick the truck, and who drives it.">
+        <Req f={live} k="truck" text="Required — pick the truck to continue">
+          <View accessibilityRole="radiogroup" style={{ gap: 8 }}>
+            {trucks.map((t) => {
+              const lv = liveFor(posts, t.id);
+              return (
+                <QpTruck key={String(t.id)} t={t} live={lv} now={lv ? null : qpNow(t, posts, stOf(t.id))} cov={cov[t.id]} on={!lv && !!truck && truck.id === t.id} driverId={td[t.id] || ''} opts={driverOpts(t, drivers, td, trucks)} busy={saving === t.id}
+                  onPick={() => (lv ? openPostingForm(null, 'empty', { truck_id: t.id }) : (setTruck(t), setPlace(placeFor(t))))} onDriver={(val) => setDriver(t, val)}
+                  onFix={(fix) => (fix === 'docs' ? goDocs() : (close(), openTruckForm(t)))} />
+              );
+            })}
+            {coiMore(at).map((cv: any) => (
+              <QpCoi key={'coi-' + cv.vin} v={cv} onBtn={(b) => (b.a === 'add-vin' ? (close(), openTruckForm({ vin: b.vin }, backTo))
+                : coiAnswer(b, (vin, k) => setAt((a: any) => ({ ...a, coi_extra: ((a && a.coi_extra) || []).map((y: any) => (y.vin === vin ? { ...y, kind: k } : y)) })), close, backTo))} />
+            ))}
+          </View>
+        </Req>
+      </Sec>
+
+      <Sec icon="pin" title="Where is the truck?" sub="The city it is empty in now — add the ZIP for the exact deadhead.">
+        <Req f={live} k="place" text="Required — pick the state, then the city">
+          {/* ZIP too (owner, 18 Dec 2026): optional, it gives the dispatcher the exact deadhead */}
+          <PlacePicker value={place} onChange={setPlace} withZip />
+        </Req>
+      </Sec>
+
+      <Sec icon="clock" title="Available" sub="Posts stay live for 24 hours.">
+        <WhenSeg when={when} onPick={pickWhen} />
+        {when === 'pick' ? (
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <DateField label="Available from" value={from} onChange={setFrom} style={{ flex: 1 }} />
+            <DateField label="Available until" value={to} onChange={setTo} style={{ flex: 1 }} />
+          </View>
+        ) : null}
+      </Sec>
+
+      <View style={{ marginTop: 12, borderRadius: 14, borderWidth: 1, borderColor: p.line, paddingVertical: 10, paddingHorizontal: 12, gap: 6, backgroundColor: dark ? 'rgba(255,255,255,0.02)' : '#FFFFFF' }}>
+        <Text style={{ fontFamily: w[800], fontSize: 10.6, letterSpacing: 0.85, color: x('ink3', '#5F6B7A') }}>YOUR DISPATCHER WILL SEE</Text>
+        <Text style={{ fontFamily: w[400], fontSize: 13, lineHeight: 19.5, color: p.ink2 }}>
+          <Text style={{ fontFamily: w[700], color: x('ink', p.ink) }}>{(truck ? '🚛 Unit ' + (truck.unit_no || '?') : 'Truck') + (v.equipment.length ? ' · ' + v.equipment.join(', ') : '')}</Text>
+          {' · ' + v.radius + ' mi radius' + (v.minRpm ? ' · $' + Number(v.minRpm).toFixed(2) + '/mi floor' : '') + (v.dest ? ' · toward ' + v.dest : ' · anywhere')}
         </Text>
         <MiniGhost title="More details" onPress={more} />
       </View>
-      {liveRows.length ? (
-        <View style={{ gap: 8, marginTop: 10 }}>
-          {liveRows.map((r) => <LiveRow key={String(r.id)} r={r} label="View" onOpen={() => openPostingForm(null, 'empty', { truck_id: r.truck_id })} />)}
-        </View>
-      ) : null}
-      {trucks.length > 1 ? (
-        <>
-          {lbl('Which truck?' + (liveRows.length ? '  ·  ' + (trucks.length - liveRows.length) + ' of ' + trucks.length + ' not live' : ''))}
-          <Req f={live} k="truck" text="Required — pick the truck to continue">
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-            {trucks.map((t) => (
-              liveFor(posts, t.id) ? (
-                <Chip2 key={String(t.id)} on={false} onPress={() => openPostingForm(null, 'empty', { truck_id: t.id })} style={{ borderColor: 'rgba(22,163,74,0.35)', backgroundColor: 'rgba(22,163,74,0.08)' }}>
-                  {'✓ ' + (t.unit_no || '?') + ' · Live'}
-                </Chip2>
-              ) : (
-                <Chip2 key={String(t.id)} on={!!truck && truck.id === t.id} onPress={() => { setTruck(t); setPlace(placeFor(t)); }}>
-                  {'Unit ' + (t.unit_no || '?') + (t.equipment ? ' · ' + t.equipment : '')}
-                </Chip2>
-              )
-            ))}
-          </View>
-          </Req>
-        </>
-      ) : null}
-      {lbl('Where is the truck?')}
-      <Req f={live} k="place" text="Required — pick the state, then the city">
-        <PlacePicker value={place} onChange={setPlace} />
-      </Req>
-      {lbl('Available')}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-        <Chip2 on={when === 'today'} onPress={() => pickWhen('today')} sub="until tomorrow">Today</Chip2>
-        <Chip2 on={when === 'tomorrow'} onPress={() => pickWhen('tomorrow')}>Tomorrow</Chip2>
-        <Chip2 on={when === 'pick'} onPress={() => pickWhen('pick')}>Pick dates…</Chip2>
-      </View>
-      {when === 'pick' ? (
-        <View style={{ flexDirection: 'row', gap: 8, marginTop: -4 }}>
-          <DateField label="Available from" value={from} onChange={setFrom} style={{ flex: 1 }} />
-          <DateField label="Available until" value={to} onChange={setTo} style={{ flex: 1 }} />
-        </View>
-      ) : null}
-      {msg ? <Text accessibilityLiveRegion="polite" style={{ fontFamily: w[400], fontSize: 13.6, color: x('danger', '#dc2626') }}>{msg}</Text> : null}
-      <CpBtn title={busy ? 'Posting…' : 'Post availability' + (liveRows.length && truck ? ' · ' + (truck.unit_no || 'truck') : '')} disabled={busy} onPress={post} style={{ alignSelf: 'stretch', marginTop: 2 }} />
-      <View style={{ alignItems: 'center' }}>
-        <RowS style={{ marginTop: 0, textAlign: 'center' }}>Posted trucks expire after 24 h — tap “Still available” tomorrow to keep it live.</RowS>
-        <MiniGhost title="Booked? Post a backhaul →" onPress={() => openPostingForm(null, 'backhaul')} style={{ alignSelf: 'center', marginTop: 6 }} />
+
+      {msg ? <Text accessibilityLiveRegion="polite" style={{ marginTop: 10, fontFamily: w[400], fontSize: 13.6, color: x('danger', '#dc2626') }}>{msg}</Text> : null}
+      <CpBtn size="lg" title={busy ? 'Posting…' : 'Post availability' + (truck && trucks.length > 1 ? ' · ' + (truck.unit_no || 'truck') : '')} disabled={busy} onPress={post} shadow="0px 12px 24px -12px rgba(8,131,247,0.8)" style={{ alignSelf: 'stretch', marginTop: 12, minHeight: 52, borderRadius: 14 }} />
+      <RowS style={{ marginTop: 8, textAlign: 'center', fontSize: 12.3 }}>Posted trucks expire after 24 h — tap “Still available” tomorrow to keep it live.</RowS>
+
+      <View style={{ marginTop: 14, paddingTop: 12, borderTopWidth: 1, borderTopColor: p.line, gap: 8 }}>
+        {/* the insurance-only VINs sit in the truck list itself (QpCoi); the end of the sheet is always "+ Add another truck" */}
+        {at !== undefined ? <AddTruckCard onPress={addTruck} /> : null}
+        <BackhaulCard onPress={() => openPostingForm(null, 'backhaul')} />
       </View>
     </Sheet>
   );
@@ -487,7 +791,99 @@ function LiveOne({ r, close, go }: { r: any; close: () => void; go: (k: string) 
   );
 }
 
-function LiveSheet({ rows, close, go }: { rows: any[]; close: () => void; go: (k: string) => void }) {
+/** "Availability is live" also lists the trucks that are NOT live, so the next one is posted from here (owner, 18 Dec 2026).
+ *  Web twin: otherTrucksEl() in app.js */
+function OtherTrucks({ d, at, close, go }: { d: FleetData; at: any; close: () => void; go: (k: string) => void }) {
+  const { p, x, dark } = useCp();
+  const [cov, setCov] = useState<Record<string, string>>({});
+  useEffect(() => { let on = true; rpc<any>('cc_coi_vehicles').then((v) => { if (!on || !v) return; const m: Record<string, string> = {}; (v.trucks || []).forEach((r: any) => { if (r && r.id) m[r.id] = r.coverage; }); setCov(m); }, () => {}); return () => { on = false; }; }, []);
+  const rest = d.trucks.filter((t) => !liveFor(d.posts, t.id));
+  // the VINs on the insurance that were never added to Fleet (bl_comp_0723), as their own rows
+  const [kinds, setKinds] = useState<Record<string, string>>({});
+  const ins = coiMore(at).filter((v: any) => kinds[v.vin] !== 'trailer');
+  if (!rest.length && !ins.length) return null;
+  const stOf = (id: string) => (at && Array.isArray(at.trucks) ? at.trucks.find((r: any) => r.id === id) : null) || null;
+  // owner, 18 Dec 2026: a truck that can be posted now goes first, then one on a load (backhaul), then the locked ones
+  const rank = (t: any) => (qpBlock(t, cov[t.id]) ? 2 : (stOf(t.id) || {}).trip ? 1 : 0);
+  rest.sort((a, b) => rank(a) - rank(b));
+  // owner, 18 Dec 2026: the live truck stays on top; under it the Fleet trucks with no availability posted,
+  // then the insurance VINs never added to Fleet - two sections, each with its one action (web: otherTrucksEl)
+  const sec = (tone: 'warn' | 'blue') => ({ gap: 8, marginTop: 14, padding: 12, borderRadius: 16, borderWidth: 1,
+    borderColor: tone === 'warn' ? (dark ? 'rgba(251,191,36,0.24)' : 'rgba(217,119,6,0.22)') : dark ? 'rgba(59,157,255,0.24)' : 'rgba(8,131,247,0.2)',
+    backgroundColor: tone === 'warn' ? (dark ? 'rgba(251,191,36,0.05)' : '#FFFBEB') : dark ? 'rgba(59,157,255,0.05)' : '#F0F7FF' });
+  const head = (tone: 'warn' | 'blue', k: string, sub: string) => (
+    <View>
+      <View style={{ flexDirection: 'row', alignSelf: 'flex-start', alignItems: 'center', gap: 6, borderRadius: 99, paddingVertical: 3, paddingHorizontal: 9, backgroundColor: tone === 'warn' ? (dark ? 'rgba(251,191,36,0.14)' : 'rgba(217,119,6,0.12)') : dark ? 'rgba(59,157,255,0.14)' : 'rgba(8,131,247,0.1)' }}>
+        <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: tone === 'warn' ? (dark ? '#fcd34d' : '#B45309') : dark ? '#7cc0ff' : '#0883F7' }} />
+        <Text style={{ fontFamily: w[800], fontSize: 10.6, letterSpacing: 0.7, color: tone === 'warn' ? (dark ? '#fcd34d' : '#92400E') : dark ? '#7cc0ff' : '#0868C9' }}>{k}</Text>
+      </View>
+      <Text style={{ fontFamily: w[400], fontSize: 12.5, lineHeight: 18, color: p.ink2, marginTop: 6 }}>{sub}</Text>
+    </View>
+  );
+  return (
+    <>
+    {rest.length ? (
+    <View style={sec('warn')}>
+      {head('warn', rest.length + ' IN FLEET · AVAILABILITY NOT POSTED', 'Your dispatcher works only posted trucks. Post the next one from here.')}
+      {rest.map((t) => {
+        const st = stOf(t.id);
+        const blk = qpBlock(t, cov[t.id]);
+        const ins = qpCov(t, cov[t.id]);
+        const now = qpNow(t, d.posts, st);
+        return (
+          <View key={String(t.id)} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12, borderWidth: 1, borderColor: dark ? 'rgba(255,255,255,0.1)' : p.line, borderRadius: 14, paddingVertical: 11, paddingHorizontal: 12, backgroundColor: dark ? 'rgba(255,255,255,0.03)' : '#FFFFFF' }}>
+            <View style={{ width: 38, height: 38, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: blk ? (dark ? 'rgba(255,255,255,0.06)' : 'rgba(100,116,139,0.1)') : dark ? 'rgba(59,157,255,0.14)' : 'rgba(8,131,247,0.1)' }}>
+              <Icon name="truck" size={18} color={blk ? (dark ? '#8EA2C3' : '#5F6B7A') : dark ? '#7cc0ff' : '#0868C9'} sw={1.8} />
+            </View>
+            <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
+              <Text numberOfLines={1} style={{ fontFamily: w[800], fontSize: 14.4, color: x('ink', p.ink) }}>{'Unit ' + (t.unit_no || '?') + (t.equipment ? ' · ' + t.equipment : '')}</Text>
+              <View style={{ gap: 9 }}>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 }}>
+                <QpChip tone={now.tone} t={now.t} />
+                <QpChip tone={ins.tone} t={ins.t} />
+              </View>
+            {blk ? (
+              <CpBtn size="sm" ghost icon={blk.fix === 'docs' ? 'upload' : 'pen'} title={blk.fix === 'docs' ? 'Insurance' : 'Add VIN'} onPress={() => { close(); if (blk.fix === 'docs') go('documents'); else openTruckForm(t); }} style={{ alignSelf: 'stretch', height: 38, minHeight: 38, paddingVertical: 0, borderRadius: 11 }} />
+            ) : st && st.trip ? (
+              <CpBtn size="sm" ghost icon="undo" title="Post backhaul" onPress={() => openPostingForm(null, 'backhaul', { truck_id: t.id })} style={{ alignSelf: 'stretch', height: 38, minHeight: 38, paddingVertical: 0, borderRadius: 11 }} />
+            ) : (
+              <CpBtn size="sm" icon="plus" title="Post availability" onPress={() => openQuickPost('empty', t.id)} style={{ alignSelf: 'stretch', height: 38, minHeight: 38, paddingVertical: 0, borderRadius: 11 }} />
+            )}
+              </View>
+            </View>
+          </View>
+        );
+      })}
+    </View>
+    ) : null}
+    {ins.length ? (
+    <View style={sec('blue')}>
+      {head('blue', ins.length + ' ON YOUR INSURANCE · NOT IN FLEET', 'Your insurance lists ' + (ins.length === 1 ? 'this VIN' : 'these VINs') + '. Add the truck, then post its availability.')}
+      {ins.map((v: any) => (
+        <View key={'coi-' + v.vin} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12, borderWidth: 1, borderColor: dark ? 'rgba(255,255,255,0.1)' : p.line, borderRadius: 14, paddingVertical: 11, paddingHorizontal: 12, backgroundColor: dark ? 'rgba(255,255,255,0.03)' : '#FFFFFF' }}>
+          <View style={{ width: 38, height: 38, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: dark ? 'rgba(59,157,255,0.14)' : 'rgba(8,131,247,0.1)' }}>
+            <Icon name="truck" size={18} color={dark ? '#7cc0ff' : '#0868C9'} sw={1.8} />
+          </View>
+          <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
+            <Text numberOfLines={1} style={{ fontFamily: w[800], fontSize: 14.4, color: x('ink', p.ink) }}>{v.label || 'VIN …' + String(v.vin).slice(-6)}</Text>
+            <View style={{ gap: 9 }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 }}>
+              <QpChip tone="warn" t="Not in Fleet" />
+              <QpChip tone="ok" t={'✓ Insured · …' + String(v.vin).slice(-6)} />
+            </View>
+          <CpBtn size="sm" icon="plus" title="Add this truck" onPress={() => (v.kind === 'truck' ? (close(), openTruckForm({ vin: v.vin }, (id) => openQuickPost('empty', id || undefined)))
+            : coiAnswer({ t: '', a: 'vin-truck', vin: v.vin } as any, (vin, k) => setKinds((m) => ({ ...m, [vin]: k })), close, (id) => openQuickPost('empty', id || undefined)))} style={{ alignSelf: 'stretch', height: 38, minHeight: 38, paddingVertical: 0, borderRadius: 11 }} />
+            </View>
+          </View>
+        </View>
+      ))}
+    </View>
+    ) : null}
+    </>
+  );
+}
+
+function LiveSheet({ rows, d, close, go }: { rows: any[]; d: FleetData; close: () => void; go: (k: string) => void }) {
   const { p, x } = useCp();
   const [one, setOne] = useState<any | null>(rows.length === 1 ? rows[0] : null);
   // bl_comp_0723: "Nothing else to post today" only when the insurance lists no other truck (web: liveSheet in app.js)
@@ -498,6 +894,7 @@ function LiveSheet({ rows, close, go }: { rows: any[]; close: () => void; go: (k
     <Sheet title="Availability is live" onClose={close}>
       {rows.length > 1 ? <MiniGhost title="← All trucks" onPress={() => setOne(null)} style={{ alignSelf: 'flex-start', marginBottom: 8 }} /> : null}
       <LiveOne r={one} close={close} go={go} />
+      <OtherTrucks d={d} at={at} close={close} go={go} />
     </Sheet>
   );
   return (
@@ -506,12 +903,12 @@ function LiveSheet({ rows, close, go }: { rows: any[]; close: () => void; go: (k
         <Text style={{ fontFamily: w[800], fontSize: 11, letterSpacing: 0.6, color: x('ok', '#4ade80') }}>{rows.length + ' OF ' + rows.length + ' LIVE'}</Text>
         <Text style={{ fontFamily: w[400], fontSize: 13, lineHeight: 19.5, color: p.ink2, marginTop: 4 }}>{more ? 'Your dispatcher is working every truck in your Fleet.' : 'Your dispatcher is working every truck. Nothing else to post today.'}</Text>
       </View>
-      {at ? <CoiMore at={at} onLeave={close} /> : null}
       <View style={{ gap: 8, marginTop: 10 }}>{rows.map((r) => <LiveRow key={String(r.id)} r={r} onOpen={() => setOne(r)} />)}</View>
       <View style={{ flexDirection: 'row', marginTop: 10 }}>
         <ActBtn icon="undo" title="Booked one? Post a backhaul" onPress={() => openPostingForm(null, 'backhaul')} />
       </View>
       <RowS style={{ marginTop: 8, textAlign: 'center', fontSize: 12.3 }}>Posts stay live for 24 h. Tap “Still available” to keep one on.</RowS>
+      <OtherTrucks d={d} at={at} close={close} go={go} />
     </Sheet>
   );
 }
@@ -627,6 +1024,8 @@ function Full({ d, existing, kindPreset, preset, close, goFleet }: { d: FleetDat
   };
   // paintSpec :4385 — what the truck already tells us fills the form (new posts only)
   const pickTruck = (id: string) => {
+    // "+ Add another truck" (owner, 17 Dec 2026): the truck form, then this form again on the new truck
+    if (id === ADD_TRUCK) { close(); openTruckForm(null, (nid) => openPostingForm(null, kind, { ...(preset || {}), truck_id: nid || undefined })); return; }
     setTruckId(id);
     const t = trucks.find((r) => r.id === id);
     if (!t || existing) return;
@@ -727,7 +1126,7 @@ function Full({ d, existing, kindPreset, preset, close, goFleet }: { d: FleetDat
       {lbl('Which truck *')}
       <Req f={live} k="truck" text="Required — pick the truck to continue">
       <Select title="Which truck *" value={truckId} onChange={pickTruck}
-        options={[['', 'Which truck? *'] as [string, string]].concat(trucks.map((t) => [String(t.id), 'Unit ' + (t.unit_no || '?') + (t.equipment ? ' · ' + t.equipment : '') + (t.vin ? ' · VIN …' + String(t.vin).slice(-6) : ' · no VIN')] as [string, string]))} />
+        options={[['', 'Which truck? *'] as [string, string]].concat(trucks.map((t) => [String(t.id), 'Unit ' + (t.unit_no || '?') + (t.equipment ? ' · ' + t.equipment : '') + (t.vin ? ' · VIN …' + String(t.vin).slice(-6) : ' · no VIN')] as [string, string]), [[ADD_TRUCK, '+ Add another truck']])} />
       </Req>
       {(() => {
         // bl_disp_0721: one truck = one live post — say what happens to the post that is live now

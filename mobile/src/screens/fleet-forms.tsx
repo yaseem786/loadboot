@@ -14,7 +14,7 @@ import { Field, FormSec as Sec, NO_FLAGS, Req, Select, Sheet, type Flags } from 
 import { alertToast, toast } from '@/components/toast';
 import { rpc, useCarrier } from '@/lib/carrier';
 import { fpDone, useFpWatch } from '@/lib/form-progress';
-import { afterFleetSave, currentFleet, openDriverForm, openTruckForm, setFleetReq, subscribeFleet } from '@/lib/fleet-forms';
+import { afterFleetSave, currentFleet, openDriverForm, openTruckForm, setFleetReq, subscribeFleet, type FleetThen } from '@/lib/fleet-forms';
 import { afterPost } from '@/lib/post-truck';
 import { DateField, MiniGhost } from '@/screens/post-truck';
 import { useCp, w } from '@/theme/cp';
@@ -114,13 +114,13 @@ export function FleetFormsHost() {
   const req = useSyncExternalStore(subscribeFleet, currentFleet, currentFleet);
   if (!req) return null;
   const close = () => setFleetReq(null);
-  return req.k === 'driver' ? <DriverForm key={req.n} d={req.row} close={close} /> : <TruckForm key={req.n} t={req.row} close={close} />;
+  return req.k === 'driver' ? <DriverForm key={req.n} d={req.row} close={close} then={req.then} /> : <TruckForm key={req.n} t={req.row} close={close} then={req.then} />;
 }
 
 // ------------------------------------------------------------------ driver (:6626)
 type DriverV = { name: string; phone: string; email: string; lic: string; st: string; lexp: string; mexp: string };
 
-function DriverForm({ d, close }: { d: any | null; close: () => void }) {
+function DriverForm({ d, close, then }: { d: any | null; close: () => void; then?: FleetThen }) {
   const { x } = useCp();
   const [v, setV] = useState<DriverV>({
     name: (d && d.name) || '', phone: (d && d.phone) || '', email: (d && d.email) || '', lic: (d && d.license_no) || '',
@@ -158,7 +158,7 @@ function DriverForm({ d, close }: { d: any | null; close: () => void }) {
     }
     setBusy(true);
     try {
-      await rpc('cc_pocket_upsert_driver', {
+      const newId = await rpc<string>('cc_pocket_upsert_driver', {
         p_id: (d && d.id) ?? null, p_name: v.name.trim(), p_phone: v.phone.trim(), p_email: v.email.trim(), p_license_no: lic,
         p_license_state: v.st.trim().toUpperCase(), p_license_exp: v.lexp || null, p_medical_exp: v.mexp || null,
       });
@@ -168,6 +168,7 @@ function DriverForm({ d, close }: { d: any | null; close: () => void }) {
       afterFleetSave();
       afterPost();
       toast('👤 Driver saved — valid license & medical unlock booking.', 'ok', 'Fleet updated');
+      if (then && !(d && d.id)) then(typeof newId === 'string' ? newId : null);
     } catch (e: any) {
       setBusy(false);
       // bl_fleet_0710: the server now makes the same checks + refuses a license # that is already on another driver
@@ -304,7 +305,7 @@ const numOf = (s: string) => (String(s).trim() === '' ? null : Number(s));
 type Coi = { state?: string; mode?: string; covered_vins?: { vin?: string }[]; expired?: boolean; expiry_date?: string } | null;
 type Hint = { t: string; c: 'ok' | 'gold' | 'danger' } | null;
 
-function TruckForm({ t, close }: { t: any | null; close: () => void }) {
+function TruckForm({ t, close, then }: { t: any | null; close: () => void; then?: FleetThen }) {
   const { p, x } = useCp();
   const { go } = useCarrier();
   const [v, setV] = useState<TruckV>(() => {
@@ -511,7 +512,7 @@ function TruckForm({ t, close }: { t: any | null; close: () => void }) {
       setBusy('Saving…');
       try {
         const f = facts.current;
-        await rpc('cc_pocket_upsert_truck', {
+        const newId = await rpc<string>('cc_pocket_upsert_truck', {
           p: {
             id: (t && t.id) ?? null, unit_no: v.unit.trim(), plate: v.plate.trim(), vin: vin || v.vin.trim(), equipment: v.eq || null,
             payload_lbs: numOf(v.payload), cargo_len_in: numOf(v.cLen), cargo_width_in: cw, cargo_height_in: numOf(v.cHgt),
@@ -552,6 +553,7 @@ function TruckForm({ t, close }: { t: any | null; close: () => void }) {
           '🚛 Truck saved' + (vinOk ? ' — VIN verified with U.S. DOT' : '') + (cs === 'covered' ? ' and matched to your certificate of insurance' : '') +
             (cs === 'coi_vins_pending' ? '. Upload your insurance ID card or vehicle schedule under Documents — the truck can be posted once we match its VIN.' : '. Matching loads unlock on the board.'),
           'success', 'Fleet updated');
+        if (then && !(t && t.id)) then(typeof newId === 'string' ? newId : null);
       } catch (e: any) {
         // every code the server can raise on this path is named and shown (:7039)
         const code = e && e.code;

@@ -49,6 +49,9 @@ How each native screen is checked against the web portal (used for part 1, 2 Dec
   (ready card, "Where does this PDF go?", the Submit dialog with the PDF in it, the trip list and the kind step; the web run
   prints every storage path and upload RPC body). The native run needs `photosToPdf` stubbed for the browser (no expo-print
   there) — put it back before committing.
+- Post your availability, premium sheet (17 Dec 2026): `QP=plain|coi STEPS=./steps-qp.mjs node web.mjs premb <off|on> '#loads'` then
+  `QP=plain|coi node nat.mjs premb <off|on>` (truck cards with their driver, + Add driver and back, the insurance truck or
+  "+ Add another truck" at the end, the posting form's "+ Add another truck"). Screenshots go to `qp/`.
 - Native-only checks (no web twin yet): `node nat.mjs tour off` (the guided tour, one screenshot per stop), `node nat.mjs radius off` (radius search), `node nat.mjs dispost off`
   (dispatcher-posted load, stops popup, broker packet), `node nat.mjs draft off` (posting-form draft recovery).
 - Safety: `STEPS=./steps19.mjs node web.mjs safe <off|on> '#safety'` then `node nat.mjs safe <off|on>` (the page, the

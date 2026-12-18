@@ -34,6 +34,8 @@ if (process.env.ELD) RPC.carrier_eld_status = process.env.ELD === 'fail' ? [{ pr
 const STRONG = [['lanes', 15], ['home_base', 15], ['equipment', 15], ['rate_floor', 10], ['home_time', 10], ['load_size', 10], ['facility', 10], ['weekends', 5], ['boards', 10]];
 // bl_disp_0720: AV=<state> → the Availability card's two answers (avail-states.mjs)
 if (process.env.LS) { const { LS } = await import('./live-states.mjs'); Object.assign(RPC, LS[process.env.LS]); }
+// Post your availability premium sheet (17 Dec 2026): QP=coi|plain (qp-states.mjs)
+if (process.env.QP) { const { QP } = await import('./qp-states.mjs'); Object.assign(RPC, QP[process.env.QP]); }
 if (process.env.AV) { const { AVS } = await import('./avail-states.mjs'); [RPC.cc_my_availability_status, RPC.cc_my_availability_trucks] = AVS[process.env.AV]; }
 // Dashboard match card: `M=10|75|100|disp node nat.mjs dmatch <off|on>`
 if (mode === 'dmatch') {
@@ -162,6 +164,39 @@ if (/^ag/.test(mode)) await page.addInitScript(({ key, mode }) => { try { localS
 await page.goto('http://localhost:8081/' + (mode === 'agauth' ? 'agent-auth' : /^(reset|confirm)/.test(mode) ? mode.replace('bad', '') + RESET_HASH : /^inv(old|bad)?$/.test(mode) ? 'invite?t=' + INV_T + '&c=' + INV_C : ''), { waitUntil: 'load', timeout: 180000 });
 await page.waitForTimeout(mode === 'auth' ? 6000 : mode === 'smooth' ? 0 : 7000);
 const out = (n) => `nat/${n}-${theme}.png`;
+if (process.env.QP) {
+  // Post your availability premium sheet (17 Dec 2026; web twin: QP=… STEPS=./steps-qp.mjs node web.mjs premb <off|on> '#loads')
+  const { sheetShot } = await import('./qp-states.mjs'); const q = process.env.QP; fs.mkdirSync('qp', { recursive: true });
+  const fab = async () => { await page.getByLabel('Post', { exact: true }).last().click({ force: true }); await page.waitForTimeout(2500); };
+  await page.waitForTimeout(2500); await page.keyboard.press('Escape'); await page.waitForTimeout(400);
+  await page.setViewportSize({ width: 360, height: 2300 }); await page.waitForTimeout(800);
+  await fab(); await sheetShot(page, `qp/nat-sheet-${q}-${theme}.png`);
+  if (q === 'coi') {   // the live truck's card → "Availability is live", with the trucks that are not live under it (18 Dec 2026)
+    await page.getByLabel('Unit T-303', { exact: true }).first().click(); await page.waitForTimeout(2500);
+    await sheetShot(page, `qp/nat-live-${theme}.png`);
+    await page.getByText(/AVAILABILITY NOT POSTED/).last().scrollIntoViewIfNeeded(); await page.waitForTimeout(800);
+    await page.screenshot({ path: `qp/nat-live2-${theme}.png` });
+  }
+  if (theme === 'off' && q === 'plain') {
+    await page.getByLabel('Driver on Unit T-307', { exact: true }).first().click(); await page.waitForTimeout(1200);
+    await page.screenshot({ path: 'qp/nat-driver-list.png', clip: { x: 0, y: 1300, width: 360, height: 1000 } });
+    await page.getByText('Lee Park', { exact: true }).last().click(); await page.waitForTimeout(1200);
+    await page.getByLabel('Driver on Unit T-305', { exact: true }).first().click(); await page.waitForTimeout(1000);
+    await page.getByText('+ Add a new driver', { exact: true }).last().click(); await page.waitForTimeout(2000);
+    await page.screenshot({ path: 'qp/nat-add-driver.png', clip: { x: 0, y: 1300, width: 360, height: 1000 } });
+    await page.getByPlaceholder('Driver name *').fill('Ray Cole'); await page.waitForTimeout(300);
+    await page.getByText('Save driver', { exact: true }).last().click(); await page.waitForTimeout(3500);
+    await sheetShot(page, 'qp/nat-back-after-driver.png');
+    await page.keyboard.press('Escape'); await page.waitForTimeout(800);
+    await fab(); await page.getByText('More details', { exact: true }).last().click(); await page.waitForTimeout(2500);
+    await page.getByLabel('Which truck *', { exact: true }).first().click(); await page.waitForTimeout(1200);
+    await page.screenshot({ path: 'qp/nat-truck-list.png', clip: { x: 0, y: 1300, width: 360, height: 1000 } });
+    await page.getByText('+ Add another truck', { exact: true }).last().click(); await page.waitForTimeout(3000);
+    await page.screenshot({ path: 'qp/nat-add-truck.png', clip: { x: 0, y: 1300, width: 360, height: 1000 } });
+    console.log('sent:', SENT.filter(([n]) => /set_truck_driver|upsert_driver/.test(n)).map(([n, b]) => n + ' ' + JSON.stringify(b)).join(' | '));
+  }
+  await browser.close(); process.exit(0);
+}
 if (process.env.LS) {
   // bl_disp_0721 live-post sheet + Fleet plan button (web twin: STEPS=./steps-ls.mjs node web.mjs premb off '#fleet')
   const { PRESS, planShot, tileShot } = await import('./live-states.mjs'); const ls = process.env.LS; fs.mkdirSync('ls', { recursive: true });

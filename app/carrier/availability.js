@@ -203,7 +203,7 @@ export function renderCoiMore(h, at, opts) {
       h('div', { class: 'cp-row-t', style: 'margin-top:2px' }, tx.title),
       h('div', { class: 'cp-row-s', style: 'margin-top:4px;line-height:1.5' }, tx.body),
       h('div', { style: 'display:flex;flex-direction:column;gap:8px;margin-top:10px' }, extra.map(coiRow).map((r) =>
-        h('div', { style: 'border:1px solid rgba(148,163,184,.22);border-radius:12px;padding:10px;background:rgba(255,255,255,.55)' }, [
+        h('div', { class: 'cp-av-row', style: 'border:1px solid rgba(148,163,184,.22);border-radius:12px;padding:10px;background:rgba(255,255,255,.55)' }, [
           h('b', { class: 'cp-row-t', style: 'font-size:.9rem;white-space:nowrap' }, r.t),
           r.d ? h('div', { class: 'cp-row-s', style: 'font-size:.8rem;margin:2px 0 0' }, r.d) : null,
           h('div', { style: 'display:flex;gap:8px;margin-top:8px' }, r.btns.map((b) => h('button', { type: 'button', class: 'cp-btn cp-btn-sm' + (b.primary ? '' : ' ghost'),
@@ -268,7 +268,7 @@ export function renderAvailabilityCard(host, opts) {
   const btn = (b) => h('button', { class: 'cp-btn cp-btn-sm' + (b.ghost ? ' ghost' : ''), 'data-lb': b.a === 'post-empty' ? 'avail-post' : null, onClick: () => run(b) }, b.t);
   // one row per truck: name on top, then the two buttons side by side at equal height (owner, 17 Dec 2026: everything aligned)
   const rows = (plan.rows || []).length ? h('div', { style: 'display:flex;flex-direction:column;gap:8px;margin-top:10px' }, plan.rows.map((r) =>
-    h('div', { style: 'border:1px solid rgba(148,163,184,.22);border-radius:12px;padding:10px;background:rgba(255,255,255,.55)' }, [
+    h('div', { class: 'cp-av-row', style: 'border:1px solid rgba(148,163,184,.22);border-radius:12px;padding:10px;background:rgba(255,255,255,.55)' }, [
       h('div', { style: 'display:flex;align-items:baseline;gap:6px;min-width:0' }, [h('b', { class: 'cp-row-t', style: 'font-size:.9rem;white-space:nowrap' }, r.t), r.s ? h('span', { class: 'cp-row-s', style: 'font-size:.78rem;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap' }, '· ' + r.s) : null]),
       r.d ? h('div', { class: 'cp-row-s', style: 'font-size:.8rem;margin:2px 0 0' }, r.d) : null,   // bl_comp_0723: what the vehicle is, on its own line
       h('div', { style: 'display:flex;gap:8px;margin-top:8px' }, r.btns.map((b) => h('button', { class: 'cp-btn cp-btn-sm' + (b.primary ? '' : ' ghost'),
@@ -333,7 +333,7 @@ export function buildPlacePicker(opts) {
   const stSel = h('select', { class: 'cp-in' }, [h('option', { value: '' }, 'State…')].concat(US_STATES.map((s) => h('option', { value: s[0] }, s[0] + ' — ' + s[1]))));
   const citySel = h('select', { class: 'cp-in' }, [h('option', { value: '' }, 'Pick a state first')]);
   const cityTxt = h('input', { class: 'cp-in', placeholder: opts.cityPlaceholder || 'City name (e.g. Laredo)', style: 'display:none' });
-  const zip = opts.withZip ? h('input', { class: 'cp-in', inputmode: 'numeric', maxlength: '5', placeholder: 'ZIP (optional, e.g. 75201) — exact deadhead' }) : null;
+  const zip = opts.withZip ? h('input', { class: 'cp-in', inputmode: 'numeric', maxlength: '5', placeholder: 'ZIP code (optional)' }) : null;
   const OTHER = '__other__';
   const fillCities = (st, keep) => {
     const list = citiesIn(cities, st);

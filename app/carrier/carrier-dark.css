@@ -447,3 +447,45 @@ html[data-lbtheme="dark"] input[type="file"]:not([hidden])::file-selector-button
 .cp-trl-hint.ok{color:#86efac}.cp-trl-hint.warn{color:#fcd34d}
 .cp-trl-hk{background:rgba(255,255,255,.03);border-color:rgba(255,255,255,.1)}
 .cp-trl-hk.none{background:rgba(251,191,36,.07);border-color:rgba(251,191,36,.3)}.cp-trl-hk.none .cp-trl-ic{background:rgba(251,191,36,.12);color:#fcd34d}
+/* Post your availability — premium quick sheet (17 Dec 2026) */
+.cp-qp-hero{background:rgba(59,157,255,.10);border-color:rgba(59,157,255,.28)}
+.cp-qp-pill{color:#5fb0ff;background:rgba(59,157,255,.16)}
+.cp-qp-hero-t,.cp-qp-sec-t,.cp-qp-see-v b{color:#EAF1FB}
+.cp-qp-hero-s,.cp-qp-see-v{color:#b9c6db}
+.cp-qp-sec{background:rgba(255,255,255,.035);border-color:rgba(255,255,255,.1)}
+.cp-qp-sec-ic{background:rgba(59,157,255,.16);color:#5fb0ff}
+.cp-qp-sec-s,.cp-qp-drv,.cp-qp-see-k,.cp-qp-add-s{color:#8EA2C3}
+.cp-qp-tr{background:rgba(255,255,255,.03);border-color:rgba(255,255,255,.1)}
+.cp-qp-tr.on{border-color:#3b9dff;background:rgba(59,157,255,.08);box-shadow:0 0 0 3px rgba(59,157,255,.16)}
+.cp-qp-tr.live{border-color:rgba(74,222,128,.3);background:rgba(74,222,128,.05)}
+.cp-qp-tr.live .cp-trl-ic{background:rgba(74,222,128,.14);color:#4ade80}
+.cp-qp-tr.on .cp-trl-rd{border-color:#3b9dff;background:#3b9dff}
+.cp-qp-view{color:#5fb0ff}
+.cp-qp-drv{border-top-color:rgba(255,255,255,.07)}
+.cp-qp-see{background:rgba(255,255,255,.02);border-color:rgba(255,255,255,.1)}
+.cp-qp-end{border-top-color:rgba(255,255,255,.1)}
+.cp-qp-drv.none{border-top-color:rgba(251,191,36,.22);background:rgba(251,191,36,.06)}
+.cp-qp-drv-none{color:#fcd34d}
+/* the Availability card / insurance-VIN rows: the light page's white wash is a grey slab on dark (17 Dec 2026) */
+.cp-av-row{background:rgba(255,255,255,.04)!important}
+/* 18 Dec 2026: insurance-only strip, insurance chip, segmented dates, backhaul card */
+.cp-qp-band.warn{color:#fcd34d;background:rgba(251,191,36,.09);border-bottom-color:rgba(251,191,36,.2)}
+.cp-trl-chip.bad{background:rgba(248,113,113,.13);color:#fca5a5}.cp-trl-chip.blue{background:rgba(59,157,255,.14);color:#7cc0ff}
+.cp-qp-seg{background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.08)}
+.cp-qp-seg-b{color:#EAF1FB}.cp-qp-seg-b small{color:#8EA2C3}
+.cp-qp-seg-b:hover{background:rgba(255,255,255,.05)}
+.cp-qp-seg-b.on{background:rgba(59,157,255,.18);border-color:rgba(59,157,255,.45);box-shadow:none;color:#7cc0ff}.cp-qp-seg-b.on small{color:#7cc0ff}
+.cp-trl-c.cp-qp-bh{background:rgba(255,255,255,.03);border-color:rgba(255,255,255,.12)}
+.cp-trl-c.cp-qp-bh .cp-trl-ic{background:rgba(167,139,250,.14);color:#c4b5fd}
+.cp-qp-chev{color:#8EA2C3}
+.cp-qp-tr.blk .cp-trl-ic{background:rgba(255,255,255,.06);color:#8EA2C3}
+.cp-qp-lock{background:rgba(248,113,113,.13);color:#fca5a5}
+.cp-qp-blk{border-top-color:rgba(248,113,113,.22);background:rgba(248,113,113,.1)}
+.cp-qp-blk-b b{color:#fca5a5}.cp-qp-blk-b span{color:#b9c6db}
+.cp-lp-other{border-color:rgba(251,191,36,.24);background:rgba(251,191,36,.05)}.cp-lp-other-s{color:#b9c6db}
+.cp-lp-ot{background:rgba(255,255,255,.03);border-color:rgba(255,255,255,.1)}
+.cp-lp-ot.blk .cp-trl-ic{background:rgba(255,255,255,.06);color:#8EA2C3}
+/* the live sheet's title read dark-on-dark (18 Dec 2026) */
+.cp-lp-t,.cp-lp-s b{color:#EAF1FB}.cp-lp-s{color:#b9c6db}
+.cp-lp-other.blue{border-color:rgba(59,157,255,.24);background:rgba(59,157,255,.05)}
+.cp-lp-other-k{background:rgba(251,191,36,.14);color:#fcd34d}.cp-lp-other-k i{background:#fcd34d}.cp-lp-other.blue .cp-lp-other-k{background:rgba(59,157,255,.14);color:#7cc0ff}.cp-lp-other.blue .cp-lp-other-k i{background:#7cc0ff}

@@ -1632,3 +1632,88 @@ div.lb-req-on{border-radius:12px;box-shadow:0 0 0 2px rgba(220,38,38,.55),0 0 0 
 .cp-trl-hk.none{border-color:rgba(217,119,6,.35);background:rgba(251,191,36,.07)}
 .cp-trl-hk.none .cp-trl-ic{background:rgba(217,119,6,.12);color:#92400E}
 .cp-trl-k{font-size:.66rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#5F6B7A}
+/* Post your availability — premium quick sheet (17 Dec 2026). Native twin: Quick in mobile/src/screens/post-truck.tsx */
+.cp-qp-hero{border-radius:16px;padding:14px;background:rgba(8,131,247,.06);border:1px solid rgba(8,131,247,.2)}
+.cp-qp-pill{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:800;letter-spacing:.05em;color:#0883F7;background:rgba(8,131,247,.12);border-radius:99px;padding:3px 9px}
+.cp-qp-pill i{width:7px;height:7px;border-radius:50%;background:currentColor}
+.cp-qp-hero-t{font-weight:800;font-size:1.06rem;line-height:1.3;color:#10223B;margin-top:8px}
+.cp-qp-hero-s{font-size:.81rem;line-height:1.5;color:#4B5A6E;margin-top:3px}
+.cp-qp-sec{margin-top:12px;border:1px solid #E3E8EF;border-radius:16px;padding:14px;display:grid;gap:9px;background:#F8FAFC}
+.cp-qp-sec-h{display:flex;align-items:center;gap:11px;margin-bottom:2px}
+.cp-qp-sec-ic{flex:none;width:36px;height:36px;border-radius:12px;display:grid;place-items:center;background:rgba(8,131,247,.1);color:#0883F7}
+.cp-qp-sec-t{font-weight:800;font-size:.92rem;line-height:1.35;color:#10223B}
+.cp-qp-sec-s{font-size:.76rem;line-height:1.4;color:#5F6B7A}
+.cp-qp-trucks{display:grid;gap:8px}
+.cp-qp-tr{border:1.5px solid #E3E8EF;border-radius:16px;background:#fff;transition:border-color .15s,box-shadow .15s,background .15s}
+.cp-qp-tr.on{border-color:#0883F7;background:linear-gradient(180deg,rgba(8,131,247,.06),rgba(8,131,247,.02));box-shadow:0 0 0 3px rgba(8,131,247,.13)}
+.cp-qp-tr.live{border-color:rgba(22,163,74,.3);background:rgba(22,163,74,.05)}
+.cp-qp-tr.live .cp-trl-ic{background:rgba(22,163,74,.12);color:#16a34a}
+.cp-qp-tr.on .cp-trl-rd{border-color:#0883F7;background:#0883F7;color:#fff}
+.cp-qp-top{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px 11px;border:0;background:none;font:inherit;text-align:left;cursor:pointer;color:inherit}
+.cp-qp-view{font-weight:800;font-size:.81rem;color:#0883F7;white-space:nowrap}
+.cp-qp-drv{display:flex;align-items:center;gap:9px;border-top:1px solid rgba(15,23,42,.07);padding:9px 14px;color:#5F6B7A}
+.cp-qp-drv-k{font-weight:700;font-size:.78rem}
+.cp-qp-dsel{flex:1;min-width:0;height:40px;margin:0;font-weight:700;font-size:.85rem}
+.cp-qp-see{margin-top:12px;border:1px solid #E3E8EF;border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;background:#fff}
+.cp-qp-see-k{font-weight:800;font-size:.66rem;letter-spacing:.08em;color:#5F6B7A}
+.cp-qp-see-v{font-size:.81rem;line-height:1.5;color:#4B5A6E}.cp-qp-see-v b{color:#10223B}
+.cp-qp-post{width:100%;margin-top:12px;min-height:52px;border-radius:14px;font-size:1rem;box-shadow:0 12px 24px -12px rgba(8,131,247,.8)}
+.cp-qp-end{margin-top:14px;padding-top:12px;border-top:1px solid #E3E8EF;display:grid;gap:8px}
+.cp-qp-add-s{font-size:.77rem;line-height:1.4;color:#5F6B7A}
+/* 18 Dec 2026: the insurance chip on every truck card, the insurance-only card strip, a segmented date control, the backhaul card */
+.cp-qp-tr{overflow:hidden}
+.cp-qp-top{display:block;padding:0}
+.cp-qp-main{display:flex;align-items:center;gap:12px;padding:12px 14px 11px}
+.cp-qp-band{display:flex;align-items:center;gap:8px;padding:7px 14px;border-bottom:1px solid;font-size:.66rem;font-weight:800;letter-spacing:.07em;line-height:1.3}
+.cp-qp-band i{flex:none;width:7px;height:7px;border-radius:50%;background:currentColor}
+.cp-qp-band-t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cp-qp-band-r{flex:none;font-size:.72rem;font-weight:700;letter-spacing:0;white-space:nowrap}
+.cp-qp-band.warn{color:#92400E;background:rgba(251,191,36,.12);border-bottom-color:rgba(217,119,6,.18)}
+.cp-trl-chip.bad{background:rgba(220,38,38,.09);color:#991B1B}
+.cp-trl-chip.blue{background:rgba(8,131,247,.1);color:#0868C9}
+/* "Availability is live": the trucks that are not live, each with its own Post button (18 Dec 2026) */
+.cp-lp-other{margin-top:14px;padding:12px;border:1px solid rgba(217,119,6,.22);border-radius:16px;background:#FFFBEB;display:grid;gap:8px}
+.cp-lp-other-s{font-size:.78rem;line-height:1.45;color:#4B5A6E;margin-top:-2px}
+.cp-lp-other.blue{border-color:rgba(8,131,247,.2);background:#F0F7FF}.cp-lp-other.blue .cp-lp-other-k{background:rgba(8,131,247,.1);color:#0868C9}.cp-lp-other.blue .cp-lp-other-k i{background:#0883F7}
+.cp-lp-other-k{justify-self:start;display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:99px;background:rgba(217,119,6,.12);color:#92400E;font-size:.66rem;font-weight:800;letter-spacing:.06em}
+.cp-lp-other-k i{width:7px;height:7px;border-radius:50%;background:#B45309}
+.cp-lp-ot{display:flex;align-items:flex-start;gap:12px;padding:11px 12px;border:1px solid #E3E8EF;border-radius:14px;background:#fff}
+.cp-lp-other>*{min-width:0}
+.cp-lp-ot .cp-trl-t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cp-lp-ot-row{display:grid;gap:9px;margin-top:2px}.cp-lp-ot-row .cp-trl-chips{min-width:0;margin-top:0}
+.cp-lp-ot .cp-trl-ic{width:38px;height:38px;border-radius:11px}
+.cp-lp-ot.blk .cp-trl-ic{background:rgba(100,116,139,.1);color:#5F6B7A}
+.cp-lp-ot .cp-trl-chip{white-space:nowrap}
+.cp-lp-ot .cp-btn{width:100%;height:38px;min-height:38px;margin:0;padding:0 12px;border-radius:11px;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+.cp-qp-tr .cp-trl-chip{white-space:nowrap}
+.cp-qp-tr.blk .cp-qp-top{cursor:default}
+.cp-qp-tr.blk .cp-trl-ic{background:rgba(100,116,139,.1);color:#5F6B7A}
+.cp-qp-lock{flex:none;align-self:center;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:rgba(220,38,38,.09);color:#991B1B}
+.cp-qp-blk{display:grid;gap:9px;padding:10px 14px;border-top:1px solid rgba(220,38,38,.16);background:rgba(220,38,38,.07)}
+.cp-qp-blk-b{display:grid;gap:2px}
+.cp-qp-blk-b b{font-weight:800;font-size:.8rem;line-height:1.35;color:#991B1B}
+.cp-qp-blk-b span{font-size:.75rem;line-height:1.4;color:#5F6B7A}
+.cp-qp-blk .cp-btn{width:100%;height:40px;min-height:40px;margin:0;padding:0 12px;border-radius:11px;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+.cp-qp-coi-acts{display:flex;gap:8px;padding:0 14px 12px}
+.cp-qp-coi-acts .cp-btn{flex:1 1 0;min-width:0;height:40px;min-height:40px;margin:0;padding:0 10px;border-radius:11px;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;font-size:.84rem}
+.cp-qp-seg{display:flex;gap:4px;padding:4px;border-radius:14px;background:#EEF2F7;border:1px solid #E2E8F0}
+.cp-qp-seg-b{flex:1 1 0;min-width:0;min-height:54px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:4px;border:1px solid transparent;border-radius:11px;background:transparent;font:inherit;color:#10223B;cursor:pointer;transition:background .15s,box-shadow .15s,border-color .15s}
+.cp-qp-seg-b b{font-weight:800;font-size:.875rem;white-space:nowrap}
+.cp-qp-seg-b small{font-weight:600;font-size:.72rem;color:#5F6B7A;white-space:nowrap}
+.cp-qp-seg-b:hover{background:rgba(255,255,255,.6)}
+.cp-qp-seg-b.on{background:#fff;border-color:rgba(8,131,247,.35);box-shadow:0 2px 6px rgba(15,23,42,.1);color:#0868C9}
+.cp-qp-seg-b.on small{color:#0868C9}
+.cp-trl-c.cp-qp-bh{border-width:1px;border-style:solid;background:#fff}
+.cp-trl-c.cp-qp-bh .cp-trl-ic{background:rgba(124,58,237,.09);color:#6D28D9}
+.cp-trl-c.cp-qp-bh:hover{border-color:#0883F7}
+.cp-qp-chev{flex:none;display:grid;place-items:center;color:#5F6B7A}
+.cp-qp-drv-acts .cp-qp-dsel,.cp-qp-drv-acts .cp-qp-adddrv{flex:1 1 0;height:40px;min-height:40px;padding-top:0;padding-bottom:0}
+.cp-qp-top .cp-trl-rd,.cp-qp-view{align-self:center}
+/* the page's "?" help button sits over a sheet's last row (Add truck); a sheet is open → it waits */
+body:has(.cp-modal) .lbt-help{display:none}
+.cp-qp-msg:empty{display:none}
+.cp-btn.cp-qp-mini{min-height:0;margin:0;padding:3px 9px;font-size:.78rem;line-height:1.45;border-radius:12px}
+.cp-qp-drv.none{display:grid;gap:8px;border-top-color:rgba(217,119,6,.2);background:rgba(251,191,36,.07);border-radius:0 0 14px 14px;padding:10px 14px}
+.cp-qp-drv-none{display:flex;align-items:center;gap:8px;font-weight:800;font-size:.8rem;color:#92400E}
+.cp-qp-drv-acts{display:flex;align-items:center;gap:8px}
+.cp-qp-adddrv{flex:1 0 auto;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;margin:0;border-radius:11px;white-space:nowrap}
